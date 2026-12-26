@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
   getContainerElement,
   getDateInputElement,
@@ -46,8 +45,579 @@ import { overlaysRepository } from '../store/ui/overlaysRepository';
 import { refactorRepository } from '../store/ui/refactorRepository';
 import { shareExportRepository } from '../store/ui/shareExportRepository';
 import { templatePickerRepository } from '../store/ui/templatePickerRepository';
+import type {
+  NoteEditorFormatKey,
+  NoteImageStripItem,
+  NoteInspectorState,
+  NoteInspectorTabId,
+  NoteWorkstreamChipItem,
+  RetroNoteEntry,
+  TodoLinkPickerItem,
+  UiValues,
+} from '../types/secretary';
 
 // ── Secretary: Note Overlay / Editor ──
+
+interface OverlayNoteRecord {
+  id?: string;
+  path?: string | null;
+  title?: string;
+  date?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  workstream?: string;
+  workstreams?: string[];
+  excluded_workstreams?: string[];
+  mainHTML?: string;
+  originalHTML?: string | null;
+  summary?: string;
+  reviewed?: boolean;
+  modified?: string;
+  created?: string;
+  preview?: string;
+  body_html?: string;
+  content?: string;
+  _lastSavedErrorSnapshotContent?: string;
+  decisions?: Array<Record<string, any>>;
+  images?: Record<string, string>;
+  [key: string]: unknown;
+}
+
+interface OverlayTodoRecord {
+  id: string;
+  title?: string;
+  priority?: string;
+  originalPriority?: string;
+  status?: string;
+  eisenhowerQuadrant?: string;
+  eisenhowerX?: number;
+  eisenhowerY?: number;
+  isHighPriority?: boolean;
+  owner?: string;
+  ownerId?: string;
+  noteId?: string;
+  notePath?: string;
+  linkedNoteIds?: string[];
+  noteTodoMarkerId?: string;
+  workstream?: string;
+  workstreamClearedForNote?: string;
+  major_topic?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  context?: string;
+  created?: string;
+  modified?: string;
+  [key: string]: unknown;
+}
+
+interface OverlayPlannerEvent {
+  id: string;
+  title?: string;
+  type?: string;
+  date?: string;
+  endDate?: string;
+  startTime?: string;
+  endTime?: string;
+  allDay?: boolean;
+  todoId?: string;
+  noteId?: string;
+  linkedNoteIds?: string[];
+  recurrenceId?: string;
+  recurrenceRule?: unknown;
+  prepForEventId?: string;
+  tags?: string[];
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  collaborators?: string[];
+  [key: string]: unknown;
+}
+
+interface OverlayColleagueRecord {
+  id?: string;
+  label?: string;
+  name?: string;
+  teamId?: string;
+  isMe?: boolean;
+  aliases?: string[];
+  [key: string]: unknown;
+}
+
+interface OverlayDecisionRecord {
+  id?: string;
+  text: string;
+  status?: string;
+  authority?: string;
+  impact?: string;
+  rationale?: string;
+  context?: string;
+  noteId?: string;
+  noteTitle?: string;
+  notePath?: string;
+  date?: string;
+  owner?: string;
+  reporter?: string;
+  topic?: string;
+  majorTopic?: string;
+  isLinked?: boolean;
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  [key: string]: unknown;
+}
+
+interface OverlayOpenOptions {
+  viewMode?: boolean;
+  previewOnly?: boolean;
+  openInNewWindow?: boolean;
+  sameWindow?: boolean;
+  embeddedInDailyReview?: boolean;
+  previewHtml?: string;
+  sourceEvent?: OverlayPlannerEvent | null;
+  collapseMetadata?: boolean;
+  fromBloc?: boolean;
+  [key: string]: unknown;
+}
+
+interface OverlaySaveChanges {
+  title?: string;
+  date?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  mainHTML?: string;
+  summary?: string;
+  reviewed?: boolean;
+  workstream?: string;
+  workstreams?: string[];
+  [key: string]: unknown;
+}
+
+interface OverlayTagSelectionGroup {
+  group?: string;
+  major?: string;
+  topic?: string;
+  count?: number;
+  [key: string]: unknown;
+}
+
+interface OverlayWorkstreamMemory {
+  topicName?: string;
+  key?: string;
+  summary?: string;
+  selectionGroups?: OverlayTagSelectionGroup[];
+  associatedNotes?: Array<string | { path?: string; id?: string; title?: string }>;
+  mappedTags?: {
+    tagGroups?: OverlayTagSelectionGroup[];
+    group_tags?: string[];
+    major_topic_tags?: string[];
+    topic_tags?: string[];
+  };
+  [key: string]: unknown;
+}
+
+interface OverlayConflictPayload {
+  noteId?: string;
+  path?: string;
+  localContent?: string;
+  remoteContent?: string;
+  localUpdatedAt?: string | number;
+  remoteUpdatedAt?: string | number;
+  localHtml?: string;
+  remoteHtml?: string;
+  [key: string]: unknown;
+}
+
+interface OverlaySnapshotItem {
+  id: string;
+  timestamp?: number | string;
+  createdAt?: string | number;
+  reason?: string;
+  size?: number;
+  [key: string]: unknown;
+}
+
+interface OverlaySaveErrorInfo {
+  type: string;
+  message: string;
+  isNetwork: boolean;
+}
+
+interface OverlaySaveIndicatorOptions {
+  errorInfo?: OverlaySaveErrorInfo;
+  retryCount?: number;
+  delayMs?: number;
+}
+
+interface OverlayProgressController {
+  (): void;
+  update: (pct?: number) => void;
+  close?: () => void;
+}
+
+interface OverlayCloseProgressController {
+  (): void;
+  update: (nextMessage?: string, percentage?: number) => void;
+  close: () => void;
+}
+
+interface OverlayAppBridgeExtra {
+  isElectron?: boolean;
+  windowControls?: {
+    close?: () => boolean | void | Promise<boolean>;
+    hide?: () => void;
+    setProgressBar?: (progress: number, options?: unknown) => void;
+  };
+  setProgressBar?: (progress: number, options?: unknown) => void;
+  shell?: {
+    openExternal?: (url: string) => void;
+  };
+  noteWindow?: {
+    open?: (noteId: string | null | undefined, path: string) => boolean | void;
+    notifyActiveNote?: (noteId: string | null | undefined, path: string | null | undefined) => void;
+  };
+}
+
+interface OverlayFirebaseSyncServiceExtra {
+  state?: { isUnlocked?: boolean };
+  getDoc?: (collection: string, id: string) => Promise<Record<string, any> | null>;
+  saveAsset?: (relPath: string, dataUrl: string) => Promise<void>;
+  onStatusChange?: (cb: () => void) => void;
+  hasConflict?: (id: string) => boolean;
+  getConflict?: (id: string) => OverlaySyncConflictItem | undefined;
+  resolveConflict?: (id: string, choice: string) => Promise<{ resolved?: boolean; error?: string }>;
+}
+
+interface OverlayPwaManagerExtra {
+  isStandalone?: boolean;
+}
+
+interface OverlayDailyReviewControllerExtra {
+  active?: boolean;
+  currentStep?: number;
+  activeNotePath?: string | null;
+  isCurrentNoteLocked?: (path?: string | null) => boolean;
+  updateNoteSummaryBadge?: (path?: string | null, summary?: string) => void;
+  restoreStep3NoteEditor?: () => void;
+  mountStep3NoteEditor?: () => void;
+  mountStep5NoteEditor?: () => void;
+  selectNoteForReview?: (path: string) => Promise<void> | void;
+  toggleNoteReviewed?: (path: string, reviewed: boolean) => Promise<void> | void;
+}
+
+declare let currentNote: OverlayNoteRecord | null | undefined;
+declare let manifest: OverlayNoteRecord[];
+declare let todosManifest: OverlayTodoRecord[];
+declare let plannerEvents: OverlayPlannerEvent[];
+declare let plannerLoadState: string;
+declare let activeTab: string;
+declare let activeCollabView: string;
+declare let editMode: boolean;
+declare let metadataCollapsed: boolean;
+declare let relatedNotesOpen: boolean;
+declare let noteInspectorPaneWidth: number;
+declare let decisionsList: OverlayDecisionRecord[];
+declare let pendingDecisionsList: OverlayDecisionRecord[];
+declare let collaborativeDataCache: Record<string, any> | null | undefined;
+declare let lastActiveNoteForTab: Record<string, string | null | undefined>;
+declare let metadataHydrationProgress: { done?: number; total?: number; running?: boolean } | undefined;
+declare let _isFocusedMode: boolean;
+
+declare const rootHandle: FileSystemDirectoryHandle | null | undefined;
+declare const _imgTokenMap: Record<string, string>;
+declare const _assetDataUrlCache: Map<string, string>;
+declare const _activeEditorImage: HTMLImageElement | null | undefined;
+declare const _topicMemoriesIndexCache: { topics?: OverlayWorkstreamMemory[]; [key: string]: any } | null | undefined;
+declare const _topicMemoryByTopicName: Map<string, OverlayWorkstreamMemory> | Record<string, OverlayWorkstreamMemory> | undefined;
+declare const noteContentCache: Record<string, { text?: string } | undefined>;
+declare const htmlLRUCache: Map<string, { text?: string }>;
+declare const collaboratorsMap: Map<string, OverlayColleagueRecord> | Record<string, OverlayColleagueRecord> | undefined;
+
+declare const StorageAPI: {
+  _deleteNoteTier1?: (id: string, path: string) => Promise<void>;
+  moveToTrash: (path: string, meta?: Record<string, unknown>) => Promise<void>;
+  readNoteContent: (path: string) => Promise<string>;
+  writeNoteContent: (path: string, html: string) => Promise<void>;
+  deleteNoteContent: (path: string) => Promise<void>;
+  writeAsset?: (relPath: string, dataUrl: string) => Promise<void>;
+  readAsset?: (relPath: string) => Promise<string | null>;
+  on?: (event: string, cb: (e: any) => void) => void;
+  saveSnapshot?: (path: string, html: string, reason?: string) => Promise<void>;
+  listSnapshots: (path: string) => Promise<OverlaySnapshotItem[]>;
+  restoreSnapshot: (path: string, snapshotId: string) => Promise<string>;
+  getNoteFromCache: (path: string) => string | null | undefined;
+};
+declare const DailyReviewController: OverlayDailyReviewControllerExtra | undefined;
+declare const AIChatController: {
+  executeSuggestion?: (card: Record<string, unknown>) => void;
+} | undefined;
+declare const LLMService: {
+  isEnabled: () => boolean;
+  generateNoteSummary?: (note: OverlayNoteRecord, noteContent: string) => Promise<string>;
+} | undefined;
+declare const NoteTemplateManager: {
+  getTemplates: (lang: string) => Array<{ id: string; name: string; description: string; headers?: string[] }>;
+  getTemplateHTML: (id: string, lang: string) => string;
+};
+declare const NoteShareFormatter: {
+  formatForSlack: (title: string, html: string) => string;
+  formatForEmail: (title: string, html: string) => string;
+  formatForMarkdown: (title: string, html: string) => string;
+};
+declare const WorkstreamMemoryEngine: {
+  getMajorTopicMemory?: (wsName: string) => Promise<OverlayWorkstreamMemory | null>;
+} | undefined;
+declare const DOMPurify: {
+  sanitize: (html: string, opts?: Record<string, unknown>) => string;
+} | undefined;
+
+declare function t(key: string, params?: Record<string, unknown> | string): string;
+declare function escH(s: string | null | undefined): string;
+declare function escA(s: string | null | undefined): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function sanitizeHTML(html: string): string;
+declare function sanitizeHtmlContent(html: string): string;
+declare function stripHtmlTags(html: string): string;
+declare function mdToPreviewHTML(md: string): string;
+declare function renderLatexInElement(el: Element): void;
+declare function renderLatexToString(tex: string, displayMode?: boolean): string;
+declare function formatLocalDateValue(d: Date): string;
+declare function getWorkingLanguage(): string;
+declare function getNoteLanguage(sample?: string): string;
+declare function generateNoteId(): string;
+declare function generateTodoId(): string;
+declare function getCanonicalNotePath(noteOrId: OverlayNoteRecord | string): string;
+declare function getMetaByPath(path: string): OverlayNoteRecord | null | undefined;
+declare function getMetaById(id: string): OverlayNoteRecord | null | undefined;
+declare function getNoteById(id: string): OverlayNoteRecord | null | undefined;
+declare function upsertManifest(note: OverlayNoteRecord): void;
+declare function upsertMeta(note: OverlayNoteRecord): void;
+declare function saveManifest(opts?: Record<string, unknown>): Promise<void>;
+declare function rebuildIndexHTML(): Promise<void>;
+declare function rebuildNoteGraphIndex(opts?: Record<string, unknown>): Promise<void>;
+declare function parseNoteHTML(html: string): OverlayNoteRecord;
+declare function buildNewNoteHTML(note: OverlayNoteRecord): string;
+declare function applyNoteEdits(originalHtml: string | null | undefined, changes: OverlaySaveChanges): string;
+declare function updateNoteAtPath(path: string, updater: (data: OverlayNoteRecord) => Promise<OverlayNoteRecord> | OverlayNoteRecord): Promise<void>;
+declare function writeFile(path: string, content: string): Promise<void>;
+declare function readAssetAsDataUrl(path: string): Promise<string | null>;
+declare function broadcastSync(msg: Record<string, unknown>): void;
+declare function notifyDailyReviewNoteChanged(path?: string | null, opts?: Record<string, unknown>): void;
+declare function isFocusedNoteWindow(): boolean;
+declare function updateUrlHash(params?: Record<string, string | null | undefined>): void;
+declare function switchTab(tab: string): Promise<void> | void;
+declare function renderBoard(): void;
+declare function renderFilterChips(): void;
+declare function renderNotesList(): void;
+declare function renderPlanner(): void;
+declare function renderPlannerInspector(): void;
+declare function renderRetroPanel(): void;
+declare function renderTeamPanel(): void;
+declare function refreshTodoViews(): void;
+declare function savePlanner(): Promise<void>;
+declare function loadPlanner(): Promise<void>;
+declare function saveTodosManifest(): Promise<void>;
+declare function getTodoById(id: string): OverlayTodoRecord | null | undefined;
+declare function getTodoQuadrant(todo: OverlayTodoRecord | null | undefined): string;
+declare function getTodoEffectivePriority(todo: OverlayTodoRecord | null | undefined): string;
+declare function getTodoClassForTag(tag: unknown): string | null;
+declare function isTodoWip(todo: OverlayTodoRecord | null | undefined): boolean;
+declare function isUserTask(todo: OverlayTodoRecord | null | undefined): boolean;
+declare function cleanTaskTitleText(title: string): string;
+declare function getCleanTaskTitle(todo: OverlayTodoRecord): string;
+declare function changeTodoPriority(id: string, priority: string): Promise<void> | void;
+declare function openTodoOverlay(id: string, priority?: string): Promise<void> | void;
+declare function updateTodoLinkedNote(todoOrId: OverlayTodoRecord | string, ...args: any[]): Promise<void> | void;
+declare function getPlannerEventsForNote(noteId: string): OverlayPlannerEvent[];
+declare function getPlannerEventLinkedNoteIds(ev: OverlayPlannerEvent, opts?: { includePrimary?: boolean }): string[];
+declare function normalizePlannerLinkedNoteIds(ids: unknown, primaryId?: string): string[];
+declare function setPlannerEventAssociatedNote(eventId: string, noteId: string, opts?: Record<string, unknown> | boolean): Promise<void> | void;
+declare function syncPlannerAssociationsFromNote(noteId: string, linkedIdsOrOpts?: string[] | Record<string, unknown>): Promise<void> | void;
+declare function syncTagsBetweenBlocAndNote(ev: OverlayPlannerEvent, note: OverlayNoteRecord): Promise<void>;
+declare function editPlannerEvent(id: string): void;
+declare function openPlanEventModal(prefill?: Record<string, unknown>): void;
+declare function extractPlannerCollaborators(ev: OverlayPlannerEvent): string[];
+declare function getNoteWorkstreamName(note: OverlayNoteRecord | null | undefined): string;
+declare function getNoteWorkstreams(note: OverlayNoteRecord | null | undefined): string[];
+declare function getKnownWorkstreamsList(notes?: OverlayNoteRecord[]): string[];
+declare function isWorkstreamTag(tag: string, type?: string): boolean;
+declare function doesItemMatchWorkstream(item: Record<string, any>, wsName: string, memory?: OverlayWorkstreamMemory | null): boolean;
+declare function getMajorTopicMemorySync(wsName: string): OverlayWorkstreamMemory | null | undefined;
+declare function openCreateWorkstreamModal(initialData?: Record<string, unknown>): void;
+declare function formatTagGroupSummary(group: OverlayTagSelectionGroup): string;
+declare function matchTagsToSelectionGroup(tags: Record<string, any>, group: OverlayTagSelectionGroup): boolean;
+declare function matchTagsToWorkstreamSelectionGroups(
+  tags: Record<string, any>,
+  groups: OverlayTagSelectionGroup[] | OverlayWorkstreamMemory | string
+): { matched?: boolean; matchedGroup?: OverlayTagSelectionGroup; matchedGroupIndex?: number } | null;
+declare function knownTagsForType(type: string): string[];
+declare function cleanTagList(list: unknown, opts?: Record<string, unknown>): string[];
+declare function encodeTagListToStorage(list: string[]): string;
+declare function decodeTagListFromStorage(raw: string): string[];
+declare function colorForGroup(group: string): { bg: string; text: string; [key: string]: any };
+declare function resolveColleagueId(nameOrId: string, opts?: Record<string, unknown>): string;
+declare function getColleagueLabelById(id: string, fallback?: string): string;
+declare function getAllColleagueRecords(opts?: Record<string, unknown>): OverlayColleagueRecord[];
+declare function getAllKnownCollaboratorNames(): string[];
+declare function getVisibleCollaboratorNames(): string[];
+declare function getCollaboratorDisplayName(idOrName: string): string;
+declare function isUserCollaborator(name: string): boolean;
+declare function isSameCollaborator(a: string, b: string): boolean;
+declare function resolveMentionRenderData(raw: string): { label: string; id?: string; isMe?: boolean; [key: string]: unknown };
+declare function parseNoteContentForCollab(html: string, path?: string): Record<string, any>;
+declare function updateNoteInCollabIndex(noteOrPath: OverlayNoteRecord | string): Promise<void> | void;
+declare function rebuildCollaborativeAggregates(): void;
+declare function extractDecisionsFromHTML(html: string): OverlayDecisionRecord[];
+declare function getAllMetadataDecisionEntries(): OverlayDecisionRecord[];
+declare function getMetadataDecisionEntriesForNote(noteOrId: OverlayNoteRecord | string): OverlayDecisionRecord[];
+declare function getMetadataDecisionEntriesForMajor(major?: string | null): OverlayDecisionRecord[];
+declare function searchMetadataDecisionEntries(query: string, opts?: Record<string, unknown>): OverlayDecisionRecord[];
+declare function isNoteDecisionMetadataReady(note?: OverlayNoteRecord | null): boolean;
+declare function openEditDecisionModal(dec: OverlayDecisionRecord, opts?: Record<string, unknown>): void;
+declare function handleDecisionClick(el: Element, e?: Event): void;
+declare function getBacklinksForNote(note: OverlayNoteRecord): Promise<Array<{ title?: string; path: string; date?: string }>>;
+declare function getUnlinkedMentionsForNote(note: OverlayNoteRecord): Promise<Array<{ note?: OverlayNoteRecord; mNote?: OverlayNoteRecord; snippet?: string; title?: string; path?: string; date?: string }>>;
+declare function showConfirmDialog(msg: string, opts?: Record<string, unknown>): Promise<boolean>;
+declare function showPromptDialog(msg: string, def?: string, opts?: Record<string, unknown>): Promise<string | null>;
+declare function showUnsavedChangesDialog(opts?: Record<string, unknown>): Promise<'cancel' | 'discard' | 'save'>;
+declare function getAiState(note?: OverlayNoteRecord | null): {
+  conversationTurns: Array<{ role: string; text: string; parsedPayload: unknown }>;
+  lastPayload: Record<string, any> | null;
+  proposalCards: Array<{ kind: string; action?: string; properties?: Record<string, any>; todoId?: string; body?: string }>;
+  proposalStates: string[];
+  activeRequest: unknown;
+};
+declare function setAiActionState(state: string): void;
+declare function syncAiEditorButtonState(): void;
+declare function updateLLMToolbarVisibility(): void;
+declare function renderLeftPaneSuggestions(note?: OverlayNoteRecord | null): void;
+declare function updateMetadataSummaryProposalUI(note?: OverlayNoteRecord | null): void;
+declare function unmountAiLane(): void;
+declare function scheduleAutosave(): void;
+declare function handleImagePaste(e: ClipboardEvent, editorEl?: HTMLElement): void;
+declare function handleImageDrop(e: DragEvent, editorEl?: HTMLElement): void;
+declare function handleImageClickForResize(e: MouseEvent, editorEl?: HTMLElement): void;
+declare function hideImageActiveOverlay(): void;
+declare function selectEditorImage(img: HTMLImageElement, editorEl?: HTMLElement): void;
+declare function hideResizeToolbar(): void;
+declare function handleTableContext(e: Event, editorEl?: HTMLElement): void;
+declare function hideTableToolbar(): void;
+declare function tableAddRow(tableOrCell: HTMLElement, idxOrDir?: number | string): void;
+declare function handleEditorAutocomplete(e: Event, editorEl?: HTMLElement): void;
+declare function handleAutocompleteKeydown(e: KeyboardEvent, editorEl?: HTMLElement): boolean | void;
+declare function closeAutocomplete(e?: Event): void;
+declare function insertAtCursor(textOrEditor: HTMLElement | string | Node, text?: string): void;
+declare function _setupEditorToolbarFocusListeners(): void;
+
+declare global {
+  interface Window {
+    getNoteEditorTitle?: typeof getNoteEditorTitle;
+    getNoteEditorDate?: typeof getNoteEditorDate;
+    isNoteEditOverlayOpen?: typeof isNoteEditOverlayOpen;
+    showNoteDeletionProgress?: typeof showNoteDeletionProgress;
+    scheduleAutoSave?: typeof scheduleAutoSave;
+    scheduleAutosave?: typeof scheduleAutoSave;
+    clearAutoSave?: typeof clearAutoSave;
+    retrySaveNote?: typeof retrySaveNote;
+    saveCurrentNote?: typeof saveCurrentNote;
+    cleanHtmlBeforeSave?: typeof cleanHtmlBeforeSave;
+    applyNotePaneSessionWidth?: typeof applyNotePaneSessionWidth;
+    togglePane?: typeof togglePane;
+    initNotePaneResizeHandle?: typeof _initNotePaneResizeHandle;
+    updateReviewNoteButtonState?: typeof updateReviewNoteButtonState;
+    toggleCurrentNoteReviewed?: typeof toggleCurrentNoteReviewed;
+    openMainBlockModal?: typeof openMainBlockModal;
+    formatSelectionGroupForTooltip?: typeof formatSelectionGroupForTooltip;
+    getMostUsedSelectionGroup?: typeof getMostUsedSelectionGroup;
+    isTagFromWorkstream?: typeof isTagFromWorkstream;
+    isWorkstreamTag?: typeof isWorkstreamTag;
+    matchTagsToWorkstreamSelectionGroups?: typeof matchTagsToWorkstreamSelectionGroups;
+    doesItemMatchWorkstream?: (item: Record<string, any>, wsName: string) => boolean;
+    populateWorkstreamEditor?: typeof populateWorkstreamEditor;
+    removeWorkstreamFromNote?: typeof removeWorkstreamFromNote;
+    assignNoteToWorkstream?: typeof assignNoteToWorkstream;
+    openNote?: (path: string, ...args: any[]) => unknown;
+    renderNoteHistoryList?: typeof renderNoteHistoryList;
+    restoreSnapshotFromUI?: typeof restoreSnapshotFromUI;
+    insertTextIntoNoteEditor?: typeof insertTextIntoNoteEditor;
+    formatRichTextInEditor?: typeof formatRichTextInEditor;
+    handleRichTextInputShortcuts?: typeof handleRichTextInputShortcuts;
+    openExternalLink?: typeof openExternalLink;
+    openNoteFromLink?: typeof openNoteFromLink;
+    unwrapLinkElement?: typeof unwrapLinkElement;
+    editLinkElement?: typeof editLinkElement;
+    copyLinkElementUrl?: typeof copyLinkElementUrl;
+    hideEditorLinkHoverMenu?: typeof hideEditorLinkHoverMenu;
+    showEditorLinkHoverMenu?: typeof showEditorLinkHoverMenu;
+    closeEditorContextMenu?: typeof closeEditorContextMenu;
+    showEditorContextMenu?: typeof showEditorContextMenu;
+    hideFloatingFormatToolbar?: typeof hideFloatingFormatToolbar;
+    showFloatingFormatToolbarForSelection?: typeof showFloatingFormatToolbarForSelection;
+    openMathFormulaEditor?: typeof openMathFormulaEditor;
+    focusAndSelectElementContents?: (el: HTMLElement | null) => void;
+    makeTagChip?: (text: string, opts: Record<string, any>) => HTMLElement;
+    positionTagDropdown?: (dropdown: HTMLElement, anchor: HTMLElement) => void;
+    noteHasTag?: (note: OverlayNoteRecord, tag: string) => boolean;
+    computeTagScores?: (opts: Record<string, any>) => Record<string, number>;
+    cleanTagList?: (list: unknown) => string[];
+    readCollaboratorPicker?: typeof readCollaboratorPicker;
+    getCollaboratorPickerValue?: typeof getCollaboratorPickerValue;
+    getTodoMarkerTitleText?: typeof getTodoMarkerTitleText;
+    openTodoFromMarker?: typeof openTodoFromMarker;
+    openTodoFromMarkerEditMode?: typeof openTodoFromMarkerEditMode;
+    setTodoUrgencyInline?: (el: HTMLElement, urgency: string) => void;
+    showCollaboratorModal?: (nameOrId: string, opts?: Record<string, unknown>) => void;
+    handleDecisionClick?: typeof handleDecisionClick;
+    updateDecisionInFile?: (notePath: string, decisionText: string, fields?: Record<string, any>) => Promise<boolean>;
+    removeDecisionFromNoteFile?: (notePath: string, decisionText: string) => Promise<void>;
+    saveDecisionModalToNote?: (element: HTMLElement | null, data: Record<string, any>) => void;
+    convertMentionsToPills?: typeof convertMentionsToPills;
+    computeWordDiffHtml?: typeof computeWordDiffHtml;
+    acceptInlineCorrection?: typeof acceptInlineCorrection;
+    rejectInlineCorrection?: typeof rejectInlineCorrection;
+    resolveNoteImages?: typeof resolveNoteImages;
+    resolveNoteImagesSync?: typeof resolveNoteImagesSync;
+    reResolvePendingEditorImages?: typeof reResolvePendingEditorImages;
+    registerCollaboratorsFromNoteHTML?: (html: string) => void;
+    syncFloatingChatContext?: () => void;
+    PopoverManager?: {
+      register: (id: string, el: HTMLElement, opts?: Record<string, unknown>) => void;
+      unregister: (id: string) => void;
+      close: (id: string) => void;
+    };
+    _isDeleting?: boolean;
+    _lastNoteOpenedAt?: number;
+    _lastNoteSelfSavedAt?: number;
+    _savedAssetPaths?: Set<string>;
+    _savedAssetDataUrls?: Map<string, string>;
+    _restoreRecoveredNotesModalOnClose?: boolean;
+    _collabReturnContext?: Record<string, unknown> | null;
+    _inspectorPaneResizeState?: {
+      active?: boolean;
+      startX?: number;
+      startWidth?: number;
+      moved?: boolean;
+      dragging?: boolean;
+      mainRect?: DOMRect | null;
+      panel?: HTMLElement | null;
+      handle?: HTMLElement | null;
+      bound?: boolean;
+    };
+    _lastLLMSuggestions?: unknown;
+    _lastLLMProposalStates?: unknown;
+  }
+}
+
+const overlayWin = (): Record<string, any> => window as unknown as Record<string, any>;
+const overlayGlobal = (): Record<string, any> => globalThis as unknown as Record<string, any>;
+const appBridge = (): OverlayAppBridgeExtra | undefined => (typeof window !== 'undefined' ? (window.AppBridge as OverlayAppBridgeExtra | undefined) : undefined);
+const firebaseSyncService = (): OverlayFirebaseSyncServiceExtra | undefined => (typeof window !== 'undefined' ? (window.FirebaseSyncService as OverlayFirebaseSyncServiceExtra | undefined) : undefined);
+const pwaManager = (): OverlayPwaManagerExtra | undefined => (typeof window !== 'undefined' ? (window.PwaManager as OverlayPwaManagerExtra | undefined) : undefined);
+const dailyReviewCtrl = (): OverlayDailyReviewControllerExtra | undefined => (typeof DailyReviewController !== 'undefined' ? DailyReviewController : undefined);
 
 const _UI_REPOSITORIES = {
   noteEditor: noteEditorRepository,
@@ -58,18 +628,18 @@ const _UI_REPOSITORIES = {
   refactor: refactorRepository,
 };
 
-function _uiRepo(name) {
+function _uiRepo<R extends keyof typeof _UI_REPOSITORIES>(name: R): (typeof _UI_REPOSITORIES)[R] | null {
   return _UI_REPOSITORIES[name] || null;
 }
-function setNoteEditorUI(key, value) {
+function setNoteEditorUI<K extends keyof UiValues['noteEditor']>(key: K, value: UiValues['noteEditor'][K]): void {
   const repo = _uiRepo('noteEditor');
   if (repo && repo.get(key) !== value) repo.set(key, value);
 }
-function getNoteEditorUI(key) {
+function getNoteEditorUI<K extends keyof UiValues['noteEditor']>(key: K): UiValues['noteEditor'][K] | undefined {
   const repo = _uiRepo('noteEditor');
   return repo ? repo.get(key) : undefined;
 }
-function setOverlaysUI(key, value) {
+function setOverlaysUI<K extends keyof UiValues['overlays']>(key: K, value: UiValues['overlays'][K]): void {
   const repo = _uiRepo('overlays');
   if (repo && repo.get(key) !== value) {
     repo.set(key, value);
@@ -77,34 +647,35 @@ function setOverlaysUI(key, value) {
   }
 }
 /** Renders pending state now, for code that then focuses, measures or reads the editor's elements. */
-function _flushNoteEditorUI() {
+function _flushNoteEditorUI(): void {
   if (typeof window !== 'undefined') noteEditorStoreBridge?.flush?.();
 }
 /** Hides #note-edit-overlay (NoteEditorOverlay renders overlays.noteEdit and noteEditor.overlayZIndex). */
-function _hideNoteEditOverlay() {
+function _hideNoteEditOverlay(): void {
   setOverlaysUI('noteEdit', false);
   setNoteEditorUI('overlayZIndex', '');
 }
-function isNoteEditorViewMode() {
+function isNoteEditorViewMode(): boolean {
   return !!getNoteEditorUI('isViewMode');
 }
-function isNoteEditOverlayOpen() {
+function isNoteEditOverlayOpen(): boolean {
   const repo = _uiRepo('overlays');
   return !!(repo && repo.get('noteEdit'));
 }
 /** Writes to another UI repository (shareExport, templatePicker, newNoteDraft). */
-function _setUI(repoName, values) {
-  const repo = _uiRepo(repoName);
+function _setUI<R extends keyof typeof _UI_REPOSITORIES>(repoName: R, values: Partial<UiValues[R]>): void {
+  const repo = _uiRepo(repoName) as { get: (k: string) => unknown; set: (k: string, v: unknown) => void } | null;
   if (!repo) return;
   Object.keys(values).forEach((key) => {
-    if (repo.get(key) !== values[key]) repo.set(key, values[key]);
+    const val = (values as Record<string, unknown>)[key];
+    if (repo.get(key) !== val) repo.set(key, val);
   });
 }
 /** Title and date of the open note, as typed in the editor header. */
-function getNoteEditorTitle() {
+function getNoteEditorTitle(): string {
   return String(getNoteEditorUI('title') || '');
 }
-function getNoteEditorDate() {
+function getNoteEditorDate(): string {
   return String(getNoteEditorUI('date') || '');
 }
 if (typeof window !== 'undefined') {
@@ -113,7 +684,7 @@ if (typeof window !== 'undefined') {
   window.isNoteEditOverlayOpen = isNoteEditOverlayOpen;
 }
 
-function _getPlannerBlocksSummaryText(noteId) {
+function _getPlannerBlocksSummaryText(noteId?: string): string {
   const plannerReady = typeof plannerLoadState !== 'undefined' ? (plannerLoadState !== 'loading' && plannerLoadState !== 'idle') : true;
   if (!plannerReady) return '';
   const resolvedNoteId = noteId
@@ -126,27 +697,34 @@ function _getPlannerBlocksSummaryText(noteId) {
   const displayItems = _buildPlannerBlockDisplayItems(linked, currentNote?.date || '');
   const seriesCount = displayItems.filter(item => item.kind === 'series').length;
   const singleCount = displayItems.filter(item => item.kind === 'single').length;
-  const parts = [];
+  const parts: string[] = [];
   if (seriesCount > 0) parts.push(seriesCount === 1 ? '1 series' : `${seriesCount} series`);
   if (singleCount > 0) parts.push(singleCount === 1 ? '1 block' : `${singleCount} blocks`);
   return parts.join(' · ');
 }
 
-function _buildPlannerBlockDisplayItems(events, noteDate = '') {
-  const singles = [];
-  const grouped = new Map();
+interface PlannerBlockDisplayItem {
+  kind: 'single' | 'series';
+  primary: OverlayPlannerEvent;
+  count: number;
+  events?: OverlayPlannerEvent[];
+}
+
+function _buildPlannerBlockDisplayItems(events: OverlayPlannerEvent[] | null | undefined, noteDate = ''): PlannerBlockDisplayItem[] {
+  const singles: PlannerBlockDisplayItem[] = [];
+  const grouped = new Map<string, OverlayPlannerEvent[]>();
 
   (events || []).forEach(ev => {
     if (!ev) return;
     if (ev.recurrenceId) {
       if (!grouped.has(ev.recurrenceId)) grouped.set(ev.recurrenceId, []);
-      grouped.get(ev.recurrenceId).push(ev);
+      grouped.get(ev.recurrenceId)!.push(ev);
     } else {
       singles.push({ kind: 'single', primary: ev, count: 1 });
     }
   });
 
-  const seriesItems = Array.from(grouped.values()).map(group => {
+  const seriesItems: PlannerBlockDisplayItem[] = Array.from(grouped.values()).map(group => {
     const sorted = group.slice().sort((a, b) => {
       const dateDiff = (a.date || '').localeCompare(b.date || '');
       if (dateDiff !== 0) return dateDiff;
@@ -167,11 +745,12 @@ function _buildPlannerBlockDisplayItems(events, noteDate = '') {
   });
 }
 
-function _tryCloseCurrentWindow() {
-  if (window.AppBridge?.windowControls) {
-    return window.AppBridge.windowControls.close();
+function _tryCloseCurrentWindow(): boolean | void | Promise<boolean> {
+  const bridge = appBridge();
+  if (bridge?.windowControls?.close) {
+    return bridge.windowControls.close();
   }
-  if (!window || (!window.opener && !window.AppBridge?.isElectron)) return false;
+  if (!window || (!window.opener && !bridge?.isElectron)) return false;
   try {
     window.close();
     return true;
@@ -183,9 +762,9 @@ function _tryCloseCurrentWindow() {
 // ═══ Delete current note ═══
 let _isDeleting = false;
 if (typeof window !== 'undefined') window._isDeleting = false;
-if (typeof globalThis !== 'undefined') globalThis._isDeleting = false;
+if (typeof globalThis !== 'undefined') overlayGlobal()._isDeleting = false;
 
-function showNoteDeletionProgress(noteName) {
+function showNoteDeletionProgress(noteName?: string): OverlayProgressController {
   if (typeof document === 'undefined' || !document.createElement) {
     return Object.assign(() => {}, { update: () => {} });
   }
@@ -203,47 +782,57 @@ function showNoteDeletionProgress(noteName) {
       message: msgText,
       percent: 30,
     });
-    if (window.AppBridge?.setProgressBar) {
-      try { window.AppBridge.setProgressBar(0.3); } catch (e) {}
+    if (appBridge()?.setProgressBar) {
+      try { appBridge()?.setProgressBar?.(0.3); } catch (e) {}
     }
     let isClosed = false;
-    const closeFn = () => {
-      if (isClosed) return;
-      isClosed = true;
-      clearTimeout(watchdogTimer);
-      if (window.AppBridge?.setProgressBar) {
-        try { window.AppBridge.setProgressBar(-1); } catch (e) {}
+    const closeFn: OverlayProgressController = Object.assign(
+      () => {
+        if (isClosed) return;
+        isClosed = true;
+        clearTimeout(watchdogTimer);
+        if (appBridge()?.setProgressBar) {
+          try { appBridge()?.setProgressBar?.(-1); } catch (e) {}
+        }
+        overlaysBridge.hideProgress(progressId);
+      },
+      {
+        update: (pct?: number) => {
+          if (typeof pct === 'number') {
+            const clamped = Math.min(100, Math.max(0, pct));
+            overlaysBridge.updateProgress(undefined, clamped);
+            if (appBridge()?.setProgressBar) {
+              try { appBridge()?.setProgressBar?.(clamped / 100); } catch (e) {}
+            }
+          }
+        },
+        close: () => {
+          closeFn();
+        },
       }
-      overlaysBridge.hideProgress(progressId);
-    };
+    );
     const watchdogTimer = setTimeout(() => {
       if (!isClosed) {
         console.warn('[showNoteDeletionProgress] Watchdog timer fired: auto-dismissing note deletion progress');
         closeFn();
       }
     }, 8000);
-    closeFn.update = (pct) => {
-      if (typeof pct === 'number') {
-        const clamped = Math.min(100, Math.max(0, pct));
-        overlaysBridge.updateProgress(undefined, clamped);
-        if (window.AppBridge?.setProgressBar) {
-          try { window.AppBridge.setProgressBar(clamped / 100); } catch (e) {}
-        }
-      }
-    };
-    closeFn.close = closeFn;
     return closeFn;
   }
 
-  const noop = () => {};
-  noop.update = () => {};
-  noop.close = noop;
+  const noop: OverlayProgressController = Object.assign(
+    () => {},
+    {
+      update: () => {},
+      close: () => {},
+    }
+  );
   return noop;
 }
 if (typeof window !== 'undefined') window.showNoteDeletionProgress = showNoteDeletionProgress;
-if (typeof globalThis !== 'undefined') globalThis.showNoteDeletionProgress = showNoteDeletionProgress;
+if (typeof globalThis !== 'undefined') overlayGlobal().showNoteDeletionProgress = showNoteDeletionProgress;
 
-async function deleteCurrentNote() {
+async function deleteCurrentNote(): Promise<void> {
   if (!currentNote?.path) return;
   const name = currentNote.title || currentNote.path;
   const confirmed = await showConfirmDialog(t('confirm.deleteNote', { name }), { isDanger: true, confirmLabel: t('common.delete') || 'Delete' });
@@ -251,10 +840,10 @@ async function deleteCurrentNote() {
 
   _isDeleting = true;
   if (typeof window !== 'undefined') window._isDeleting = true;
-  if (typeof globalThis !== 'undefined') globalThis._isDeleting = true;
+  if (typeof globalThis !== 'undefined') overlayGlobal()._isDeleting = true;
   clearAutoSave();
 
-  const deletedId = currentNote.id;
+  const deletedId = currentNote.id || '';
   const deletedPath = currentNote.path;
   const deletedTitle = currentNote.title || name;
   const deletedContent = currentNote.originalHTML || currentNote.mainHTML || '';
@@ -263,7 +852,7 @@ async function deleteCurrentNote() {
     (typeof document !== 'undefined' && document.body?.classList?.contains('focused-note-mode')) ||
     (typeof document !== 'undefined' && document.body?.classList?.contains('note-window-standalone'));
 
-  let progressController = null;
+  let progressController: OverlayProgressController | null = null;
 
   // Instant visual feedback / dismissal
   if (isDedicatedNoteWindow) {
@@ -286,7 +875,7 @@ async function deleteCurrentNote() {
 
   // 1. Immediately delete from Tier 1 (RAM & IDB)
   try {
-    if (typeof StorageAPI !== 'undefined' && StorageAPI._deleteNoteTier1) {
+    if (typeof StorageAPI !== 'undefined' && StorageAPI._deleteNoteTier1 && deletedId) {
       await StorageAPI._deleteNoteTier1(deletedId, deletedPath);
     }
   } catch (e) {}
@@ -294,22 +883,22 @@ async function deleteCurrentNote() {
   // 2. Immediately remove from manifest in memory
   const normDeleted = deletedPath ? String(deletedPath).replace(/\\/g, '/') : '';
   const idx = manifest.findIndex(m => m && (
-    m.id === deletedId ||
+    (deletedId && m.id === deletedId) ||
     m.path === deletedPath ||
     (m.path && normDeleted && String(m.path).replace(/\\/g, '/') === normDeleted)
   ));
-  if (idx >= 0) manifest = manifest.toSpliced(idx, 1);
+  if (idx >= 0) manifest = [...manifest.slice(0, idx), ...manifest.slice(idx + 1)];
 
   // 3. Immediately clean up plannerEvents in memory
   let plannerChanged = false;
   if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
     plannerEvents.forEach(pe => {
       if (!pe) return;
-      if (String(pe.noteId || '').trim() === deletedId) {
+      if (deletedId && String(pe.noteId || '').trim() === deletedId) {
         pe.noteId = '';
         plannerChanged = true;
       }
-      if (Array.isArray(pe.linkedNoteIds) && pe.linkedNoteIds.includes(deletedId)) {
+      if (deletedId && Array.isArray(pe.linkedNoteIds) && pe.linkedNoteIds.includes(deletedId)) {
         pe.linkedNoteIds = pe.linkedNoteIds.filter(id => id !== deletedId);
         plannerChanged = true;
       }
@@ -326,11 +915,11 @@ async function deleteCurrentNote() {
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
     todosManifest.forEach(td => {
       if (!td) return;
-      if (String(td.noteId || '').trim() === deletedId) {
+      if (deletedId && String(td.noteId || '').trim() === deletedId) {
         td.noteId = '';
         todosChanged = true;
       }
-      if (Array.isArray(td.linkedNoteIds) && td.linkedNoteIds.includes(deletedId)) {
+      if (deletedId && Array.isArray(td.linkedNoteIds) && td.linkedNoteIds.includes(deletedId)) {
         td.linkedNoteIds = td.linkedNoteIds.filter(id => id !== deletedId);
         todosChanged = true;
       }
@@ -352,14 +941,14 @@ async function deleteCurrentNote() {
   if (progressController) progressController.update(70);
 
   // 7. Background persistence & window closure (bounded with 3s timeout)
-  let deletePersistTimer = null;
+  let deletePersistTimer: ReturnType<typeof setTimeout> | null = null;
   try {
     await Promise.race([
       (async () => {
         await StorageAPI.moveToTrash(deletedPath, { title: deletedTitle, content: deletedContent });
         await saveManifest({ force: true });
       })(),
-      new Promise(resolve => {
+      new Promise<void>(resolve => {
         deletePersistTimer = setTimeout(resolve, 3000);
       })
     ]);
@@ -373,26 +962,26 @@ async function deleteCurrentNote() {
     }
     _isDeleting = false;
     if (typeof window !== 'undefined') window._isDeleting = false;
-    if (typeof globalThis !== 'undefined') globalThis._isDeleting = false;
+    if (typeof globalThis !== 'undefined') overlayGlobal()._isDeleting = false;
     if (isDedicatedNoteWindow) {
-      if (window.AppBridge?.setProgressBar) {
-        try { window.AppBridge.setProgressBar(-1); } catch (e) {}
+      if (appBridge()?.setProgressBar) {
+        try { appBridge()?.setProgressBar?.(-1); } catch (e) {}
       }
       _tryCloseCurrentWindow();
     }
   }
 }
 // Auto-save
-let _autoSaveTimer = null;
-let _autoSaveMaxWaitTimer = null;
-let _editorInputRefreshTimer = null;
-let _lastImageStripSignature = '';
+let _autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+let _autoSaveMaxWaitTimer: ReturnType<typeof setTimeout> | null = null;
+let _editorInputRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let _lastImageStripSignature: string | null = '';
 
 const AUTOSAVE_DEBOUNCE_MS = 2000;
 const AUTOSAVE_MAX_WAIT_MS = 15000;
 
 // ═══ Auto-save ═══
-function scheduleAutoSave() {
+function scheduleAutoSave(): void {
   if (_autoSaveTimer) {
     clearTimeout(_autoSaveTimer);
     _autoSaveTimer = null;
@@ -405,7 +994,9 @@ function scheduleAutoSave() {
         clearTimeout(_autoSaveTimer);
         _autoSaveTimer = null;
       }
-      const autoSaveFn = (typeof globalThis !== 'undefined' && typeof globalThis.autoSaveNote === 'function') ? globalThis.autoSaveNote : autoSaveNote;
+      const autoSaveFn = (typeof globalThis !== 'undefined' && typeof overlayGlobal().autoSaveNote === 'function')
+        ? (overlayGlobal().autoSaveNote as typeof autoSaveNote)
+        : autoSaveNote;
       Promise.resolve(autoSaveFn({ silent: true })).catch(() => {});
     }, AUTOSAVE_MAX_WAIT_MS);
   }
@@ -416,12 +1007,14 @@ function scheduleAutoSave() {
       clearTimeout(_autoSaveMaxWaitTimer);
       _autoSaveMaxWaitTimer = null;
     }
-    const autoSaveFn = (typeof globalThis !== 'undefined' && typeof globalThis.autoSaveNote === 'function') ? globalThis.autoSaveNote : autoSaveNote;
+    const autoSaveFn = (typeof globalThis !== 'undefined' && typeof overlayGlobal().autoSaveNote === 'function')
+      ? (overlayGlobal().autoSaveNote as typeof autoSaveNote)
+      : autoSaveNote;
     Promise.resolve(autoSaveFn({ silent: true })).catch(() => {});
   }, AUTOSAVE_DEBOUNCE_MS);
 }
 
-function clearAutoSave() {
+function clearAutoSave(): void {
   if (_autoSaveTimer) { clearTimeout(_autoSaveTimer); _autoSaveTimer = null; }
   if (_autoSaveMaxWaitTimer) { clearTimeout(_autoSaveMaxWaitTimer); _autoSaveMaxWaitTimer = null; }
   if (typeof _noteSaveRetryTimer !== 'undefined' && _noteSaveRetryTimer) {
@@ -438,10 +1031,10 @@ if (typeof window !== 'undefined') {
   window.clearAutoSave = clearAutoSave;
 }
 if (typeof globalThis !== 'undefined') {
-  globalThis.clearAutoSave = clearAutoSave;
+  overlayGlobal().clearAutoSave = clearAutoSave;
 }
 
-function scheduleEditorInputRefresh() {
+function scheduleEditorInputRefresh(): void {
   if (_editorInputRefreshTimer) return;
   _editorInputRefreshTimer = setTimeout(() => {
     _editorInputRefreshTimer = null;
@@ -450,13 +1043,13 @@ function scheduleEditorInputRefresh() {
   }, 250);
 }
 
-async function finalizeReviewedNoteSnapshot(noteSnapshot) {
+async function finalizeReviewedNoteSnapshot(noteSnapshot: OverlayNoteRecord | null | undefined): Promise<boolean> {
   if (!noteSnapshot || !noteSnapshot.path) return false;
 
   try {
     const originalHTML = noteSnapshot.originalHTML || await StorageAPI.readNoteContent(noteSnapshot.path);
     const parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(originalHTML) : null;
-    const changes = {
+    const changes: OverlaySaveChanges = {
       title: noteSnapshot.title ?? parsed?.title ?? '',
       date: noteSnapshot.date ?? parsed?.date ?? '',
       group_tags: noteSnapshot.group_tags ?? parsed?.group_tags ?? [],
@@ -492,7 +1085,7 @@ async function finalizeReviewedNoteSnapshot(noteSnapshot) {
       modified
     });
 
-    try { await updateNoteInCollabIndex(noteSnapshot.path); } catch (e) {}
+    try { await updateNoteInCollabIndex(noteSnapshot.path as unknown as OverlayNoteRecord); } catch (e) {}
     return true;
   } catch (e) {
     console.error('Finalize note review failed:', e);
@@ -501,7 +1094,7 @@ async function finalizeReviewedNoteSnapshot(noteSnapshot) {
 }
 
 // The title rename hint (#title-rename-hint) stays hidden: the file path no longer follows the title.
-function updateTitleRenameHint() {
+function updateTitleRenameHint(): void {
   _updateMetaTitlePreview();
 }
 
@@ -510,28 +1103,29 @@ function updateTitleRenameHint() {
  * written by other scripts through the DOM (js/app-init.js, js/app-board.js, js/app-utils.js), so
  * the DOM stays their source until wave 2 and the repository mirrors it.
  */
-function _syncNoteEditorFieldsUI() {
+function _syncNoteEditorFieldsUI(): void {
   _syncNoteEditorTagsUI();
 }
 
-const _NOTE_EDITOR_TAG_KEYS = {
+const _NOTE_EDITOR_TAG_KEYS: Record<string, 'groupTags' | 'majorTags' | 'topicTags' | 'extraTags'> = {
   'editor-group': 'groupTags',
   'editor-major': 'majorTags',
   'editor-topic': 'topicTags',
   'editor-extra': 'extraTags',
 };
-function _syncNoteEditorTagsUI() {
+function _syncNoteEditorTagsUI(): void {
   Object.keys(_NOTE_EDITOR_TAG_KEYS).forEach((id) => {
     if (!getContainerElement(id)) return;
     const next = readTagEditor(id);
-    const prev = getNoteEditorUI(_NOTE_EDITOR_TAG_KEYS[id]);
+    const uiKey = _NOTE_EDITOR_TAG_KEYS[id];
+    const prev = getNoteEditorUI(uiKey);
     const same = Array.isArray(prev) && prev.length === next.length && prev.every((v, i) => v === next[i]);
-    if (!same) setNoteEditorUI(_NOTE_EDITOR_TAG_KEYS[id], next);
+    if (!same) setNoteEditorUI(uiKey, next);
   });
 }
 
 // Update the metadata-collapsed header's title preview text
-function _updateMetaTitlePreview() {
+function _updateMetaTitlePreview(): void {
   _syncNoteEditorFieldsUI();
   const titleEl = getTitleInputElement();
   const dateEl = getDateInputElement();
@@ -555,7 +1149,7 @@ function _updateMetaTitlePreview() {
 }
 
 // Publish the metadataCollapsed state (js/app-state.js); NoteEditorHeader and NoteEditorMetadata render it.
-function _applyMetadataCollapseState() {
+function _applyMetadataCollapseState(): void {
   setNoteEditorUI('isMetaCollapsed', !!metadataCollapsed);
   if (typeof updateMetadataSummaryProposalUI === 'function') {
     updateMetadataSummaryProposalUI(currentNote);
@@ -563,7 +1157,7 @@ function _applyMetadataCollapseState() {
 }
 
 // Toggle metadata collapse
-function toggleMetadataCollapse() {
+function toggleMetadataCollapse(): void {
   if (isNoteEditorViewMode()) return;
   metadataCollapsed = !metadataCollapsed;
   try { localStorage.setItem('secretaryMetaCollapsed', metadataCollapsed ? '1' : '0'); } catch(e) {}
@@ -575,10 +1169,10 @@ function toggleMetadataCollapse() {
 }
 
 let _noteSaveRetryCount = 0;
-let _noteSaveRetryTimer = null;
-let _lastNoteSaveError = null;
+let _noteSaveRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let _lastNoteSaveError: OverlaySaveErrorInfo | null = null;
 
-function classifySaveError(err) {
+function classifySaveError(err: unknown): OverlaySaveErrorInfo {
   if (!err) {
     return {
       type: 'file',
@@ -587,9 +1181,10 @@ function classifySaveError(err) {
     };
   }
 
-  const msg = String(err.message || err || '');
+  const errObj = err as { message?: unknown; name?: unknown };
+  const msg = String(errObj.message || err || '');
   const lowerMsg = msg.toLowerCase();
-  const name = String(err.name || '').toLowerCase();
+  const name = String(errObj.name || '').toLowerCase();
   const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   const isNetwork = isOffline ||
@@ -620,7 +1215,7 @@ function classifySaveError(err) {
   };
 }
 
-function getNextRetryDelayMs(retryCount) {
+function getNextRetryDelayMs(retryCount: number): number {
   const delays = [1000, 2000, 4000, 8000, 16000, 30000];
   const idx = Math.max(0, Math.min(retryCount - 1, delays.length - 1));
   return delays[idx];
@@ -631,9 +1226,9 @@ function getNextRetryDelayMs(retryCount) {
  * '' | 'saving' | 'saved' | 'error' | 'closing'. For 'error', the label, retry interval and
  * tooltip are computed here.
  */
-function setSaveIndicator(state, options = {}) {
-  const tr = (key, params, fallback) => (typeof t === 'function' ? t(key, params) : fallback);
-  const next = { state: state || '', label: '', interval: '', tooltip: '' };
+function setSaveIndicator(state: UiValues['noteEditor']['saveIndicator']['state'], options: OverlaySaveIndicatorOptions = {}): void {
+  const tr = (key: string, params?: Record<string, string>, fallback = ''): string => (typeof t === 'function' ? t(key, params) : fallback);
+  const next: UiValues['noteEditor']['saveIndicator'] = { state: state || '', label: '', interval: '', tooltip: '' };
   if (state === 'saving') {
     next.label = tr('common.saveIndicatorSaving', undefined, 'Saving...');
   } else if (state === 'saved') {
@@ -644,7 +1239,7 @@ function setSaveIndicator(state, options = {}) {
       }
     }, 2000);
   } else if (state === 'error') {
-    const errorInfo = options?.errorInfo || _lastNoteSaveError || { type: 'file', message: '' };
+    const errorInfo = options?.errorInfo || _lastNoteSaveError || { type: 'file', message: '', isNetwork: false };
     const retryCount = options?.retryCount || _noteSaveRetryCount || 1;
     const delayMs = options?.delayMs || getNextRetryDelayMs(retryCount);
     const seconds = Math.max(1, Math.round(delayMs / 1000));
@@ -669,21 +1264,21 @@ function setSaveIndicator(state, options = {}) {
   setNoteEditorUI('saveIndicator', next);
 }
 
-function flushTagEditorInputs() {
+function flushTagEditorInputs(): void {
   ['editor-group','editor-major','editor-topic','editor-extra'].forEach(id => {
     const el = getContainerElement(id);
     if (!el) return;
-    const input = el.querySelector('input.tag-add');
+    const input = el.querySelector<HTMLInputElement>('input.tag-add');
     if (input && input.value.trim()) {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     }
   });
 }
 
-const _savedAssetPaths = new Set();
-const _savedAssetDataUrls = new Map();
+const _savedAssetPaths = new Set<string>();
+const _savedAssetDataUrls = new Map<string, string>();
 const _origSavedAssetPathsClear = _savedAssetPaths.clear.bind(_savedAssetPaths);
-_savedAssetPaths.clear = function() {
+_savedAssetPaths.clear = function(): void {
   _savedAssetDataUrls.clear();
   return _origSavedAssetPathsClear();
 };
@@ -692,11 +1287,11 @@ if (typeof window !== 'undefined') {
   window._savedAssetDataUrls = _savedAssetDataUrls;
 }
 if (typeof globalThis !== 'undefined') {
-  globalThis._savedAssetPaths = _savedAssetPaths;
-  globalThis._savedAssetDataUrls = _savedAssetDataUrls;
+  overlayGlobal()._savedAssetPaths = _savedAssetPaths;
+  overlayGlobal()._savedAssetDataUrls = _savedAssetDataUrls;
 }
 
-async function _ensureAssetSaved(relPath, fullDataUrl) {
+async function _ensureAssetSaved(relPath: string, fullDataUrl: string): Promise<boolean> {
   if (!relPath || !fullDataUrl) return false;
   const decoded = (() => {
     try { return typeof fullDataUrl === 'string' ? decodeURIComponent(fullDataUrl) : ''; } catch (e) { return fullDataUrl; }
@@ -710,8 +1305,9 @@ async function _ensureAssetSaved(relPath, fullDataUrl) {
     if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.writeAsset === 'function') {
       await StorageAPI.writeAsset(relPath, fullDataUrl);
     } else {
-      if (typeof window !== 'undefined' && window.FirebaseSyncService?.saveAsset && window.StorageAPI?.getStorageEngine() === 'firebase') {
-        await window.FirebaseSyncService.saveAsset(relPath, fullDataUrl);
+      const fbSync = firebaseSyncService();
+      if (fbSync?.saveAsset && overlayWin().StorageAPI?.getStorageEngine?.() === 'firebase') {
+        await fbSync.saveAsset(relPath, fullDataUrl);
       }
       if (typeof writeFile === 'function') {
         await writeFile(relPath, fullDataUrl);
@@ -726,15 +1322,15 @@ async function _ensureAssetSaved(relPath, fullDataUrl) {
   }
 }
 
-async function processAndExternalizeImages(html) {
+async function processAndExternalizeImages(html: string): Promise<string> {
   if (!html || typeof html !== 'string') return html;
   if (!html.includes('data:image/')) return html;
 
   try {
     let updatedHtml = html;
     const imgRegex = /<img\b[^>]*\bsrc=["'](data:image\/[^"']+)["'][^>]*>/gi;
-    let match;
-    const replacements = [];
+    let match: RegExpExecArray | null;
+    const replacements: Array<{ fullTag: string; newTag: string }> = [];
 
     while ((match = imgRegex.exec(html)) !== null) {
       const fullTag = match[0];
@@ -810,19 +1406,21 @@ async function processAndExternalizeImages(html) {
   }
 }
 
-function resolveNoteImagesSync(html) {
+function resolveNoteImagesSync(html: string): string {
   if (!html || typeof html !== 'string') return html;
   if (!html.includes('_assets/')) return html;
-  const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null) || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null) || (typeof globalThis !== 'undefined' && globalThis._assetDataUrlCache ? globalThis._assetDataUrlCache : null);
+  const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null)
+    || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null)
+    || (typeof globalThis !== 'undefined' && overlayGlobal()._assetDataUrlCache ? (overlayGlobal()._assetDataUrlCache as Map<string, string>) : null);
   if (!cache || !cache.size) return html;
 
   try {
     const regex = /src=["']((?:(?:\.\/|\.\.\/)?(?:notes\/)?)?_assets\/[^"']+)["']/gi;
-    return html.replace(regex, (fullMatch, originalSrc) => {
+    return html.replace(regex, (fullMatch: string, originalSrc: string) => {
       const cleanPath = originalSrc.replace(/^(\.\/|\.\.\/)+/, '');
       const normalizedPath = cleanPath.startsWith('notes/') ? cleanPath : `notes/${cleanPath}`;
       const altKey = normalizedPath.startsWith('notes/') ? normalizedPath.slice(6) : `notes/${normalizedPath}`;
-      const fileName = normalizedPath.split('/').pop();
+      const fileName = normalizedPath.split('/').pop() || '';
       const dataUrl = cache.get(normalizedPath) || cache.get(altKey) || cache.get(fileName) || null;
       if (dataUrl && !(typeof dataUrl === 'string' && dataUrl.includes('data:image/svg+xml') && (dataUrl.includes('Image not loaded') || dataUrl.includes('locked')))) {
         return `src="${dataUrl}" data-asset-path="${normalizedPath}"`;
@@ -834,10 +1432,12 @@ function resolveNoteImagesSync(html) {
   }
 }
 
-async function resolveNoteImages(html) {
+async function resolveNoteImages(html: string): Promise<string> {
   if (!html || typeof html !== 'string') return html;
   if (!html.includes('_assets/')) return html;
-  const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null) || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null) || (typeof globalThis !== 'undefined' && globalThis._assetDataUrlCache ? globalThis._assetDataUrlCache : null);
+  const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null)
+    || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null)
+    || (typeof globalThis !== 'undefined' && overlayGlobal()._assetDataUrlCache ? (overlayGlobal()._assetDataUrlCache as Map<string, string>) : null);
 
   try {
     const regex = /src=["']((?:(?:\.\/|\.\.\/)?(?:notes\/)?)?_assets\/[^"']+)["']/gi;
@@ -850,7 +1450,7 @@ async function resolveNoteImages(html) {
       const cleanPath = originalSrc.replace(/^(\.\/|\.\.\/)+/, '');
       const normalizedPath = cleanPath.startsWith('notes/') ? cleanPath : `notes/${cleanPath}`;
       const altKey = normalizedPath.startsWith('notes/') ? normalizedPath.slice(6) : `notes/${normalizedPath}`;
-      const fileName = normalizedPath.split('/').pop();
+      const fileName = normalizedPath.split('/').pop() || '';
       const dataUrl = (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readAsset === 'function' ? await StorageAPI.readAsset(normalizedPath) : null)
         || (typeof readAssetAsDataUrl === 'function' ? await readAssetAsDataUrl(normalizedPath) : null)
         || cache?.get(normalizedPath) || cache?.get(altKey) || cache?.get(fileName) || null;
@@ -872,11 +1472,11 @@ async function resolveNoteImages(html) {
   }
 }
 
-async function reResolvePendingEditorImages() {
+async function reResolvePendingEditorImages(): Promise<void> {
   if (typeof document === 'undefined') return;
   const editor = getMainEditorElement();
   if (!editor) return;
-  const pendingImgs = editor.querySelectorAll('img[data-pending-asset]');
+  const pendingImgs = editor.querySelectorAll<HTMLImageElement>('img[data-pending-asset]');
   if (!pendingImgs.length) return;
   for (const img of pendingImgs) {
     const assetPath = img.getAttribute('data-pending-asset');
@@ -895,22 +1495,23 @@ if (typeof window !== 'undefined') {
   window.resolveNoteImagesSync = resolveNoteImagesSync;
   window.reResolvePendingEditorImages = reResolvePendingEditorImages;
   if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.on === 'function') {
-    StorageAPI.on('storage:change', (e) => {
+    StorageAPI.on('storage:change', (e: any) => {
       if (e?.entity === 'assets') {
         reResolvePendingEditorImages().catch(() => {});
       }
     });
   }
-  if (window.FirebaseSyncService && typeof window.FirebaseSyncService.onStatusChange === 'function') {
-    window.FirebaseSyncService.onStatusChange(() => {
-      if (window.FirebaseSyncService.state?.isUnlocked) {
+  const fbSync = firebaseSyncService();
+  if (fbSync && typeof fbSync.onStatusChange === 'function') {
+    fbSync.onStatusChange(() => {
+      if (firebaseSyncService()?.state?.isUnlocked) {
         reResolvePendingEditorImages().catch(() => {});
       }
     });
   }
 }
 
-function getDefaultNoteTemplateHTML(lang, options = {}) {
+function getDefaultNoteTemplateHTML(lang?: string, options: string | { context?: string; description?: string } = {}): string {
   const l = lang || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : (typeof getNoteLanguage === 'function' ? getNoteLanguage() : 'en'));
   const goalHeader = t('common.goal', { lang: l }) || 'Goal';
   const notesHeader = t('common.notes', { lang: l }) || 'Notes';
@@ -930,7 +1531,7 @@ function getDefaultNoteTemplateHTML(lang, options = {}) {
   `.trim();
 }
 
-function updateNoteWindowTitle(note = null) {
+function updateNoteWindowTitle(note: OverlayNoteRecord | null = null): void {
   const target = note || currentNote;
   if (!_isFocusedMode) return;
   const appName = typeof t === 'function' ? t('app.name') : 'Secretary';
@@ -939,19 +1540,19 @@ function updateNoteWindowTitle(note = null) {
   document.title = `${title} — ${appName}`;
 }
 
-let _activeSavePromise = null;
+let _activeSavePromise: Promise<boolean> | null = null;
 let _lastNoteSelfSavedAt = 0;
 if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-if (typeof globalThis !== 'undefined') globalThis._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
+if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
 
-async function autoSaveNote(options = {}) {
+async function autoSaveNote(options: { silent?: boolean; isFinal?: boolean; noteToSave?: OverlayNoteRecord | null } = {}): Promise<boolean> {
   if (typeof _isDeleting !== 'undefined' && _isDeleting) return true;
   while (_activeSavePromise) {
-    let waitTimer = null;
+    let waitTimer: ReturnType<typeof setTimeout> | null = null;
     try {
       await Promise.race([
         _activeSavePromise,
-        new Promise(resolve => {
+        new Promise<void>(resolve => {
           waitTimer = setTimeout(resolve, 5000);
         })
       ]);
@@ -959,10 +1560,10 @@ async function autoSaveNote(options = {}) {
       if (waitTimer) clearTimeout(waitTimer);
     }
   }
-  let saveTimer = null;
+  let saveTimer: ReturnType<typeof setTimeout> | null = null;
   _activeSavePromise = Promise.race([
     _executeAutoSaveNote(options),
-    new Promise((_, reject) => {
+    new Promise<boolean>((_, reject) => {
       saveTimer = setTimeout(() => reject(new Error('autoSaveNote timeout')), 45000);
     })
   ]).finally(() => {
@@ -970,10 +1571,12 @@ async function autoSaveNote(options = {}) {
   });
   try {
     return await _activeSavePromise;
-  } catch (err) {
+  } catch (err: unknown) {
     console.warn('[autoSaveNote] Save bounded timeout or error:', err);
     if (!options?.silent && typeof setSaveIndicator === 'function') {
-      const errorInfo = typeof classifySaveError === 'function' ? classifySaveError(err) : { type: 'unknown', message: err?.message || 'Save timeout' };
+      const errorInfo = typeof classifySaveError === 'function'
+        ? classifySaveError(err)
+        : { type: 'unknown', message: (err as { message?: string })?.message || 'Save timeout', isNetwork: false };
       setSaveIndicator('error', { errorInfo, retryCount: _noteSaveRetryCount });
     }
     return false;
@@ -982,13 +1585,13 @@ async function autoSaveNote(options = {}) {
   }
 }
 
-async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSave = null } = {}) {
+async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSave = null }: { silent?: boolean; isFinal?: boolean; noteToSave?: OverlayNoteRecord | null } = {}): Promise<boolean> {
   if (_isNoteLoading || (typeof _isDeleting !== 'undefined' && _isDeleting)) return true;
   const activeNote = noteToSave || currentNote;
   if (!activeNote) return true;
 
   // Do not overwrite note if editing is locked in Daily Review due to being open in another window
-  if (typeof DailyReviewController !== 'undefined' && DailyReviewController?.isCurrentNoteLocked && DailyReviewController.isCurrentNoteLocked(activeNote.path)) {
+  if (dailyReviewCtrl()?.isCurrentNoteLocked?.(activeNote.path)) {
     return false;
   }
 
@@ -1002,14 +1605,14 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
   const isSavingCurrentDOM = !noteToSave || (currentNote && currentNote.path === noteToSave.path && currentNote.id === noteToSave.id);
   const ta = isSavingCurrentDOM ? getMainEditorElement() : null;
   if (ta) {
-    ta.querySelectorAll('input[type="checkbox"]').forEach(chk => {
+    ta.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(chk => {
       chk.toggleAttribute('checked', chk.checked);
     });
   }
   let mainHTML = ta ? (typeof window.cleanHtmlBeforeSave === 'function' ? window.cleanHtmlBeforeSave(ta.innerHTML) : ta.innerHTML) : (activeNote.mainHTML || '<p></p>');
   const summaryEl = isSavingCurrentDOM ? getSummaryEditorElement() : null;
   if (summaryEl) {
-    summaryEl.querySelectorAll('input[type="checkbox"]').forEach(chk => {
+    summaryEl.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(chk => {
       chk.toggleAttribute('checked', chk.checked);
     });
   }
@@ -1027,7 +1630,17 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
   if (!titleVal) titleVal = typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note';
   if (!dateVal)  dateVal  = formatLocalDateValue(new Date());
 
-  const changes = {
+  const changes: OverlaySaveChanges & {
+    title: string;
+    date: string;
+    workstream: string;
+    group_tags: string[];
+    major_topic_tags: string[];
+    topic_tags: string[];
+    extra_tags: string[];
+    mainHTML: string;
+    summary: string;
+  } = {
     title:             titleVal,
     date:              dateVal,
     workstream:        activeNote.workstream || '',
@@ -1038,7 +1651,7 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
     mainHTML,
     summary:           summaryHTML,
   };
-  if (activeNote.hasOwnProperty('reviewed')) {
+  if (Object.prototype.hasOwnProperty.call(activeNote, 'reviewed')) {
     changes.reviewed = activeNote.reviewed;
   }
 
@@ -1048,16 +1661,17 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
       if (isFinal) {
         await _doFullNoteSave(changes, activeNote);
       } else {
-        const curManifest = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest : []);
+        const winManifest = overlayWin().manifest;
+        const curManifest: OverlayNoteRecord[] = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : (Array.isArray(winManifest) ? winManifest : []);
         const knownGroups = new Set(curManifest.flatMap(n => n.group_tags || []));
         const knownMajors = new Set(curManifest.flatMap(n => n.major_topic_tags || []));
         const hasNewLane  = [...changes.group_tags, ...changes.major_topic_tags]
-                              .some(t => !knownGroups.has(t) && !knownMajors.has(t));
+                              .some(tag => !knownGroups.has(tag) && !knownMajors.has(tag));
         const updatedHTML = (typeof applyNoteEdits === 'function') ? applyNoteEdits(activeNote.originalHTML, changes) : (activeNote.originalHTML || '');
         await StorageAPI.writeNoteContent(activeNote.path, updatedHTML);
         _lastNoteSelfSavedAt = Date.now();
         if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-        if (typeof globalThis !== 'undefined') globalThis._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
+        if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
         Object.assign(activeNote, changes, { originalHTML: updatedHTML });
         upsertManifest(activeNote);
         saveManifest();
@@ -1092,18 +1706,18 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
       const noteMajorTags = Array.isArray(changes.major_topic_tags) ? changes.major_topic_tags : [];
       const noteTopicTags = Array.isArray(changes.topic_tags) ? changes.topic_tags : [];
 
-      plannerEvents.forEach(e => {
-        if (e && (String(e.noteId || '').trim() === resolvedId || (Array.isArray(e.linkedNoteIds) && e.linkedNoteIds.includes(resolvedId)))) {
-          const eGroupTags = Array.isArray(e.group_tags) ? e.group_tags : [];
-          const eMajorTags = Array.isArray(e.major_topic_tags) ? e.major_topic_tags : [];
-          const eTopicTags = Array.isArray(e.topic_tags) ? e.topic_tags : [];
+      plannerEvents.forEach(ev => {
+        if (ev && (String(ev.noteId || '').trim() === resolvedId || (Array.isArray(ev.linkedNoteIds) && ev.linkedNoteIds.includes(resolvedId)))) {
+          const eGroupTags = Array.isArray(ev.group_tags) ? ev.group_tags : [];
+          const eMajorTags = Array.isArray(ev.major_topic_tags) ? ev.major_topic_tags : [];
+          const eTopicTags = Array.isArray(ev.topic_tags) ? ev.topic_tags : [];
           if (JSON.stringify(eGroupTags) !== JSON.stringify(noteGroupTags) ||
               JSON.stringify(eMajorTags) !== JSON.stringify(noteMajorTags) ||
               JSON.stringify(eTopicTags) !== JSON.stringify(noteTopicTags)) {
-            e.group_tags = [...noteGroupTags];
-            e.major_topic_tags = [...noteMajorTags];
-            e.topic_tags = [...noteTopicTags];
-            e.tags = [...new Set([...noteGroupTags, ...noteMajorTags, ...noteTopicTags])];
+            ev.group_tags = [...noteGroupTags];
+            ev.major_topic_tags = [...noteMajorTags];
+            ev.topic_tags = [...noteTopicTags];
+            ev.tags = [...new Set([...noteGroupTags, ...noteMajorTags, ...noteTopicTags])];
             plannerEventsChanged = true;
           }
         }
@@ -1116,29 +1730,29 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
 
     if (resolvedId || resolvedPath) {
       broadcastSync({ type: 'NOTE_SAVED', noteId: resolvedId, path: resolvedPath, modified: new Date().toISOString() });
-      if (isFinal) {
+      if (isFinal && resolvedPath) {
         if (_noteCloseInProgress) {
-          Promise.resolve(updateNoteInCollabIndex(resolvedPath)).catch(() => {});
+          Promise.resolve(updateNoteInCollabIndex(resolvedPath as unknown as OverlayNoteRecord)).catch(() => {});
         } else {
-          try { await updateNoteInCollabIndex(resolvedPath); } catch(e) {}
+          try { await updateNoteInCollabIndex(resolvedPath as unknown as OverlayNoteRecord); } catch(e) {}
         }
       }
-      if (window.AppBridge?.noteWindow?.notifyActiveNote) {
-        window.AppBridge.noteWindow.notifyActiveNote(resolvedId, resolvedPath);
+      if (appBridge()?.noteWindow?.notifyActiveNote) {
+        appBridge()?.noteWindow?.notifyActiveNote?.(resolvedId, resolvedPath);
       }
-      if (typeof DailyReviewController !== 'undefined' && typeof DailyReviewController.updateNoteSummaryBadge === 'function') {
-        DailyReviewController.updateNoteSummaryBadge(resolvedPath, activeNote?.summary || '');
+      if (typeof dailyReviewCtrl()?.updateNoteSummaryBadge === 'function') {
+        dailyReviewCtrl()?.updateNoteSummaryBadge?.(resolvedPath, activeNote?.summary || '');
       }
     }
-    const isEditorActive = typeof document !== 'undefined' && document.activeElement && 
+    const isEditorActive = typeof document !== 'undefined' && document.activeElement &&
       (document.activeElement.id === 'edit-textarea' || document.activeElement.id === 'edit-summary' || document.activeElement.closest?.('#edit-textarea, #edit-summary'));
     if (!_noteCloseInProgress && (isFinal || !isEditorActive)) {
-      const fn = (typeof globalThis !== 'undefined' && globalThis.renderInspectorPanel) || (typeof renderInspectorPanel === 'function' ? renderInspectorPanel : null);
+      const fn = (typeof globalThis !== 'undefined' && (overlayGlobal().renderInspectorPanel as (() => Promise<void>) | undefined)) || (typeof renderInspectorPanel === 'function' ? renderInspectorPanel : null);
       if (fn) await fn();
     }
     updateNoteWindowTitle(activeNote);
     return true;
-  } catch(e) {
+  } catch(e: unknown) {
     _noteSaveRetryCount++;
     const errorInfo = classifySaveError(e);
     _lastNoteSaveError = errorInfo;
@@ -1185,18 +1799,19 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
       }
     }, delayMs);
 
-    if (e && !e.message?.includes('No root folder handle loaded')) {
+    const errMsg = (e as { message?: string } | null)?.message;
+    if (e && !errMsg?.includes('No root folder handle loaded')) {
       console.error('Auto-save failed:', e);
     }
     return false;
   }
 }
 
-async function saveCurrentNote() {
+async function saveCurrentNote(_silent?: boolean): Promise<boolean> {
   return await autoSaveNote({ silent: false, isFinal: true });
 }
 
-async function retrySaveNote(e) {
+async function retrySaveNote(e?: Event): Promise<boolean> {
   if (e) {
     if (typeof e.preventDefault === 'function') e.preventDefault();
     if (typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -1223,7 +1838,7 @@ async function retrySaveNote(e) {
   }
   return ok;
 }
-window.retrySaveNote = retrySaveNote;
+overlayWin().retrySaveNote = retrySaveNote;
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('online', () => {
@@ -1237,8 +1852,8 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   });
 }
 
-async function _doFullNoteSave(changes, targetNote = null) {
-  const noteObj = targetNote || currentNote || {};
+async function _doFullNoteSave(changes: OverlaySaveChanges, targetNote: OverlayNoteRecord | null = null): Promise<void> {
+  const noteObj: OverlayNoteRecord = targetNote || currentNote || {};
   const noteId = noteObj.id || (noteObj.id = generateNoteId());
   const path = getCanonicalNotePath(noteId);
   if (noteObj.path) {
@@ -1252,14 +1867,14 @@ async function _doFullNoteSave(changes, targetNote = null) {
     }
     _lastNoteSelfSavedAt = Date.now();
     if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-    if (typeof globalThis !== 'undefined') globalThis._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
+    if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
     Object.assign(noteObj, changes, { originalHTML: updatedHTML });
     upsertManifest(noteObj);
     broadcastSync({ type: 'NOTE_SAVED', noteId: noteObj.id, path: noteObj.path, modified: new Date().toISOString() });
   } else {
     if (!changes.title) changes.title = typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note';
     if (!changes.date)  changes.date  = formatLocalDateValue(new Date());
-    const note = {
+    const note: OverlayNoteRecord = {
       id:               noteId,
       path,
       title:            changes.title,
@@ -1274,8 +1889,8 @@ async function _doFullNoteSave(changes, targetNote = null) {
     await StorageAPI.writeNoteContent(path, html);
     _lastNoteSelfSavedAt = Date.now();
     if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-    if (typeof globalThis !== 'undefined') globalThis._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-    Object.assign(noteObj, { path, originalHTML: html, ...note });
+    if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
+    Object.assign(noteObj, { originalHTML: html, ...note });
     if (!currentNote || currentNote === noteObj) {
       currentNote = noteObj;
     }
@@ -1289,8 +1904,8 @@ async function _doFullNoteSave(changes, targetNote = null) {
   if (typeof lastActiveNoteForTab !== 'undefined') {
     lastActiveNoteForTab[activeTab] = noteObj?.path || null;
   }
-  const createMissingTodosFn = (typeof globalThis !== 'undefined' && typeof globalThis.createMissingTodosForCurrentNote === 'function')
-    ? globalThis.createMissingTodosForCurrentNote
+  const createMissingTodosFn = (typeof globalThis !== 'undefined' && typeof overlayGlobal().createMissingTodosForCurrentNote === 'function')
+    ? (overlayGlobal().createMissingTodosForCurrentNote as () => Promise<void>)
     : createMissingTodosForCurrentNote;
   if (_noteCloseInProgress) {
     try { Promise.resolve(createMissingTodosFn()).catch(() => {}); } catch(e) {}
@@ -1302,18 +1917,28 @@ async function _doFullNoteSave(changes, targetNote = null) {
   if (typeof renderBoard === 'function') renderBoard();
   if (typeof activeTab !== 'undefined' && activeTab === 'retro' && typeof renderRetroPanel === 'function') renderRetroPanel();
 }
-let overlayStack = [];
-let activeInspectorTab = 'A';
+let overlayStack: Array<string | null | undefined> = [];
+let activeInspectorTab: NoteInspectorTabId = 'A';
 let showDecisionPicker = false;
 let decisionPickerQuery = '';
-let _activeOpenNotePath = null;
-let _activeOpenNotePromise = null;
+let _activeOpenNotePath: string | null = null;
+let _activeOpenNotePromise: Promise<void> | null = null;
 let _isNoteLoading = false;
 let _lastNoteOpenedAt = 0;
 if (typeof window !== 'undefined') window._lastNoteOpenedAt = _lastNoteOpenedAt;
-if (typeof globalThis !== 'undefined') globalThis._lastNoteOpenedAt = _lastNoteOpenedAt;
+if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteOpenedAt = _lastNoteOpenedAt;
 
-async function openNoteOverlay(path, prefillGroup, prefillMajor, isPop = false, prefillTopic = null, options = {}) {
+const _workstreamTagChangeListeners = new WeakMap<HTMLElement, EventListener>();
+const _boundLiveTitleSyncInputs = new WeakSet<HTMLElement>();
+
+async function openNoteOverlay(
+  path: string | null | undefined,
+  prefillGroup?: string | null,
+  prefillMajor?: string | null,
+  isPop = false,
+  prefillTopic: string | null = null,
+  options: OverlayOpenOptions = {}
+): Promise<void> {
   const normKey = String(path || '__new__');
   if (_activeOpenNotePromise && _activeOpenNotePath === normKey) {
     return await _activeOpenNotePromise;
@@ -1332,21 +1957,29 @@ async function openNoteOverlay(path, prefillGroup, prefillMajor, isPop = false, 
   return await _activeOpenNotePromise;
 }
 
-async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = false, prefillTopic = null, options = {}) {
+async function _doOpenNoteOverlay(
+  path: string | null | undefined,
+  prefillGroup?: string | null,
+  prefillMajor?: string | null,
+  isPop = false,
+  prefillTopic: string | null = null,
+  options: OverlayOpenOptions = {}
+): Promise<void> {
   const isDedicatedNoteWindow = (typeof isFocusedNoteWindow === 'function' ? isFocusedNoteWindow() : (typeof _isFocusedMode !== 'undefined' && _isFocusedMode)) || (location.hash && !location.hash.includes('tab=') && (location.hash.includes('note=') || location.hash.includes('path=') || location.hash.includes('preloaded=true')));
   const isInDailyReview = (typeof activeTab !== 'undefined' && activeTab === 'daily-review') || !!options?.embeddedInDailyReview;
   const isViewOnly = (!!options?.viewMode || !!options?.previewOnly) && !options?.openInNewWindow;
+  const bridge = appBridge();
   const isStandaloneApp = !!(
-    window.AppBridge?.isElectron ||
-    window.PwaManager?.isStandalone ||
+    bridge?.isElectron ||
+    pwaManager()?.isStandalone ||
     (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && (
       window.matchMedia('(display-mode: standalone)').matches ||
       window.matchMedia('(display-mode: window-controls-overlay)').matches
     )) ||
-    (typeof navigator !== 'undefined' && navigator.standalone === true)
+    (typeof navigator !== 'undefined' && (navigator as Navigator & { standalone?: boolean }).standalone === true)
   );
-  if (window.AppBridge?.noteWindow && (isStandaloneApp || options?.openInNewWindow) && (!isDedicatedNoteWindow || options?.openInNewWindow) && !options?.sameWindow && !isInDailyReview && !isViewOnly) {
-    let meta = null;
+  if (bridge?.noteWindow?.open && (isStandaloneApp || options?.openInNewWindow) && (!isDedicatedNoteWindow || options?.openInNewWindow) && !options?.sameWindow && !isInDailyReview && !isViewOnly) {
+    let meta: OverlayNoteRecord | null | undefined = null;
     if (path) {
       meta = (typeof getMetaByPath === 'function' ? getMetaByPath(path) : null)
         || (typeof getMetaById === 'function' ? getMetaById(path) : null)
@@ -1355,14 +1988,14 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
     const normP = path ? String(path).replace(/\\/g, '/') : '';
     const resolvedNoteId = meta?.id || (normP && !normP.includes('/') ? normP : null);
     if (resolvedNoteId || path) {
-      const opened = window.AppBridge.noteWindow.open(resolvedNoteId, normP || path);
+      const opened = bridge.noteWindow.open(resolvedNoteId, normP || path || '');
       if (opened !== false) return;
     } else {
       currentNote = { path: null, originalHTML: null, id: generateNoteId(), title: typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note', date: formatLocalDateValue(new Date()),
       group_tags: prefillGroup ? [prefillGroup] : [], major_topic_tags: prefillMajor ? [prefillMajor] : [], topic_tags: prefillTopic ? [prefillTopic] : [], extra_tags: [], mainHTML: getDefaultNoteTemplateHTML(), summary: '' };
       const savedOk = await autoSaveNote({ silent: true, isFinal: true });
       if (savedOk && currentNote?.id && currentNote?.path) {
-        const opened = window.AppBridge.noteWindow.open(currentNote.id, currentNote.path.replace(/\\/g, '/'));
+        const opened = bridge.noteWindow.open(currentNote.id, currentNote.path.replace(/\\/g, '/'));
         if (opened !== false) return;
       }
     }
@@ -1381,11 +2014,12 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   closeLinkNotePicker();
 
   // Always ensure editor elements are properly restored to #note-edit-overlay .overlay-panel
-  if (window.DailyReviewController && typeof window.DailyReviewController.restoreStep3NoteEditor === 'function') {
+  const drCtrl = dailyReviewCtrl();
+  if (drCtrl && typeof drCtrl.restoreStep3NoteEditor === 'function') {
     const isInsideDailyReviewStep = (typeof activeTab !== 'undefined' && activeTab === 'daily-review') &&
-      (DailyReviewController.currentStep === 4 || DailyReviewController.currentStep === 5);
+      (drCtrl.currentStep === 4 || drCtrl.currentStep === 5);
     if (!isInsideDailyReviewStep && !options?.embeddedInDailyReview) {
-      window.DailyReviewController.restoreStep3NoteEditor();
+      drCtrl.restoreStep3NoteEditor();
     }
   }
   
@@ -1409,7 +2043,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   if (path) {
     try {
       let html = options?.previewHtml || (StorageAPI && StorageAPI.getNoteFromCache(path)) || await StorageAPI.readNoteContent(path);
-      const meta = (typeof getMetaByPath === 'function' ? getMetaByPath(path) : null)
+      const meta: OverlayNoteRecord = (typeof getMetaByPath === 'function' ? getMetaByPath(path) : null)
         || (typeof getMetaById === 'function' ? getMetaById(path) : null)
         || (manifest && manifest.find(m => m.path === path || m.id === path))
         || {};
@@ -1443,13 +2077,14 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
       };
       if (!options?.previewOnly && typeof upsertManifest === 'function' && currentNote.path) {
         const curMan = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
-        if (!curMan.some(m => m && m.path === currentNote.path)) {
+        if (!curMan.some(m => m && m.path === currentNote?.path)) {
           upsertManifest(currentNote);
         }
       }
-    } catch(e) {
+    } catch(e: unknown) {
+      const msg = (e as { message?: string } | null)?.message || String(e || '');
       console.error('Could not open note content:', path, e);
-      toast(t('common.couldNotOpenNote', { message: e.message }), true);
+      toast(t('common.couldNotOpenNote', { message: msg }), true);
       return;
     }
   } else {
@@ -1459,14 +2094,15 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
 
   // Check if opened from a bloc with tags (or options specify sourceEvent/fromBloc/collapseMetadata)
   let openedFromBlocWithTags = false;
-  let sourceBloc = options?.sourceEvent || null;
+  let sourceBloc: OverlayPlannerEvent | null = options?.sourceEvent || null;
   if (!sourceBloc && currentNote?.id && Array.isArray(plannerEvents)) {
-    sourceBloc = plannerEvents.find(e => e && (String(e.noteId || '').trim() === String(currentNote.id || '').trim() || (Array.isArray(e.linkedNoteIds) && e.linkedNoteIds.includes(currentNote.id)))) || null;
+    const curNoteId = String(currentNote.id || '').trim();
+    sourceBloc = plannerEvents.find(ev => ev && (String(ev.noteId || '').trim() === curNoteId || (Array.isArray(ev.linkedNoteIds) && ev.linkedNoteIds.includes(curNoteId)))) || null;
   }
   if (sourceBloc) {
-    const sGroups = Array.isArray(sourceBloc.group_tags) ? sourceBloc.group_tags.map(t => String(t).trim()).filter(Boolean) : [];
-    const sMajors = Array.isArray(sourceBloc.major_topic_tags) ? sourceBloc.major_topic_tags.map(t => String(t).trim()).filter(Boolean) : [];
-    const sTopics = Array.isArray(sourceBloc.topic_tags) ? sourceBloc.topic_tags.map(t => String(t).trim()).filter(Boolean) : [];
+    const sGroups = Array.isArray(sourceBloc.group_tags) ? sourceBloc.group_tags.map(tag => String(tag).trim()).filter(Boolean) : [];
+    const sMajors = Array.isArray(sourceBloc.major_topic_tags) ? sourceBloc.major_topic_tags.map(tag => String(tag).trim()).filter(Boolean) : [];
+    const sTopics = Array.isArray(sourceBloc.topic_tags) ? sourceBloc.topic_tags.map(tag => String(tag).trim()).filter(Boolean) : [];
     if (sGroups.length > 0 || sMajors.length > 0 || sTopics.length > 0) {
       openedFromBlocWithTags = true;
     }
@@ -1484,7 +2120,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
     if (typeof renderLatexInElement === 'function') renderLatexInElement(summaryEditorEl);
   }
   const aiEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
-  noteEditorStoreBridge.syncAiControls({
+  noteEditorStoreBridge.syncAiControls?.({
     synced: true,
     actionState: 'idle',
     llmEnabled: aiEnabled,
@@ -1521,10 +2157,11 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   ['editor-group', 'editor-major', 'editor-topic', 'editor-extra'].forEach(id => {
     const el = getContainerElement(id);
     if (el) {
-      if (el._workstreamTagChangeListener) {
-        el.removeEventListener('tagchange', el._workstreamTagChangeListener);
+      const existingListener = _workstreamTagChangeListeners.get(el);
+      if (existingListener) {
+        el.removeEventListener('tagchange', existingListener);
       }
-      el._workstreamTagChangeListener = () => {
+      const nextListener: EventListener = () => {
         if (currentNote) {
           currentNote.group_tags = readTagEditor('editor-group');
           currentNote.major_topic_tags = readTagEditor('editor-major');
@@ -1534,7 +2171,8 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
           _updateMetaTitlePreview();
         }
       };
-      el.addEventListener('tagchange', el._workstreamTagChangeListener);
+      _workstreamTagChangeListeners.set(el, nextListener);
+      el.addEventListener('tagchange', nextListener);
     }
   });
 
@@ -1562,7 +2200,7 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   });
   // Update title preview in collapsed header
   _updateMetaTitlePreview();
-  if (window.ConflictResolverController) window.ConflictResolverController.checkActiveNoteConflict();
+  ConflictResolverController.checkActiveNoteConflict();
 
   // Apply visual zoom levels
   applyEditorZoom();
@@ -1581,19 +2219,19 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
   _isNoteLoading = false;
   _lastNoteOpenedAt = Date.now();
   if (typeof window !== 'undefined') window._lastNoteOpenedAt = _lastNoteOpenedAt;
-  if (typeof globalThis !== 'undefined') globalThis._lastNoteOpenedAt = _lastNoteOpenedAt;
+  if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteOpenedAt = _lastNoteOpenedAt;
 
   setNoteEditorUI('isPanelFaded', false);
   setOverlaysUI('noteEdit', true);
   updateUrlHash();
   updateNoteWindowTitle(currentNote);
-  if (window.AppBridge?.noteWindow?.notifyActiveNote && currentNote) {
-    window.AppBridge.noteWindow.notifyActiveNote(currentNote.id, currentNote.path);
+  if (bridge?.noteWindow?.notifyActiveNote && currentNote) {
+    bridge.noteWindow.notifyActiveNote(currentNote.id, currentNote.path);
   }
   notifyNoteWindowReady();
   const titleInputEl = getTitleInputElement();
-  if (titleInputEl && !titleInputEl._boundLiveTitleSync) {
-    titleInputEl._boundLiveTitleSync = true;
+  if (titleInputEl && !_boundLiveTitleSyncInputs.has(titleInputEl)) {
+    _boundLiveTitleSyncInputs.add(titleInputEl);
     titleInputEl.addEventListener('input', () => {
       if (_isFocusedMode && currentNote) {
         updateNoteWindowTitle({ ...currentNote, title: titleInputEl.value });
@@ -1630,14 +2268,14 @@ async function _doOpenNoteOverlay(path, prefillGroup, prefillMajor, isPop = fals
 }
 
 // ═══ Note Templates UI Handlers ═══
-function openNoteTemplatePicker(defaultLang) {
+function openNoteTemplatePicker(defaultLang?: string): void {
   const initialLang = defaultLang || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
 
   // Detect whether note has existing text/content
   const ta = getMainEditorElement();
   let hasExistingContent = false;
   if (ta) {
-    const rawContent = ta.contentEditable === 'true' ? ta.innerHTML : (currentNote?.mainHTML || ta.value || '');
+    const rawContent = ta.contentEditable === 'true' ? ta.innerHTML : (currentNote?.mainHTML || (ta as unknown as HTMLTextAreaElement).value || '');
     const cleanText = (typeof stripHtmlTags === 'function' ? stripHtmlTags(rawContent) : rawContent).replace(/&nbsp;/g, ' ').trim();
     hasExistingContent = cleanText.length > 0;
   }
@@ -1653,12 +2291,12 @@ function openNoteTemplatePicker(defaultLang) {
 }
 window.openNoteTemplatePicker = openNoteTemplatePicker;
 
-function onTemplatePickerLanguageChange(val) {
+function onTemplatePickerLanguageChange(val: string): void {
   renderTemplatePickerGrid(val);
 }
-window.onTemplatePickerLanguageChange = onTemplatePickerLanguageChange;
+overlayWin().onTemplatePickerLanguageChange = onTemplatePickerLanguageChange;
 
-function renderTemplatePickerGrid(lang) {
+function renderTemplatePickerGrid(lang?: string): void {
   if (typeof NoteTemplateManager === 'undefined') return;
 
   const activeLang = lang || _uiRepo('templatePicker')?.get('lang') || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
@@ -1674,7 +2312,7 @@ function renderTemplatePickerGrid(lang) {
         description: tpl.description || '',
         headers: Array.isArray(tpl.headers) ? tpl.headers : [],
       })),
-      onSelectTemplate: (templateId, targetLang, shouldMerge) => {
+      onSelectTemplate: (templateId: string, targetLang: string, shouldMerge: boolean) => {
         applyTemplateToCurrentNote(templateId, targetLang, { merge: shouldMerge });
         closeAppModal('modal-template-picker');
       },
@@ -1682,14 +2320,15 @@ function renderTemplatePickerGrid(lang) {
   }
 }
 
-function applyTemplateToCurrentNote(templateId, lang, options = {}) {
+function applyTemplateToCurrentNote(templateId: string, lang?: string, options: { merge?: boolean } = {}): void {
   if (typeof NoteTemplateManager === 'undefined') return;
   const targetLang = lang || (typeof getWorkingLanguage === 'function' ? getWorkingLanguage() : 'en');
   const tplHTML = NoteTemplateManager.getTemplateHTML(templateId, targetLang);
   const ta = getMainEditorElement();
   if (!ta) return;
 
-  const currentContent = ta.contentEditable === 'true' ? ta.innerHTML : (currentNote?.mainHTML || ta.value || '');
+  const taInput = ta as unknown as { value?: string };
+  const currentContent = ta.contentEditable === 'true' ? ta.innerHTML : (currentNote?.mainHTML || taInput.value || '');
   const cleanExisting = (typeof stripHtmlTags === 'function' ? stripHtmlTags(currentContent) : currentContent).replace(/&nbsp;/g, ' ').trim();
   const shouldMerge = Boolean(options.merge && cleanExisting.length > 0);
 
@@ -1707,9 +2346,9 @@ function applyTemplateToCurrentNote(templateId, lang, options = {}) {
     ta.innerHTML = (typeof sanitizeHTML === 'function') ? sanitizeHTML(rawApplied) : rawApplied;
   } else {
     if (shouldMerge) {
-      ta.value = currentContent.trim() + '\n\n' + tplHTML;
+      taInput.value = currentContent.trim() + '\n\n' + tplHTML;
     } else {
-      ta.value = tplHTML;
+      taInput.value = tplHTML;
     }
   }
 
@@ -1717,17 +2356,17 @@ function applyTemplateToCurrentNote(templateId, lang, options = {}) {
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
   toast(t('templates.templateApplied', { lang: targetLang }) || 'Template applied!');
 }
-window.applyTemplateToCurrentNote = applyTemplateToCurrentNote;
+overlayWin().applyTemplateToCurrentNote = applyTemplateToCurrentNote;
 
 // ═══ Note Version History UI Handlers ═══
-async function openNoteHistoryModal() {
+async function openNoteHistoryModal(): Promise<void> {
   if (!currentNote || !currentNote.path) return;
   await renderNoteHistoryList();
   openAppModal('modal-note-history');
 }
-window.openNoteHistoryModal = openNoteHistoryModal;
+overlayWin().openNoteHistoryModal = openNoteHistoryModal;
 
-async function renderNoteHistoryList() {
+async function renderNoteHistoryList(): Promise<void> {
   if (!currentNote || !currentNote.path) return;
 
   const snapshots = await StorageAPI.listSnapshots(currentNote.path);
@@ -1754,7 +2393,7 @@ async function renderNoteHistoryList() {
     });
     modalsBridge.syncNoteHistory({
       snapshots: mapped,
-      onRestore: async (snapshotId) => {
+      onRestore: async (snapshotId: string) => {
         await restoreSnapshotFromUI(snapshotId);
       },
     });
@@ -1762,7 +2401,7 @@ async function renderNoteHistoryList() {
 }
 window.renderNoteHistoryList = renderNoteHistoryList;
 
-async function restoreSnapshotFromUI(snapshotId) {
+async function restoreSnapshotFromUI(snapshotId: string): Promise<void> {
   if (!currentNote || !currentNote.path) return;
   const confirmed = await showConfirmDialog(t('confirm.rollbackNote') || 'Roll back note to this revision? An automatic snapshot of your current content will be preserved.', { confirmLabel: t('history.restore') || 'Restore' });
   if (!confirmed) return;
@@ -1776,7 +2415,7 @@ async function restoreSnapshotFromUI(snapshotId) {
       if (ta.contentEditable === 'true') {
         ta.innerHTML = parsed.body_html || parsed.content || '';
       } else {
-        ta.value = parsed.body_html || parsed.content || '';
+        (ta as unknown as { value: string }).value = parsed.body_html || parsed.content || '';
       }
     }
 
@@ -1787,36 +2426,38 @@ async function restoreSnapshotFromUI(snapshotId) {
     await renderNoteHistoryList();
     closeAppModal('modal-note-history');
     toast(t('history.restoredSuccess') || 'Note restored to selected revision!');
-  } catch (err) {
-    toast(err.message, true);
+  } catch (err: unknown) {
+    toast((err as { message?: string })?.message || String(err), true);
   }
 }
 window.restoreSnapshotFromUI = restoreSnapshotFromUI;
 
-async function createManualSnapshotFromUI() {
+async function createManualSnapshotFromUI(): Promise<void> {
   if (!currentNote || !currentNote.path) return;
   const ta = getMainEditorElement();
-  const content = (ta && ta.contentEditable === 'true') ? ta.innerHTML : (currentNote?.mainHTML || ta?.value || '');
+  const taInput = ta as unknown as { value?: string } | null;
+  const content = (ta && ta.contentEditable === 'true') ? ta.innerHTML : (currentNote?.mainHTML || taInput?.value || '');
 
   try {
-    await StorageAPI.saveSnapshot(currentNote.path, content, 'manual');
+    await StorageAPI.saveSnapshot?.(currentNote.path, content, 'manual');
     await renderNoteHistoryList();
     toast(t('history.snapshotCreated') || 'Snapshot saved successfully!');
-  } catch (err) {
-    toast(err.message, true);
+  } catch (err: unknown) {
+    toast((err as { message?: string })?.message || String(err), true);
   }
 }
-window.createManualSnapshotFromUI = createManualSnapshotFromUI;
+overlayWin().createManualSnapshotFromUI = createManualSnapshotFromUI;
 
 let _activeShareTab = 'slack';
 
-function openNoteShareModal() {
+function openNoteShareModal(): void {
   const defaultTitle = typeof t === 'function' ? (t('common.note') || 'Note') : 'Note';
   const noteTitle = (currentNote && currentNote.title) || getTitleInputElement()?.value || getNoteEditorTitle() || defaultTitle;
   const ta = getMainEditorElement();
-  const rawHTML = (ta && ta.contentEditable === 'true') ? ta.innerHTML : (currentNote?.mainHTML || ta?.value || '');
+  const taInput = ta as unknown as { value?: string } | null;
+  const rawHTML = (ta && ta.contentEditable === 'true') ? ta.innerHTML : (currentNote?.mainHTML || taInput?.value || '');
 
-  window._currentShareNoteData = {
+  overlayWin()._currentShareNoteData = {
     title: noteTitle,
     mainHTML: rawHTML
   };
@@ -1824,13 +2465,13 @@ function openNoteShareModal() {
   switchShareTab(_activeShareTab || 'slack');
   openAppModal('modal-note-share');
 }
-window.openNoteShareModal = openNoteShareModal;
+overlayWin().openNoteShareModal = openNoteShareModal;
 
 // WorkspaceModals renders the active tab and shows the text or, on the email tab, the preview.
-function switchShareTab(tab) {
+function switchShareTab(tab: string): void {
   _activeShareTab = tab;
   const defaultTitle = typeof t === 'function' ? (t('common.note') || 'Note') : 'Note';
-  const data = window._currentShareNoteData || { title: defaultTitle, mainHTML: '' };
+  const data = (overlayWin()._currentShareNoteData as { title: string; mainHTML: string } | undefined) || { title: defaultTitle, mainHTML: '' };
 
   if (tab === 'slack') {
     _setUI('shareExport', { text: NoteShareFormatter.formatForSlack(data.title, data.mainHTML), emailPreview: '' });
@@ -1841,11 +2482,11 @@ function switchShareTab(tab) {
     _setUI('shareExport', { text: NoteShareFormatter.formatForMarkdown(data.title, data.mainHTML), emailPreview: '' });
   }
 }
-window.switchShareTab = switchShareTab;
+overlayWin().switchShareTab = switchShareTab;
 
-let _shareCopiedTimer = null;
+let _shareCopiedTimer: ReturnType<typeof setTimeout> | null = null;
 
-async function copyFormattedShareText() {
+async function copyFormattedShareText(): Promise<void> {
   const text = _uiRepo('shareExport')?.get('text') || '';
 
   try {
@@ -1863,18 +2504,18 @@ async function copyFormattedShareText() {
     }
 
     _setUI('shareExport', { isCopied: true });
-    clearTimeout(_shareCopiedTimer);
+    if (_shareCopiedTimer) clearTimeout(_shareCopiedTimer);
     _shareCopiedTimer = setTimeout(() => _setUI('shareExport', { isCopied: false }), 2500);
     toast(t('share.copiedSuccess') || 'Copied to clipboard!');
-  } catch (err) {
-    toast(t('common.copyFailed', { message: err.message }), true);
+  } catch (err: unknown) {
+    toast(t('common.copyFailed', { message: (err as { message?: string })?.message || String(err) }), true);
   }
 }
-window.copyFormattedShareText = copyFormattedShareText;
+overlayWin().copyFormattedShareText = copyFormattedShareText;
 
 
 
-function insertTextIntoNoteEditor(text) {
+function insertTextIntoNoteEditor(text: string): void {
   if (!text) return;
   const ta = getMainEditorElement();
   if (!ta) return;
@@ -1883,11 +2524,12 @@ function insertTextIntoNoteEditor(text) {
     ta.focus();
     document.execCommand('insertHTML', false, `<p>${escH(text)}</p>`);
   } else {
-    const start = ta.selectionStart || ta.value.length;
-    const end = ta.selectionEnd || ta.value.length;
-    const before = ta.value.slice(0, start);
-    const after = ta.value.slice(end);
-    ta.value = `${before}\n\n${text}\n\n${after}`;
+    const taArea = ta as unknown as HTMLTextAreaElement;
+    const start = taArea.selectionStart || taArea.value.length;
+    const end = taArea.selectionEnd || taArea.value.length;
+    const before = taArea.value.slice(0, start);
+    const after = taArea.value.slice(end);
+    taArea.value = `${before}\n\n${text}\n\n${after}`;
   }
 
   if (typeof syncPreview === 'function') syncPreview();
@@ -1895,18 +2537,18 @@ function insertTextIntoNoteEditor(text) {
 }
 window.insertTextIntoNoteEditor = insertTextIntoNoteEditor;
 
-function updateReviewNoteButtonState() {
+function updateReviewNoteButtonState(): void {
   if (!currentNote) return;
 
   const hostMode = (typeof window !== 'undefined' && noteEditorStoreBridge?.getHost)
     ? noteEditorStoreBridge.getHost()
     : null;
+  const drCtrl = dailyReviewCtrl();
   const isDailyReviewActive = hostMode
     ? hostMode === 'daily-review-step3'
     : (
-        typeof DailyReviewController !== 'undefined'
-        && DailyReviewController
-        && DailyReviewController.currentStep === 4
+        !!drCtrl
+        && drCtrl.currentStep === 4
         && typeof activeTab !== 'undefined'
         && activeTab === 'daily-review'
       );
@@ -1917,11 +2559,12 @@ function updateReviewNoteButtonState() {
   setNoteEditorUI('isCloseVisible', !isDailyReviewActive);
 }
 
-async function toggleCurrentNoteReviewed() {
+async function toggleCurrentNoteReviewed(): Promise<void> {
   if (!currentNote || !currentNote.path) return;
   const targetState = !currentNote.reviewed;
-  if (window.DailyReviewController && typeof window.DailyReviewController.toggleNoteReviewed === 'function') {
-    await window.DailyReviewController.toggleNoteReviewed(currentNote.path, targetState);
+  const drCtrl = dailyReviewCtrl();
+  if (drCtrl && typeof drCtrl.toggleNoteReviewed === 'function') {
+    await drCtrl.toggleNoteReviewed(currentNote.path, targetState);
   } else {
     currentNote.reviewed = targetState;
     await updateNoteAtPath(currentNote.path, data => {
@@ -1935,12 +2578,12 @@ window.updateReviewNoteButtonState = updateReviewNoteButtonState;
 window.toggleCurrentNoteReviewed = toggleCurrentNoteReviewed;
 
 // Open the planner block modal (and if series, open to series parent)
-function openMainBlockModal(eventId, isSeries) {
+function openMainBlockModal(eventId: string, isSeries?: boolean): void {
   if (!eventId) return;
   if (isSeries && typeof plannerEvents !== 'undefined') {
-    const targetEv = plannerEvents.find(e => e.id === eventId);
+    const targetEv = plannerEvents.find(ev => ev.id === eventId);
     if (targetEv?.recurrenceId) {
-      const parent = plannerEvents.find(e => e.recurrenceId === targetEv.recurrenceId && e.recurrenceRule) || targetEv;
+      const parent = plannerEvents.find(ev => ev.recurrenceId === targetEv.recurrenceId && ev.recurrenceRule) || targetEv;
       if (typeof editPlannerEvent === 'function') {
         editPlannerEvent(parent.id);
         return;
@@ -1958,9 +2601,9 @@ window.openMainBlockModal = openMainBlockModal;
  * @param {Object} rule - { group, major, topic }
  * @returns {string} e.g. 'Group: "Engineering", Major: "Frontend", Topic: "UI"'
  */
-function formatSelectionGroupForTooltip(rule) {
+function formatSelectionGroupForTooltip(rule: OverlayTagSelectionGroup | null | undefined): string {
   if (!rule || typeof rule !== 'object') return '';
-  const parts = [];
+  const parts: string[] = [];
   const gLabel = (typeof t === 'function' && t('editor.groupLabel')) || 'Group';
   const mLabel = (typeof t === 'function' && t('editor.majorLabel')) || 'Major';
   const tLabel = (typeof t === 'function' && t('editor.topicLabel')) || 'Topic';
@@ -1981,21 +2624,21 @@ function formatSelectionGroupForTooltip(rule) {
 window.formatSelectionGroupForTooltip = formatSelectionGroupForTooltip;
 
 // Calculate most used selection group across workspace for a workstream
-function getMostUsedSelectionGroup(wsName, memory = null) {
+function getMostUsedSelectionGroup(wsName: string, memory: OverlayWorkstreamMemory | null = null): OverlayTagSelectionGroup {
   if (!memory && typeof getMajorTopicMemorySync === 'function') {
-    memory = getMajorTopicMemorySync(wsName);
+    memory = getMajorTopicMemorySync(wsName) || null;
   }
   if (!memory && typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics) {
-    memory = _topicMemoriesIndexCache.topics.find(t => (t.topicName || t.key || '').toLowerCase() === String(wsName || '').toLowerCase());
+    memory = _topicMemoriesIndexCache.topics.find(top => (top.topicName || top.key || '').toLowerCase() === String(wsName || '').toLowerCase()) || null;
   }
 
   const mapped = memory?.mappedTags || {};
   const tagGroups = Array.isArray(mapped.tagGroups) ? mapped.tagGroups.filter(Boolean) : [];
 
   if (tagGroups.length === 0) {
-    let g = (Array.isArray(mapped.group_tags) && mapped.group_tags.length && mapped.group_tags[0] !== '*') ? mapped.group_tags[0] : '';
-    let m = (Array.isArray(mapped.major_topic_tags) && mapped.major_topic_tags.length && mapped.major_topic_tags[0] !== '*') ? mapped.major_topic_tags[0] : wsName;
-    let top = (Array.isArray(mapped.topic_tags) && mapped.topic_tags.length && mapped.topic_tags[0] !== '*') ? mapped.topic_tags[0] : '';
+    const g = (Array.isArray(mapped.group_tags) && mapped.group_tags.length && mapped.group_tags[0] !== '*') ? mapped.group_tags[0] : '';
+    const m = (Array.isArray(mapped.major_topic_tags) && mapped.major_topic_tags.length && mapped.major_topic_tags[0] !== '*') ? mapped.major_topic_tags[0] : wsName;
+    const top = (Array.isArray(mapped.topic_tags) && mapped.topic_tags.length && mapped.topic_tags[0] !== '*') ? mapped.topic_tags[0] : '';
     return { group: g, major: m, topic: top };
   }
 
@@ -2006,7 +2649,7 @@ function getMostUsedSelectionGroup(wsName, memory = null) {
   const notes = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
   const events = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [];
   const todos = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : [];
-  const items = [...notes, ...events, ...todos];
+  const items: Array<Record<string, any>> = [...notes, ...events, ...todos];
 
   let bestGroup = tagGroups[0];
   let bestCount = -1;
@@ -2019,15 +2662,15 @@ function getMostUsedSelectionGroup(wsName, memory = null) {
       if (typeof matchTagsToSelectionGroup === 'function') {
         if (matchTagsToSelectionGroup(item, tg)) count++;
       } else {
-        const itemGroups = (item.group_tags || []).map(x => String(x || '').trim().toLowerCase());
-        const itemMajors = (item.major_topic_tags || (item.major_topic ? [item.major_topic] : [])).map(x => String(x || '').trim().toLowerCase());
-        const itemTopics = (item.topic_tags || []).map(x => String(x || '').trim().toLowerCase());
+        const itemGroups = ((item.group_tags as string[] | undefined) || []).map(x => String(x || '').trim().toLowerCase());
+        const itemMajors = ((item.major_topic_tags as string[] | undefined) || (item.major_topic ? [String(item.major_topic)] : [])).map(x => String(x || '').trim().toLowerCase());
+        const itemTopics = ((item.topic_tags as string[] | undefined) || []).map(x => String(x || '').trim().toLowerCase());
         const g = String(tg.group || '').trim().toLowerCase();
         const m = String(tg.major || '').trim().toLowerCase();
-        const t = String(tg.topic || '').trim().toLowerCase();
+        const topTag = String(tg.topic || '').trim().toLowerCase();
         const matchG = !g || g === '*' || itemGroups.includes(g);
         const matchM = !m || m === '*' || itemMajors.includes(m);
-        const matchT = !t || t === '*' || itemTopics.includes(t);
+        const matchT = !topTag || topTag === '*' || itemTopics.includes(topTag);
         if (matchG && matchM && matchT) count++;
       }
     }
@@ -2042,14 +2685,32 @@ function getMostUsedSelectionGroup(wsName, memory = null) {
 }
 window.getMostUsedSelectionGroup = getMostUsedSelectionGroup;
 
+interface OverlayWorkstreamDetail {
+  name: string;
+  isSelectionGroupMatch: boolean;
+  matchedRule: OverlayTagSelectionGroup | null;
+  matchedGroupIndex: number;
+  isManual: boolean;
+}
+
+function _lookupTopicMemory(wsName: string): OverlayWorkstreamMemory | null {
+  if (typeof _topicMemoryByTopicName !== 'undefined' && _topicMemoryByTopicName) {
+    if (_topicMemoryByTopicName instanceof Map) {
+      return _topicMemoryByTopicName.get(wsName) || null;
+    }
+    return (_topicMemoryByTopicName as Record<string, OverlayWorkstreamMemory>)[wsName] || null;
+  }
+  return null;
+}
+
 // Check if a tag was assigned from or matches a workstream
-function isTagFromWorkstream(tagName, type, containerId = '') {
+function isTagFromWorkstream(tagName: string, type: string, containerId = ''): boolean {
   if (!tagName) return false;
   const clean = String(tagName).trim().toLowerCase();
   if (type === 'major' && typeof isWorkstreamTag === 'function' && isWorkstreamTag(tagName)) {
     return true;
   }
-  let activeDetails = [];
+  let activeDetails: OverlayWorkstreamDetail[] = [];
   const isPlanner = containerId && (containerId.startsWith('pe-') || containerId.startsWith('inspector-'));
   if (isPlanner) {
     const liveGroups = (typeof readTagEditor === 'function' && getContainerElement('pe-group-tags')) ? readTagEditor('pe-group-tags') : [];
@@ -2063,20 +2724,18 @@ function isTagFromWorkstream(tagName, type, containerId = '') {
     const peWsSelector = getContainerElement('pe-workstream-chip-selector');
     const activeChipNames = peWsSelector
       ? Array.from(peWsSelector.querySelectorAll('.active-workstream-chip, .workstream-chip:not(.workstream-chip-empty)'))
-          .map(el => el.textContent?.trim().replace(/✕$/, '').trim())
+          .map(el => el.textContent?.trim().replace(/✕$/, '').trim() || '')
           .filter(Boolean)
       : [];
 
     for (const ws of activeChipNames) {
-      const mem = (typeof getMajorTopicMemorySync === 'function')
-        ? getMajorTopicMemorySync(ws)
-        : (typeof _topicMemoryByTopicName !== 'undefined' ? _topicMemoryByTopicName?.[ws] : null);
+      const mem = (typeof getMajorTopicMemorySync === 'function' ? getMajorTopicMemorySync(ws) : null) || _lookupTopicMemory(ws);
       const mapped = mem?.mappedTags || {};
       const tagGroups = Array.isArray(mapped.tagGroups) ? mapped.tagGroups : [];
       for (const tg of tagGroups) {
         if (!tg) continue;
         if (type === 'group' && tg.group && tg.group !== '*' && tg.group.toLowerCase() === clean) return true;
-        if (type === 'major' && (tg.major && tg.major !== '*' && tg.major.toLowerCase() === clean || (!tg.major && ws.toLowerCase() === clean))) return true;
+        if (type === 'major' && ((tg.major && tg.major !== '*' && tg.major.toLowerCase() === clean) || (!tg.major && ws.toLowerCase() === clean))) return true;
         if (type === 'topic' && tg.topic && tg.topic !== '*' && tg.topic.toLowerCase() === clean) return true;
       }
       if (type === 'major' && ws.toLowerCase() === clean) return true;
@@ -2110,7 +2769,10 @@ function isTagFromWorkstream(tagName, type, containerId = '') {
 window.isTagFromWorkstream = isTagFromWorkstream;
 
 // Detect all workstreams associated with this note with match details
-function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
+function detectWorkstreamDetailsForNote(
+  note: OverlayNoteRecord | null | undefined = currentNote,
+  liveTags: { group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[]; extra_tags?: string[] } | null = null
+): OverlayWorkstreamDetail[] {
   if (!note && !liveTags) return [];
 
   const explicit = (typeof getNoteWorkstreams === 'function')
@@ -2161,13 +2823,13 @@ function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
     ? getKnownWorkstreamsList(typeof manifest !== 'undefined' ? manifest : [])
     : [];
 
-  const cleanTags = (typeof cleanTagList === 'function')
+  const cleanTags: (arr: unknown, opts?: Record<string, unknown>) => string[] = (typeof cleanTagList === 'function')
     ? cleanTagList
-    : ((typeof globalThis !== 'undefined' && typeof globalThis.cleanTagList === 'function')
-      ? globalThis.cleanTagList
+    : ((typeof globalThis !== 'undefined' && typeof overlayGlobal().cleanTagList === 'function')
+      ? (overlayGlobal().cleanTagList as typeof cleanTagList)
       : ((typeof window !== 'undefined' && typeof window.cleanTagList === 'function')
         ? window.cleanTagList
-        : (arr) => (Array.isArray(arr) ? arr : (arr ? [arr] : [])).map(t => String(t || '').trim().toLowerCase()).filter(Boolean)));
+        : (arr: unknown) => (Array.isArray(arr) ? arr : (arr ? [arr] : [])).map(tag => String(tag || '').trim().toLowerCase()).filter(Boolean)));
 
   const lowerMajors = cleanTags(majorTags, { toLowerCase: true });
   const lowerGroups = cleanTags(groupTags, { toLowerCase: true });
@@ -2175,27 +2837,33 @@ function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
 
   const excludedList = cleanTags(note?.excluded_workstreams, { toLowerCase: true });
 
-  const getMemory = (wsName) => {
-    let mem = null;
+  const getMemory = (wsName: string): OverlayWorkstreamMemory | null => {
+    let mem: OverlayWorkstreamMemory | null = null;
     if (typeof getMajorTopicMemorySync === 'function') {
-      mem = getMajorTopicMemorySync(wsName);
+      mem = getMajorTopicMemorySync(wsName) || null;
     }
-    if (!mem && typeof _topicMemoryByTopicName !== 'undefined' && _topicMemoryByTopicName?.[wsName]) {
-      mem = _topicMemoryByTopicName[wsName];
-    }
+    if (!mem) mem = _lookupTopicMemory(wsName);
     if (!mem && typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics) {
-      mem = _topicMemoriesIndexCache.topics.find(t => (t.topicName || t.key || '').toLowerCase() === wsName.toLowerCase());
+      mem = _topicMemoriesIndexCache.topics.find(top => (top.topicName || top.key || '').toLowerCase() === wsName.toLowerCase()) || null;
     }
     return mem;
   };
 
-  const findMatchingSelectionRule = (wsName, memory) => {
+  const findMatchingSelectionRule = (wsName: string, memory: OverlayWorkstreamMemory | null): { rule: OverlayTagSelectionGroup; groupIndex: number } | null => {
     // 1. Check selection groups using unified matcher if available
-    const matcher = (typeof matchTagsToWorkstreamSelectionGroups === 'function' ? matchTagsToWorkstreamSelectionGroups : (typeof globalThis !== 'undefined' && typeof globalThis.matchTagsToWorkstreamSelectionGroups === 'function' ? globalThis.matchTagsToWorkstreamSelectionGroups : (typeof window !== 'undefined' && typeof window.matchTagsToWorkstreamSelectionGroups === 'function' ? window.matchTagsToWorkstreamSelectionGroups : null)));
+    const globalMatcher = typeof overlayGlobal().matchTagsToWorkstreamSelectionGroups === 'function'
+      ? (overlayGlobal().matchTagsToWorkstreamSelectionGroups as typeof matchTagsToWorkstreamSelectionGroups)
+      : null;
+    const winMatcher = typeof window !== 'undefined' && typeof window.matchTagsToWorkstreamSelectionGroups === 'function'
+      ? window.matchTagsToWorkstreamSelectionGroups
+      : null;
+    const matcher = typeof matchTagsToWorkstreamSelectionGroups === 'function'
+      ? matchTagsToWorkstreamSelectionGroups
+      : (globalMatcher || winMatcher);
     if (matcher) {
       const matchRes = matcher(candidateItem, memory || wsName);
       if (matchRes && matchRes.matched && matchRes.matchedGroup) {
-        return { rule: { ...matchRes.matchedGroup }, groupIndex: matchRes.matchedGroupIndex };
+        return { rule: { ...matchRes.matchedGroup }, groupIndex: matchRes.matchedGroupIndex ?? -1 };
       }
     }
 
@@ -2226,7 +2894,7 @@ function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
     if (mappedMajors.length > 0 || mappedGroups.length > 0 || mappedTopics.length > 0) {
       const matchMajors = mappedMajors.includes('*') || mappedMajors.some(m => lowerMajors.includes(m));
       const matchGroups = mappedGroups.includes('*') || mappedGroups.some(g => lowerGroups.includes(g));
-      const matchTopics = mappedTopics.includes('*') || mappedTopics.some(t => lowerTopics.includes(t));
+      const matchTopics = mappedTopics.includes('*') || mappedTopics.some(topTag => lowerTopics.includes(topTag));
       if (matchMajors || matchGroups || matchTopics) {
         return {
           rule: {
@@ -2248,7 +2916,8 @@ function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
     const isManuallyAssoc = assocList.some(an => {
       if (!an) return false;
       const p = typeof an === 'string' ? an : (an.path || an.id);
-      return p && (p === candidateItem?.path || p === candidateItem?.id || (candidateItem?.title && (an.title === candidateItem?.title || p === candidateItem?.title)));
+      const anTitle = typeof an === 'string' ? undefined : an.title;
+      return Boolean(p && (p === candidateItem?.path || p === candidateItem?.id || (candidateItem?.title && (anTitle === candidateItem?.title || p === candidateItem?.title))));
     });
     if (isManuallyAssoc) {
       return { rule: { associatedNote: true }, groupIndex: -1 };
@@ -2259,15 +2928,15 @@ function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
     if (typeof doesItemMatchWorkstream === 'function' && doesItemMatchWorkstream(tagOnlyCandidate, wsName, memory)) {
       return { rule: { group: '*', major: '*', topic: '*' }, groupIndex: -1 };
     }
-    if (typeof window !== 'undefined' && typeof window.doesItemMatchWorkstream === 'function' && window.doesItemMatchWorkstream(tagOnlyCandidate, wsName, memory)) {
+    if (typeof window !== 'undefined' && typeof window.doesItemMatchWorkstream === 'function' && window.doesItemMatchWorkstream(tagOnlyCandidate, wsName)) {
       return { rule: { group: '*', major: '*', topic: '*' }, groupIndex: -1 };
     }
 
     return null;
   };
 
-  const results = [];
-  const processed = new Set();
+  const results: OverlayWorkstreamDetail[] = [];
+  const processed = new Set<string>();
 
   // 1. Process all known workstreams
   for (const ws of knownList) {
@@ -2308,14 +2977,14 @@ function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
     if (processed.has(wsLower) || excludedList.includes(wsLower)) continue;
 
     const mem = getMemory(ws);
-    const matchedRule = findMatchingSelectionRule(ws, mem);
-    if (matchedRule) {
+    const matchResult = findMatchingSelectionRule(ws, mem);
+    if (matchResult) {
       processed.add(wsLower);
       results.push({
         name: ws,
         isSelectionGroupMatch: true,
-        matchedRule,
-        matchedGroupIndex: matchedRule.matchedGroupIndex !== undefined ? matchedRule.matchedGroupIndex : -1,
+        matchedRule: matchResult.rule,
+        matchedGroupIndex: matchResult.groupIndex !== undefined ? matchResult.groupIndex : -1,
         isManual: false
       });
     } else {
@@ -2337,19 +3006,20 @@ function detectWorkstreamDetailsForNote(note = currentNote, liveTags = null) {
 }
 
 // Detect all workstreams associated with this note (names array)
-function detectWorkstreamsForNote(note = currentNote, liveTags = null) {
+function detectWorkstreamsForNote(note: OverlayNoteRecord | null | undefined = currentNote, liveTags: { group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[]; extra_tags?: string[] } | null = null): string[] {
   const details = detectWorkstreamDetailsForNote(note, liveTags);
   return details.map(d => d.name);
 }
 
 // Populate workstream chip selector in info pane
-function populateWorkstreamEditor(note = currentNote) {
+function populateWorkstreamEditor(note: OverlayNoteRecord | null | undefined = currentNote): void {
   const container = getWorkstreamChipSelectorElement();
   if (!container) return;
 
-  const workstreamDetails = (typeof detectWorkstreamDetailsForNote === 'function')
-    ? detectWorkstreamDetailsForNote(note)
-    : (typeof detectWorkstreamsForNote === 'function' ? detectWorkstreamsForNote(note).map(n => ({ name: n, isSelectionGroupMatch: false, isManual: true })) : []);
+  const workstreamDetails: Array<{ name: string; isSelectionGroupMatch: boolean; matchedRule?: OverlayTagSelectionGroup | null; isManual: boolean }> =
+    (typeof detectWorkstreamDetailsForNote === 'function')
+      ? detectWorkstreamDetailsForNote(note)
+      : (typeof detectWorkstreamsForNote === 'function' ? detectWorkstreamsForNote(note).map(n => ({ name: n, isSelectionGroupMatch: false, isManual: true })) : []);
 
   const activeWorkstreamNames = workstreamDetails.map(d => d.name);
   if (note) {
@@ -2359,7 +3029,7 @@ function populateWorkstreamEditor(note = currentNote) {
 
   const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.syncWorkstreamEditor === 'function') {
-    const chips = workstreamDetails.map((wsDetail) => {
+    const chips: NoteWorkstreamChipItem[] = workstreamDetails.map((wsDetail) => {
       const ws = wsDetail.name;
       const isAuto = !!wsDetail.isSelectionGroupMatch;
       let tooltip = '';
@@ -2384,8 +3054,8 @@ function populateWorkstreamEditor(note = currentNote) {
     overlaysBridge.syncWorkstreamEditor({
       chips,
       allWorkstreams,
-      onRemoveWorkstream: (ws) => removeWorkstreamFromNote(ws),
-      onAssignWorkstream: (ws) => assignNoteToWorkstream(ws),
+      onRemoveWorkstream: (ws: string) => removeWorkstreamFromNote(ws),
+      onAssignWorkstream: (ws: string) => assignNoteToWorkstream(ws),
       onClearAll: () => assignNoteToWorkstream(''),
       onCreateWorkstream: () => {
         if (typeof openCreateWorkstreamModal === 'function') openCreateWorkstreamModal();
@@ -2401,7 +3071,7 @@ function populateWorkstreamEditor(note = currentNote) {
 window.populateWorkstreamEditor = populateWorkstreamEditor;
 
 // Remove workstream from note
-async function removeWorkstreamFromNote(wsName) {
+async function removeWorkstreamFromNote(wsName: string): Promise<void> {
   if (!currentNote) return;
   const cleanTarget = String(wsName || '').trim().toLowerCase();
   const currentList = (typeof getNoteWorkstreams === 'function')
@@ -2440,13 +3110,13 @@ async function removeWorkstreamFromNote(wsName) {
   } else if (typeof scheduleAutosave === 'function') {
     scheduleAutosave();
   } else if (typeof saveCurrentNote === 'function') {
-    saveCurrentNote(false, false);
+    saveCurrentNote();
   }
 }
 window.removeWorkstreamFromNote = removeWorkstreamFromNote;
 
 // Assign note to workstream directly and fill tags from favored selection group
-async function assignNoteToWorkstream(wsName) {
+async function assignNoteToWorkstream(wsName: string): Promise<void> {
   if (!currentNote) return;
 
   if (!wsName) {
@@ -2467,7 +3137,7 @@ async function assignNoteToWorkstream(wsName) {
       currentNote.excluded_workstreams = currentNote.excluded_workstreams.filter(w => w.toLowerCase() !== wsName.toLowerCase());
     }
 
-    let memory = null;
+    let memory: OverlayWorkstreamMemory | null = null;
     if (typeof WorkstreamMemoryEngine !== 'undefined' && typeof WorkstreamMemoryEngine.getMajorTopicMemory === 'function') {
       try {
         memory = await WorkstreamMemoryEngine.getMajorTopicMemory(wsName);
@@ -2480,9 +3150,9 @@ async function assignNoteToWorkstream(wsName) {
       ? getMostUsedSelectionGroup(wsName, memory)
       : (memory?.mappedTags?.tagGroups?.[0] || {});
 
-    let tgGroup = (favGroup.group && favGroup.group !== '*') ? favGroup.group : '';
+    const tgGroup = (favGroup.group && favGroup.group !== '*') ? favGroup.group : '';
     let tgMajor = (favGroup.major && favGroup.major !== '*') ? favGroup.major : '';
-    let tgTopic = (favGroup.topic && favGroup.topic !== '*') ? favGroup.topic : '';
+    const tgTopic = (favGroup.topic && favGroup.topic !== '*') ? favGroup.topic : '';
 
     if (!tgMajor) {
       tgMajor = wsName;
@@ -2510,13 +3180,13 @@ async function assignNoteToWorkstream(wsName) {
   } else if (typeof scheduleAutosave === 'function') {
     scheduleAutosave();
   } else if (typeof saveCurrentNote === 'function') {
-    saveCurrentNote(false, false);
+    saveCurrentNote();
   }
 }
 window.assignNoteToWorkstream = assignNoteToWorkstream;
 
 // Show planner blocks linked to this note inside the overlay (Main block on right of Date, Associated blocks below)
-function _renderPlannerBlocksForNote(noteId) {
+function _renderPlannerBlocksForNote(noteId?: string): void {
   const resolvedNoteId = noteId
     || ((currentNote?.path && typeof getMetaByPath === 'function') ? (getMetaByPath(currentNote.path)?.id || '') : '');
   if (typeof plannerLoadState !== 'undefined' && plannerLoadState === 'idle' && typeof loadPlanner === 'function' && typeof rootHandle !== 'undefined' && rootHandle) {
@@ -2529,15 +3199,15 @@ function _renderPlannerBlocksForNote(noteId) {
     : [];
 
   // Separate main block (primary note) from associated blocks
-  let mainBlock = null;
-  const associatedEvents = [];
+  let mainBlock = null as OverlayPlannerEvent | null;
+  const associatedEvents: OverlayPlannerEvent[] = [];
 
   linked.forEach(ev => {
     if (!ev) return;
     const isPrimary = String(ev.noteId || '').trim() === String(resolvedNoteId || '').trim();
     if (isPrimary && !mainBlock) {
       mainBlock = ev;
-    } else if (isPrimary && ev.type !== 'prep' && mainBlock.type === 'prep') {
+    } else if (isPrimary && ev.type !== 'prep' && mainBlock && mainBlock.type === 'prep') {
       mainBlock = ev;
     } else {
       associatedEvents.push(ev);
@@ -2571,14 +3241,14 @@ function _renderPlannerBlocksForNote(noteId) {
           isSeries: !!ev.recurrenceId || item.kind === 'series',
         };
       }),
-      onOpenMainBlock: (id, isSeries) => openMainBlockModal(id, isSeries),
-      onEditBlock: (id) => {
+      onOpenMainBlock: (id: string, isSeries?: boolean) => openMainBlockModal(id, isSeries),
+      onEditBlock: (id: string) => {
         if (typeof editPlannerEvent === 'function') editPlannerEvent(id);
       },
       onJumpToPlanner: () => {
         if (typeof switchTab === 'function') switchTab('planner');
       },
-      onUnlinkBlock: (id) => {
+      onUnlinkBlock: (id: string) => {
         if (typeof unlinkPlannerBlockFromNote === 'function') unlinkPlannerBlockFromNote(id);
       },
       onScheduleBlock: () => {
@@ -2589,9 +3259,9 @@ function _renderPlannerBlocksForNote(noteId) {
   }
 }
 
-async function unlinkPlannerBlockFromNote(eventId) {
+async function unlinkPlannerBlockFromNote(eventId: string): Promise<void> {
   if (typeof plannerEvents === 'undefined') return;
-  const evObj = plannerEvents.find(e => e.id === eventId);
+  const evObj = plannerEvents.find(ev => ev.id === eventId);
   if (evObj) {
     const currentNoteId = currentNote?.id || '';
     if (!currentNoteId || String(evObj.noteId || '').trim() === String(currentNoteId).trim()) {
@@ -2622,7 +3292,7 @@ async function unlinkPlannerBlockFromNote(eventId) {
   }
 }
 
-async function scheduleBlockForCurrentNote() {
+async function scheduleBlockForCurrentNote(): Promise<void> {
   if (!currentNote) return;
   const noteId = currentNote.id;
   const noteTitle = currentNote.title;
@@ -2635,7 +3305,7 @@ async function scheduleBlockForCurrentNote() {
   }
 }
 
-function setOverlayViewMode(isView) {
+function setOverlayViewMode(isView: boolean): void {
   // The rich text areas stay DOM-driven (out of step 3.4); NoteEditorOverlay, NoteEditorHeader and
   // NoteEditorToolbar render the rest from isViewMode.
   const textarea = getMainEditorElement();
@@ -2656,7 +3326,7 @@ function setOverlayViewMode(isView) {
   _applyMetadataCollapseState();
 }
 
-function enterOverlayEditMode() {
+function enterOverlayEditMode(): void {
   setOverlayViewMode(false);
   metadataCollapsed = false;
   _applyMetadataCollapseState();
@@ -2673,16 +3343,16 @@ function enterOverlayEditMode() {
   }
 }
 
-async function openNoteOverlayInEditMode(path) {
+async function openNoteOverlayInEditMode(path: string): Promise<void> {
   await openNoteOverlay(path);
   setOverlayViewMode(false);
 }
 
 // ═══ Todo Link Picker ═══
-let _savedTodoRange = null;
+let _savedTodoRange: Range | null = null;
 let _savedTodoText = '';
 
-function showLinkTodoPicker(event) {
+function showLinkTodoPicker(event?: Event): void {
   const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && overlaysBridge.isTodoLinkPickerOpen?.()) {
     closeLinkTodoPicker();
@@ -2698,13 +3368,14 @@ function showLinkTodoPicker(event) {
     _savedTodoText = '';
   }
 
-  const btn = (event && (event.currentTarget || event.target)) || getTodoLinkButtonElement() || document.body;
+  const evtTarget = event ? ((event.currentTarget as HTMLElement | null) || (event.target as HTMLElement | null)) : null;
+  const btn = evtTarget || getTodoLinkButtonElement() || document.body;
   const rect = (btn && typeof btn.getBoundingClientRect === 'function')
     ? btn.getBoundingClientRect()
     : { bottom: 60, left: 100 };
 
   if (overlaysBridge && typeof overlaysBridge.openTodoLinkPicker === 'function') {
-    const mappedTodos = (todosManifest || []).map((todo) => {
+    const mappedTodos: Array<TodoLinkPickerItem & { rawTodo?: OverlayTodoRecord }> = (todosManifest || []).map((todo) => {
       const priority = getTodoEffectivePriority(todo);
       const isWip = isTodoWip(todo);
       const quadrant = typeof getTodoQuadrant === 'function' ? getTodoQuadrant(todo) : priority;
@@ -2722,20 +3393,20 @@ function showLinkTodoPicker(event) {
       top: (rect.bottom || 60) + 4,
       left: rect.left || 100,
       todos: mappedTodos,
-      onSelectTodo: (rawTodo) => insertLinkedTodo(rawTodo),
+      onSelectTodo: (rawTodo: TodoLinkPickerItem['rawTodo']) => insertLinkedTodo(rawTodo as OverlayTodoRecord),
       onClose: () => closeLinkTodoPicker(),
     });
   }
 }
 
-function closeLinkTodoPicker() {
+function closeLinkTodoPicker(): void {
   const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.closeTodoLinkPicker === 'function') {
     overlaysBridge.closeTodoLinkPicker();
   }
 }
 
-async function insertLinkedTodo(todo) {
+async function insertLinkedTodo(todo: OverlayTodoRecord): Promise<void> {
   const ta = getMainEditorElement();
   if (!ta) return;
   ta.focus();
@@ -2825,7 +3496,7 @@ async function insertLinkedTodo(todo) {
   }
 }
 
-async function openNoteInNewWindow() {
+async function openNoteInNewWindow(): Promise<void> {
   if (!currentNote) return;
 
   const wasEditing = !isNoteEditorViewMode();
@@ -2842,8 +3513,9 @@ async function openNoteInNewWindow() {
   const noteIdToOpen = currentNote.id;
   const notePathToOpen = currentNote.path;
 
-  if (window.AppBridge?.noteWindow && (noteIdToOpen || notePathToOpen)) {
-    window.AppBridge.noteWindow.open(noteIdToOpen, notePathToOpen);
+  const bridge = appBridge();
+  if (bridge?.noteWindow?.open && (noteIdToOpen || notePathToOpen)) {
+    bridge.noteWindow.open(noteIdToOpen, notePathToOpen || '');
   }
   overlayStack = []; // Clear overlay stack so popping out closes cleanly in main window without restoring older stack notes
   if (typeof closeNoteOverlay === 'function') {
@@ -2851,7 +3523,7 @@ async function openNoteInNewWindow() {
   }
 }
 
-async function reloadNoteFromDisk() {
+async function reloadNoteFromDisk(): Promise<void> {
   if (!currentNote?.path) return;
   try {
     const html = await StorageAPI.readNoteContent(currentNote.path);
@@ -2894,16 +3566,16 @@ async function reloadNoteFromDisk() {
     }
     dismissReloadBanner();
     toast(t('common.noteReloaded'));
-  } catch(e) { toast(t('common.reloadFailed', { message: e.message }), true); }
+  } catch(e: unknown) { toast(t('common.reloadFailed', { message: (e as { message?: string })?.message || String(e) }), true); }
 }
 
-function dismissReloadBanner() {
+function dismissReloadBanner(): void {
   setNoteEditorUI('isReloadBannerVisible', false);
 }
 
 let _noteCloseInProgress = false;
 
-function showNoteCloseProgressDialog(message) {
+function showNoteCloseProgressDialog(message?: string): OverlayCloseProgressController {
   const overlaysBridge = noteEditorOverlaysStoreBridge;
   if (overlaysBridge && typeof overlaysBridge.showProgress === 'function') {
     const progressId = 'note-close-progress-overlay';
@@ -2929,18 +3601,18 @@ function showNoteCloseProgressDialog(message) {
     const controller = Object.assign(
       () => controller.close(),
       {
-        update(nextMessage, percentage) {
+        update(nextMessage?: string, percentage?: number) {
           overlaysBridge.updateProgress(nextMessage || undefined, percentage);
-          if (typeof percentage === 'number' && typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-            try { window.AppBridge.setProgressBar(Math.min(1, Math.max(0, percentage / 100))); } catch (e) {}
+          if (typeof percentage === 'number' && appBridge()?.setProgressBar) {
+            try { appBridge()?.setProgressBar?.(Math.min(1, Math.max(0, percentage / 100))); } catch (e) {}
           }
         },
         close() {
           if (isClosed) return;
           isClosed = true;
           clearTimeout(watchdogTimer);
-          if (typeof window !== 'undefined' && window.AppBridge?.setProgressBar) {
-            try { window.AppBridge.setProgressBar(-1); } catch (e) {}
+          if (appBridge()?.setProgressBar) {
+            try { appBridge()?.setProgressBar?.(-1); } catch (e) {}
           }
           overlaysBridge.hideProgress(progressId);
         }
@@ -2950,18 +3622,22 @@ function showNoteCloseProgressDialog(message) {
     return controller;
   }
 
-  const noop = () => {};
-  noop.update = () => {};
-  noop.close = noop;
+  const noop = Object.assign(
+    () => {},
+    {
+      update: () => {},
+      close: () => {},
+    }
+  );
   return noop;
 }
 
-async function closeNoteOverlay(forceCloseAll = false) {
+async function closeNoteOverlay(forceCloseAll: boolean | { skipSave?: boolean; forceCloseAll?: boolean } = false): Promise<void> {
   if (_noteCloseInProgress) return;
   _noteCloseInProgress = true;
 
-  let progress = null;
-  let progressTimer = null;
+  let progress = null as ReturnType<typeof showNoteCloseProgressDialog> | null;
+  let progressTimer: ReturnType<typeof setTimeout> | null = null;
 
   try {
     flushTagEditorInputs();
@@ -2979,11 +3655,14 @@ async function closeNoteOverlay(forceCloseAll = false) {
     }
     resetNoteInspectorStore();
     let skipSave = false;
+    let shouldForceCloseAll = false;
     if (typeof forceCloseAll === 'object' && forceCloseAll) {
       skipSave = !!forceCloseAll.skipSave;
-      forceCloseAll = !!forceCloseAll.forceCloseAll;
+      shouldForceCloseAll = !!forceCloseAll.forceCloseAll;
+    } else {
+      shouldForceCloseAll = !!forceCloseAll;
     }
-    if (forceCloseAll) overlayStack = [];
+    if (shouldForceCloseAll) overlayStack = [];
     closeNestedNoteOverlay();
     hideTableToolbar();
     hideResizeToolbar();
@@ -2997,8 +3676,9 @@ async function closeNoteOverlay(forceCloseAll = false) {
 
     // Only run final save if user was in edit mode (not just viewing) AND has unsaved changes AND note still exists
     const wasEditing = !isNoteEditorViewMode();
-    const curManifest = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest : []);
-    const noteStillExists = currentNote?.path ? curManifest.some(m => m.path === currentNote.path) : true;
+    const winManifest = overlayWin().manifest;
+    const curManifest: OverlayNoteRecord[] = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : (Array.isArray(winManifest) ? winManifest : []);
+    const noteStillExists = currentNote?.path ? curManifest.some(m => m.path === currentNote?.path) : true;
     const hasUnsavedChanges = hasUnsavedNoteOverlayChanges();
     const closingNoteRef = currentNote;
 
@@ -3010,11 +3690,11 @@ async function closeNoteOverlay(forceCloseAll = false) {
           if (progress) progress.update(t('editor.closingSaveStep') || 'Saving note...', 40);
         }, 350);
       }
-      let closeTimeoutId = null;
+      let closeTimeoutId: ReturnType<typeof setTimeout> | null = null;
       try {
         await Promise.race([
           autoSaveNote({ silent: true, isFinal: true, noteToSave: closingNoteRef }),
-          new Promise(resolve => { closeTimeoutId = setTimeout(resolve, 4000); })
+          new Promise<void>(resolve => { closeTimeoutId = setTimeout(resolve, 4000); })
         ]);
       } catch (err) {
         console.warn('Save failed during overlay close:', err);
@@ -3051,20 +3731,21 @@ async function closeNoteOverlay(forceCloseAll = false) {
       lastActiveNoteForTab[activeTab] = null;
     }
 
-    if (typeof DailyReviewController !== 'undefined' && DailyReviewController && typeof activeTab !== 'undefined' && activeTab === 'daily-review') {
-      if (DailyReviewController.currentStep === 5 && typeof DailyReviewController.mountStep5NoteEditor === 'function') {
-        DailyReviewController.mountStep5NoteEditor();
-      } else if (DailyReviewController.currentStep === 4) {
-        if (DailyReviewController.activeNotePath && typeof DailyReviewController.selectNoteForReview === 'function') {
-          DailyReviewController.selectNoteForReview(DailyReviewController.activeNotePath);
-        } else if (typeof DailyReviewController.mountStep3NoteEditor === 'function') {
-          DailyReviewController.mountStep3NoteEditor();
+    const drCtrl = dailyReviewCtrl();
+    if (drCtrl && typeof activeTab !== 'undefined' && activeTab === 'daily-review') {
+      if (drCtrl.currentStep === 5 && typeof drCtrl.mountStep5NoteEditor === 'function') {
+        drCtrl.mountStep5NoteEditor();
+      } else if (drCtrl.currentStep === 4) {
+        if (drCtrl.activeNotePath && typeof drCtrl.selectNoteForReview === 'function') {
+          drCtrl.selectNoteForReview(drCtrl.activeNotePath);
+        } else if (typeof drCtrl.mountStep3NoteEditor === 'function') {
+          drCtrl.mountStep3NoteEditor();
         }
       }
     }
 
-    const collabReturn = window._collabReturnContext && window._collabReturnContext.restore
-      ? window._collabReturnContext
+    const collabReturn = (window._collabReturnContext && (window._collabReturnContext as { restore?: boolean }).restore)
+      ? (window._collabReturnContext as { restore?: boolean; collabView?: string; collaboratorName?: string })
       : null;
     window._collabReturnContext = null;
 
@@ -3075,8 +3756,9 @@ async function closeNoteOverlay(forceCloseAll = false) {
       }
       if (typeof renderTeamPanel === 'function') renderTeamPanel();
       if (collabReturn.collaboratorName && typeof window.showCollaboratorModal === 'function') {
+        const collabName = collabReturn.collaboratorName;
         setTimeout(() => {
-          window.showCollaboratorModal(collabReturn.collaboratorName);
+          window.showCollaboratorModal?.(collabName);
         }, 0);
       }
     }
@@ -3085,7 +3767,7 @@ async function closeNoteOverlay(forceCloseAll = false) {
     if (_isFocusedMode) {
       document.title = (typeof t === 'function' ? t('app.name') : 'Secretary');
       const closed = _tryCloseCurrentWindow();
-      if (!closed || !window.AppBridge?.isElectron) {
+      if (!closed || !appBridge()?.isElectron) {
         _isFocusedMode = false;
         document.body.classList.remove('focused-note-mode');
         document.body.style.overflow = '';
@@ -3125,7 +3807,7 @@ async function closeNoteOverlay(forceCloseAll = false) {
   if (window.syncFloatingChatContext) window.syncFloatingChatContext();
 }
 
-function _noteArraysEqual(a, b) {
+function _noteArraysEqual(a: unknown, b: unknown): boolean {
   if (!Array.isArray(a) || !Array.isArray(b)) return false;
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
@@ -3134,7 +3816,7 @@ function _noteArraysEqual(a, b) {
   return true;
 }
 
-function hasUnsavedNoteOverlayChanges() {
+function hasUnsavedNoteOverlayChanges(): boolean {
   if (_isNoteLoading || !currentNote || (typeof _isDeleting !== 'undefined' && _isDeleting)) return false;
   if (isNoteEditorViewMode()) return false;
 
@@ -3164,7 +3846,7 @@ function hasUnsavedNoteOverlayChanges() {
   return cleanMainHTML.trim() !== currentCleanHTML.trim();
 }
 
-async function requestCloseNoteOverlay(options = {}) {
+async function requestCloseNoteOverlay(options: { forceCloseAll?: boolean } = {}): Promise<void> {
   if (_noteCloseInProgress) return;
   const forceCloseAll = !!options.forceCloseAll;
   if (!hasUnsavedNoteOverlayChanges()) {
@@ -3180,30 +3862,30 @@ async function requestCloseNoteOverlay(options = {}) {
   }
 }
 
-function getSelectionTagNode(tagName) {
+function getSelectionTagNode(tagName: string): Element | null {
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount) return null;
   const range = selection.getRangeAt(0);
-  let parent = range.commonAncestorContainer;
-  if (parent.nodeType === Node.TEXT_NODE) parent = parent.parentNode;
-  return parent.closest ? parent.closest(tagName) : null;
+  const ancestor = range.commonAncestorContainer;
+  const parent = ancestor.nodeType === Node.TEXT_NODE ? ancestor.parentElement : (ancestor as Element | null);
+  return parent && typeof parent.closest === 'function' ? parent.closest(tagName) : null;
 }
 
-function isSelectionInTag(tagName) {
+function isSelectionInTag(tagName: string): boolean {
   return !!getSelectionTagNode(tagName);
 }
 
-function cleanHeaderFormatting(tagName) {
+function cleanHeaderFormatting(tagName: string): void {
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount) return;
   const range = selection.getRangeAt(0);
-  let parent = range.commonAncestorContainer;
-  if (parent.nodeType === Node.TEXT_NODE) parent = parent.parentNode;
+  const ancestor = range.commonAncestorContainer;
+  const parent = ancestor.nodeType === Node.TEXT_NODE ? ancestor.parentElement : (ancestor as Element | null);
   
-  const block = parent.closest(tagName);
+  const block = parent?.closest?.(tagName);
   if (block) {
     block.removeAttribute('style');
-    const children = block.querySelectorAll('[style], font');
+    const children = block.querySelectorAll<HTMLElement>('[style], font');
     children.forEach(child => {
       if (child.tagName.toLowerCase() === 'font') {
         child.removeAttribute('size');
@@ -3226,7 +3908,7 @@ function cleanHeaderFormatting(tagName) {
   }
 }
 
-function _unwrapNodePreserveChildren(node) {
+function _unwrapNodePreserveChildren(node: Node | null | undefined): void {
   if (!node || !node.parentNode) return;
   const parent = node.parentNode;
   while (node.firstChild) {
@@ -3235,7 +3917,7 @@ function _unwrapNodePreserveChildren(node) {
   parent.removeChild(node);
 }
 
-function _getEditorSelectionRange(editorEl) {
+function _getEditorSelectionRange(editorEl: HTMLElement | null): Range | null {
   const selection = window.getSelection();
   if (!editorEl || !selection || !selection.rangeCount) return null;
   const range = selection.getRangeAt(0);
@@ -3246,45 +3928,46 @@ function _getEditorSelectionRange(editorEl) {
   return range;
 }
 
-function _isRangeWithText(range) {
+function _isRangeWithText(range: Range | null | undefined): boolean {
   return !!range && !range.collapsed && (range.toString() || '').trim().length > 0;
 }
 
-function _isRangeInsideEditor(editorEl, range) {
+function _isRangeInsideEditor(editorEl: HTMLElement | null, range: Range | null | undefined): boolean {
   if (!editorEl || !range) return false;
   const startNode = range.startContainer;
   const endNode = range.endContainer;
   return !!(startNode && endNode && editorEl.contains(startNode) && editorEl.contains(endNode));
 }
 
-function _isNodeWithinSelector(node, root, selector) {
+function _isNodeWithinSelector(node: Node | null, root: HTMLElement | null, selector: string): boolean {
   if (!node || !root) return false;
-  const parent = node.nodeType === Node.TEXT_NODE ? node.parentNode : node;
-  return !!(parent && parent.closest && parent.closest(selector) && root.contains(parent.closest(selector)));
+  const parent = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element);
+  const closest = parent && typeof parent.closest === 'function' ? parent.closest(selector) : null;
+  return !!(closest && root.contains(closest));
 }
 
-function _getClosestTag(node, root, selector) {
+function _getClosestTag(node: Node | null, root: HTMLElement | null, selector: string): Element | null {
   if (!node || !root) return null;
-  const parent = node.nodeType === Node.TEXT_NODE ? node.parentNode : node;
-  const found = parent && parent.closest ? parent.closest(selector) : null;
+  const parent = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element);
+  const found = parent && typeof parent.closest === 'function' ? parent.closest(selector) : null;
   return found && root.contains(found) ? found : null;
 }
 
-function _removeInlineTagFromSelection(editorEl, selector, range) {
+function _removeInlineTagFromSelection(editorEl: HTMLElement | null, selector: string, range: Range | null): void {
   if (!editorEl || !range) return;
   const scope = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-    ? range.commonAncestorContainer
-    : range.commonAncestorContainer.parentNode;
+    ? (range.commonAncestorContainer as Element)
+    : range.commonAncestorContainer.parentElement;
   if (!scope) return;
 
-  const nodes = [];
+  const nodes: Element[] = [];
   if (scope.matches && scope.matches(selector) && editorEl.contains(scope)) {
     nodes.push(scope);
   }
 
   const walker = document.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT);
   while (walker.nextNode()) {
-    const node = walker.currentNode;
+    const node = walker.currentNode as Element;
     if (!editorEl.contains(node) || !node.matches || !node.matches(selector)) continue;
     try {
       if (range.intersectsNode(node)) nodes.push(node);
@@ -3294,8 +3977,8 @@ function _removeInlineTagFromSelection(editorEl, selector, range) {
   }
 
   const containerParent = range.commonAncestorContainer.nodeType === Node.TEXT_NODE
-    ? range.commonAncestorContainer.parentNode
-    : range.commonAncestorContainer;
+    ? range.commonAncestorContainer.parentElement
+    : (range.commonAncestorContainer as Element);
   const containerMatch = containerParent && containerParent.closest ? containerParent.closest(selector) : null;
   if (containerMatch && editorEl.contains(containerMatch)) {
     nodes.push(containerMatch);
@@ -3304,12 +3987,12 @@ function _removeInlineTagFromSelection(editorEl, selector, range) {
   [...new Set(nodes)].forEach(_unwrapNodePreserveChildren);
 }
 
-function _selectionHasInlineFormat(editorEl, selector, range) {
+function _selectionHasInlineFormat(editorEl: HTMLElement | null, selector: string, range: Range | null): boolean {
   if (!editorEl || !range || !_isRangeInsideEditor(editorEl, range)) return false;
 
   const walkNode = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-    ? range.commonAncestorContainer
-    : range.commonAncestorContainer.parentNode;
+    ? (range.commonAncestorContainer as Element)
+    : range.commonAncestorContainer.parentElement;
   if (!walkNode) return false;
 
   if (walkNode.matches && walkNode.matches(selector) && editorEl.contains(walkNode)) {
@@ -3318,7 +4001,7 @@ function _selectionHasInlineFormat(editorEl, selector, range) {
 
   const walker = document.createTreeWalker(walkNode, NodeFilter.SHOW_ELEMENT);
   while (walker.nextNode()) {
-    const node = walker.currentNode;
+    const node = walker.currentNode as Element;
     if (!editorEl.contains(node) || !node.matches || !node.matches(selector)) continue;
     try {
       if (range.intersectsNode(node)) return true;
@@ -3329,7 +4012,7 @@ function _selectionHasInlineFormat(editorEl, selector, range) {
   return false;
 }
 
-function _clearPendingInlineFormatting(cmd) {
+function _clearPendingInlineFormatting(cmd: string): void {
   if (cmd === 'bold' && document.queryCommandState('bold')) {
     document.execCommand('bold', false);
   } else if (cmd === 'italic' && document.queryCommandState('italic')) {
@@ -3341,18 +4024,18 @@ function _clearPendingInlineFormatting(cmd) {
   }
 }
 
-function toggleInlineTagSelection(tagName) {
+function toggleInlineTagSelection(tagName: string): void {
   const selection = window.getSelection();
-  if (!selection.rangeCount) return;
+  if (!selection || !selection.rangeCount) return;
   const range = selection.getRangeAt(0);
   
-  let parent = range.commonAncestorContainer;
-  if (parent.nodeType === Node.TEXT_NODE) parent = parent.parentNode;
+  const ancestor = range.commonAncestorContainer;
+  const parent = ancestor.nodeType === Node.TEXT_NODE ? ancestor.parentElement : (ancestor as Element | null);
   
-  const existingTag = parent.closest(tagName);
-  if (existingTag) {
+  const existingTag = parent?.closest?.(tagName);
+  if (existingTag && existingTag.parentNode) {
     const parentNode = existingTag.parentNode;
-    const textNode = document.createTextNode(existingTag.textContent);
+    const textNode = document.createTextNode(existingTag.textContent || '');
     parentNode.replaceChild(textNode, existingTag);
     
     selection.removeAllRanges();
@@ -3368,8 +4051,8 @@ function toggleInlineTagSelection(tagName) {
 const ZOOM_LEVELS = [0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0];
 let currentZoomIndex = 3; // 1.0 default
 
-function initEditorZoom() {
-  let savedZoom = localStorage.getItem('secretaryEditorZoom');
+function initEditorZoom(): void {
+  const savedZoom = localStorage.getItem('secretaryEditorZoom');
   if (savedZoom) {
     const parsed = parseFloat(savedZoom);
     const idx = ZOOM_LEVELS.indexOf(parsed);
@@ -3380,7 +4063,7 @@ function initEditorZoom() {
   applyEditorZoom();
 }
 
-function applyEditorZoom() {
+function applyEditorZoom(): void {
   const zoom = ZOOM_LEVELS[currentZoomIndex];
   
   // Set inline on documentElement, pane, textarea, and page wrapper to ensure inheritance
@@ -3399,7 +4082,7 @@ function applyEditorZoom() {
   setNoteEditorUI('zoomLabel', Math.round(zoom * 100) + '%');
 }
 
-function zoomEditor(direction) {
+function zoomEditor(direction: number): void {
   if (direction === 0) {
     currentZoomIndex = ZOOM_LEVELS.indexOf(1.0);
   } else {
@@ -3411,7 +4094,7 @@ function zoomEditor(direction) {
 }
 
 /* ── HTML Paste Sanitizer (Merge Formatting) ── */
-function sanitizePastedHTML(htmlString) {
+function sanitizePastedHTML(htmlString: string): string {
   const parser = new DOMParser();
   const doc = parser.parseFromString(htmlString, 'text/html');
   const container = doc.body;
@@ -3422,28 +4105,29 @@ function sanitizePastedHTML(htmlString) {
     'table', 'thead', 'tbody', 'tr', 'th', 'td', 'img', 'figure', 'figcaption', 'pre', 'input'
   ]);
 
-  function cleanNode(node) {
+  function cleanNode(node: Node): Node | null {
     if (node.nodeType === Node.TEXT_NODE) {
       return node.cloneNode(true);
     }
     
     if (node.nodeType === Node.ELEMENT_NODE) {
-      const tagName = node.tagName.toLowerCase();
+      const el = node as Element;
+      const tagName = el.tagName.toLowerCase();
       
       if (allowedTags.has(tagName)) {
         const cleanEl = document.createElement(tagName);
         
         if (tagName === 'a') {
-          const href = node.getAttribute('href');
+          const href = el.getAttribute('href');
           if (href) cleanEl.setAttribute('href', href);
           cleanEl.setAttribute('target', '_blank');
         } else if (tagName === 'img') {
-          const src = node.getAttribute('src');
-          const alt = node.getAttribute('alt');
-          const width = node.getAttribute('width');
-          const height = node.getAttribute('height');
-          const dataAssetPath = node.getAttribute('data-asset-path');
-          const style = node.getAttribute('style');
+          const src = el.getAttribute('src');
+          const alt = el.getAttribute('alt');
+          const width = el.getAttribute('width');
+          const height = el.getAttribute('height');
+          const dataAssetPath = el.getAttribute('data-asset-path');
+          const style = el.getAttribute('style');
           const newId = 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
           cleanEl.setAttribute('data-id', newId);
           if (alt) cleanEl.setAttribute('alt', alt);
@@ -3456,64 +4140,65 @@ function sanitizePastedHTML(htmlString) {
           if (src && !src.startsWith('data:') && !src.startsWith('http://') && !src.startsWith('https://')) {
             const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null) || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null);
             if (cache) {
-              const cached = cache.get(dataAssetPath) || cache.get(src) || cache.get(src.replace(/^(\.\/|\.\.\/)+/, ''));
+              const cached = (dataAssetPath ? cache.get(dataAssetPath) : undefined) || cache.get(src) || cache.get(src.replace(/^(\.\/|\.\.\/)+/, ''));
               if (cached) resolvedSrc = cached;
             }
           }
           if (resolvedSrc) cleanEl.setAttribute('src', resolvedSrc);
           cleanEl.setAttribute('title', (typeof t === 'function' ? t('editor.imageDblClickFullscreen') : null) || 'Double-click to view fullscreen');
         } else if (tagName === 'figure') {
-          cleanEl.className = node.className || 'note-image-figure';
-          if (node.getAttribute('style')) cleanEl.setAttribute('style', node.getAttribute('style'));
+          cleanEl.className = el.className || 'note-image-figure';
+          const style = el.getAttribute('style');
+          if (style) cleanEl.setAttribute('style', style);
         } else if (tagName === 'figcaption') {
           cleanEl.className = 'note-image-caption';
           cleanEl.setAttribute('contenteditable', 'true');
-          const placeholder = node.getAttribute('data-placeholder') || (typeof t === 'function' ? t('editor.imageCaptionPlaceholder') : null) || 'Add image caption...';
+          const placeholder = el.getAttribute('data-placeholder') || (typeof t === 'function' ? t('editor.imageCaptionPlaceholder') : null) || 'Add image caption...';
           cleanEl.setAttribute('data-placeholder', placeholder);
         } else if (tagName === 'input') {
-          const type = node.getAttribute('type');
+          const type = el.getAttribute('type');
           if (type === 'checkbox') {
             cleanEl.setAttribute('type', 'checkbox');
-            if (node.checked || node.hasAttribute('checked')) {
+            if ((el as HTMLInputElement).checked || el.hasAttribute('checked')) {
               cleanEl.setAttribute('checked', 'checked');
             }
           }
         }
         
-        if (node.classList.contains('note-todo') || node.classList.contains('note-todo-text')) {
-          cleanEl.className = node.className;
-          for (const attr of node.attributes) {
+        if (el.classList.contains('note-todo') || el.classList.contains('note-todo-text')) {
+          cleanEl.className = el.className;
+          for (const attr of el.attributes) {
             if (attr.name.startsWith('data-todo-')) {
               cleanEl.setAttribute(attr.name, attr.value);
             }
           }
-        } else if (node.classList.contains('note-decision-wrapper') || node.classList.contains('note-decision-text')) {
-          cleanEl.className = node.className;
-          for (const attr of node.attributes) {
+        } else if (el.classList.contains('note-decision-wrapper') || el.classList.contains('note-decision-text')) {
+          cleanEl.className = el.className;
+          for (const attr of el.attributes) {
             if (attr.name.startsWith('data-decision-')) {
               cleanEl.setAttribute(attr.name, attr.value);
             }
           }
-        } else if (node.classList.contains('note-highlight')) {
+        } else if (el.classList.contains('note-highlight')) {
           cleanEl.className = 'note-highlight';
-        } else if (node.classList.contains('pill-mention')) {
-          cleanEl.className = node.className;
-          const label = node.getAttribute('data-colleague-label');
-          const id = node.getAttribute('data-colleague-id');
+        } else if (el.classList.contains('pill-mention')) {
+          cleanEl.className = el.className;
+          const label = el.getAttribute('data-colleague-label');
+          const id = el.getAttribute('data-colleague-id');
           if (label) cleanEl.setAttribute('data-colleague-label', label);
           if (id) cleanEl.setAttribute('data-colleague-id', id);
         }
 
-        for (let i = 0; i < node.childNodes.length; i++) {
-          const cleanedChild = cleanNode(node.childNodes[i]);
+        for (let i = 0; i < el.childNodes.length; i++) {
+          const cleanedChild = cleanNode(el.childNodes[i]);
           if (cleanedChild) cleanEl.appendChild(cleanedChild);
         }
         
         return cleanEl;
       } else {
         const frag = document.createDocumentFragment();
-        for (let i = 0; i < node.childNodes.length; i++) {
-          const cleanedChild = cleanNode(node.childNodes[i]);
+        for (let i = 0; i < el.childNodes.length; i++) {
+          const cleanedChild = cleanNode(el.childNodes[i]);
           if (cleanedChild) frag.appendChild(cleanedChild);
         }
         return frag;
@@ -3541,13 +4226,13 @@ function sanitizePastedHTML(htmlString) {
 // Initialize zoom on load
 initEditorZoom();
 
-async function formatRichText(cmd) {
+async function formatRichText(cmd: string): Promise<void> {
   const ta = _lastFocusedEditor || getMainEditorElement();
   if (!ta) return;
   return formatRichTextInEditor(ta, cmd);
 }
 
-function wrapSelectionInTag(tagName) {
+function wrapSelectionInTag(tagName: string): void {
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount) return;
   const range = selection.getRangeAt(0);
@@ -3571,15 +4256,15 @@ function wrapSelectionInTag(tagName) {
     range.insertNode(el);
     selection.removeAllRanges();
     const newRange = document.createRange();
-    newRange.setStart(el.firstChild, 1);
+    if (el.firstChild) newRange.setStart(el.firstChild, 1);
     newRange.collapse(true);
     selection.addRange(newRange);
   }
 }
 
-function wrapSelectionInCodeBlock() {
+function wrapSelectionInCodeBlock(): void {
   const selection = window.getSelection();
-  if (!selection.rangeCount) return;
+  if (!selection || !selection.rangeCount) return;
   const range = selection.getRangeAt(0);
   const selectedText = range.toString();
 
@@ -3592,7 +4277,7 @@ function wrapSelectionInCodeBlock() {
   range.insertNode(pre);
 }
 
-function insertTableRichText() {
+function insertTableRichText(): void {
   const html = '<table style="border-collapse: collapse; width: 100%; border: 1px solid var(--card-border); margin: 10px 0;">' +
     '<thead><tr style="background: var(--card-bg-alt);">' +
       '<th style="border: 1px solid var(--card-border); padding: 8px;">Header 1</th>' +
@@ -3607,12 +4292,12 @@ function insertTableRichText() {
 }
 
 // ═══ LaTeX Math Formula Editor Popover ═══
-let _activeMathPopover = null;
-let _mathSavedRange = null;
-let _mathTargetEditor = null;
-let _editingMathNode = null;
+let _activeMathPopover: HTMLElement | null = null;
+let _mathSavedRange: Range | null = null;
+let _mathTargetEditor: HTMLElement | null = null;
+let _editingMathNode: Element | null = null;
 
-function openMathFormulaEditor(targetNode = null, editorEl = null) {
+function openMathFormulaEditor(targetNode: Element | null = null, editorEl: HTMLElement | null = null): void {
   const targetEditor = editorEl || _lastFocusedEditor || getMainEditorElement();
   if (!targetEditor) return;
   _mathTargetEditor = targetEditor;
@@ -3636,7 +4321,7 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
   let initialLatex = '';
   let isBlock = false;
   if (_editingMathNode) {
-    initialLatex = _editingMathNode.getAttribute('data-latex') || _editingMathNode.textContent.replace(/^\$\$?|\$\$?$/g, '').trim();
+    initialLatex = _editingMathNode.getAttribute('data-latex') || (_editingMathNode.textContent || '').replace(/^\$\$?|\$\$?$/g, '').trim();
     isBlock = _editingMathNode.classList.contains('note-math-block') || _editingMathNode.getAttribute('data-math-mode') === 'block';
   } else if (_mathSavedRange && !_mathSavedRange.collapsed) {
     initialLatex = _mathSavedRange.toString().trim();
@@ -3694,12 +4379,14 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
   document.body.appendChild(popover);
   _activeMathPopover = popover;
 
-  const textarea = popover.querySelector('.math-editor-textarea');
-  const previewBox = popover.querySelector('#math-preview-output');
-  const typeBtns = popover.querySelectorAll('.math-type-btn');
+  const textarea = popover.querySelector<HTMLTextAreaElement>('.math-editor-textarea');
+  const previewBox = popover.querySelector<HTMLElement>('#math-preview-output');
+  const typeBtns = popover.querySelectorAll<HTMLButtonElement>('.math-type-btn');
   let currentMode = isBlock ? 'block' : 'inline';
+  if (!textarea || !previewBox) return;
 
-  function updatePreview() {
+  function updatePreview(): void {
+    if (!textarea || !previewBox) return;
     const val = textarea.value.trim();
     if (!val) {
       previewBox.innerHTML = `<span style="color:var(--text-muted);font-size:0.8rem;font-style:italic;">${escH(placeholderText)}</span>`;
@@ -3718,7 +4405,7 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
     });
   });
 
-  popover.querySelectorAll('.math-sym-btn').forEach(btn => {
+  popover.querySelectorAll<HTMLElement>('.math-sym-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const snippet = btn.getAttribute('data-insert') || '';
       const start = textarea.selectionStart || 0;
@@ -3732,7 +4419,7 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
   });
 
   textarea.addEventListener('input', updatePreview);
-  textarea.addEventListener('keydown', (e) => {
+  textarea.addEventListener('keydown', (e: KeyboardEvent) => {
     if ((e.key === 'Enter' && (e.ctrlKey || e.metaKey)) || (e.key === 'Enter' && currentMode === 'inline' && !e.shiftKey)) {
       e.preventDefault();
       applyFormula();
@@ -3742,7 +4429,7 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
     }
   });
 
-  function closeMathFormulaEditor() {
+  function closeMathFormulaEditor(): void {
     if (_activeMathPopover) {
       if (window.PopoverManager) window.PopoverManager.unregister('math-formula-editor');
       _activeMathPopover.remove();
@@ -3750,7 +4437,8 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
     }
   }
 
-  function applyFormula() {
+  function applyFormula(): void {
+    if (!textarea || !_mathTargetEditor) return;
     const rawLatex = textarea.value.trim();
     if (!rawLatex) {
       if (_editingMathNode) {
@@ -3775,7 +4463,7 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
         replacement.setAttribute('contenteditable', 'false');
         replacement.setAttribute('title', `LaTeX: ${safeLatex} (Block)`);
         replacement.innerHTML = rendered;
-        _editingMathNode.parentNode.replaceChild(replacement, _editingMathNode);
+        _editingMathNode.parentNode?.replaceChild(replacement, _editingMathNode);
         _editingMathNode = replacement;
       } else if (!isBlockMode && _editingMathNode.tagName.toLowerCase() !== 'span') {
         const replacement = document.createElement('span');
@@ -3785,7 +4473,7 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
         replacement.setAttribute('contenteditable', 'false');
         replacement.setAttribute('title', `LaTeX: ${safeLatex} (Inline)`);
         replacement.innerHTML = rendered;
-        _editingMathNode.parentNode.replaceChild(replacement, _editingMathNode);
+        _editingMathNode.parentNode?.replaceChild(replacement, _editingMathNode);
         _editingMathNode = replacement;
       } else {
         _editingMathNode.className = isBlockMode ? 'note-math-block' : 'note-math';
@@ -3807,7 +4495,7 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
       node.innerHTML = rendered;
 
       const sel = window.getSelection();
-      if (_mathSavedRange) {
+      if (_mathSavedRange && sel) {
         sel.removeAllRanges();
         sel.addRange(_mathSavedRange);
       }
@@ -3828,11 +4516,11 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
     closeMathFormulaEditor();
   }
 
-  popover.querySelector('.math-close-btn').addEventListener('click', closeMathFormulaEditor);
-  popover.querySelector('.math-btn-cancel').addEventListener('click', closeMathFormulaEditor);
-  popover.querySelector('.math-btn-apply').addEventListener('click', applyFormula);
+  popover.querySelector('.math-close-btn')?.addEventListener('click', closeMathFormulaEditor);
+  popover.querySelector('.math-btn-cancel')?.addEventListener('click', closeMathFormulaEditor);
+  popover.querySelector('.math-btn-apply')?.addEventListener('click', applyFormula);
 
-  let targetRect = null;
+  let targetRect: DOMRect | null = null;
   if (_editingMathNode) {
     targetRect = _editingMathNode.getBoundingClientRect();
   } else if (_mathSavedRange) {
@@ -3875,9 +4563,9 @@ function openMathFormulaEditor(targetNode = null, editorEl = null) {
   setTimeout(() => textarea.focus(), 50);
 }
 
-function insertChecklistItemRichText() {
+function insertChecklistItemRichText(): void {
   const selection = window.getSelection();
-  if (!selection.rangeCount) return;
+  if (!selection || !selection.rangeCount) return;
   const range = selection.getRangeAt(0);
   const selectedText = range.toString();
 
@@ -3901,24 +4589,24 @@ function insertChecklistItemRichText() {
   range.insertNode(ul);
 }
 
-function isSelectionInChecklist() {
+function isSelectionInChecklist(): boolean {
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount) return false;
   const range = selection.getRangeAt(0);
-  let parent = range.commonAncestorContainer;
-  if (parent.nodeType === Node.TEXT_NODE) parent = parent.parentNode;
-  const li = parent.closest('li');
+  const ancestor = range.commonAncestorContainer;
+  const parent = ancestor.nodeType === Node.TEXT_NODE ? ancestor.parentElement : (ancestor as Element | null);
+  const li = parent?.closest?.('li');
   return !!(li && li.querySelector('input[type="checkbox"]'));
 }
 
-function removeChecklistItemRichText() {
+function removeChecklistItemRichText(): void {
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount) return;
   const range = selection.getRangeAt(0);
-  let parent = range.commonAncestorContainer;
-  if (parent.nodeType === Node.TEXT_NODE) parent = parent.parentNode;
+  const ancestor = range.commonAncestorContainer;
+  const parent = ancestor.nodeType === Node.TEXT_NODE ? ancestor.parentElement : (ancestor as Element | null);
   
-  const li = parent.closest('li');
+  const li = parent?.closest?.('li');
   if (li) {
     const checkbox = li.querySelector('input[type="checkbox"]');
     if (checkbox) checkbox.remove();
@@ -3929,13 +4617,13 @@ function removeChecklistItemRichText() {
     }
     
     const ul = li.closest('ul');
-    if (ul) {
+    if (ul && ul.parentNode) {
       ul.parentNode.insertBefore(p, ul);
       li.remove();
       if (!ul.querySelector('li')) {
         ul.remove();
       }
-    } else {
+    } else if (li.parentNode) {
       li.parentNode.replaceChild(p, li);
     }
     
@@ -3951,18 +4639,19 @@ function removeChecklistItemRichText() {
 // Track whether a mousedown started inside the overlay panel to prevent
 // text-selection drags from accidentally closing the overlay.
 let _overlayPanelMouseDown = false;
-document.addEventListener('mousedown', e => {
+document.addEventListener('mousedown', (e: MouseEvent) => {
+  const target = e.target as Node | null;
   const panel = getOverlayPanelElement();
-  _overlayPanelMouseDown = !!(panel && panel.contains(e.target));
+  _overlayPanelMouseDown = !!(panel && target && panel.contains(target));
   
   // Prevent toolbar formatting buttons from stealing focus from contenteditable editor
-  const btn = e.target.closest('.fmt-btn');
+  const btn = (target as Element | null)?.closest?.('.fmt-btn');
   if (btn) {
     e.preventDefault();
   }
 }, true);
 
-function overlayBackdropClick(e) {
+function overlayBackdropClick(e: Event): void {
   if (e.target === getNoteEditOverlayElement() && !_overlayPanelMouseDown) {
     requestCloseNoteOverlay({ forceCloseAll: true });
   }
@@ -3970,18 +4659,18 @@ function overlayBackdropClick(e) {
 }
 
 if (typeof window !== 'undefined') {
-  window.overlayBackdropClick = overlayBackdropClick;
+  overlayWin().overlayBackdropClick = overlayBackdropClick;
 }
 
-function syncPreview() {}
+function syncPreview(): void {}
 
-function closePreviewHighlightMenu() {}
-function showPreviewHighlightContextMenu() { return false; }
+function closePreviewHighlightMenu(): void {}
+function showPreviewHighlightContextMenu(): boolean { return false; }
 
 // ═══ Note Editor Context Menu ═══
-let _editorContextMenu = null;
+let _editorContextMenu: HTMLElement | null = null;
 
-function closeEditorContextMenu() {
+function closeEditorContextMenu(): void {
   if (_editorContextMenu) {
     _editorContextMenu.remove();
     _editorContextMenu = null;
@@ -3991,13 +4680,13 @@ function closeEditorContextMenu() {
   document.removeEventListener('keydown', _escEditorContextMenu);
 }
 
-function _dismissEditorContextMenu(e) {
-  if (_editorContextMenu && !_editorContextMenu.contains(e.target)) {
+function _dismissEditorContextMenu(e: MouseEvent): void {
+  if (_editorContextMenu && !_editorContextMenu.contains(e.target as Node | null)) {
     closeEditorContextMenu();
   }
 }
 
-function _escEditorContextMenu(e) {
+function _escEditorContextMenu(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     closeEditorContextMenu();
   }
@@ -4005,7 +4694,7 @@ function _escEditorContextMenu(e) {
 
 // Custom editor context menu removed to allow native browser context menu (Copy/Paste/Cut).
 // Formatting is available via the floating toolbar when text is selected.
-function showEditorContextMenu(event) {
+function showEditorContextMenu(_event?: Event): void {
   closeEditorContextMenu();
 }
 
@@ -4015,9 +4704,9 @@ if (typeof window !== 'undefined') {
 }
 
 // ═══ Floating Selection Format Toolbar & Rich Typing Shortcuts ═══
-let _floatingFormatToolbar = null;
+let _floatingFormatToolbar: HTMLElement | null = null;
 
-function hideFloatingFormatToolbar() {
+function hideFloatingFormatToolbar(): void {
   if (_floatingFormatToolbar) {
     _floatingFormatToolbar.style.opacity = '0';
     _floatingFormatToolbar.style.pointerEvents = 'none';
@@ -4030,7 +4719,7 @@ function hideFloatingFormatToolbar() {
   }
 }
 
-function updateFloatingFormatToolbarPosition(targetEditor) {
+function updateFloatingFormatToolbarPosition(_targetEditor?: HTMLElement | null): void {
   if (!_floatingFormatToolbar) return;
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount || selection.isCollapsed) {
@@ -4065,7 +4754,7 @@ function updateFloatingFormatToolbarPosition(targetEditor) {
   _floatingFormatToolbar.style.pointerEvents = 'auto';
 }
 
-function showFloatingFormatToolbarForSelection(targetEditor) {
+function showFloatingFormatToolbarForSelection(targetEditor: HTMLElement | null): void {
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount || selection.isCollapsed) {
     hideFloatingFormatToolbar();
@@ -4097,7 +4786,7 @@ function showFloatingFormatToolbarForSelection(targetEditor) {
     document.body.appendChild(_floatingFormatToolbar);
   }
 
-  const makeBtn = (icon, labelKey, fallbackTitle, action) => {
+  const makeBtn = (icon: string, labelKey: string, fallbackTitle: string, action: () => void): HTMLButtonElement => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'floating-fmt-btn';
@@ -4105,7 +4794,7 @@ function showFloatingFormatToolbarForSelection(targetEditor) {
     const titleText = (typeof t === 'function' ? t(labelKey) : '') || fallbackTitle;
     btn.title = titleText;
     btn.setAttribute('aria-label', titleText);
-    btn.addEventListener('mousedown', (e) => {
+    btn.addEventListener('mousedown', (e: MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
       action();
@@ -4153,8 +4842,8 @@ function showFloatingFormatToolbarForSelection(targetEditor) {
   updateFloatingFormatToolbarPosition(targetEditor);
 }
 
-document.addEventListener('mousedown', (e) => {
-  if (_floatingFormatToolbar && !_floatingFormatToolbar.contains(e.target)) {
+document.addEventListener('mousedown', (e: MouseEvent) => {
+  if (_floatingFormatToolbar && !_floatingFormatToolbar.contains(e.target as Node | null)) {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed) {
       hideFloatingFormatToolbar();
@@ -4162,7 +4851,7 @@ document.addEventListener('mousedown', (e) => {
   }
 });
 
-async function formatRichTextInEditor(editorEl, cmd) {
+async function formatRichTextInEditor(editorEl: HTMLElement | null, cmd: string): Promise<void> {
   if (!editorEl) return;
   _lastFocusedEditor = editorEl;
   editorEl.focus();
@@ -4179,7 +4868,7 @@ async function formatRichTextInEditor(editorEl, cmd) {
   const range = _getEditorSelectionRange(editorEl);
   const hasSelectionText = _isRangeWithText(range);
 
-  const inlineRemoveSelectorByCmd = {
+  const inlineRemoveSelectorByCmd: Record<string, string> = {
     bold: 'strong, b',
     italic: 'em, i',
     underline: 'u',
@@ -4217,15 +4906,16 @@ async function formatRichTextInEditor(editorEl, cmd) {
       document.execCommand('strikeThrough', false);
     } else if (cmd === 'mark') {
       const markNode = getSelectionTagNode('mark');
-      if (markNode) {
+      if (markNode && markNode.parentNode) {
         let nextSibling = markNode.nextSibling;
         if (!nextSibling || nextSibling.nodeType !== Node.TEXT_NODE) {
           nextSibling = document.createTextNode('\u200B');
           markNode.parentNode.insertBefore(nextSibling, markNode.nextSibling);
         }
+        const textSib = nextSibling as Text;
         const newRange = document.createRange();
-        const targetOffset = (nextSibling.nodeValue && nextSibling.nodeValue.startsWith('\u200B')) ? 1 : 0;
-        newRange.setStart(nextSibling, Math.min(targetOffset, nextSibling.length));
+        const targetOffset = (textSib.nodeValue && textSib.nodeValue.startsWith('\u200B')) ? 1 : 0;
+        newRange.setStart(textSib, Math.min(targetOffset, textSib.length));
         newRange.collapse(true);
         const sel = window.getSelection();
         if (sel) {
@@ -4237,15 +4927,16 @@ async function formatRichTextInEditor(editorEl, cmd) {
       }
     } else if (cmd === 'code') {
       const codeNode = getSelectionTagNode('code');
-      if (codeNode) {
+      if (codeNode && codeNode.parentNode) {
         let nextSibling = codeNode.nextSibling;
         if (!nextSibling || nextSibling.nodeType !== Node.TEXT_NODE) {
           nextSibling = document.createTextNode('\u200B');
           codeNode.parentNode.insertBefore(nextSibling, codeNode.nextSibling);
         }
+        const textSib = nextSibling as Text;
         const newRange = document.createRange();
-        const targetOffset = (nextSibling.nodeValue && nextSibling.nodeValue.startsWith('\u200B')) ? 1 : 0;
-        newRange.setStart(nextSibling, Math.min(targetOffset, nextSibling.length));
+        const targetOffset = (textSib.nodeValue && textSib.nodeValue.startsWith('\u200B')) ? 1 : 0;
+        newRange.setStart(textSib, Math.min(targetOffset, textSib.length));
         newRange.collapse(true);
         const sel = window.getSelection();
         if (sel) {
@@ -4300,9 +4991,9 @@ async function formatRichTextInEditor(editorEl, cmd) {
     return;
   } else if (cmd === 'link') {
     const selection = window.getSelection();
-    let savedRange = null;
+    let savedRange: Range | null = null;
     let selectedText = '';
-    if (selection && selection.rangeCount > 0 && editorEl.contains(selection.anchorNode)) {
+    if (selection && selection.rangeCount > 0 && selection.anchorNode && editorEl.contains(selection.anchorNode)) {
       savedRange = selection.getRangeAt(0).cloneRange();
       selectedText = selection.toString();
     }
@@ -4311,8 +5002,10 @@ async function formatRichTextInEditor(editorEl, cmd) {
       editorEl.focus();
       if (savedRange) {
         const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(savedRange);
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(savedRange);
+        }
       }
       let finalUrl = url.trim();
       if (/^www\./i.test(finalUrl)) finalUrl = 'https://' + finalUrl;
@@ -4341,12 +5034,12 @@ async function formatRichTextInEditor(editorEl, cmd) {
 
     const selection = window.getSelection();
     if (selection && selection.rangeCount > 0) {
-      const range = selection.getRangeAt(0);
+      const clearRange = selection.getRangeAt(0);
       const marks = editorEl.querySelectorAll('mark, code');
       marks.forEach(m => {
-        if (range.intersectsNode ? range.intersectsNode(m) : (selection.containsNode && selection.containsNode(m, true))) {
-          const textNode = document.createTextNode(m.textContent);
-          m.parentNode.replaceChild(textNode, m);
+        if (clearRange.intersectsNode ? clearRange.intersectsNode(m) : (selection.containsNode && selection.containsNode(m, true))) {
+          const textNode = document.createTextNode(m.textContent || '');
+          m.parentNode?.replaceChild(textNode, m);
         }
       });
     }
@@ -4356,9 +5049,9 @@ async function formatRichTextInEditor(editorEl, cmd) {
   if (typeof updateToolbarActiveStates === 'function') updateToolbarActiveStates();
 }
 
-function resolveLiFromBoundary(node, offset) {
+function resolveLiFromBoundary(node: Node | null, offset: number): HTMLLIElement | null {
   if (!node) return null;
-  const base = node.nodeType === Node.TEXT_NODE ? node.parentNode : node;
+  const base = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element | null);
   if (!base) return null;
 
   if (base.closest) {
@@ -4369,9 +5062,10 @@ function resolveLiFromBoundary(node, offset) {
   if (base.nodeType === Node.ELEMENT_NODE && /^(UL|OL)$/.test(base.tagName)) {
     const candidate = base.childNodes[offset] || base.childNodes[offset - 1] || null;
     if (candidate && candidate.nodeType === Node.ELEMENT_NODE) {
-      if (candidate.tagName === 'LI') return candidate;
-      if (candidate.closest) {
-        const li = candidate.closest('li');
+      const candEl = candidate as Element;
+      if (candEl.tagName === 'LI') return candEl as HTMLLIElement;
+      if (candEl.closest) {
+        const li = candEl.closest('li');
         if (li) return li;
       }
     }
@@ -4379,8 +5073,8 @@ function resolveLiFromBoundary(node, offset) {
   return null;
 }
 
-function collectSelectedListItems(selection, editorEl) {
-  const items = [];
+function collectSelectedListItems(selection: Selection | null, editorEl: HTMLElement): HTMLLIElement[] {
+  const items: HTMLLIElement[] = [];
   if (!selection || !selection.rangeCount) return items;
 
   if (selection.isCollapsed) {
@@ -4393,7 +5087,7 @@ function collectSelectedListItems(selection, editorEl) {
   }
 
   const range = selection.getRangeAt(0);
-  const allLis = Array.from(editorEl.querySelectorAll('li'));
+  const allLis = Array.from(editorEl.querySelectorAll<HTMLLIElement>('li'));
   for (const li of allLis) {
     try {
       if (range.intersectsNode(li)) items.push(li);
@@ -4408,27 +5102,27 @@ function collectSelectedListItems(selection, editorEl) {
   });
 }
 
-function getFirstTextNode(node) {
+function getFirstTextNode(node: Node | null): Text | null {
   if (!node) return null;
-  if (node.nodeType === Node.TEXT_NODE) return node;
+  if (node.nodeType === Node.TEXT_NODE) return node as Text;
   for (const child of node.childNodes) {
-    if (child.nodeType === Node.ELEMENT_NODE && /^(UL|OL)$/.test(child.tagName)) continue;
+    if (child.nodeType === Node.ELEMENT_NODE && /^(UL|OL)$/.test((child as Element).tagName)) continue;
     const found = getFirstTextNode(child);
     if (found) return found;
   }
   return null;
 }
 
-function getLastDeepNode(node) {
+function getLastDeepNode(node: Node | null): Node | null {
   if (!node) return null;
   if (node.nodeType === Node.TEXT_NODE) return node;
-  const nonListChildren = Array.from(node.childNodes).filter(c => !(c.nodeType === Node.ELEMENT_NODE && /^(UL|OL)$/.test(c.tagName)));
+  const nonListChildren = Array.from(node.childNodes).filter(c => !(c.nodeType === Node.ELEMENT_NODE && /^(UL|OL)$/.test((c as Element).tagName)));
   if (nonListChildren.length === 0) return node;
   const lastChild = nonListChildren[nonListChildren.length - 1];
   return getLastDeepNode(lastChild);
 }
 
-function restoreCaretInLi(li, atStart = false) {
+function restoreCaretInLi(li: HTMLElement | null, atStart = false): void {
   if (!li) return;
   const sel = window.getSelection();
   if (!sel) return;
@@ -4446,7 +5140,7 @@ function restoreCaretInLi(li, atStart = false) {
     const lastNode = getLastDeepNode(li);
     if (lastNode) {
       if (lastNode.nodeType === Node.TEXT_NODE) {
-        range.setStart(lastNode, lastNode.length);
+        range.setStart(lastNode, (lastNode as Text).length);
       } else {
         range.selectNodeContents(lastNode);
         range.collapse(false);
@@ -4460,7 +5154,7 @@ function restoreCaretInLi(li, atStart = false) {
   sel.addRange(range);
 }
 
-function getCaretOffsetInLi(li) {
+function getCaretOffsetInLi(li: HTMLElement): number | null {
   const sel = window.getSelection();
   if (!sel || !sel.rangeCount || !li.contains(sel.anchorNode)) return null;
   const range = sel.getRangeAt(0);
@@ -4470,15 +5164,15 @@ function getCaretOffsetInLi(li) {
     let total = 0;
     for (let i = 0; i < range.startOffset && i < li.childNodes.length; i++) {
       const child = li.childNodes[i];
-      if (/^(UL|OL)$/.test(child.tagName)) break;
-      total += child.nodeType === Node.TEXT_NODE ? child.length : 1;
+      if (child.nodeType === Node.ELEMENT_NODE && /^(UL|OL)$/.test((child as Element).tagName)) break;
+      total += child.nodeType === Node.TEXT_NODE ? (child as Text).length : 1;
     }
     return Math.max(1, total);
   }
   
   let offset = 0;
   const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => {
+    acceptNode: (node: Node) => {
       let p = node.parentElement;
       while (p && p !== li) {
         if (/^(UL|OL)$/.test(p.tagName)) return NodeFilter.FILTER_REJECT;
@@ -4489,7 +5183,7 @@ function getCaretOffsetInLi(li) {
   });
   
   while (walker.nextNode()) {
-    const node = walker.currentNode;
+    const node = walker.currentNode as Text;
     if (node === range.startContainer) {
       offset += Math.min(range.startOffset, node.length);
       break;
@@ -4500,7 +5194,7 @@ function getCaretOffsetInLi(li) {
   return offset;
 }
 
-function setCaretOffsetInLi(li, offset) {
+function setCaretOffsetInLi(li: HTMLElement, offset: number | null | undefined): void {
   if (offset === null || offset === undefined) {
     restoreCaretInLi(li);
     return;
@@ -4512,7 +5206,7 @@ function setCaretOffsetInLi(li, offset) {
   let set = false;
   
   const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => {
+    acceptNode: (node: Node) => {
       let p = node.parentElement;
       while (p && p !== li) {
         if (/^(UL|OL)$/.test(p.tagName)) return NodeFilter.FILTER_REJECT;
@@ -4523,7 +5217,7 @@ function setCaretOffsetInLi(li, offset) {
   });
   
   while (walker.nextNode()) {
-    const node = walker.currentNode;
+    const node = walker.currentNode as Text;
     if (current + node.length >= offset) {
       range.setStart(node, Math.max(0, offset - current));
       range.collapse(true);
@@ -4542,7 +5236,7 @@ function setCaretOffsetInLi(li, offset) {
   sel.addRange(range);
 }
 
-function normalizeListStructure(container) {
+function normalizeListStructure(container: Element | null): void {
   if (!container) return;
 
   // 1. Merge adjacent ULs/OLs of same type
@@ -4569,12 +5263,12 @@ function normalizeListStructure(container) {
     let hasOwnContent = false;
     for (const child of Array.from(li.childNodes)) {
       if (child.nodeType === Node.TEXT_NODE) {
-        if (child.textContent.replace(/[\s\u200B\u00A0]/g, '') !== '') {
+        if ((child.textContent || '').replace(/[\s\u200B\u00A0]/g, '') !== '') {
           hasOwnContent = true;
           break;
         }
-      } else if (child.nodeType === Node.ELEMENT_NODE && !/^(UL|OL)$/.test(child.tagName)) {
-        if (child.tagName !== 'BR' || li.childNodes.length > 1) {
+      } else if (child.nodeType === Node.ELEMENT_NODE && !/^(UL|OL)$/.test((child as Element).tagName)) {
+        if ((child as Element).tagName !== 'BR' || li.childNodes.length > 1) {
           hasOwnContent = true;
           break;
         }
@@ -4607,7 +5301,7 @@ function normalizeListStructure(container) {
   }
 }
 
-function insertTextIntoListItem(li, text, editorEl) {
+function insertTextIntoListItem(li: HTMLElement, text: string, editorEl: HTMLElement): void {
   const lines = text.split(/\r?\n/);
   const cleanLine0 = lines[0].replace(/^[\s\u200B\u00A0]*([*+\-•]|(\d+|[a-zA-Z]+|[ivxlcdmIVXLCDM]+)[.)])\s+/, '');
   
@@ -4620,7 +5314,7 @@ function insertTextIntoListItem(li, text, editorEl) {
     document.execCommand('insertText', false, cleanLine0);
   }
   
-  let currentLi = li;
+  let currentLi: HTMLElement = li;
   const parentList = li.parentElement;
   
   for (let i = 1; i < lines.length; i++) {
@@ -4632,14 +5326,14 @@ function insertTextIntoListItem(li, text, editorEl) {
     if (lineStr) newLi.textContent = lineStr;
     else newLi.innerHTML = '<br>';
     
-    parentList.insertBefore(newLi, currentLi.nextSibling);
+    if (parentList) parentList.insertBefore(newLi, currentLi.nextSibling);
     currentLi = newLi;
   }
   
   restoreCaretInLi(currentLi);
 }
 
-function insertHTMLIntoListItem(li, htmlString, editorEl) {
+function insertHTMLIntoListItem(li: HTMLElement, htmlString: string, _editorEl?: HTMLElement): void {
   const parser = new DOMParser();
   const doc = parser.parseFromString(htmlString, 'text/html');
   const pastedLis = Array.from(doc.body.querySelectorAll('li'));
@@ -4656,15 +5350,15 @@ function insertHTMLIntoListItem(li, htmlString, editorEl) {
     }
   }
 
-  const textOnly = li.cloneNode(true);
+  const textOnly = li.cloneNode(true) as HTMLElement;
   const childLists = textOnly.querySelectorAll('ul, ol');
   childLists.forEach(cl => cl.remove());
-  const isTargetLiEmpty = textOnly.textContent.replace(/[\s\u200B\u00A0]/g, '') === '';
+  const isTargetLiEmpty = (textOnly.textContent || '').replace(/[\s\u200B\u00A0]/g, '') === '';
   const parentList = li.parentElement;
 
-  if (isTargetLiEmpty) {
-    let refNode = li;
-    let lastInserted = null;
+  if (isTargetLiEmpty && parentList) {
+    let refNode: HTMLElement = li;
+    let lastInserted: HTMLElement | null = null;
     for (const pLi of pastedLis) {
       const newLi = document.createElement('li');
       newLi.innerHTML = pLi.innerHTML;
@@ -4675,11 +5369,11 @@ function insertHTMLIntoListItem(li, htmlString, editorEl) {
     li.remove();
     if (lastInserted) restoreCaretInLi(lastInserted);
   } else {
-    if (pastedLis.length === 1) {
+    if (pastedLis.length === 1 || !parentList) {
       document.execCommand('insertHTML', false, pastedLis[0].innerHTML);
     } else {
-      let refNode = li;
-      let lastInserted = null;
+      let refNode: HTMLElement = li;
+      let lastInserted: HTMLElement | null = null;
       for (let i = 0; i < pastedLis.length; i++) {
         const pLi = pastedLis[i];
         if (i === 0) {
@@ -4697,9 +5391,9 @@ function insertHTMLIntoListItem(li, htmlString, editorEl) {
   }
 }
 
-function checkAndConvertBlockPrefix(container, offset, editorEl, selection) {
+function checkAndConvertBlockPrefix(container: Node, offset: number, editorEl: HTMLElement, selection: Selection | null): boolean {
   if (!container || container.nodeType !== Node.TEXT_NODE) return false;
-  const text = container.textContent;
+  const text = container.textContent || '';
   const beforeCursor = text.substring(0, offset).trim();
 
   // Check if container is inside a list item already
@@ -4747,7 +5441,7 @@ function checkAndConvertBlockPrefix(container, offset, editorEl, selection) {
       }
       ul.appendChild(li);
 
-      if (block && block !== editorEl && !/^(H1|H2|H3|H4|H5|H6|LI)$/i.test(block.tagName)) {
+      if (block && block !== editorEl && !/^(H1|H2|H3|H4|H5|H6|LI)$/i.test(block.tagName) && block.parentNode) {
         block.parentNode.replaceChild(ul, block);
       } else {
         container.textContent = '';
@@ -4772,7 +5466,7 @@ function checkAndConvertBlockPrefix(container, offset, editorEl, selection) {
       }
       const liEl = document.createElement('li');
 
-      if (block && block !== editorEl && !/^(H1|H2|H3|H4|H5|H6|LI)$/i.test(block.tagName)) {
+      if (block && block !== editorEl && !/^(H1|H2|H3|H4|H5|H6|LI)$/i.test(block.tagName) && block.parentNode) {
         if (remainingText) liEl.textContent = remainingText;
         else liEl.innerHTML = '<br>';
         listEl.appendChild(liEl);
@@ -4797,7 +5491,7 @@ function checkAndConvertBlockPrefix(container, offset, editorEl, selection) {
       const tag = isH1 ? 'h1' : (isH2 ? 'h2' : (isH3 ? 'h3' : (isH4 ? 'h4' : 'blockquote')));
       const newBlock = document.createElement(tag);
 
-      if (block && block !== editorEl) {
+      if (block && block !== editorEl && block.parentNode) {
         if (!remainingText) newBlock.innerHTML = '<br>';
         else newBlock.textContent = remainingText;
         block.parentNode.replaceChild(newBlock, block);
@@ -4830,16 +5524,16 @@ function checkAndConvertBlockPrefix(container, offset, editorEl, selection) {
   return false;
 }
 
-function indentListItem(li) {
+function indentListItem(li: HTMLElement | null): boolean {
   if (!li || !li.parentElement) return false;
   const listEl = li.parentElement;
   if (!listEl || !/^(UL|OL)$/.test(listEl.tagName)) return false;
 
   const prevLi = li.previousElementSibling;
   if (prevLi && prevLi.tagName === 'LI') {
-    let nestedList = null;
+    let nestedList: HTMLElement | null = null;
     for (let i = 0; i < prevLi.children.length; i++) {
-      const child = prevLi.children[i];
+      const child = prevLi.children[i] as HTMLElement;
       if (child && child.tagName === listEl.tagName) {
         nestedList = child;
         break;
@@ -4848,7 +5542,8 @@ function indentListItem(li) {
 
     if (!nestedList) {
       nestedList = document.createElement(listEl.tagName.toLowerCase());
-      if (listEl.hasAttribute('type')) nestedList.setAttribute('type', listEl.getAttribute('type'));
+      const typeAttr = listEl.getAttribute('type');
+      if (typeAttr) nestedList.setAttribute('type', typeAttr);
       prevLi.appendChild(nestedList);
     }
 
@@ -4858,7 +5553,8 @@ function indentListItem(li) {
     const wrapperLi = document.createElement('li');
     wrapperLi.style.listStyleType = 'none';
     const nestedList = document.createElement(listEl.tagName.toLowerCase());
-    if (listEl.hasAttribute('type')) nestedList.setAttribute('type', listEl.getAttribute('type'));
+    const typeAttr = listEl.getAttribute('type');
+    if (typeAttr) nestedList.setAttribute('type', typeAttr);
     wrapperLi.appendChild(nestedList);
     listEl.insertBefore(wrapperLi, li);
     nestedList.appendChild(li);
@@ -4866,7 +5562,7 @@ function indentListItem(li) {
   }
 }
 
-function outdentListItem(li, editorEl) {
+function outdentListItem(li: HTMLElement | null, _editorEl?: HTMLElement): boolean {
   if (!li || !li.parentElement) return false;
   const listEl = li.parentElement;
   if (!listEl || !/^(UL|OL)$/.test(listEl.tagName)) return false;
@@ -4880,7 +5576,7 @@ function outdentListItem(li, editorEl) {
     if (!/^(UL|OL)$/.test(outerList.tagName)) return false;
 
     // Collect trailing siblings in nested list to preserve outline hierarchy
-    const trailingSiblings = [];
+    const trailingSiblings: Element[] = [];
     let nextSib = li.nextElementSibling;
     while (nextSib) {
       trailingSiblings.push(nextSib);
@@ -4892,9 +5588,9 @@ function outdentListItem(li, editorEl) {
 
     // If there were trailing siblings, nest them under li so visual order is preserved
     if (trailingSiblings.length > 0) {
-      let liSublist = null;
+      let liSublist: HTMLElement | null = null;
       for (let i = 0; i < li.children.length; i++) {
-        const child = li.children[i];
+        const child = li.children[i] as HTMLElement;
         if (child && child.tagName === listEl.tagName) {
           liSublist = child;
           break;
@@ -4928,23 +5624,23 @@ function outdentListItem(li, editorEl) {
     const p = document.createElement('p');
 
     // Extract any nested sublists inside li
-    const sublists = [];
+    const sublists: Element[] = [];
     const childNodes = Array.from(li.childNodes);
     for (const child of childNodes) {
-      if (child.nodeType === Node.ELEMENT_NODE && /^(UL|OL)$/.test(child.tagName)) {
-        sublists.push(child);
-        child.remove();
+      if (child.nodeType === Node.ELEMENT_NODE && /^(UL|OL)$/.test((child as Element).tagName)) {
+        sublists.push(child as Element);
+        (child as Element).remove();
       } else {
         p.appendChild(child);
       }
     }
 
-    if (!p.textContent.trim() && p.children.length === 0) {
+    if (!(p.textContent || '').trim() && p.children.length === 0) {
       p.innerHTML = '<br>';
     }
 
     // Collect following sibling LIs
-    const nextLis = [];
+    const nextLis: Element[] = [];
     let nextLi = li.nextElementSibling;
     while (nextLi) {
       nextLis.push(nextLi);
@@ -4956,7 +5652,7 @@ function outdentListItem(li, editorEl) {
 
     // Insert p after listEl
     listParent.insertBefore(p, listEl.nextSibling);
-    let insertRef = p;
+    let insertRef: Node = p;
 
     // Insert sublists that were inside li
     for (const sub of sublists) {
@@ -5006,7 +5702,7 @@ function outdentListItem(li, editorEl) {
   }
 }
 
-function handleRichTextInputShortcuts(e, editorEl) {
+function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLElement | null): boolean {
   if (!editorEl || !editorEl.isContentEditable) return false;
   if (e.defaultPrevented) return true;
   const key = e.key;
@@ -5034,8 +5730,10 @@ function handleRichTextInputShortcuts(e, editorEl) {
     if (selection && selection.isCollapsed && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       const node = range.startContainer;
-      const mark = node.nodeType === Node.TEXT_NODE ? (node.parentNode ? node.parentNode.closest('mark, code') : null) : (node.closest ? node.closest('mark, code') : null);
-      if (mark && editorEl.contains(mark)) {
+      const mark = node.nodeType === Node.TEXT_NODE
+        ? (node.parentElement ? node.parentElement.closest('mark, code') : null)
+        : ((node as Element).closest ? (node as Element).closest('mark, code') : null);
+      if (mark && editorEl.contains(mark) && mark.parentNode) {
         const markRange = document.createRange();
         markRange.selectNodeContents(mark);
         if (range.compareBoundaryPoints(Range.END_TO_END, markRange) >= 0) {
@@ -5045,9 +5743,10 @@ function handleRichTextInputShortcuts(e, editorEl) {
             nextSibling = document.createTextNode('\u200B');
             mark.parentNode.insertBefore(nextSibling, mark.nextSibling);
           }
+          const textSib = nextSibling as Text;
           const newRange = document.createRange();
-          const targetOffset = (nextSibling.nodeValue && nextSibling.nodeValue.startsWith('\u200B')) ? 1 : 0;
-          newRange.setStart(nextSibling, Math.min(targetOffset, nextSibling.length));
+          const targetOffset = (textSib.nodeValue && textSib.nodeValue.startsWith('\u200B')) ? 1 : 0;
+          newRange.setStart(textSib, Math.min(targetOffset, textSib.length));
           newRange.collapse(true);
           selection.removeAllRanges();
           selection.addRange(newRange);
@@ -5063,8 +5762,10 @@ function handleRichTextInputShortcuts(e, editorEl) {
     if (selection && selection.isCollapsed && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       const node = range.startContainer;
-      const mark = node.nodeType === Node.TEXT_NODE ? (node.parentNode ? node.parentNode.closest('mark, code') : null) : (node.closest ? node.closest('mark, code') : null);
-      if (mark && editorEl.contains(mark)) {
+      const mark = node.nodeType === Node.TEXT_NODE
+        ? (node.parentElement ? node.parentElement.closest('mark, code') : null)
+        : ((node as Element).closest ? (node as Element).closest('mark, code') : null);
+      if (mark && editorEl.contains(mark) && mark.parentNode) {
         const markRange = document.createRange();
         markRange.selectNodeContents(mark);
         if (range.compareBoundaryPoints(Range.START_TO_START, markRange) <= 0) {
@@ -5074,9 +5775,10 @@ function handleRichTextInputShortcuts(e, editorEl) {
             prevSibling = document.createTextNode('\u200B');
             mark.parentNode.insertBefore(prevSibling, mark);
           }
+          const textSib = prevSibling as Text;
           const newRange = document.createRange();
-          const targetOffset = (prevSibling.nodeValue && prevSibling.nodeValue.endsWith('\u200B')) ? Math.max(0, prevSibling.length - 1) : prevSibling.length;
-          newRange.setStart(prevSibling, targetOffset);
+          const targetOffset = (textSib.nodeValue && textSib.nodeValue.endsWith('\u200B')) ? Math.max(0, textSib.length - 1) : textSib.length;
+          newRange.setStart(textSib, targetOffset);
           newRange.collapse(true);
           selection.removeAllRanges();
           selection.addRange(newRange);
@@ -5093,14 +5795,15 @@ function handleRichTextInputShortcuts(e, editorEl) {
       const range = selection.getRangeAt(0);
 
       // 1. Table cell navigation
-      let tableNode = range.commonAncestorContainer;
-      if (tableNode.nodeType === Node.TEXT_NODE) tableNode = tableNode.parentNode;
-      const cell = tableNode ? tableNode.closest('td, th') : null;
+      const tableNode = range.commonAncestorContainer.nodeType === Node.TEXT_NODE
+        ? range.commonAncestorContainer.parentElement
+        : (range.commonAncestorContainer as Element | null);
+      const cell = tableNode ? tableNode.closest<HTMLElement>('td, th') : null;
       if (cell && editorEl.contains(cell)) {
         e.preventDefault();
         const table = cell.closest('table');
         if (table) {
-          const cells = Array.from(table.querySelectorAll('th, td'));
+          const cells = Array.from(table.querySelectorAll<HTMLElement>('th, td'));
           const idx = cells.indexOf(cell);
           if (!e.shiftKey) {
             if (idx < cells.length - 1) {
@@ -5130,8 +5833,12 @@ function handleRichTextInputShortcuts(e, editorEl) {
       }
 
       // 2. Mention / delegation pills navigation
-      const anchorParent = selection.anchorNode && selection.anchorNode.nodeType === Node.TEXT_NODE ? selection.anchorNode.parentNode : selection.anchorNode;
-      const focusParent = selection.focusNode && selection.focusNode.nodeType === Node.TEXT_NODE ? selection.focusNode.parentNode : selection.focusNode;
+      const anchorParent = selection.anchorNode && selection.anchorNode.nodeType === Node.TEXT_NODE
+        ? selection.anchorNode.parentElement
+        : (selection.anchorNode as Element | null);
+      const focusParent = selection.focusNode && selection.focusNode.nodeType === Node.TEXT_NODE
+        ? selection.focusNode.parentElement
+        : (selection.focusNode as Element | null);
       const mention = (anchorParent && anchorParent.closest ? anchorParent.closest('.pill-mention, .pill-delegation') : null)
         || (focusParent && focusParent.closest ? focusParent.closest('.pill-mention, .pill-delegation') : null);
       if (mention && editorEl.contains(mention)) {
@@ -5149,14 +5856,12 @@ function handleRichTextInputShortcuts(e, editorEl) {
       if (selectedLis.length > 0) {
         e.preventDefault();
         const lisInOrder = e.shiftKey ? selectedLis.slice().reverse() : selectedLis.slice();
-        let anyMoved = false;
 
         for (const li of lisInOrder) {
           if (!editorEl.contains(li)) continue;
           const caretOffset = getCaretOffsetInLi(li);
           const ok = e.shiftKey ? outdentListItem(li, editorEl) : indentListItem(li);
           if (ok) {
-            anyMoved = true;
             setCaretOffsetInLi(li, caretOffset);
           }
         }
@@ -5190,7 +5895,7 @@ function handleRichTextInputShortcuts(e, editorEl) {
     const container = range.startContainer;
     
     if (container.nodeType === Node.TEXT_NODE) {
-      const text = container.textContent;
+      const text = container.textContent || '';
       const offset = range.startOffset;
 
       const converted = checkAndConvertBlockPrefix(container, offset, editorEl, selection);
@@ -5245,7 +5950,7 @@ function handleRichTextInputShortcuts(e, editorEl) {
             else liEl.appendChild(document.createTextNode(' '));
             ul.appendChild(liEl);
 
-            if (block && block !== editorEl && !/^(H1|H2|H3|H4|H5|H6|LI)$/i.test(block.tagName)) {
+            if (block && block !== editorEl && !/^(H1|H2|H3|H4|H5|H6|LI)$/i.test(block.tagName) && block.parentNode) {
               block.parentNode.replaceChild(ul, block);
             } else {
               container.textContent = '';
@@ -5266,7 +5971,7 @@ function handleRichTextInputShortcuts(e, editorEl) {
             const liEl = document.createElement('li');
             container.textContent = remainingText;
 
-            if (block && block !== editorEl && !/^(H1|H2|H3|H4|H5|H6|LI)$/i.test(block.tagName)) {
+            if (block && block !== editorEl && !/^(H1|H2|H3|H4|H5|H6|LI)$/i.test(block.tagName) && block.parentNode) {
               while (block.firstChild) {
                 liEl.appendChild(block.firstChild);
               }
@@ -5297,7 +6002,7 @@ function handleRichTextInputShortcuts(e, editorEl) {
             const newBlock = document.createElement(tag);
             container.textContent = remainingText;
 
-            if (block && block !== editorEl) {
+            if (block && block !== editorEl && block.parentNode) {
               while (block.firstChild) {
                 newBlock.appendChild(block.firstChild);
               }
@@ -5326,7 +6031,7 @@ function handleRichTextInputShortcuts(e, editorEl) {
       }
 
       // 2. Inline markdown shortcuts auto-conversion on space (e.g. **bold**, *italic*, `code`, ~~strike~~, ==mark==)
-      const inlineMatch = beforeCursor.match(/(\*\*|__|\*|_|`|~~|==)([^\s\1].*?)\1$/);
+      const inlineMatch = beforeCursor.match(/(\*\*|__|\*|_|`|~~|==)([^\s\x01].*?)\1$/);
       if (inlineMatch) {
         const fullMatch = inlineMatch[0];
         const delimiter = inlineMatch[1];
@@ -5354,7 +6059,7 @@ function handleRichTextInputShortcuts(e, editorEl) {
         if (afterText) frag.appendChild(document.createTextNode(afterText));
 
         const parent = container.parentNode;
-        parent.replaceChild(frag, container);
+        if (parent) parent.replaceChild(frag, container);
 
         const newRange = document.createRange();
         newRange.setStartAfter(spaceNode);
@@ -5374,16 +6079,16 @@ function handleRichTextInputShortcuts(e, editorEl) {
       const range = selection.getRangeAt(0);
       const container = range.startContainer;
       const li = resolveLiFromBoundary(container, range.startOffset)
-        || (container.nodeType === Node.ELEMENT_NODE ? container.closest('li') : container.parentElement?.closest('li'));
+        || (container.nodeType === Node.ELEMENT_NODE ? (container as Element).closest('li') : container.parentElement?.closest('li'));
 
       if (li && editorEl.contains(li)) {
         const checkbox = li.querySelector('input[type="checkbox"]');
         const isChecklistLi = !!checkbox;
-        const textOnly = li.cloneNode(true);
+        const textOnly = li.cloneNode(true) as HTMLElement;
         const childLists = textOnly.querySelectorAll('ul, ol');
         childLists.forEach(cl => cl.remove());
         const hasOtherMedia = !!textOnly.querySelector('img, table, iframe, video, audio, .pill-mention, .pill-delegation');
-        const liText = textOnly.textContent.replace(/[\s\u200B\u00A0]/g, '');
+        const liText = (textOnly.textContent || '').replace(/[\s\u200B\u00A0]/g, '');
 
         if (!hasOtherMedia && (!liText || liText === '')) {
           e.preventDefault();
@@ -5414,7 +6119,6 @@ function handleRichTextInputShortcuts(e, editorEl) {
 
             // Check content after caret (excluding nested sublists)
             let postText = '';
-            let postImgCount = 0;
             const sublists = Array.from(li.children).filter(c => /^(UL|OL)$/.test(c.tagName));
             try {
               const postRange = document.createRange();
@@ -5424,7 +6128,6 @@ function handleRichTextInputShortcuts(e, editorEl) {
               }
               postRange.setStart(range.endContainer, range.endOffset);
               postText = postRange.toString().replace(/[\s\u200B\u00A0]/g, '');
-              postImgCount = postRange.cloneContents().querySelectorAll('img').length;
             } catch (_) {}
 
             const isAtVeryStart = (preText === '' && preImgCount === 0);
@@ -5507,7 +6210,7 @@ function handleRichTextInputShortcuts(e, editorEl) {
               fragment.querySelectorAll?.('input[type="checkbox"]')?.forEach(c => c.remove());
               newLi.appendChild(fragment);
             }
-            if (!newLi.textContent.trim() && newLi.childNodes.length <= 1) {
+            if (!(newLi.textContent || '').trim() && newLi.childNodes.length <= 1) {
               const textNode = document.createTextNode(' ');
               newLi.appendChild(textNode);
             }
@@ -5555,10 +6258,12 @@ function handleRichTextInputShortcuts(e, editorEl) {
       }
 
       // Exit heading on Enter at end
-      const heading = container.nodeType === Node.ELEMENT_NODE ? container.closest('h1, h2, h3, h4') : container.parentElement?.closest('h1, h2, h3, h4');
+      const heading = container.nodeType === Node.ELEMENT_NODE
+        ? (container as Element).closest('h1, h2, h3, h4')
+        : container.parentElement?.closest('h1, h2, h3, h4');
       if (heading && editorEl.contains(heading) && range.collapsed) {
-        const headingLen = heading.textContent.length;
-        if (range.startOffset >= headingLen) {
+        const headingLen = (heading.textContent || '').length;
+        if (range.startOffset >= headingLen && heading.parentNode) {
           e.preventDefault();
           const p = document.createElement('p');
           p.innerHTML = '<br>';
@@ -5610,15 +6315,17 @@ function handleRichTextInputShortcuts(e, editorEl) {
   return false;
 }
 
-function attachRichTextShortcutsAndToolbar(editorEl, options = {}) {
-  if (!editorEl || editorEl._hasRichShortcutsAttached) return;
-  editorEl._hasRichShortcutsAttached = true;
+const _attachedRichShortcutEditors = new WeakSet<HTMLElement>();
 
-  editorEl.addEventListener('keydown', (e) => {
+function attachRichTextShortcutsAndToolbar(editorEl: HTMLElement | null, _options: Record<string, unknown> = {}): void {
+  if (!editorEl || _attachedRichShortcutEditors.has(editorEl)) return;
+  _attachedRichShortcutEditors.add(editorEl);
+
+  editorEl.addEventListener('keydown', (e: KeyboardEvent) => {
     handleRichTextInputShortcuts(e, editorEl);
   });
 
-  editorEl.addEventListener('paste', (e) => {
+  editorEl.addEventListener('paste', (e: ClipboardEvent) => {
     handleImagePaste(e);
   });
 
@@ -5630,7 +6337,7 @@ function attachRichTextShortcutsAndToolbar(editorEl, options = {}) {
     setTimeout(checkSelection, 10);
   });
 
-  editorEl.addEventListener('keyup', (e) => {
+  editorEl.addEventListener('keyup', (e: KeyboardEvent) => {
     if (e.key === 'Shift' || e.key.startsWith('Arrow')) {
       setTimeout(checkSelection, 10);
     }
@@ -5647,7 +6354,7 @@ function attachRichTextShortcutsAndToolbar(editorEl, options = {}) {
 }
 
 if (typeof window !== 'undefined') {
-  window.attachRichTextShortcutsAndToolbar = attachRichTextShortcutsAndToolbar;
+  overlayWin().attachRichTextShortcutsAndToolbar = attachRichTextShortcutsAndToolbar;
   window.formatRichTextInEditor = formatRichTextInEditor;
   window.handleRichTextInputShortcuts = handleRichTextInputShortcuts;
   window.showFloatingFormatToolbarForSelection = showFloatingFormatToolbarForSelection;
@@ -5657,29 +6364,30 @@ if (typeof window !== 'undefined') {
 
 // Title/summary/textarea/preview/drop listeners are registered via bindNoteEditorDomEvents() below.
 // ═══ Link Hover Action Menu ═══
-let _editorLinkHoverMenu = null;
-let _linkHoverHideTimer = null;
-let _linkHoverShowTimer = null;
-let _activeHoverLink = null;
+let _editorLinkHoverMenu: HTMLElement | null = null;
+let _linkHoverHideTimer: ReturnType<typeof setTimeout> | null = null;
+let _linkHoverShowTimer: ReturnType<typeof setTimeout> | null = null;
+let _activeHoverLink: HTMLElement | null = null;
 
-function openExternalLink(url) {
+function openExternalLink(url: string): void {
   if (!url) return;
   try {
-    if (window.AppBridge?.isElectron && window.AppBridge?.shell?.openExternal) {
-      window.AppBridge.shell.openExternal(url);
+    const bridge = appBridge();
+    if (bridge?.isElectron && bridge.shell?.openExternal) {
+      bridge.shell.openExternal(url);
       return;
     }
   } catch (err) {}
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-function openNoteFromLink(linkEl) {
+function openNoteFromLink(linkEl: Element | null): void {
   if (!linkEl) return;
   const path = linkEl.getAttribute('data-note-path') || '';
   const id = linkEl.getAttribute('data-note-id') || '';
-  let note = null;
+  let note: OverlayNoteRecord | null = null;
   if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
-    note = (path ? manifest.find(n => n.path === path) : null) || (id ? manifest.find(n => n.id === id) : null);
+    note = (path ? manifest.find(n => n.path === path) : null) || (id ? manifest.find(n => n.id === id) : null) || null;
   }
   const targetPath = note?.path || path;
   if (!targetPath) return;
@@ -5687,10 +6395,10 @@ function openNoteFromLink(linkEl) {
   const currentPath = typeof currentNote !== 'undefined' && currentNote?.path ? currentNote.path : '';
   if (currentPath && targetPath === currentPath) return;
 
-  const openNestedFn =
-    (typeof globalThis !== 'undefined' && typeof globalThis.openNestedNote === 'function')
-      ? globalThis.openNestedNote
-      : openNestedNote;
+  const globalOpenNested = overlayGlobal().openNestedNote as ((p: string) => unknown) | undefined;
+  const openNestedFn = (typeof globalThis !== 'undefined' && typeof globalOpenNested === 'function')
+    ? globalOpenNested
+    : openNestedNote;
   if (typeof openNestedFn === 'function') {
     openNestedFn(targetPath);
   } else if (typeof openNoteOverlay === 'function') {
@@ -5698,7 +6406,7 @@ function openNoteFromLink(linkEl) {
   }
 }
 
-function unwrapLinkElement(linkEl, editorEl) {
+function unwrapLinkElement(linkEl: Element | null, editorEl: HTMLElement | null): void {
   if (!linkEl || !linkEl.parentNode) return;
   const parent = linkEl.parentNode;
   while (linkEl.firstChild) {
@@ -5711,7 +6419,7 @@ function unwrapLinkElement(linkEl, editorEl) {
   }
 }
 
-async function editLinkElement(linkEl, editorEl) {
+async function editLinkElement(linkEl: Element | null, editorEl: HTMLElement | null): Promise<void> {
   if (!linkEl) return;
   const currentUrl = linkEl.getAttribute('href') || '';
   hideEditorLinkHoverMenu();
@@ -5729,7 +6437,7 @@ async function editLinkElement(linkEl, editorEl) {
   }
 }
 
-function copyLinkElementUrl(linkEl) {
+function copyLinkElementUrl(linkEl: Element | null): void {
   if (!linkEl) return;
   const url = linkEl.getAttribute('href') || linkEl.getAttribute('data-note-path') || linkEl.textContent || '';
   if (url && navigator?.clipboard?.writeText) {
@@ -5741,7 +6449,7 @@ function copyLinkElementUrl(linkEl) {
   }
 }
 
-function hideEditorLinkHoverMenu() {
+function hideEditorLinkHoverMenu(): void {
   if (_linkHoverShowTimer) { clearTimeout(_linkHoverShowTimer); _linkHoverShowTimer = null; }
   if (_editorLinkHoverMenu) {
     _editorLinkHoverMenu.classList.remove('active');
@@ -5750,7 +6458,7 @@ function hideEditorLinkHoverMenu() {
   _activeHoverLink = null;
 }
 
-function showEditorLinkHoverMenu(linkEl, editorEl) {
+function showEditorLinkHoverMenu(linkEl: HTMLElement | null, editorEl: HTMLElement | null): void {
   if (!linkEl || !linkEl.isConnected) return;
   _activeHoverLink = linkEl;
   if (!_editorLinkHoverMenu) {
@@ -5769,7 +6477,7 @@ function showEditorLinkHoverMenu(linkEl, editorEl) {
 
   const isNoteLink = linkEl.classList.contains('note-link') || linkEl.classList.contains('wiki-link') || linkEl.hasAttribute('data-note-id') || linkEl.hasAttribute('data-note-path');
   const href = linkEl.getAttribute('href') || '';
-  const text = linkEl.textContent.trim();
+  const text = (linkEl.textContent || '').trim();
 
   _editorLinkHoverMenu.innerHTML = '';
 
@@ -5778,7 +6486,7 @@ function showEditorLinkHoverMenu(linkEl, editorEl) {
     preview.className = 'editor-link-preview-text';
     preview.textContent = text || 'Note';
     preview.title = (typeof t === 'function' ? t('editor.openNoteLinkTooltip') : 'Open note');
-    preview.addEventListener('click', (ev) => {
+    preview.addEventListener('click', (ev: MouseEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
       openNoteFromLink(linkEl);
@@ -5794,7 +6502,7 @@ function showEditorLinkHoverMenu(linkEl, editorEl) {
     openBtn.className = 'editor-link-hover-btn';
     openBtn.title = (typeof t === 'function' ? t('editor.openNoteLinkTooltip') : 'Open note');
     openBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>${escH(typeof t === 'function' ? t('editor.openLink') || 'Open' : 'Open')}</span>`;
-    openBtn.addEventListener('click', (ev) => {
+    openBtn.addEventListener('click', (ev: MouseEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
       openNoteFromLink(linkEl);
@@ -5806,7 +6514,7 @@ function showEditorLinkHoverMenu(linkEl, editorEl) {
     removeBtn.className = 'editor-link-hover-btn btn-remove';
     removeBtn.title = (typeof t === 'function' ? t('editor.removeLinkTooltip') : 'Remove link');
     removeBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>${escH(typeof t === 'function' ? t('editor.removeLink') || 'Remove' : 'Remove')}</span>`;
-    removeBtn.addEventListener('click', (ev) => {
+    removeBtn.addEventListener('click', (ev: MouseEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
       unwrapLinkElement(linkEl, editorEl);
@@ -5817,7 +6525,7 @@ function showEditorLinkHoverMenu(linkEl, editorEl) {
     preview.className = 'editor-link-preview-text';
     preview.textContent = href || text || 'Link';
     preview.title = href || text;
-    preview.addEventListener('click', (ev) => {
+    preview.addEventListener('click', (ev: MouseEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
       openExternalLink(href);
@@ -5833,7 +6541,7 @@ function showEditorLinkHoverMenu(linkEl, editorEl) {
     openBtn.className = 'editor-link-hover-btn';
     openBtn.title = (typeof t === 'function' ? t('editor.openLinkTooltip') : 'Open link in browser');
     openBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>${escH(typeof t === 'function' ? t('editor.openLink') || 'Open' : 'Open')}</span>`;
-    openBtn.addEventListener('click', (ev) => {
+    openBtn.addEventListener('click', (ev: MouseEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
       openExternalLink(href);
@@ -5845,7 +6553,7 @@ function showEditorLinkHoverMenu(linkEl, editorEl) {
     editBtn.className = 'editor-link-hover-btn';
     editBtn.title = (typeof t === 'function' ? t('editor.editLinkTooltip') : 'Edit link');
     editBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg><span>${escH(typeof t === 'function' ? t('editor.editLink') || 'Edit' : 'Edit')}</span>`;
-    editBtn.addEventListener('click', (ev) => {
+    editBtn.addEventListener('click', (ev: MouseEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
       editLinkElement(linkEl, editorEl);
@@ -5856,7 +6564,7 @@ function showEditorLinkHoverMenu(linkEl, editorEl) {
     copyBtn.className = 'editor-link-hover-btn';
     copyBtn.title = (typeof t === 'function' ? t('editor.copyLinkTooltip') : 'Copy link');
     copyBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>${escH(typeof t === 'function' ? t('editor.copyLink') || 'Copy' : 'Copy')}</span>`;
-    copyBtn.addEventListener('click', (ev) => {
+    copyBtn.addEventListener('click', (ev: MouseEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
       copyLinkElementUrl(linkEl);
@@ -5867,7 +6575,7 @@ function showEditorLinkHoverMenu(linkEl, editorEl) {
     removeBtn.className = 'editor-link-hover-btn btn-remove';
     removeBtn.title = (typeof t === 'function' ? t('editor.removeLinkTooltip') : 'Remove link');
     removeBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>${escH(typeof t === 'function' ? t('editor.removeLink') || 'Remove' : 'Remove')}</span>`;
-    removeBtn.addEventListener('click', (ev) => {
+    removeBtn.addEventListener('click', (ev: MouseEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
       unwrapLinkElement(linkEl, editorEl);
@@ -5895,10 +6603,11 @@ function showEditorLinkHoverMenu(linkEl, editorEl) {
 }
 
 if (typeof document !== 'undefined') {
-  document.addEventListener('mouseover', (e) => {
-    const linkEl = e.target.closest('#edit-textarea a, #edit-summary a, #nn-content a, .wiki-link, .note-link');
+  document.addEventListener('mouseover', (e: MouseEvent) => {
+    const target = e.target as Element | null;
+    const linkEl = target?.closest?.<HTMLElement>('#edit-textarea a, #edit-summary a, #nn-content a, .wiki-link, .note-link');
     if (!linkEl) return;
-    const editorEl = linkEl.closest('#edit-textarea, #edit-summary, #nn-content');
+    const editorEl = linkEl.closest<HTMLElement>('#edit-textarea, #edit-summary, #nn-content');
     if (!editorEl) return;
     if (_linkHoverHideTimer) { clearTimeout(_linkHoverHideTimer); _linkHoverHideTimer = null; }
     if (_activeHoverLink === linkEl && _editorLinkHoverMenu?.classList.contains('active')) return;
@@ -5909,8 +6618,9 @@ if (typeof document !== 'undefined') {
     }, 120);
   });
 
-  document.addEventListener('mouseout', (e) => {
-    const linkEl = e.target.closest('#edit-textarea a, #edit-summary a, #nn-content a, .wiki-link, .note-link');
+  document.addEventListener('mouseout', (e: MouseEvent) => {
+    const target = e.target as Element | null;
+    const linkEl = target?.closest?.('#edit-textarea a, #edit-summary a, #nn-content a, .wiki-link, .note-link');
     if (!linkEl) return;
     if (_linkHoverShowTimer) { clearTimeout(_linkHoverShowTimer); _linkHoverShowTimer = null; }
     if (_linkHoverHideTimer) clearTimeout(_linkHoverHideTimer);
@@ -5936,12 +6646,13 @@ window.hideEditorLinkHoverMenu = hideEditorLinkHoverMenu;
 
 // #edit-textarea and #edit-summary click listeners are registered via bindNoteEditorDomEvents() below.
 
-function getCaretRangeFromPoint(x, y) {
+function getCaretRangeFromPoint(x: number, y: number): Range | null {
   if (document.caretRangeFromPoint) {
     return document.caretRangeFromPoint(x, y);
   }
-  if (document.caretPositionFromPoint) {
-    const pos = document.caretPositionFromPoint(x, y);
+  const docAny = document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null };
+  if (docAny.caretPositionFromPoint) {
+    const pos = docAny.caretPositionFromPoint(x, y);
     if (pos && pos.offsetNode) {
       const range = document.createRange();
       range.setStart(pos.offsetNode, pos.offset);
@@ -5952,30 +6663,33 @@ function getCaretRangeFromPoint(x, y) {
   return null;
 }
 
-function handleEditorRowRightClick(e) {
+function handleEditorRowRightClick(e: MouseEvent): void {
   // Only primary mouse button (left-click), no keyboard modifiers, single click
   if (e.button !== 0 || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
   if (e.detail > 1) return;
 
+  const target = e.target as Element | null;
+  if (!target) return;
+
   // Ignore interactive UI elements inside or above the editor
-  if (e.target.closest('a, button, input, select, textarea, .summary-ai-btn, .fmt-btn, .img-resize-toolbar, .table-context-toolbar, .metadata-summary-proposal-box, .note-card-context-menu, .note-todo, .note-decision-wrapper, .pill-decision, .pill-mention, .pill-delegation, .note-summary-header, .note-body-header')) {
+  if (target.closest('a, button, input, select, textarea, .summary-ai-btn, .fmt-btn, .img-resize-toolbar, .table-context-toolbar, .metadata-summary-proposal-box, .note-card-context-menu, .note-todo, .note-decision-wrapper, .pill-decision, .pill-mention, .pill-delegation, .note-summary-header, .note-body-header')) {
     return;
   }
 
   // Find target editor
-  let targetEditor = null;
-  if (e.target.closest('#edit-summary')) {
+  let targetEditor: HTMLElement | null = null;
+  if (target.closest('#edit-summary')) {
     targetEditor = getSummaryEditorElement();
-  } else if (e.target.closest('#refactor-proposal-preview-pane')) {
+  } else if (target.closest('#refactor-proposal-preview-pane')) {
     targetEditor = getContainerElement('refactor-proposal-preview-pane');
-  } else if (e.target.closest('#edit-textarea, .editor-page, #edit-pane-left, .edit-editor-pane, .edit-body')) {
+  } else if (target.closest('#edit-textarea, .editor-page, #edit-pane-left, .edit-editor-pane, .edit-body')) {
     targetEditor = getMainEditorElement();
   }
 
   if (!targetEditor) return;
 
   // If the user clicked DIRECTLY inside the editor, let native browser contenteditable handle caret placement!
-  if (targetEditor.contains(e.target)) {
+  if (targetEditor.contains(target)) {
     return;
   }
 
@@ -6037,7 +6751,7 @@ function handleEditorRowRightClick(e) {
 document.addEventListener('mousedown', handleEditorRowRightClick);
 
 // Inline urgency selection handler
-window.setTodoUrgencyInline = function(optEl, priority) {
+window.setTodoUrgencyInline = function(optEl: HTMLElement, priority: string): void {
   const todoSpan = optEl.closest('.note-todo');
   if (!todoSpan) return;
   todoSpan.setAttribute('data-todo-priority', priority);
@@ -6049,7 +6763,7 @@ window.setTodoUrgencyInline = function(optEl, priority) {
   // Update todo in global manifest if exists
   const todoId = todoSpan.getAttribute('data-todo-id');
   if (todoId && !todoId.startsWith('temp-')) {
-    const existing = todosManifest.find(t => t.id === todoId);
+    const existing = todosManifest.find(item => item.id === todoId);
     if (existing) {
       existing.priority = priority;
       existing.modified = new Date().toISOString().slice(0, 10);
@@ -6066,9 +6780,9 @@ window.setTodoUrgencyInline = function(optEl, priority) {
   if (ta) ta.dispatchEvent(new Event('input', { bubbles: true }));
 };
 
-let _activeInlineCollabSelector = null;
+let _activeInlineCollabSelector: HTMLElement | null = null;
 
-function showInlineCollaboratorSelector(pill) {
+function showInlineCollaboratorSelector(pill: Element): void {
   if (_activeInlineCollabSelector) {
     _activeInlineCollabSelector.remove();
     _activeInlineCollabSelector = null;
@@ -6079,7 +6793,7 @@ function showInlineCollaboratorSelector(pill) {
   _activeInlineCollabSelector = dropdown;
   dropdown.className = 'note-card-context-menu editor-text-context-menu';
   dropdown.style.position = 'absolute';
-  dropdown.style.zIndex = 3000;
+  dropdown.style.zIndex = '3000';
   
   const rect = pill.getBoundingClientRect();
   dropdown.style.top = (window.scrollY + rect.bottom) + 'px';
@@ -6092,7 +6806,7 @@ function showInlineCollaboratorSelector(pill) {
     const btn = document.createElement('button');
     btn.className = 'ctx-btn';
     btn.textContent = name;
-    btn.addEventListener('click', (ev) => {
+    btn.addEventListener('click', (ev: MouseEvent) => {
       ev.stopPropagation();
       
       const mentionData = typeof resolveMentionRenderData === 'function' ? resolveMentionRenderData(name) : { id: '', label: name };
@@ -6113,7 +6827,7 @@ function showInlineCollaboratorSelector(pill) {
         const badgeLabel = selectedName === 'me' ? '@me' : `@${selectedName.replace(/^@/, '')}`;
         pill.textContent = `👤 ${badgeLabel}`;
         const reassignTooltip = typeof t === 'function' ? (t('todo.reassignColleagueTooltip') || 'Click to reassign colleague') : 'Click to reassign colleague';
-        pill.title = reassignTooltip;
+        (pill as HTMLElement).title = reassignTooltip;
 
         const todoSpan = pill.closest('.note-todo');
         if (todoSpan) {
@@ -6122,7 +6836,7 @@ function showInlineCollaboratorSelector(pill) {
 
           const todoId = todoSpan.getAttribute('data-todo-id');
           if (todoId && typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
-            const existing = todosManifest.find(t => t.id === todoId);
+            const existing = todosManifest.find(item => item.id === todoId);
             if (existing) {
               existing.owner = selectedName;
               existing.ownerId = ownerId;
@@ -6159,8 +6873,8 @@ function showInlineCollaboratorSelector(pill) {
   
   document.body.appendChild(dropdown);
   
-  const dismiss = (ev) => {
-    if (!dropdown.contains(ev.target)) {
+  const dismiss = (ev: MouseEvent) => {
+    if (!dropdown.contains(ev.target as Node | null)) {
       if (_activeInlineCollabSelector === dropdown) _activeInlineCollabSelector = null;
       dropdown.remove();
       document.removeEventListener('click', dismiss, true);
@@ -6175,13 +6889,13 @@ function showInlineCollaboratorSelector(pill) {
  * Bind Note Editor DOM event listeners idempotently across both classic HTML templates
  * and React-portaled NoteEditorOverlay mounts.
  */
-function bindNoteEditorDomEvents() {
+function bindNoteEditorDomEvents(): void {
   if (typeof document === 'undefined') return;
 
   const overlay = getNoteEditOverlayElement();
   if (overlay && overlay.dataset.noteEditorBound !== '1') {
     overlay.dataset.noteEditorBound = '1';
-    overlay.addEventListener('paste', (e) => { if (typeof handleImagePaste === 'function') handleImagePaste(e); });
+    overlay.addEventListener('paste', (e: ClipboardEvent) => { if (typeof handleImagePaste === 'function') handleImagePaste(e); });
   }
 
   const titleInput = getTitleInputElement();
@@ -6209,21 +6923,21 @@ function bindNoteEditorDomEvents() {
   const nnContent = getContainerElement('nn-content');
   if (nnContent && nnContent.dataset.noteEditorBound !== '1') {
     nnContent.dataset.noteEditorBound = '1';
-    nnContent.addEventListener('paste', (e) => { if (typeof handleImagePaste === 'function') handleImagePaste(e); });
-    nnContent.addEventListener('dragover', e => {
+    nnContent.addEventListener('paste', (e: ClipboardEvent) => { if (typeof handleImagePaste === 'function') handleImagePaste(e); });
+    nnContent.addEventListener('dragover', (e: DragEvent) => {
       if (e.dataTransfer?.types?.includes('Files')) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       }
     });
-    nnContent.addEventListener('drop', (e) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
-    nnContent.addEventListener('keyup', e => {
+    nnContent.addEventListener('drop', (e: DragEvent) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
+    nnContent.addEventListener('keyup', (e: KeyboardEvent) => {
       if (typeof handleEditorAutocomplete === 'function') handleEditorAutocomplete(e);
     });
-    nnContent.addEventListener('click', e => {
+    nnContent.addEventListener('click', (e: MouseEvent) => {
       if (typeof closeAutocomplete === 'function') closeAutocomplete(e);
     });
-    nnContent.addEventListener('keydown', e => {
+    nnContent.addEventListener('keydown', (e: KeyboardEvent) => {
       if (typeof handleAutocompleteKeydown === 'function' && handleAutocompleteKeydown(e)) {
         return;
       }
@@ -6233,17 +6947,19 @@ function bindNoteEditorDomEvents() {
   const summaryEl = getSummaryEditorElement();
   if (summaryEl && summaryEl.dataset.noteEditorBound !== '1') {
     summaryEl.dataset.noteEditorBound = '1';
-    summaryEl.addEventListener('click', (e) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
+    summaryEl.addEventListener('click', (e: MouseEvent) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
     summaryEl.addEventListener('input', () => { scheduleEditorInputRefresh(); scheduleAutoSave(); });
-    summaryEl.addEventListener('dragover', e => {
+    summaryEl.addEventListener('dragover', (e: DragEvent) => {
       if (e.dataTransfer?.types?.includes('Files')) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       }
     });
-    summaryEl.addEventListener('drop', (e) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
-    summaryEl.addEventListener('click', e => {
-      const linkEl = e.target.closest('a, .wiki-link, .note-link');
+    summaryEl.addEventListener('drop', (e: DragEvent) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
+    summaryEl.addEventListener('click', (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (!target) return;
+      const linkEl = target.closest('a, .wiki-link, .note-link');
       if (linkEl) {
         const isNoteLink = linkEl.classList.contains('note-link') || linkEl.classList.contains('wiki-link') || linkEl.hasAttribute('data-note-id') || linkEl.hasAttribute('data-note-path');
         if (isNoteLink) {
@@ -6263,7 +6979,7 @@ function bindNoteEditorDomEvents() {
         }
       }
 
-      const mathMarker = e.target.closest('.note-math, .note-math-block');
+      const mathMarker = target.closest('.note-math, .note-math-block');
       if (mathMarker) {
         const isView = isNoteEditorViewMode();
         if (!isView) {
@@ -6276,7 +6992,7 @@ function bindNoteEditorDomEvents() {
 
       const isViewMode = isNoteEditorViewMode();
       if (isViewMode) {
-        if (e.target.closest('a, .note-todo, button')) return;
+        if (target.closest('a, .note-todo, button')) return;
         enterOverlayEditMode();
       }
     });
@@ -6285,26 +7001,29 @@ function bindNoteEditorDomEvents() {
   const ta = getMainEditorElement();
   if (ta && ta.dataset.noteEditorBound !== '1') {
     ta.dataset.noteEditorBound = '1';
-    ta.addEventListener('click', (e) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
+    ta.addEventListener('click', (e: MouseEvent) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
     ta.addEventListener('input', () => { scheduleEditorInputRefresh(); scheduleAutoSave(); });
-    ta.addEventListener('dragover', e => {
+    ta.addEventListener('dragover', (e: DragEvent) => {
       if (e.dataTransfer?.types?.includes('Files')) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       }
     });
-    ta.addEventListener('drop', (e) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
-    ta.addEventListener('keydown', (e) => { if (typeof handleEditorKeydown === 'function') handleEditorKeydown(e); });
-    ta.addEventListener('keydown', (e) => { if (typeof handleRichEditorKeydown === 'function') handleRichEditorKeydown(e); });
-    ta.addEventListener('keyup', e => {
+    ta.addEventListener('drop', (e: DragEvent) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
+    ta.addEventListener('keydown', (e: KeyboardEvent) => { if (typeof handleEditorKeydown === 'function') handleEditorKeydown(e); });
+    ta.addEventListener('keydown', (e: KeyboardEvent) => { if (typeof handleRichEditorKeydown === 'function') handleRichEditorKeydown(e); });
+    ta.addEventListener('keyup', (e: KeyboardEvent) => {
       if (typeof handleEditorAutocomplete === 'function') handleEditorAutocomplete(e);
       if (typeof handleTableContext === 'function') handleTableContext(e);
     });
-    ta.addEventListener('click', e => {
+    ta.addEventListener('click', (e: MouseEvent) => {
       if (typeof closeAutocomplete === 'function') closeAutocomplete(e);
       if (typeof handleTableContext === 'function') handleTableContext(e);
 
-      const linkEl = e.target.closest('a, .wiki-link, .note-link');
+      const target = e.target as Element | null;
+      if (!target) return;
+
+      const linkEl = target.closest('a, .wiki-link, .note-link');
       if (linkEl) {
         const isNoteLink = linkEl.classList.contains('note-link') || linkEl.classList.contains('wiki-link') || linkEl.hasAttribute('data-note-id') || linkEl.hasAttribute('data-note-path');
         if (isNoteLink) {
@@ -6324,7 +7043,7 @@ function bindNoteEditorDomEvents() {
         }
       }
 
-      const mathMarker = e.target.closest('.note-math, .note-math-block');
+      const mathMarker = target.closest('.note-math, .note-math-block');
       if (mathMarker) {
         const isView = isNoteEditorViewMode();
         if (!isView) {
@@ -6335,7 +7054,7 @@ function bindNoteEditorDomEvents() {
         }
       }
 
-      const todoMarker = e.target.closest('.note-todo, .note-todo-link, [data-todo-id]');
+      const todoMarker = target.closest('.note-todo, .note-todo-link, [data-todo-id]');
       if (todoMarker) {
         let id = todoMarker.getAttribute('data-todo-id');
         if (!id && todoMarker.tagName === 'A') {
@@ -6348,7 +7067,7 @@ function bindNoteEditorDomEvents() {
         }
       }
 
-      const decisionMarker = e.target.closest('.note-decision-wrapper, .pill-decision, .note-decision-badge');
+      const decisionMarker = target.closest('.note-decision-wrapper, .pill-decision, .note-decision-badge');
       if (decisionMarker) {
         const wrapper = decisionMarker.closest('.note-decision-wrapper') || decisionMarker;
         if (typeof handleDecisionClick === 'function') {
@@ -6359,12 +7078,13 @@ function bindNoteEditorDomEvents() {
 
       const isViewMode = isNoteEditorViewMode();
       if (isViewMode) {
-        if (e.target.closest('a, .note-todo, .note-decision-wrapper, button, .fmt-btn')) return;
+        if (target.closest('a, .note-todo, .note-decision-wrapper, button, .fmt-btn')) return;
         enterOverlayEditMode();
       }
     });
-    ta.addEventListener('click', e => {
-      const pill = e.target.closest('.pill-mention, .pill-delegation, .owner-tag, .inline-reassign-owner');
+    ta.addEventListener('click', (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      const pill = target?.closest?.('.pill-mention, .pill-delegation, .owner-tag, .inline-reassign-owner');
       if (!pill) return;
       if (ta.contentEditable !== 'true') return;
       e.preventDefault();
@@ -6372,8 +7092,10 @@ function bindNoteEditorDomEvents() {
       showInlineCollaboratorSelector(pill);
     });
     // Double-click to open edit todo or decision modal dialog
-    ta.addEventListener('dblclick', e => {
-      const marker = e.target.closest('.note-todo, .note-todo-link, [data-todo-id]');
+    ta.addEventListener('dblclick', (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (!target) return;
+      const marker = target.closest('.note-todo, .note-todo-link, [data-todo-id]');
       if (marker) {
         let id = marker.getAttribute('data-todo-id');
         if (!id && marker.tagName === 'A') {
@@ -6385,7 +7107,7 @@ function bindNoteEditorDomEvents() {
           return;
         }
       }
-      const decisionMarker = e.target.closest('.note-decision-wrapper');
+      const decisionMarker = target.closest('.note-decision-wrapper');
       if (decisionMarker) {
         if (typeof handleDecisionClick === 'function') {
           handleDecisionClick(decisionMarker, e);
@@ -6394,8 +7116,8 @@ function bindNoteEditorDomEvents() {
       }
     });
     // Delegate blur handler for draft element committing (capture phase required because blur does not bubble)
-    ta.addEventListener('blur', e => {
-      const target = e.target;
+    ta.addEventListener('blur', (e: FocusEvent) => {
+      const target = e.target as Element | null;
       if (!target) return;
       const isTodoText = target.classList.contains('note-todo-text');
       const isDecisionText = target.classList.contains('note-decision-text');
@@ -6412,27 +7134,28 @@ function bindNoteEditorDomEvents() {
     }, true);
   }
 
-  if (typeof window !== 'undefined' && typeof window._setupEditorToolbarFocusListeners === 'function') {
-    window._setupEditorToolbarFocusListeners();
+  if (typeof window !== 'undefined' && typeof overlayWin()._setupEditorToolbarFocusListeners === 'function') {
+    overlayWin()._setupEditorToolbarFocusListeners();
   }
 }
 if (typeof window !== 'undefined') {
-  window.bindNoteEditorDomEvents = bindNoteEditorDomEvents;
+  overlayWin().bindNoteEditorDomEvents = bindNoteEditorDomEvents;
 }
 
 /** Publishes the active formats (`formatStates`) that NoteEditorToolbar renders as `.fmt-btn.on`. */
-function _setToolbarFormatStates(next) {
-  const prev = getNoteEditorUI('formatStates') || {};
-  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
-  if ([...keys].some((key) => !!prev[key] !== !!next[key])) setNoteEditorUI('formatStates', next);
+function _setToolbarFormatStates(next: Partial<Record<NoteEditorFormatKey, boolean>>): void {
+  const prev: Record<string, boolean | undefined> = (getNoteEditorUI('formatStates') as Record<string, boolean | undefined> | undefined) || {};
+  const nextRec: Record<string, boolean | undefined> = next as Record<string, boolean | undefined>;
+  const keys = new Set([...Object.keys(prev), ...Object.keys(nextRec)]);
+  if ([...keys].some((key) => !!prev[key] !== !!nextRec[key])) setNoteEditorUI('formatStates', next);
 }
 /** Clears the pressed buttons; the 'Aa' marker stays until the next selection, as before. */
-function _clearToolbarFormatStates() {
+function _clearToolbarFormatStates(): void {
   _setToolbarFormatStates({ hasActiveStyle: !!getNoteEditorUI('formatStates')?.hasActiveStyle });
 }
 
 /** The formats at the selection in the editor `ta`, or null if the selection is not in it. */
-function getActiveFormats(ta) {
+function getActiveFormats(ta: HTMLElement): Partial<Record<NoteEditorFormatKey, boolean>> | null {
   const selection = window.getSelection();
   const anchorNode = selection?.anchorNode || null;
   const focusNode = selection?.focusNode || null;
@@ -6466,11 +7189,11 @@ function getActiveFormats(ta) {
   let isH2 = false;
   let isH3 = false;
   let isBlockquote = false;
-  let isCode = isCollapsed ? anchorCode : (anchorCode && focusCode);
-  let isMark = isCollapsed ? anchorMark : (anchorMark && focusMark);
+  const isCode = isCollapsed ? anchorCode : (anchorCode && focusCode);
+  const isMark = isCollapsed ? anchorMark : (anchorMark && focusMark);
   let isUl = false;
   let isOl = false;
-  let isChecklist = isSelectionInChecklist();
+  const isChecklist = isSelectionInChecklist();
 
   const anchorH1 = _getClosestTag(anchorNode, ta, 'h1');
   const focusH1 = _getClosestTag(focusNode, ta, 'h1');
@@ -6511,10 +7234,10 @@ function getActiveFormats(ta) {
     hasActiveStyle: !!hasFormatActive,
   };
 }
-window.getActiveFormats = getActiveFormats; // FormatToolbar.tsx shows them for the editor it belongs to
+overlayWin().getActiveFormats = getActiveFormats; // FormatToolbar.tsx shows them for the editor it belongs to
 
 /** Shows the active formats on the toolbar of the note editor. */
-function updateToolbarActiveStates() {
+function updateToolbarActiveStates(): void {
   const ta = _lastFocusedEditor || getMainEditorElement();
   if (!ta) return;
   const isNoteEditor = ta.id === 'edit-textarea' || ta.id === 'edit-summary';
@@ -6524,12 +7247,12 @@ function updateToolbarActiveStates() {
 }
 
 // NoteEditorToolbar renders both popovers and their buttons from formatPopover and insertPopover.
-function closeFormatAaPopover() {
+function closeFormatAaPopover(): void {
   setNoteEditorUI('formatPopover', null);
   window.PopoverManager?.close?.('format-aa-popover');
 }
 
-function toggleFormatAaPopover(event) {
+function toggleFormatAaPopover(event?: Event): void {
   if (event) {
     if (typeof event.preventDefault === 'function') event.preventDefault();
     if (typeof event.stopPropagation === 'function') event.stopPropagation();
@@ -6560,10 +7283,10 @@ function toggleFormatAaPopover(event) {
 }
 
 if (typeof window !== 'undefined') {
-  window.toggleFormatAaPopover = toggleFormatAaPopover;
+  overlayWin().toggleFormatAaPopover = toggleFormatAaPopover;
 }
 
-function toggleInsertItemsPopover(event) {
+function toggleInsertItemsPopover(event?: Event): void {
   if (event) {
     if (typeof event.preventDefault === 'function') event.preventDefault();
     if (typeof event.stopPropagation === 'function') event.stopPropagation();
@@ -6596,7 +7319,7 @@ function toggleInsertItemsPopover(event) {
   }
 }
 
-function closeInsertItemsPopover() {
+function closeInsertItemsPopover(): void {
   setNoteEditorUI('insertPopover', null);
   if (window.PopoverManager && typeof window.PopoverManager.close === 'function') {
     window.PopoverManager.close('insert-items-popover');
@@ -6604,14 +7327,14 @@ function closeInsertItemsPopover() {
 }
 
 if (typeof window !== 'undefined') {
-  window.toggleInsertItemsPopover = toggleInsertItemsPopover;
-  window.closeInsertItemsPopover = closeInsertItemsPopover;
+  overlayWin().toggleInsertItemsPopover = toggleInsertItemsPopover;
+  overlayWin().closeInsertItemsPopover = closeInsertItemsPopover;
 }
 
-let _lastFocusedEditor = null;
+let _lastFocusedEditor: HTMLElement | null = null;
 
 // NoteEditorToolbar disables the task menu, H3, link, table and checklist buttons in the summary.
-function updateToolbarForFocusedElement(focusedEl) {
+function updateToolbarForFocusedElement(focusedEl: Element | null): void {
   setNoteEditorUI('isSummaryFocused', !!focusedEl && focusedEl.id === 'edit-summary');
 }
 
@@ -6628,7 +7351,7 @@ document.addEventListener('selectionchange', () => {
     _lastFocusedEditor = ta;
     updateToolbarForFocusedElement(ta);
     updateToolbarActiveStates();
-    if (!selection.isCollapsed && (selection.toString() || '').trim().length > 0) {
+    if (selection && !selection.isCollapsed && (selection.toString() || '').trim().length > 0) {
       showFloatingFormatToolbarForSelection(ta);
     } else {
       hideFloatingFormatToolbar();
@@ -6637,28 +7360,28 @@ document.addEventListener('selectionchange', () => {
     _lastFocusedEditor = summary;
     updateToolbarForFocusedElement(summary);
     updateToolbarActiveStates();
-    if (!selection.isCollapsed && (selection.toString() || '').trim().length > 0) {
+    if (selection && !selection.isCollapsed && (selection.toString() || '').trim().length > 0) {
       showFloatingFormatToolbarForSelection(summary);
     } else {
       hideFloatingFormatToolbar();
     }
   } else if (wsSummary && anchorNode && wsSummary.contains(anchorNode)) {
     _lastFocusedEditor = wsSummary;
-    if (!selection.isCollapsed && (selection.toString() || '').trim().length > 0) {
+    if (selection && !selection.isCollapsed && (selection.toString() || '').trim().length > 0) {
       showFloatingFormatToolbarForSelection(wsSummary);
     } else {
       hideFloatingFormatToolbar();
     }
   } else if (scratchEditor && anchorNode && scratchEditor.contains(anchorNode)) {
     _lastFocusedEditor = scratchEditor;
-    if (!selection.isCollapsed && (selection.toString() || '').trim().length > 0) {
+    if (selection && !selection.isCollapsed && (selection.toString() || '').trim().length > 0) {
       showFloatingFormatToolbarForSelection(scratchEditor);
     } else {
       hideFloatingFormatToolbar();
     }
   } else if (refactorEditor && anchorNode && refactorEditor.contains(anchorNode)) {
     _lastFocusedEditor = refactorEditor;
-    if (!selection.isCollapsed && (selection.toString() || '').trim().length > 0) {
+    if (selection && !selection.isCollapsed && (selection.toString() || '').trim().length > 0) {
       showFloatingFormatToolbarForSelection(refactorEditor);
     } else {
       hideFloatingFormatToolbar();
@@ -6673,14 +7396,15 @@ document.addEventListener('selectionchange', () => {
 });
 
 // Focus listeners
+const _toolbarFocusListenerElements = new WeakSet<HTMLElement>();
 (function() {
-  const setupFocusListeners = () => {
+  const setupFocusListeners = (): void => {
     if (typeof document === 'undefined') return;
     const ta = getMainEditorElement();
     const summary = getSummaryEditorElement();
     if (ta) {
-      if (!ta._hasToolbarFocusListener) {
-        ta._hasToolbarFocusListener = true;
+      if (!_toolbarFocusListenerElements.has(ta)) {
+        _toolbarFocusListenerElements.add(ta);
         ta.addEventListener('focus', () => {
           _lastFocusedEditor = ta;
           updateToolbarForFocusedElement(ta);
@@ -6695,8 +7419,8 @@ document.addEventListener('selectionchange', () => {
       }
     }
     if (summary) {
-      if (!summary._hasToolbarFocusListener) {
-        summary._hasToolbarFocusListener = true;
+      if (!_toolbarFocusListenerElements.has(summary)) {
+        _toolbarFocusListenerElements.add(summary);
         summary.addEventListener('focus', () => {
           _lastFocusedEditor = summary;
           updateToolbarForFocusedElement(summary);
@@ -6714,12 +7438,12 @@ document.addEventListener('selectionchange', () => {
   
   // Set them up initially and whenever note is opened
   setTimeout(setupFocusListeners, 100);
-  window._setupEditorToolbarFocusListeners = setupFocusListeners;
+  overlayWin()._setupEditorToolbarFocusListeners = setupFocusListeners;
 })();
 
-function handleEditorKeydown(e) {
+function handleEditorKeydown(e: KeyboardEvent): void {
   const ta = getMainEditorElement();
-  if (!ta || !ta.contains(e.target)) return;
+  if (!ta || !ta.contains(e.target as Node | null)) return;
   
   const isRich = ta.isContentEditable;
   const key = e.key;
@@ -6755,15 +7479,16 @@ function handleEditorKeydown(e) {
   if (key === 'Enter') {
     if (isRich) {
       const selection = window.getSelection();
-      if (selection.rangeCount > 0) {
+      if (selection && selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
-        let node = range.commonAncestorContainer;
-        if (node.nodeType === Node.TEXT_NODE) node = node.parentNode;
+        const node = range.commonAncestorContainer.nodeType === Node.TEXT_NODE
+          ? range.commonAncestorContainer.parentElement
+          : (range.commonAncestorContainer as Element | null);
         
         // 0. Enter inside code block (<pre>)
-        const codePre = node.closest('pre');
-        if (codePre) {
-          const text = codePre.textContent;
+        const codePre = node?.closest?.('pre');
+        if (codePre && codePre.parentNode) {
+          const text = codePre.textContent || '';
           if (text.endsWith('\n\n') || text.trim() === '') {
             e.preventDefault();
             const p = document.createElement('p');
@@ -6781,7 +7506,7 @@ function handleEditorKeydown(e) {
         }
 
         // 1. Enter inside colleague text (.pill-mention) -> close element (put cursor after it)
-        const mention = node.closest('.pill-mention');
+        const mention = node?.closest?.('.pill-mention');
         if (mention) {
           e.preventDefault();
           const br = document.createElement('br');
@@ -6801,7 +7526,7 @@ function handleEditorKeydown(e) {
         }
 
         // 2. Enter inside marked text (<mark>, <code>, etc.) -> close / end the format (type clean text next)
-        const markOrInlineFmt = node.closest('mark, code, strong, em, strike, u, a');
+        const markOrInlineFmt = node?.closest?.('mark, code, strong, em, strike, u, a');
         if (markOrInlineFmt) {
           e.preventDefault();
           
@@ -6835,7 +7560,7 @@ function handleEditorKeydown(e) {
             nextBlock.innerHTML = '<br>';
           }
           
-          pBlock.parentNode.insertBefore(nextBlock, pBlock.nextSibling);
+          pBlock.parentNode?.insertBefore(nextBlock, pBlock.nextSibling);
           
           // Place caret at start of nextBlock
           const newRange = document.createRange();
@@ -6850,14 +7575,14 @@ function handleEditorKeydown(e) {
         }
 
         // 3. Enter inside quote (blockquote)
-        const blockquote = node.closest('blockquote');
+        const blockquote = node?.closest?.('blockquote');
         if (blockquote) {
           // If the blockquote contains only an empty line or is empty, convert it to standard paragraph
-          if (blockquote.textContent.trim() === '') {
+          if ((blockquote.textContent || '').trim() === '') {
             e.preventDefault();
             const p = document.createElement('p');
             p.innerHTML = '<br>';
-            blockquote.parentNode.replaceChild(p, blockquote);
+            blockquote.parentNode?.replaceChild(p, blockquote);
             
             const newRange = document.createRange();
             newRange.selectNodeContents(p);
@@ -6872,7 +7597,7 @@ function handleEditorKeydown(e) {
         }
 
         // 4. Enter inside a header element -> split/end the format (make the next block a <p>)
-        const header = node.closest('h1, h2, h3, h4, h5, h6');
+        const header = node?.closest?.('h1, h2, h3, h4, h5, h6');
         if (header && ta.contains(header)) {
           e.preventDefault();
           if (!range.collapsed) {
@@ -6893,7 +7618,7 @@ function handleEditorKeydown(e) {
             nextBlock.innerHTML = '<br>';
           }
           
-          header.parentNode.insertBefore(nextBlock, header.nextSibling);
+          header.parentNode?.insertBefore(nextBlock, header.nextSibling);
           
           if (header.innerHTML.trim() === '') {
             header.innerHTML = '<br>';
@@ -6914,8 +7639,9 @@ function handleEditorKeydown(e) {
       }
       return;
     }
-    const val = ta.value;
-    const start = ta.selectionStart;
+    const taArea = ta as unknown as HTMLTextAreaElement;
+    const val = taArea.value || '';
+    const start = taArea.selectionStart || 0;
     const lineStart = val.lastIndexOf('\n', start - 1) + 1;
     const lineEndIdx = val.indexOf('\n', start);
     const lineEnd = (lineEndIdx === -1) ? val.length : lineEndIdx;
@@ -6929,18 +7655,18 @@ function handleEditorKeydown(e) {
       const after = ul[4] || '';
       if (after.trim() === '') {
         const insert = '\n' + indent;
-        const newVal = val.slice(0, start) + insert + val.slice(ta.selectionEnd);
-        ta.value = newVal;
+        const newVal = val.slice(0, start) + insert + val.slice(taArea.selectionEnd || 0);
+        taArea.value = newVal;
         const pos = start + insert.length;
-        ta.selectionStart = ta.selectionEnd = pos;
+        taArea.selectionStart = taArea.selectionEnd = pos;
         ta.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       } else {
         const insert = '\n' + indent + marker + ' ';
-        const newVal = val.slice(0, start) + insert + val.slice(ta.selectionEnd);
-        ta.value = newVal;
+        const newVal = val.slice(0, start) + insert + val.slice(taArea.selectionEnd || 0);
+        taArea.value = newVal;
         const pos = start + insert.length;
-        ta.selectionStart = ta.selectionEnd = pos;
+        taArea.selectionStart = taArea.selectionEnd = pos;
         ta.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       }
@@ -6954,19 +7680,19 @@ function handleEditorKeydown(e) {
       const after = ol[4] || '';
       if (after.trim() === '') {
         const insert = '\n' + indent;
-        const newVal = val.slice(0, start) + insert + val.slice(ta.selectionEnd);
-        ta.value = newVal;
+        const newVal = val.slice(0, start) + insert + val.slice(taArea.selectionEnd || 0);
+        taArea.value = newVal;
         const pos = start + insert.length;
-        ta.selectionStart = ta.selectionEnd = pos;
+        taArea.selectionStart = taArea.selectionEnd = pos;
         ta.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       } else {
         const next = num + 1;
         const insert = '\n' + indent + next + '. ';
-        const newVal = val.slice(0, start) + insert + val.slice(ta.selectionEnd);
-        ta.value = newVal;
+        const newVal = val.slice(0, start) + insert + val.slice(taArea.selectionEnd || 0);
+        taArea.value = newVal;
         const pos = start + insert.length;
-        ta.selectionStart = ta.selectionEnd = pos;
+        taArea.selectionStart = taArea.selectionEnd = pos;
         ta.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       }
@@ -6976,26 +7702,33 @@ function handleEditorKeydown(e) {
 // Legacy split-view stubs (retained for backward compatibility)
 let paneEditorOn = true;
 let panePreviewOn = false;
-function applyNotePaneSessionWidth() {}
-function togglePane() {}
-function _initNotePaneResizeHandle() {}
+function applyNotePaneSessionWidth(): void {}
+function togglePane(): void {}
+function _initNotePaneResizeHandle(): void {}
 
 if (typeof window !== 'undefined') {
   window.togglePane = togglePane;
   window.applyNotePaneSessionWidth = applyNotePaneSessionWidth;
   window.initNotePaneResizeHandle = _initNotePaneResizeHandle;
-  window.insertMd = formatRichText;
-  window.saveCurrentNote = saveCurrentNote;
-  window.zoomEditor = zoomEditor;
-  window.toggleDecision = toggleDecision;
+  overlayWin().insertMd = formatRichText;
+  overlayWin().saveCurrentNote = saveCurrentNote;
+  overlayWin().zoomEditor = zoomEditor;
+  overlayWin().toggleDecision = toggleDecision;
 }
 // ═══ Tag Editor ═══
-const TAG_CSS  = { group:'group-tag', major:'major-tag', topic:'topic-tag', extra:'extra-tag' };
-const TAG_BG   = { group:'#bfdbfe', major:'#fde68a', topic:'#bbf7d0', extra:'#e5e7eb' };
-const TAG_TEXT = { group:'#1d4ed8', major:'#9a3412', topic:'#166534', extra:'#111827' };
+const TAG_CSS: Record<string, string>  = { group:'group-tag', major:'major-tag', topic:'topic-tag', extra:'extra-tag' };
+const TAG_BG: Record<string, string>   = { group:'#bfdbfe', major:'#fde68a', topic:'#bbf7d0', extra:'#e5e7eb' };
+const TAG_TEXT: Record<string, string> = { group:'#1d4ed8', major:'#9a3412', topic:'#166534', extra:'#111827' };
 
+const _tagChangeListeners = new WeakMap<HTMLElement, EventListener>();
+const _tagClickListeners = new WeakMap<HTMLElement, EventListener>();
 
-function populateTagEditor(containerId, tags, type, onChange = null) {
+function populateTagEditor(
+  containerId: string,
+  tags: string[] | null | undefined,
+  type: string,
+  onChange: EventListener | null = null
+): void {
   const el  = getContainerElement(containerId);
   if (!el) return;
   const css = TAG_CSS[type] || 'extra-tag';
@@ -7008,32 +7741,36 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
   input.title = t('common.clickAndTypeToAddTag');
 
   if (onChange) {
-    if (el._tagChangeListener) {
-      el.removeEventListener('tagchange', el._tagChangeListener);
+    const prevChange = _tagChangeListeners.get(el);
+    if (prevChange) {
+      el.removeEventListener('tagchange', prevChange);
     }
-    el._tagChangeListener = onChange;
+    _tagChangeListeners.set(el, onChange);
     el.addEventListener('tagchange', onChange);
   }
 
-  if (el._tagClickListener) {
-    el.removeEventListener('click', el._tagClickListener);
+  const prevClick = _tagClickListeners.get(el);
+  if (prevClick) {
+    el.removeEventListener('click', prevClick);
   }
-  el._tagClickListener = () => input.focus();
-  el.addEventListener('click', el._tagClickListener);
+  const clickListener: EventListener = () => input.focus();
+  _tagClickListeners.set(el, clickListener);
+  el.addEventListener('click', clickListener);
 
-  (Array.isArray(tags) ? tags : []).forEach(t => {
+  (Array.isArray(tags) ? tags : []).forEach(tag => {
     let cls = css;
-    const todoCls = getTodoClassForTag(t);
+    const todoCls = getTodoClassForTag(tag);
     if (todoCls) cls += ' ' + todoCls;
-    addTagPill(el, t, type, cls, false);
+    addTagPill(el, tag, type, cls, false);
   });
 
   const bg   = TAG_BG[type]   || TAG_BG.extra;
   const fg   = TAG_TEXT[type] || TAG_TEXT.extra;
-  let dropdown = null;
+  let dropdown: HTMLElement | null = null;
 
   // ── dropdown renderer ──────────────────────────────────────────────────────
-  function renderDropdown(filter) {
+  function renderDropdown(filter: string): void {
+    if (!el) return;
     if (!dropdown) {
       dropdown = document.createElement('div');
       dropdown.className = 'tag-suggest-dropdown';
@@ -7059,44 +7796,44 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
       ...selectedExtras
     ];
 
-    const associatedTags = new Set();
+    const associatedTags = new Set<string>();
     if (isPlanner) {
-      const todoId = getContainerElement('pe-todo-id')?.value;
+      const todoId = (getContainerElement('pe-todo-id') as HTMLInputElement | null)?.value;
       if (todoId && typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
-        const todoObj = todosManifest.find(t => t && String(t.id) === String(todoId));
+        const todoObj = todosManifest.find(td => td && String(td.id) === String(todoId));
         if (todoObj) {
           if (todoObj.major_topic) associatedTags.add(String(todoObj.major_topic).trim().toLowerCase());
-          if (Array.isArray(todoObj.major_topic_tags)) todoObj.major_topic_tags.forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
-          if (Array.isArray(todoObj.group_tags)) todoObj.group_tags.forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
-          if (Array.isArray(todoObj.topic_tags)) todoObj.topic_tags.forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
+          if (Array.isArray(todoObj.major_topic_tags)) todoObj.major_topic_tags.forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
+          if (Array.isArray(todoObj.group_tags)) todoObj.group_tags.forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
+          if (Array.isArray(todoObj.topic_tags)) todoObj.topic_tags.forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
         }
       }
-      const mainNoteId = getContainerElement('pe-note-id')?.value;
-      const linkedNoteIdsRaw = getContainerElement('pe-linked-note-ids')?.value || '';
+      const mainNoteId = (getContainerElement('pe-note-id') as HTMLInputElement | null)?.value;
+      const linkedNoteIdsRaw = (getContainerElement('pe-linked-note-ids') as HTMLInputElement | null)?.value || '';
       const noteIds = [mainNoteId, ...linkedNoteIdsRaw.split(',')].map(v => String(v || '').trim()).filter(Boolean);
       if (noteIds.length && typeof manifest !== 'undefined' && Array.isArray(manifest)) {
         manifest.forEach(n => {
           if (n && noteIds.includes(String(n.id))) {
-            (n.group_tags || []).forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
-            (n.major_topic_tags || []).forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
-            (n.topic_tags || []).forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
-            (n.extra_tags || []).forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
+            (n.group_tags || []).forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
+            (n.major_topic_tags || []).forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
+            (n.topic_tags || []).forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
+            (n.extra_tags || []).forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
           }
         });
       }
     } else if (typeof currentNote !== 'undefined' && currentNote) {
-      (currentNote.group_tags || []).forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
-      (currentNote.major_topic_tags || []).forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
-      (currentNote.topic_tags || []).forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
-      (currentNote.extra_tags || []).forEach(t => associatedTags.add(String(t).trim().toLowerCase()));
+      (currentNote.group_tags || []).forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
+      (currentNote.major_topic_tags || []).forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
+      (currentNote.topic_tags || []).forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
+      (currentNote.extra_tags || []).forEach(tg => associatedTags.add(String(tg).trim().toLowerCase()));
 
       if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
-        todosManifest.forEach(t => {
-          if (t && (t.noteId === currentNote.id || t.notePath === currentNote.path)) {
-            if (t.major_topic) associatedTags.add(String(t.major_topic).trim().toLowerCase());
-            (t.major_topic_tags || []).forEach(x => associatedTags.add(String(x).trim().toLowerCase()));
-            (t.group_tags || []).forEach(x => associatedTags.add(String(x).trim().toLowerCase()));
-            (t.topic_tags || []).forEach(x => associatedTags.add(String(x).trim().toLowerCase()));
+        todosManifest.forEach(td => {
+          if (td && (td.noteId === currentNote?.id || td.notePath === currentNote?.path)) {
+            if (td.major_topic) associatedTags.add(String(td.major_topic).trim().toLowerCase());
+            (td.major_topic_tags || []).forEach(x => associatedTags.add(String(x).trim().toLowerCase()));
+            (td.group_tags || []).forEach(x => associatedTags.add(String(x).trim().toLowerCase()));
+            (td.topic_tags || []).forEach(x => associatedTags.add(String(x).trim().toLowerCase()));
           }
         });
       }
@@ -7104,7 +7841,7 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
 
     let activeTitle = '';
     if (isPlanner) {
-      activeTitle = getContainerElement('pe-title')?.value || '';
+      activeTitle = (getContainerElement('pe-title') as HTMLInputElement | null)?.value || '';
     } else {
       activeTitle = getTitleInputElement()?.value
         || (typeof currentNote !== 'undefined' && currentNote ? (currentNote.title || '') : '')
@@ -7113,7 +7850,7 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
 
     const assigned = readTagEditor(containerId);
     const all = [...new Set([...knownTagsForType(type), ...(assigned || [])])];
-    const scores = typeof window.computeTagScores === 'function'
+    const scores: Record<string, number> = typeof window.computeTagScores === 'function'
       ? window.computeTagScores({
           type,
           candidates: all,
@@ -7125,14 +7862,14 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
         })
       : {};
 
-    function localNoteHasTag(n, tag) {
+    function localNoteHasTag(n: OverlayNoteRecord, tag: string): boolean {
       if (typeof window.noteHasTag === 'function') return window.noteHasTag(n, tag);
       const lower = String(tag).toLowerCase();
-      const check = arr => (arr || []).some(t => String(t).toLowerCase() === lower);
+      const check = (arr: string[] | undefined) => (arr || []).some(tg => String(tg).toLowerCase() === lower);
       return check(n.group_tags) || check(n.major_topic_tags) || check(n.topic_tags) || check(n.extra_tags);
     }
 
-    function suggestionMatches(tag) {
+    function suggestionMatches(tag: string): boolean {
       if (!otherSelectedTags.length) return false;
       const lowerTag = String(tag).toLowerCase();
       return manifest.some(n => {
@@ -7143,15 +7880,15 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
             : type === 'topic'
               ? (n.topic_tags || [])
               : (n.extra_tags || []);
-        const hasTagOfType = tagsOfThisType.some(t => String(t).toLowerCase() === lowerTag);
+        const hasTagOfType = tagsOfThisType.some(tg => String(tg).toLowerCase() === lowerTag);
         if (!hasTagOfType) return false;
         return otherSelectedTags.every(o => localNoteHasTag(n, o));
       });
     }
 
-    const isWs = t => (typeof isWorkstreamTag === 'function' ? isWorkstreamTag(t) : ((typeof window !== 'undefined' && typeof window.isWorkstreamTag === 'function') ? window.isWorkstreamTag(t) : false));
+    const isWs = (tg: string): boolean => (typeof isWorkstreamTag === 'function' ? isWorkstreamTag(tg) : ((typeof window !== 'undefined' && typeof window.isWorkstreamTag === 'function') ? window.isWorkstreamTag(tg) : false));
 
-    function sortScoredTags(arr) {
+    function sortScoredTags(arr: string[]): string[] {
       return [...arr].sort((a, b) => {
         const scoreA = scores[a] || 0;
         const scoreB = scores[b] || 0;
@@ -7168,7 +7905,7 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
       });
     }
 
-    function sortTagsWithWorkstream(arr) {
+    function sortTagsWithWorkstream(arr: string[]): string[] {
       if (type !== 'major') return arr;
       return [...arr].sort((a, b) => {
         const wsA = isWs(a);
@@ -7180,8 +7917,8 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
     }
 
     const fl       = (filter || '').toLowerCase();
-    let yes        = all.filter(t =>  assigned.includes(t) && (!fl || t.toLowerCase().includes(fl)));
-    let unassigned = all.filter(t => !assigned.includes(t) && (!fl || t.toLowerCase().includes(fl)));
+    let yes        = all.filter(tg =>  assigned.includes(tg) && (!fl || tg.toLowerCase().includes(fl)));
+    const unassigned = all.filter(tg => !assigned.includes(tg) && (!fl || tg.toLowerCase().includes(fl)));
 
     const inGroupSet = new Set(
       selectedGroups.length
@@ -7190,18 +7927,18 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
             .flatMap(n => type === 'group' ? (n.group_tags||[]) : type === 'major' ? (n.major_topic_tags||[]) : type === 'topic' ? (n.topic_tags||[]) : (n.extra_tags||[]))
         : []
     );
-    let inGroup = unassigned.filter(t =>  inGroupSet.has(t));
-    let no      = unassigned.filter(t => !inGroupSet.has(t));
+    let inGroup = unassigned.filter(tg =>  inGroupSet.has(tg));
+    let no      = unassigned.filter(tg => !inGroupSet.has(tg));
 
     yes = sortTagsWithWorkstream(yes);
     inGroup = sortScoredTags(inGroup);
     no = sortScoredTags(no);
 
-    function makeChip(tag, isAssigned, extraClass) {
+    function makeChip(tag: string, isAssigned: boolean, extraClass?: string): HTMLElement {
       const tagScore = scores[tag] || 0;
-      let isMatch = !isAssigned && (tagScore >= 20 || suggestionMatches(tag));
-      let isAssociated = !isAssigned && (associatedTags.has(String(tag).trim().toLowerCase()) || tagScore >= 40);
-      let isWorkstream = type === 'major' && isWs(tag);
+      const isMatch = !isAssigned && (tagScore >= 20 || suggestionMatches(tag));
+      const isAssociated = !isAssigned && (associatedTags.has(String(tag).trim().toLowerCase()) || tagScore >= 40);
+      const isWorkstream = type === 'major' && isWs(tag);
 
       if (typeof window.makeTagChip === 'function') {
         return window.makeTagChip(tag, {
@@ -7212,8 +7949,9 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
           isWorkstream,
           bg,
           fg,
-          onRemove: (tName) => {
-            const pill = [...el.querySelectorAll('.tag-pill')].find(p => p.dataset.tag === tName);
+          onRemove: (tName: string) => {
+            if (!el) return;
+            const pill = [...el.querySelectorAll<HTMLElement>('.tag-pill')].find(p => p.dataset.tag === tName);
             if (pill) {
               pill.remove();
               el.dispatchEvent(new CustomEvent('tagchange'));
@@ -7222,7 +7960,8 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
             updateTodoButtonsState();
             renderDropdown('');
           },
-          onSelect: (tName) => {
+          onSelect: (tName: string) => {
+            if (!el) return;
             if (!readTagEditor(containerId).includes(tName)) addTagPill(el, tName, type, css);
             input.value = '';
             updateTodoButtonsState();
@@ -7244,10 +7983,11 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
       chip.style.background = bg;
       chip.style.color      = fg;
       chip.title = isAssigned ? t('common.clickToRemoveTag', { tag }) : t('common.clickToAddTag', { tag });
-      const handleTrigger = e => {
+      const handleTrigger = (e: Event) => {
         e.preventDefault();
+        if (!el) return;
         if (isAssigned) {
-          const pill = [...el.querySelectorAll('.tag-pill')].find(p => p.dataset.tag === tag);
+          const pill = [...el.querySelectorAll<HTMLElement>('.tag-pill')].find(p => p.dataset.tag === tag);
           if (pill) {
             pill.remove();
             el.dispatchEvent(new CustomEvent('tagchange'));
@@ -7264,15 +8004,15 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
       return chip;
     }
 
-    function addSection(label, items, isAssigned, extraClass) {
-      if (!items.length) return;
+    function addSection(label: string, items: string[], isAssigned: boolean, extraClass?: string): void {
+      if (!items.length || !dropdown) return;
       const sec = document.createElement('div');
       sec.className   = 'tag-suggest-section';
       sec.textContent = label;
       dropdown.appendChild(sec);
       const row = document.createElement('div');
       row.className   = 'tag-suggest-chips';
-      items.forEach(t => row.appendChild(makeChip(t, isAssigned, extraClass)));
+      items.forEach(tg => row.appendChild(makeChip(tg, isAssigned, extraClass)));
       dropdown.appendChild(row);
     }
 
@@ -7303,20 +8043,20 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
     }
   }
 
-  function closeDropdown() {
+  function closeDropdown(): void {
     if (dropdown) { dropdown.remove(); dropdown = null; }
   }
 
   // ── input event listeners ───────────────────────────────────────────────
   input.addEventListener('focus',  () => renderDropdown(input.value.trim()));
   input.addEventListener('input',  () => renderDropdown(input.value.trim()));
-  input.addEventListener('keydown', e => {
+  input.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
       let val = input.value.replace(/,$/, '').trim();
       if (val) {
         const lowerVal = val.toLowerCase();
-        const existing = knownTagsForType(type).find(t => String(t).toLowerCase() === lowerVal);
+        const existing = knownTagsForType(type).find(tg => String(tg).toLowerCase() === lowerVal);
         if (existing) val = existing;
         if (!readTagEditor(containerId).includes(val)) {
           addTagPill(el, val, type, css);
@@ -7326,10 +8066,10 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
         }
       }
     } else if (e.key === 'Backspace' && !input.value) {
-      const pills = el.querySelectorAll('.tag-pill');
+      const pills = el.querySelectorAll<HTMLElement>('.tag-pill');
       if (pills.length) {
         const last = pills[pills.length - 1];
-        const tagText = last.dataset.tag || last.textContent.replace(/×$/, '').trim();
+        const tagText = last.dataset.tag || (last.textContent || '').replace(/×$/, '').trim();
         last.remove();
         input.value = tagText;
         input.select();
@@ -7346,7 +8086,7 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
       let val = input.value.trim();
       if (val) {
         const lowerVal = val.toLowerCase();
-        const existing = knownTagsForType(type).find(t => String(t).toLowerCase() === lowerVal);
+        const existing = knownTagsForType(type).find(tg => String(tg).toLowerCase() === lowerVal);
         if (existing) val = existing;
         if (!readTagEditor(containerId).includes(val)) {
           addTagPill(el, val, type, css);
@@ -7364,7 +8104,7 @@ function populateTagEditor(containerId, tags, type, onChange = null) {
   updateTodoButtonsState();
 }
 
-function addTagPill(container, text, type, css, triggerEvent = true) {
+function addTagPill(container: HTMLElement, text: string, type: string, css: string, triggerEvent = true): void {
   const pill = document.createElement('span');
   let finalCss = css || '';
   if (type === 'major' && typeof isWorkstreamTag === 'function' && isWorkstreamTag(text)) {
@@ -7379,7 +8119,7 @@ function addTagPill(container, text, type, css, triggerEvent = true) {
   rm.className = 'rm';
   rm.textContent = '×';
   rm.title = typeof t === 'function' ? t('common.clickToRemoveTag', { tag: text }) : 'Click to remove tag';
-  const handleRemove = e => {
+  const handleRemove = (e: Event) => {
     e.stopPropagation();
     e.preventDefault();
     pill.remove();
@@ -7390,9 +8130,9 @@ function addTagPill(container, text, type, css, triggerEvent = true) {
 
   // Clicking the pill text pops it back into the input field to fix typos easily
   pill.title = typeof t === 'function' ? (t('common.clickToEditTag', { tag: text }) || 'Click to edit tag') : 'Click to edit tag';
-  pill.addEventListener('click', e => {
+  pill.addEventListener('click', (e: MouseEvent) => {
     if (e.target === rm) return;
-    const input = container.querySelector('.tag-add');
+    const input = container.querySelector<HTMLInputElement>('.tag-add');
     if (input) {
       pill.remove();
       input.value = text;
@@ -7411,14 +8151,15 @@ function addTagPill(container, text, type, css, triggerEvent = true) {
   }
 }
 
-function readTagEditor(containerId) {
+function readTagEditor(containerId: string): string[] {
   const el = getContainerElement(containerId);
   if (!el) return [];
-  const raw = [...el.getElementsByClassName('tag-pill')].map(p => p.dataset.tag || p.textContent.replace(/×$/, '').trim());
+  const pills = [...el.getElementsByClassName('tag-pill')] as HTMLElement[];
+  const raw = pills.map(p => p.dataset.tag || (p.textContent || '').replace(/×$/, '').trim());
   return [...new Set(raw.filter(Boolean))];
 }
 
-function getDelegationCollaborators(options = {}) {
+function getDelegationCollaborators(options: { includeMe?: boolean } = {}): Array<{ id: string; label: string }> {
   const includeMe = options.includeMe === true;
   const records = (typeof getAllColleagueRecords === 'function')
     ? getAllColleagueRecords({ includeMe: true, includeHidden: false })
@@ -7427,11 +8168,11 @@ function getDelegationCollaborators(options = {}) {
   // Single source of truth: only the colleague DB records.
   return records
     .filter(rec => includeMe || rec.id !== 'me')
-    .map(rec => ({ id: rec.id, label: rec.label }))
+    .map(rec => ({ id: String(rec.id || ''), label: String(rec.label || rec.id || '') }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-function normalizeCollaboratorSelection(value, options = {}) {
+function normalizeCollaboratorSelection(value: string, options: { includeMe?: boolean; allowCreate?: boolean } = {}): { id: string; label: string } | null {
   const includeMe = options.includeMe === true;
   const allowCreate = options.allowCreate === true;
   const clean = String(value || '').trim();
@@ -7460,9 +8201,9 @@ function normalizeCollaboratorSelection(value, options = {}) {
   return null;
 }
 
-function readCollaboratorPicker(containerId) {
+function readCollaboratorPicker(containerId: string): string {
   const el = getContainerElement(containerId);
-  const pill = el ? el.getElementsByClassName('tag-pill')[0] : undefined;
+  const pill = el ? (el.getElementsByClassName('tag-pill')[0] as HTMLElement | undefined) : undefined;
   if (!pill) return '';
   const directId = String(pill.dataset.colleagueId || '').trim();
   if (directId) return directId;
@@ -7474,7 +8215,7 @@ function readCollaboratorPicker(containerId) {
   return fallback;
 }
 
-function getCollaboratorPickerValue(containerId) {
+function getCollaboratorPickerValue(containerId: string): string {
   return readCollaboratorPicker(containerId);
 }
 
@@ -7484,7 +8225,25 @@ if (typeof window !== 'undefined') {
   window.populateCollaboratorPicker = populateCollaboratorPicker;
 }
 
-function populateCollaboratorPicker(containerId, selectedOwner = '', options = {}) {
+interface CollabPickerDropdownItem {
+  type: 'unassigned' | 'colleague' | 'create';
+  label: string;
+  data?: { id: string; label: string };
+  element?: HTMLElement;
+}
+
+function populateCollaboratorPicker(
+  containerId: string,
+  selectedOwner = '',
+  options: {
+    allowEmpty?: boolean;
+    includeMe?: boolean;
+    createOnType?: boolean;
+    placeholder?: string;
+    title?: string;
+    onChange?: (nextOwnerId: string) => void;
+  } = {}
+): void {
   const el = getContainerElement(containerId);
   if (!el) return;
   const allowEmpty = options.allowEmpty === true;
@@ -7496,16 +8255,17 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
     || (!allowEmpty ? normalizeCollaboratorSelection('me', { includeMe, allowCreate: false }) : null);
 
   el.innerHTML = '';
-  let dropdown = null;
+  let dropdown: HTMLElement | null = null;
   let activeIndex = -1;
-  let dropdownItems = [];
+  let dropdownItems: CollabPickerDropdownItem[] = [];
 
   const notify = () => {
     const value = readCollaboratorPicker(containerId);
     if (onChange) onChange(value || '');
   };
 
-  function setSelection(value, setOptions = {}) {
+  function setSelection(value: string, setOptions: { allowCreate?: boolean } = {}): void {
+    if (!el) return;
     const normalized = normalizeCollaboratorSelection(value, {
       includeMe,
       allowCreate: setOptions.allowCreate === true && createOnType,
@@ -7520,7 +8280,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
       rm.className = 'rm';
       rm.textContent = '×';
       rm.title = t('common.removeTag', { tag: normalized.label });
-      rm.addEventListener('click', (e) => {
+      rm.addEventListener('click', (e: MouseEvent) => {
         e.stopPropagation();
         pill.remove();
         notify();
@@ -7534,7 +8294,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
     notify();
   }
 
-  function closeDropdown() {
+  function closeDropdown(): void {
     if (dropdown) {
       dropdown.remove();
       dropdown = null;
@@ -7556,14 +8316,14 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
     });
   };
 
-  const getTabCandidate = (query) => {
+  const getTabCandidate = (query: string) => {
     const clean = String(query || '').trim().toLowerCase();
     if (!clean) return null;
     const sorted = getSortedMatches(clean);
     return sorted[0] || null;
   };
 
-  const updateGhostText = (filterVal = '', overrideLabel = null) => {
+  const updateGhostText = (filterVal = '', overrideLabel: string | null = null): void => {
     const typed = String(filterVal || '');
     const clean = typed.trim().toLowerCase();
     const targetLabel = overrideLabel || (clean ? getTabCandidate(clean)?.label : null);
@@ -7586,13 +8346,13 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
     }
   };
 
-  const updateActiveHighlight = () => {
+  const updateActiveHighlight = (): void => {
     dropdownItems.forEach((it, idx) => {
       if (!it.element) return;
       const isAct = idx === activeIndex;
       it.element.classList.toggle('tab-candidate', isAct);
       it.element.classList.toggle('active', isAct);
-      const hint = it.element.querySelector('.tag-tab-hint');
+      const hint = it.element.querySelector<HTMLElement>('.tag-tab-hint');
       if (hint) hint.style.display = isAct ? 'inline-flex' : 'none';
       else if (isAct && it.type === 'colleague') {
         const tabHint = document.createElement('kbd');
@@ -7611,7 +8371,8 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
     }
   };
 
-  function renderDropdown(filterRaw = '') {
+  function renderDropdown(filterRaw = ''): void {
+    if (!el) return;
     const filter = String(filterRaw || '').trim().toLowerCase();
     const currentId = readCollaboratorPicker(containerId);
     const collaborators = getCurrentCollaborators();
@@ -7637,7 +8398,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
       meBtn.type = 'button';
       meBtn.className = 'tag-suggest-chip' + (!currentId ? ' assigned' : '');
       meBtn.textContent = t('team.unassignedLabel') || 'Unassigned';
-      meBtn.addEventListener('mousedown', (e) => {
+      meBtn.addEventListener('mousedown', (e: MouseEvent) => {
         e.preventDefault();
         setSelection('');
         closeDropdown();
@@ -7659,7 +8420,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
         btn.type = 'button';
         btn.className = 'tag-suggest-chip' + (currentId === item.id ? ' assigned' : '');
         btn.textContent = item.label;
-        btn.addEventListener('mousedown', (e) => {
+        btn.addEventListener('mousedown', (e: MouseEvent) => {
           e.preventDefault();
           setSelection(item.id);
           closeDropdown();
@@ -7681,7 +8442,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
       createBtn.className = 'tag-suggest-chip suggestion';
       createBtn.textContent = `+ ${filterRaw.trim()}`;
       createBtn.title = t('common.pressEnterToAdd', { value: filterRaw.trim() }) || `Create ${filterRaw.trim()}`;
-      createBtn.addEventListener('mousedown', (e) => {
+      createBtn.addEventListener('mousedown', (e: MouseEvent) => {
         e.preventDefault();
         setSelection(filterRaw.trim(), { allowCreate: true });
         closeDropdown();
@@ -7761,7 +8522,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
     updateGhostText(input.value);
     renderDropdown(input.value);
   });
-  input.addEventListener('keydown', (e) => {
+  input.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       closeDropdown();
       updateGhostText('');
@@ -7787,7 +8548,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
     }
     if (e.key === 'Tab') {
       const typed = input.value.trim();
-      let chosen = null;
+      let chosen: CollabPickerDropdownItem | null = null;
       if (activeIndex >= 0 && dropdownItems[activeIndex]) {
         chosen = dropdownItems[activeIndex];
       } else if (typed) {
@@ -7799,7 +8560,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
       if (chosen) {
         e.preventDefault();
         e.stopPropagation();
-        if (chosen.type === 'colleague') setSelection(chosen.data.id);
+        if (chosen.type === 'colleague' && chosen.data) setSelection(chosen.data.id);
         else if (chosen.type === 'unassigned') setSelection('');
         else if (chosen.type === 'create') setSelection(chosen.label, { allowCreate: true });
         closeDropdown();
@@ -7811,7 +8572,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
     if (e.key === 'Enter') {
       e.preventDefault();
       const typed = input.value.trim();
-      let chosen = null;
+      let chosen: CollabPickerDropdownItem | null = null;
       if (activeIndex >= 0 && dropdownItems[activeIndex]) {
         chosen = dropdownItems[activeIndex];
       } else if (typed) {
@@ -7821,7 +8582,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
       }
 
       if (chosen) {
-        if (chosen.type === 'colleague') setSelection(chosen.data.id);
+        if (chosen.type === 'colleague' && chosen.data) setSelection(chosen.data.id);
         else if (chosen.type === 'unassigned') setSelection('');
         else if (chosen.type === 'create') setSelection(chosen.label, { allowCreate: true });
       } else if (!typed && allowEmpty) {
@@ -7847,7 +8608,7 @@ function populateCollaboratorPicker(containerId, selectedOwner = '', options = {
   if (selected) setSelection(selected.id);
 }
 
-function getKnownCollaboratorRecords(options = {}) {
+function getKnownCollaboratorRecords(options: { includeMe?: boolean; includeHidden?: boolean } = {}): Array<{ id: string; label: string }> {
   const includeMe = options.includeMe !== false;
   const includeHidden = options.includeHidden !== false;
 
@@ -7871,7 +8632,10 @@ function getKnownCollaboratorRecords(options = {}) {
   return [];
 }
 
-function resolveCollaboratorPickerEntry(value, options = {}) {
+function resolveCollaboratorPickerEntry(
+  value: string,
+  options: { includeMe?: boolean; allowCreate?: boolean; allowEphemeral?: boolean } = {}
+): { id: string; label: string } | null {
   const includeMe = options.includeMe !== false;
   const allowCreate = options.allowCreate === true;
   const allowEphemeral = options.allowEphemeral === true;
@@ -7905,15 +8669,26 @@ function resolveCollaboratorPickerEntry(value, options = {}) {
   return null;
 }
 
-function readCollaboratorMultiPicker(containerId) {
+function readCollaboratorMultiPicker(containerId: string): string[] {
   const el = getContainerElement(containerId);
   if (!el) return [];
-  return [...el.getElementsByClassName('tag-pill')]
+  return ([...el.getElementsByClassName('tag-pill')] as HTMLElement[])
     .map(pill => String(pill.dataset.colleagueId || pill.dataset.tag || '').trim())
     .filter(Boolean);
 }
 
-function populateCollaboratorMultiPicker(containerId, selectedValues = [], options = {}) {
+function populateCollaboratorMultiPicker(
+  containerId: string,
+  selectedValues: string[] = [],
+  options: {
+    includeMe?: boolean;
+    allowEmpty?: boolean;
+    createOnType?: boolean;
+    onChange?: (values: string[]) => void;
+    placeholder?: string;
+    title?: string;
+  } = {}
+): void {
   const el = getContainerElement(containerId);
   if (!el) return;
 
@@ -7923,19 +8698,19 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
   const onChange = typeof options.onChange === 'function' ? options.onChange : null;
   const placeholder = options.placeholder || (t('planner.addNewNamePlaceholder') || 'Add new name...');
   const title = options.title || (t('planner.peopleInputTitle') || t('common.typeOrClickSuggestion') || 'Type or click a suggestion');
-  const selectedKeys = new Set();
-  let dropdown = null;
+  const selectedKeys = new Set<string>();
+  let dropdown: HTMLElement | null = null;
   let activeIndex = -1;
-  let dropdownItems = [];
+  let dropdownItems: CollabPickerDropdownItem[] = [];
   let _tabNavigating = false;
 
   el.innerHTML = '';
 
-  const notify = () => {
+  const notify = (): void => {
     if (onChange) onChange(readCollaboratorMultiPicker(containerId));
   };
 
-  const closeDropdown = () => {
+  const closeDropdown = (): void => {
     if (dropdown) {
       dropdown.remove();
       dropdown = null;
@@ -7971,7 +8746,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
     });
   };
 
-  const getTabCandidate = (query) => {
+  const getTabCandidate = (query: string) => {
     const clean = String(query || '').trim().toLowerCase();
     if (!clean) return null;
     const sorted = getSortedMatches(clean);
@@ -7980,9 +8755,9 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
     return sorted[0] || null;
   };
 
-  const removeSelectionByKey = (key) => {
+  const removeSelectionByKey = (key: string): void => {
     selectedKeys.delete(key);
-    [...el.querySelectorAll('.tag-pill')].forEach(pill => {
+    el.querySelectorAll<HTMLElement>('.tag-pill').forEach(pill => {
       const pillKey = String(pill.dataset.colleagueId || pill.dataset.tag || '').trim();
       if (pillKey === key) pill.remove();
     });
@@ -8018,7 +8793,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
   inputWrap.appendChild(ghostSpan);
   inputWrap.appendChild(input);
 
-  const updateGhostText = (filterVal = '', overrideLabel = null) => {
+  const updateGhostText = (filterVal = '', overrideLabel: string | null = null): void => {
     const typed = String(filterVal || '');
     const clean = typed.trim().toLowerCase();
     const targetLabel = overrideLabel || (clean ? getTabCandidate(clean)?.label : null);
@@ -8041,16 +8816,16 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
     }
   };
 
-  const updateActiveHighlight = () => {
+  const updateActiveHighlight = (): void => {
     dropdownItems.forEach((it, idx) => {
       if (!it.element) return;
       const isAct = idx === activeIndex;
       it.element.classList.toggle('tab-candidate', isAct);
       it.element.classList.toggle('active', isAct);
-      const hint = it.element.querySelector('.tag-tab-hint');
+      const hint = it.element.querySelector<HTMLElement>('.tag-tab-hint');
       if (hint) {
         hint.style.display = isAct ? 'inline-flex' : 'none';
-      } else if (isAct && it.type === 'colleague' && !selectedKeys.has(it.data.id || it.data.label.toLowerCase())) {
+      } else if (isAct && it.type === 'colleague' && it.data && !selectedKeys.has(it.data.id || it.data.label.toLowerCase())) {
         const tabHint = document.createElement('kbd');
         tabHint.className = 'tag-tab-hint';
         tabHint.textContent = `${t('common.tabKey') || 'Tab'} ⇥`;
@@ -8068,7 +8843,8 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
     }
   };
 
-  const addSelection = (value, { allowCreate = false, silent = false } = {}) => {
+  const addSelection = (value: string, { silent = false }: { allowCreate?: boolean; silent?: boolean } = {}): boolean => {
+    if (!el) return false;
     const normalized = resolveCollaboratorPickerEntry(value, {
       includeMe,
       allowCreate: false, // In multi-picker UI, defer DB creation until the form is saved
@@ -8090,14 +8866,14 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
     rm.type = 'button';
     rm.textContent = '×';
     rm.title = t('common.removeTag', { tag: normalized.label });
-    rm.addEventListener('click', e => {
+    rm.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
       removeSelectionByKey(key);
       notify();
     });
 
     // Clicking the pill text pops it back into the input field to fix typos easily
-    pill.addEventListener('click', e => {
+    pill.addEventListener('click', (e: MouseEvent) => {
       if (e.target === rm) return;
       const text = normalized.label;
       removeSelectionByKey(key);
@@ -8116,7 +8892,8 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
     return true;
   };
 
-  const renderDropdown = (filterRaw = '') => {
+  const renderDropdown = (filterRaw = ''): void => {
+    if (!el) return;
     const filter = String(filterRaw || '').trim().toLowerCase();
     const known = getKnownCollaboratorRecords({ includeMe, includeHidden: true });
     const matches = getSortedMatches(filter);
@@ -8154,7 +8931,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
         element: btn
       });
 
-      btn.addEventListener('mousedown', e => {
+      btn.addEventListener('mousedown', (e: MouseEvent) => {
         e.preventDefault();
         if (isSelected) {
           removeSelectionByKey(itemKey);
@@ -8179,7 +8956,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
       createBtn.className = 'tag-suggest-chip suggestion';
       createBtn.textContent = `+ ${filterRaw.trim()}`;
       createBtn.title = t('common.pressEnterToAdd', { value: filterRaw.trim() }) || `Create ${filterRaw.trim()}`;
-      createBtn.addEventListener('mousedown', e => {
+      createBtn.addEventListener('mousedown', (e: MouseEvent) => {
         e.preventDefault();
         addSelection(filterRaw.trim(), { allowCreate: false });
         input.value = '';
@@ -8207,7 +8984,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
       dropdown.appendChild(empty);
       activeIndex = -1;
     } else {
-      const bestIdx = dropdownItems.findIndex(it => it.type === 'colleague' && !selectedKeys.has(it.data.id || it.data.label.toLowerCase()));
+      const bestIdx = dropdownItems.findIndex(it => it.type === 'colleague' && it.data && !selectedKeys.has(it.data.id || it.data.label.toLowerCase()));
       if (bestIdx >= 0) {
         activeIndex = bestIdx;
         updateActiveHighlight();
@@ -8244,7 +9021,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
     updateGhostText(input.value);
     renderDropdown(input.value);
   });
-  input.addEventListener('keydown', e => {
+  input.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       closeDropdown();
       updateGhostText('');
@@ -8274,7 +9051,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
       return;
     }
     if (e.key === 'Backspace' && !input.value) {
-      const pills = el.querySelectorAll('.tag-pill');
+      const pills = el.querySelectorAll<HTMLElement>('.tag-pill');
       const last = pills[pills.length - 1];
       if (last) {
         const text = String(last.dataset.tag || last.dataset.colleagueId || '').replace(/×$/, '').trim();
@@ -8290,7 +9067,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
     }
     if (e.key === 'Tab') {
       const typed = input.value.trim();
-      let chosen = null;
+      let chosen: CollabPickerDropdownItem | null = null;
 
       if (activeIndex >= 0 && dropdownItems[activeIndex]) {
         chosen = dropdownItems[activeIndex];
@@ -8299,7 +9076,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
         if (cand) chosen = { type: 'colleague', data: cand, label: cand.label };
       }
 
-      if (chosen && chosen.type === 'colleague') {
+      if (chosen && chosen.type === 'colleague' && chosen.data) {
         e.preventDefault();
         e.stopPropagation();
         const itemKey = chosen.data.id || chosen.data.label.toLowerCase();
@@ -8334,7 +9111,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
       e.preventDefault();
       e.stopPropagation();
       const typed = input.value.replace(/,$/, '').trim();
-      let chosen = null;
+      let chosen: CollabPickerDropdownItem | null = null;
 
       if (activeIndex >= 0 && dropdownItems[activeIndex]) {
         chosen = dropdownItems[activeIndex];
@@ -8345,7 +9122,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
       }
 
       if (chosen) {
-        if (chosen.type === 'colleague') {
+        if (chosen.type === 'colleague' && chosen.data) {
           const itemKey = chosen.data.id || chosen.data.label.toLowerCase();
           if (selectedKeys.has(itemKey)) {
             removeSelectionByKey(itemKey);
@@ -8397,7 +9174,7 @@ function populateCollaboratorMultiPicker(containerId, selectedValues = [], optio
   el.addEventListener('click', () => input.focus());
 }
 
-function todoTagText(level) {
+function todoTagText(level: string): string | null {
   if (!level) return null;
   if (level === 'High') return 'TODO HIGH';
   if (level === 'Medium') return 'TODO MED';
@@ -8406,7 +9183,7 @@ function todoTagText(level) {
   return null;
 }
 
-function getTodoMarkerState(marker) {
+function getTodoMarkerState(marker: Element | null): { priority: string; status: string; rawPriority: string } {
   let rawPriority = marker?.getAttribute('data-todo-priority') || 'Medium';
   rawPriority = rawPriority.charAt(0).toUpperCase() + rawPriority.slice(1).toLowerCase();
   if (rawPriority === 'Med') rawPriority = 'Medium';
@@ -8419,7 +9196,7 @@ function getTodoMarkerState(marker) {
   return { priority, status, rawPriority };
 }
 
-async function toggleTodoPriority(level) {
+async function toggleTodoPriority(level: string): Promise<void> {
   const containerId = 'editor-extra';
   const el = getContainerElement(containerId);
   if (!el) return;
@@ -8430,7 +9207,11 @@ async function toggleTodoPriority(level) {
   if (ta) ta.focus();
   try {
     const isRich = ta && ta.contentEditable === 'true';
-    const hasSelection = isRich ? (window.getSelection().rangeCount && window.getSelection().toString().trim() !== '') : (ta && ta.selectionStart !== ta.selectionEnd);
+    const sel = window.getSelection();
+    const taInput = ta as unknown as HTMLTextAreaElement | null;
+    const hasSelection = isRich
+      ? !!(sel && sel.rangeCount && sel.toString().trim() !== '')
+      : !!(taInput && taInput.selectionStart !== taInput.selectionEnd);
     if (hasSelection) {
       if (await wrapSelectionWithTodo(level)) { toast(t('common.selectionMarkedTodo', { level: level === 'WIP' ? t('todo.wip') : t(`todo.${level.toLowerCase()}`) })); return; }
     }
@@ -8438,27 +9219,31 @@ async function toggleTodoPriority(level) {
 
   const existing = readTagEditor(containerId);
   const allTodoTags = ['TODO HIGH', 'TODO MED', 'TODO WIP', 'TODO LOW'];
-  if (existing.includes(desired)) {
-    [...el.querySelectorAll('.tag-pill')].forEach(p => { if (p.dataset.tag === desired) p.remove(); });
+  if (desired && existing.includes(desired)) {
+    [...el.querySelectorAll<HTMLElement>('.tag-pill')].forEach(p => { if (p.dataset.tag === desired) p.remove(); });
     updateTodoButtonsState();
     return;
   }
-  [...el.querySelectorAll('.tag-pill')].forEach(p => { if (allTodoTags.includes(p.dataset.tag)) p.remove(); });
+  [...el.querySelectorAll<HTMLElement>('.tag-pill')].forEach(p => { if (p.dataset.tag && allTodoTags.includes(p.dataset.tag)) p.remove(); });
   const css = 'extra-tag ' + (level === 'High' ? 'todo-high' : level === 'Medium' ? 'todo-med' : level === 'WIP' ? 'todo-wip' : 'todo-low');
-  addTagPill(el, desired, 'extra', css);
+  if (desired) addTagPill(el, desired, 'extra', css);
   updateTodoButtonsState();
 }
 
-function updateTodoButtonsState() {
+function updateTodoButtonsState(): void {
   const existing = readTagEditor('editor-extra');
-  setNoteEditorUI('hasTodoTag', existing.some(t => t.startsWith('TODO ')));
+  setNoteEditorUI('hasTodoTag', existing.some(tg => tg.startsWith('TODO ')));
 }
-async function toggleDecision() {
+async function toggleDecision(): Promise<void> {
   const ta = getMainEditorElement();
   if (ta) ta.focus();
   try {
     const isRich = ta && ta.contentEditable === 'true';
-    const hasSelection = isRich ? (window.getSelection().rangeCount && window.getSelection().toString().trim() !== '') : (ta && ta.selectionStart !== ta.selectionEnd);
+    const sel = window.getSelection();
+    const taInput = ta as unknown as HTMLTextAreaElement | null;
+    const hasSelection = isRich
+      ? !!(sel && sel.rangeCount && sel.toString().trim() !== '')
+      : !!(taInput && taInput.selectionStart !== taInput.selectionEnd);
     if (hasSelection) {
       if (await wrapSelectionWithDecision()) {
         toast(t('common.selectionMarkedDecision') || 'Selection marked as Decision');
@@ -8472,24 +9257,26 @@ async function toggleDecision() {
   } catch (e) { console.error('Decision insertion failed:', e); }
 }
 
-async function wrapSelectionWithDecision() {
+async function wrapSelectionWithDecision(): Promise<boolean> {
   const ta = getMainEditorElement();
   if (!ta) return false;
   const isRich = ta.contentEditable === 'true';
 
-  let range = null;
+  let range: Range | null = null;
   let selectedText = 'New Decision';
-  let start = null, end = null;
+  let start: number | null = null;
+  let end: number | null = null;
 
   if (isRich) {
     const selection = window.getSelection();
-    if (selection.rangeCount) {
+    if (selection && selection.rangeCount) {
       range = selection.getRangeAt(0).cloneRange();
       selectedText = range.toString().trim() || 'New Decision';
     }
   } else {
-    start = ta.selectionStart;
-    end = ta.selectionEnd;
+    const taInput = ta as unknown as HTMLTextAreaElement;
+    start = taInput.selectionStart;
+    end = taInput.selectionEnd;
   }
 
   const status = 'active';
@@ -8498,18 +9285,21 @@ async function wrapSelectionWithDecision() {
   if (isRich) {
     if (!range) return false;
     const containerNode = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-      ? range.commonAncestorContainer
-      : range.commonAncestorContainer.parentNode;
-    if (containerNode && containerNode.closest('.note-decision-wrapper')) {
-      const textSpan = containerNode.closest('.note-decision-wrapper').querySelector('.note-decision-text');
+      ? (range.commonAncestorContainer as Element)
+      : range.commonAncestorContainer.parentElement;
+    const existingDecWrapper = containerNode?.closest?.('.note-decision-wrapper');
+    if (existingDecWrapper) {
+      const textSpan = existingDecWrapper.querySelector<HTMLElement>('.note-decision-text');
       if (textSpan) {
         textSpan.focus();
         return true;
       }
     }
     const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
 
     const span = document.createElement('span');
     span.className = 'note-decision-wrapper note-decision-draft';
@@ -8542,36 +9332,41 @@ async function wrapSelectionWithDecision() {
 
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   } else {
+    const taInput = ta as unknown as HTMLTextAreaElement;
+    const s = start ?? 0;
+    const e = end ?? 0;
     const template = `!decision:${status} "${selectedText}"`;
-    const before = ta.value.slice(0, start);
-    const after = ta.value.slice(end);
-    ta.value = before + template + after;
-    ta.selectionStart = start;
-    ta.selectionEnd = start + template.length;
+    const before = taInput.value.slice(0, s);
+    const after = taInput.value.slice(e);
+    taInput.value = before + template + after;
+    taInput.selectionStart = s;
+    taInput.selectionEnd = s + template.length;
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
   return true;
 }
 
-async function wrapSelectionWithTodo(level) {
+async function wrapSelectionWithTodo(level: string): Promise<boolean> {
   const ta = getMainEditorElement();
   if (!ta) return false;
   const isRich = ta.contentEditable === 'true';
   const id = generateTodoId();
 
-  let range = null;
+  let range: Range | null = null;
   let selectedText = 'New Todo';
-  let start = null, end = null;
+  let start: number | null = null;
+  let end: number | null = null;
 
   if (isRich) {
     const selection = window.getSelection();
-    if (selection.rangeCount) {
+    if (selection && selection.rangeCount) {
       range = selection.getRangeAt(0).cloneRange();
       selectedText = range.toString().trim() || 'New Todo';
     }
   } else {
-    start = ta.selectionStart;
-    end = ta.selectionEnd;
+    const taInput = ta as unknown as HTMLTextAreaElement;
+    start = taInput.selectionStart;
+    end = taInput.selectionEnd;
   }
 
   const statusAttr = level === 'WIP' ? 'WIP' : '';
@@ -8584,7 +9379,7 @@ async function wrapSelectionWithTodo(level) {
   const noteWs = (typeof currentNote !== 'undefined' && currentNote)
     ? ((typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(currentNote) : '') || currentNote.workstream || (Array.isArray(currentNote.workstreams) ? currentNote.workstreams[0] : '') || '')
     : '';
-  const todo = {
+  const todo: OverlayTodoRecord = {
     id: id,
     title: selectedText,
     priority: priorityAttr,
@@ -8600,7 +9395,7 @@ async function wrapSelectionWithTodo(level) {
     modified: date,
   };
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
-    if (!todosManifest.some(t => t.id === id)) {
+    if (!todosManifest.some(td => td.id === id)) {
       todosManifest = [...todosManifest, todo];
       if (typeof saveTodosManifest === 'function') {
         await saveTodosManifest();
@@ -8611,8 +9406,10 @@ async function wrapSelectionWithTodo(level) {
   if (isRich) {
     if (!range) return false;
     const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
 
     const span = document.createElement('span');
     span.className = 'note-todo';
@@ -8650,12 +9447,13 @@ async function wrapSelectionWithTodo(level) {
 
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   } else {
+    const taInput = ta as unknown as HTMLTextAreaElement;
     if (typeof start !== 'number' || typeof end !== 'number' || start === end) return false;
-    const sel = ta.value.slice(start, end);
+    const sel = taInput.value.slice(start, end);
     const todoSyntax = `{todo:${priorityAttr}:${id}${statusAttr ? `:${statusAttr}` : ''}|${sel}}`;
-    const newVal = ta.value.slice(0, start) + todoSyntax + ta.value.slice(end);
-    ta.value = newVal;
-    ta.selectionStart = ta.selectionEnd = start + todoSyntax.length;
+    const newVal = taInput.value.slice(0, start) + todoSyntax + taInput.value.slice(end);
+    taInput.value = newVal;
+    taInput.selectionStart = taInput.selectionEnd = start + todoSyntax.length;
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
@@ -8663,7 +9461,7 @@ async function wrapSelectionWithTodo(level) {
   const containerId = 'editor-extra';
   const el = getContainerElement(containerId);
   const desired = todoTagText(level);
-  if (el && !readTagEditor(containerId).includes(desired)) {
+  if (el && desired && !readTagEditor(containerId).includes(desired)) {
     const css = 'extra-tag ' + (level === 'High' ? 'todo-high' : level === 'Medium' ? 'todo-med' : level === 'WIP' ? 'todo-wip' : 'todo-low');
     addTagPill(el, desired, 'extra', css);
   }
@@ -8681,7 +9479,7 @@ async function wrapSelectionWithTodo(level) {
   return true;
 }
 
-async function createTodoFromMarker(todoId) {
+async function createTodoFromMarker(todoId: string): Promise<void> {
   try {
     if (typeof currentNote === 'undefined' || !currentNote || !currentNote.path) { 
       const msg = (typeof t === 'function') ? t('common.noNoteSelected') : 'No note selected';
@@ -8704,7 +9502,7 @@ async function createTodoFromMarker(todoId) {
       ? ((typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(currentNote) : '') || currentNote.workstream || (Array.isArray(currentNote.workstreams) ? currentNote.workstreams[0] : '') || '')
       : '';
     // Create manifest entry — use the marker's data-todo-id as the todo id
-    const todo = {
+    const todo: OverlayTodoRecord = {
       id:               todoId,
       title:            titleText || `${typeof t === 'function' ? t('todo.newShort') : 'New Todo'} ${date}`,
       priority:         markerState.priority,
@@ -8742,12 +9540,12 @@ async function createTodoFromMarker(todoId) {
     renderBoard();
     const msg = (typeof t === 'function') ? t('common.todoCreatedWithPriority', { priority: markerState.status === 'WIP' ? t('todo.wip') : t(`todo.${markerState.priority.toLowerCase()}`) }) : 'Todo created';
     toast(msg);
-  } catch (e) { 
-    const msg = (typeof t === 'function') ? t('common.createTodoFailed', { message: e.message }) : 'Failed to create todo';
+  } catch (e: unknown) { 
+    const msg = (typeof t === 'function') ? t('common.createTodoFailed', { message: (e as { message?: string })?.message || String(e) }) : 'Failed to create todo';
     toast(msg, true); 
   }
 }
-async function openTodoFromMarker(todoId) {
+async function openTodoFromMarker(todoId: string): Promise<void> {
   if (_uiRepo('refactor')?.get('isProposalsOpen')) {
     return;
   }
@@ -8762,7 +9560,7 @@ async function openTodoFromMarker(todoId) {
 }
 window.openTodoFromMarker = openTodoFromMarker;
 
-async function openTodoFileInModal(path) {
+async function openTodoFileInModal(path: string): Promise<void> {
   try {
     const parts = path.split('/');
     if (parts.length < 3) { 
@@ -8772,15 +9570,15 @@ async function openTodoFileInModal(path) {
     const priority = parts[1];
     const filename = parts.slice(2).join('/');
     await openTodoOverlay(filename, priority);
-  } catch (e) { 
-    const msg = (typeof t === 'function') ? t('common.couldNotOpenTodo', { message: e.message }) : 'Could not open todo';
+  } catch (e: unknown) { 
+    const msg = (typeof t === 'function') ? t('common.couldNotOpenTodo', { message: (e as { message?: string })?.message || String(e) }) : 'Could not open todo';
     toast(msg, true); 
   }
 }
 
-async function markTodoDoneFromMarker(todoId) {
+async function markTodoDoneFromMarker(todoId: string): Promise<void> {
   try {
-    if (typeof currentNote === 'undefined' || !currentNote) return;
+    if (typeof currentNote === 'undefined' || !currentNote || !currentNote.path) return;
     const todo = getTodoById(todoId);
     if (!todo) { 
       const msg = (typeof t === 'function') ? t('common.todoNotFoundManifest') : 'Todo not found in manifest';
@@ -8806,8 +9604,8 @@ async function markTodoDoneFromMarker(todoId) {
       syncPreview();
     }
     toast((typeof t === 'function') ? t('common.todoMarkedDone') : 'Todo marked done');
-  } catch(e) { 
-    const msg = (typeof t === 'function') ? t('common.failed', { message: e.message }) : 'Failed';
+  } catch(e: unknown) { 
+    const msg = (typeof t === 'function') ? t('common.failed', { message: (e as { message?: string })?.message || String(e) }) : 'Failed';
     toast(msg, true); 
   }
 }
@@ -8817,13 +9615,13 @@ async function markTodoDoneFromMarker(todoId) {
 // Auto-create todos for any note-todo markers present in the saved note that
 // don't yet have a corresponding todo in the todos manifest. Called after a
 // final save when closing the overlay.
-async function createMissingTodosForCurrentNote() {
+async function createMissingTodosForCurrentNote(): Promise<void> {
   if (typeof currentNote === 'undefined' || !currentNote || !currentNote.path) return;
   try {
     const activeHTML = getMainEditorElement()?.innerHTML || currentNote.mainHTML || currentNote.originalHTML || '';
     const doc = new DOMParser().parseFromString(`<div>${activeHTML}</div>`, 'text/html');
     const markers = doc.querySelectorAll('.note-todo[data-todo-id]');
-    const newTodos = [];
+    const newTodos: OverlayTodoRecord[] = [];
     let created = 0;
     for (const m of markers) {
       const id = m.getAttribute('data-todo-id');
@@ -8836,7 +9634,7 @@ async function createMissingTodosForCurrentNote() {
       const date = formatLocalDateValue(new Date());
       const markerState = getTodoMarkerState(m);
       
-      const existing = getTodoById(id) || newTodos.find(t => t.id === id);
+      const existing = getTodoById(id) || newTodos.find(td => td.id === id);
       if (existing) {
         let modified = false;
         if (title && existing.title !== title) {
@@ -8861,7 +9659,7 @@ async function createMissingTodosForCurrentNote() {
       const noteWs = (typeof currentNote !== 'undefined' && currentNote)
         ? ((typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(currentNote) : '') || currentNote.workstream || (Array.isArray(currentNote.workstreams) ? currentNote.workstreams[0] : '') || '')
         : '';
-      const todo = {
+      const todo: OverlayTodoRecord = {
         id,
         title,
         priority: markerState.priority,
@@ -8889,7 +9687,7 @@ async function createMissingTodosForCurrentNote() {
 }
 
 
-function applyTodoPriorityToMarker(marker, priority, originalPriority = '', status = '') {
+function applyTodoPriorityToMarker(marker: Element | null, priority: string, originalPriority = '', status = ''): void {
   if (!marker) return;
   marker.setAttribute('data-todo-priority', priority);
   if (status === 'WIP') marker.setAttribute('data-todo-status', 'WIP');
@@ -8903,9 +9701,10 @@ function applyTodoPriorityToMarker(marker, priority, originalPriority = '', stat
   else marker.classList.remove('note-todo-wip');
   if (status === 'wont_do') marker.classList.add('note-todo-wontdo');
   else marker.classList.remove('note-todo-wontdo');
-  if (!marker.title) marker.title = (typeof t === 'function' ? t('common.clickToOpenTodo') : '') || 'Click to open todo';
+  const htmlMarker = marker as HTMLElement;
+  if (!htmlMarker.title) htmlMarker.title = (typeof t === 'function' ? t('common.clickToOpenTodo') : '') || 'Click to open todo';
 
-  const impBadge = marker.querySelector('.note-todo-badge[class*="imp-"]');
+  const impBadge = marker.querySelector<HTMLElement>('.note-todo-badge[class*="imp-"]');
   if (impBadge) {
     const impClass = (priority || 'medium').toLowerCase();
     impBadge.className = `note-todo-badge imp-${impClass}`;
@@ -8914,13 +9713,13 @@ function applyTodoPriorityToMarker(marker, priority, originalPriority = '', stat
   }
 }
 
-function getTodoMarkerTitleText(marker) {
+function getTodoMarkerTitleText(marker: Element | null): string {
   if (!marker) return '';
   const textSpan = marker.querySelector('.note-todo-text');
   if (textSpan) {
-    return (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(textSpan.textContent) : textSpan.textContent.trim();
+    return (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(textSpan.textContent || '') : (textSpan.textContent || '').trim();
   }
-  const clone = marker.cloneNode(true);
+  const clone = marker.cloneNode(true) as Element;
   clone.querySelectorAll('.note-todo-badge, .todo-urgency-label, .owner-tag, .inline-reassign-owner').forEach(el => el.remove());
   const raw = clone.textContent || '';
   return (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(raw) : raw.trim();
@@ -8928,7 +9727,7 @@ function getTodoMarkerTitleText(marker) {
 window.getTodoMarkerTitleText = getTodoMarkerTitleText;
 
 // Update a note-todo span's text + priority inside a full note HTML string (disk)
-function updateNoteTodoMarkerInHTML(html, todoId, newText, newPriority, originalPriority = '', status = '') {
+function updateNoteTodoMarkerInHTML(html: string, todoId: string, newText: string, newPriority?: string, originalPriority = '', status = ''): string {
   if (!todoId) return html;
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const marker = doc.querySelector(`[data-todo-id="${CSS.escape(todoId)}"]`);
@@ -8944,19 +9743,20 @@ function updateNoteTodoMarkerInHTML(html, todoId, newText, newPriority, original
 }
 
 // Patch the opening tag of a note-todo span inside a raw markdown+html string (textarea)
-function patchNoteSpanInText(text, todoId, { setAttr = {} } = {}) {
+function patchNoteSpanInText(text: string, todoId: string, { setAttr = {}, addClass = '' }: { setAttr?: Record<string, string>; addClass?: string } = {}): string {
+  void addClass;
   const escapedId = todoId.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
   const re = new RegExp(`\\{todo:([a-zA-Z]+):(${escapedId})(?::([a-zA-Z_]+))?\\|([^\\}]+)\\}`, 'g');
-  return text.replace(re, (match, priority, id, status, contentText) => {
+  return text.replace(re, (_match, priority, id, status, contentText) => {
     const nextPriority = setAttr['data-todo-priority'] || priority;
     const nextStatus = setAttr['data-todo-status'] !== undefined ? setAttr['data-todo-status'] : (status || '');
     return `{todo:${nextPriority}:${id}${nextStatus ? `:${nextStatus}` : ''}|${contentText}}`;
   });
 }
 // Forward-sync: refresh span text + priority in a rendered container from the manifest
-async function syncTodoMarkersFromDOM(container) {
+async function syncTodoMarkersFromDOM(container: HTMLElement | null): Promise<void> {
   if (!container) return;
-  const markers = container.querySelectorAll('.note-todo[data-todo-id]');
+  const markers = container.querySelectorAll<HTMLElement>('.note-todo[data-todo-id]');
   for (const m of markers) {
     const todoId = m.getAttribute('data-todo-id');
     if (!todoId) continue;
@@ -8969,13 +9769,13 @@ async function syncTodoMarkersFromDOM(container) {
     else m.textContent = cleanTitle;
     
     m.title = t('common.clickToOpenTodo');
-    applyTodoPriorityToMarker(m, todo.priority, todo.originalPriority || '', todo.status || '');
+    applyTodoPriorityToMarker(m, todo.priority || 'Medium', todo.originalPriority || '', todo.status || '');
   }
 }
 
 // Build the compact todo action bar DOM element from a HTML string
 // isEditMode: true → actions operate on textarea content; false → operate on saved note
-function buildTodoActionBarEl(htmlString, isEditMode) {
+function buildTodoActionBarEl(htmlString: string | null | undefined, isEditMode: boolean): HTMLDivElement | null {
   const tmp = new DOMParser().parseFromString('<div>' + (htmlString || '') + '</div>', 'text/html');
   const markers = tmp.querySelectorAll('.note-todo');
   if (!markers.length) return null;
@@ -8988,15 +9788,14 @@ function buildTodoActionBarEl(htmlString, isEditMode) {
   bar.appendChild(lbl);
 
   markers.forEach(m => {
-    const id       = m.getAttribute('data-todo-id');
+    const id       = m.getAttribute('data-todo-id') || '';
     // Look up live state from manifest
     const todo     = id ? getTodoById(id) : null;
     const markerState = getTodoMarkerState(m);
     const priority = todo ? getTodoEffectivePriority(todo) : markerState.priority;
     const status = todo ? todo.status || markerState.status : markerState.status;
-    const originalPriority = todo ? (todo.originalPriority || m.getAttribute('data-todo-original-priority') || priority) : (m.getAttribute('data-todo-original-priority') || priority);
     const isDone   = todo ? todo.priority === 'Done' : (m.classList.contains('note-todo-done') || m.getAttribute('data-todo-priority') === 'Done');
-    const rawText = todo ? (typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : todo.title) : getTodoMarkerTitleText(m);
+    const rawText = todo ? (typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || '')) : getTodoMarkerTitleText(m);
     const text = ((typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(rawText) : (rawText || '')).slice(0, 70);
     const hasLinkedTodo = !!todo;
     const itemLabel = text || t('common.thisTodo');
@@ -9048,7 +9847,7 @@ function buildTodoActionBarEl(htmlString, isEditMode) {
 }
 
 // Edit-mode versions of the three todo actions (work on textarea content, not saved HTML)
-async function createTodoFromMarkerEditMode(todoId) {
+async function createTodoFromMarkerEditMode(todoId: string): Promise<void> {
   const ta = getMainEditorElement();
   if (!ta) return;
   const marker = ta.querySelector(`[data-todo-id="${todoId}"]`);
@@ -9062,7 +9861,7 @@ async function createTodoFromMarkerEditMode(todoId) {
   const noteWs = (typeof currentNote !== 'undefined' && currentNote)
     ? ((typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(currentNote) : '') || currentNote.workstream || (Array.isArray(currentNote.workstreams) ? currentNote.workstreams[0] : '') || '')
     : '';
-  const todo = {
+  const todo: OverlayTodoRecord = {
       id:               todoId,
       title:            titleText || `${t('todo.newShort')} ${date}`,
       priority:         markerState.priority,
@@ -9085,7 +9884,7 @@ async function createTodoFromMarkerEditMode(todoId) {
   toast(t('common.todoCreatedWithPriority', { priority: markerState.status === 'WIP' ? t('todo.wip') : t(`todo.${markerState.priority.toLowerCase()}`) }));
 }
 
-async function openTodoFromMarkerEditMode(todoId) {
+async function openTodoFromMarkerEditMode(todoId: string): Promise<void> {
   if (_uiRepo('refactor')?.get('isProposalsOpen')) {
     return;
   }
@@ -9100,7 +9899,7 @@ async function openTodoFromMarkerEditMode(todoId) {
 }
 window.openTodoFromMarkerEditMode = openTodoFromMarkerEditMode;
 
-async function markTodoDoneFromMarkerEditMode(todoId) {
+async function markTodoDoneFromMarkerEditMode(todoId: string): Promise<void> {
   const ta = getMainEditorElement();
   if (!ta) return;
   const todo = getTodoById(todoId);
@@ -9118,13 +9917,14 @@ async function markTodoDoneFromMarkerEditMode(todoId) {
       marker.classList.remove('note-todo-wip');
     }
   } else {
-    ta.value = patchNoteSpanInText(ta.value, todoId, {
+    const taInput = ta as unknown as HTMLTextAreaElement;
+    taInput.value = patchNoteSpanInText(taInput.value, todoId, {
       setAttr: {
         'data-todo-priority': 'Done',
         'data-todo-original-priority': todo.originalPriority || todo.priority || '',
         'data-todo-status': todo.status || ''
       },
-      addClass: ['note-todo-done']
+      addClass: 'note-todo-done'
     });
   }
   ta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -9135,24 +9935,24 @@ async function markTodoDoneFromMarkerEditMode(todoId) {
 
 
 // New Note modal tab stub for backward compatibility
-function showMdTab(tab) {}
+function showMdTab(_tab?: string): void {}
 
-async function showNewNote() {
+async function showNewNote(): Promise<void> {
   await openNoteOverlay(null);
   if (activeTab !== 'notes') await switchTab('notes');
 }
 
 
-async function createNewNote() {
+async function createNewNote(): Promise<void> {
   const draft = _uiRepo('newNoteDraft');
-  const field = (key) => String(draft?.get(key) || '').trim();
+  const field = (key: keyof UiValues['newNoteDraft']) => String(draft?.get(key) || '').trim();
   const title = field('title');
   const date  = field('date');
   const group = field('group');
   const major = field('major');
   const topic = field('topic');
   // The task helpers edit the textarea itself (text and cursor); the draft then takes the result.
-  const nnContent = getContainerElement('nn-content');
+  const nnContent = getContainerElement('nn-content') as HTMLTextAreaElement | null;
   if (nnContent) {
     normalizeRawTodoTagsInTextAndAdjustCursor(nnContent);
     await processDoneCommandsInText(nnContent.value, nnContent);
@@ -9175,7 +9975,7 @@ async function createNewNote() {
   const id        = generateNoteId();
   const path      = getCanonicalNotePath(id);
 
-  const note = {
+  const note: OverlayNoteRecord = {
     id,
     path, title, date,
     group_tags:       group ? [group] : [],
@@ -9199,7 +9999,7 @@ async function createNewNote() {
       const unsyncedSyncEv = plannerEvents.find(ev => {
         if ((ev.type || '').toLowerCase() !== 'sync') return false;
         if (ev.noteId) return false;
-        const names = typeof extractPlannerCollaborators === 'function' ? extractPlannerCollaborators(ev) : [ev.title];
+        const names = typeof extractPlannerCollaborators === 'function' ? extractPlannerCollaborators(ev) : [ev.title || ''];
         return names.some(n => n.trim().toLowerCase() === key);
       });
 
@@ -9222,23 +10022,24 @@ async function createNewNote() {
     await openNoteOverlay(path);
     if (activeTab !== 'notes') await switchTab('notes');
     toast(t('common.noteCreated'));
-  } catch (e) { toast(t('common.couldNotCreateNote', { message: e.message }), true); }
+  } catch (e: unknown) { toast(t('common.couldNotCreateNote', { message: (e as { message?: string })?.message || String(e) }), true); }
 }
 if (typeof window !== 'undefined') {
-  window.createNewNote = createNewNote;
+  overlayWin().createNewNote = createNewNote;
 }
 
 window.openNote = openNoteOverlay;
 window.openMathFormulaEditor = openMathFormulaEditor;
 
 // ═══ Window-Level Drag & Drop Navigation Safety ═══
-window.addEventListener('dragover', (e) => {
+window.addEventListener('dragover', (e: DragEvent) => {
   e.preventDefault();
 }, false);
 
-window.addEventListener('drop', (e) => {
+window.addEventListener('drop', (e: DragEvent) => {
   // If drop occurred outside an explicit text editor or file drop area, prevent BrowserWindow from navigating
-  if (!e.target || !(e.target.closest && e.target.closest('#edit-textarea, .dropzone, input[type="file"], .attachment-drop-area'))) {
+  const targetEl = e.target as Element | null;
+  if (!targetEl || !(targetEl.closest && targetEl.closest('#edit-textarea, .dropzone, input[type="file"], .attachment-drop-area'))) {
     e.preventDefault();
   }
 }, false);
@@ -9250,7 +10051,13 @@ window.addEventListener('resize', () => {
 });
 
 // ── ConflictResolverController ──
-function openConflictResolverModal(controller, conflict) {
+interface OverlaySyncConflictItem {
+  id: string;
+  localNote: { updatedAt?: string | number; contentHtml?: string; html?: string };
+  remoteNote: { updatedAt?: string | number; contentHtml?: string; html?: string };
+}
+
+function openConflictResolverModal(controller: typeof ConflictResolverController, conflict: OverlaySyncConflictItem): void {
   if (!conflict) return;
   controller.activeConflict = conflict;
 
@@ -9265,7 +10072,7 @@ function openConflictResolverModal(controller, conflict) {
     const localDate = conflict.localNote.updatedAt ? new Date(conflict.localNote.updatedAt).toLocaleString() : '';
     localMetaEl.textContent = localDate;
   }
-  const safeSanitize = (raw) => {
+  const safeSanitize = (raw: string): string => {
     if (typeof sanitizeHtmlContent === 'function') {
       return sanitizeHtmlContent(raw);
     }
@@ -9296,63 +10103,64 @@ function openConflictResolverModal(controller, conflict) {
 }
 
 const ConflictResolverController = {
-  activeConflict: null,
+  activeConflict: null as OverlaySyncConflictItem | null,
 
-  onConflictDetected(conflict) {
-    if (!conflict) return;
+  onConflictDetected(conflict: unknown): void {
+    const typedConflict = conflict as OverlaySyncConflictItem | null | undefined;
+    if (!typedConflict) return;
     if (typeof currentNote !== 'undefined' && currentNote) {
       const currentId = String(currentNote.id || currentNote.path || '').replace(/^notes\//, '').replace(/\.html$/, '');
-      if (currentId === conflict.id) {
+      if (currentId === typedConflict.id) {
         this.showBanner();
       }
     }
   },
 
-  checkActiveNoteConflict() {
+  checkActiveNoteConflict(): void {
     if (typeof currentNote === 'undefined' || !currentNote) {
       this.hideBanner();
       return;
     }
     const currentId = String(currentNote.id || currentNote.path || '').replace(/^notes\//, '').replace(/\.html$/, '');
-    if (window.FirebaseSyncService?.hasConflict(currentId)) {
+    if (firebaseSyncService()?.hasConflict?.(currentId)) {
       this.showBanner();
     } else {
       this.hideBanner();
     }
   },
 
-  showBanner() {
+  showBanner(): void {
     setNoteEditorUI('isConflictBannerVisible', true);
   },
 
-  hideBanner() {
+  hideBanner(): void {
     setNoteEditorUI('isConflictBannerVisible', false);
   },
 
-  dismissBanner() {
+  dismissBanner(): void {
     this.hideBanner();
   },
 
-  openModalForCurrentNote() {
+  openModalForCurrentNote(): void {
     if (typeof currentNote === 'undefined' || !currentNote) return;
     const currentId = String(currentNote.id || currentNote.path || '').replace(/^notes\//, '').replace(/\.html$/, '');
-    const conflict = window.FirebaseSyncService?.getConflict(currentId);
+    const conflict = firebaseSyncService()?.getConflict?.(currentId);
     if (conflict) {
       openConflictResolverModal(this, conflict);
     }
   },
 
-  openModal: function(conflict) {
+  openModal: function(conflict: OverlaySyncConflictItem): void {
     openConflictResolverModal(this, conflict);
   },
 
-  async resolve(choice) {
+  async resolve(choice: string): Promise<void> {
     if (!this.activeConflict) return;
     const noteId = this.activeConflict.id;
     try {
-      const res = await window.FirebaseSyncService.resolveConflict(noteId, choice);
-      if (!res.resolved) {
-        if (typeof toast === 'function') toast(res.error || 'Failed to resolve conflict', true);
+      const res = await firebaseSyncService()?.resolveConflict?.(noteId, choice);
+      if (!res?.resolved) {
+        if (typeof toast === 'function') toast(res?.error || 'Failed to resolve conflict', true);
         return;
       }
 
@@ -9373,36 +10181,36 @@ const ConflictResolverController = {
 
       const toastMsg = (typeof t === 'function' ? t('sync.conflictResolvedToast') : null) || 'Conflict resolved! The unselected version has been saved to Note History.';
       if (typeof toast === 'function') toast(toastMsg);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Failed to resolve conflict', err);
-      if (typeof toast === 'function') toast(err.message, true);
+      if (typeof toast === 'function') toast((err as { message?: string })?.message || String(err), true);
     }
   }
 };
 window.ConflictResolverController = ConflictResolverController;
 
 // ── Image thumbnail strip in editor (inside info section below blocs) ─────────
-function _findNoteImageInElement(container, item) {
+function _findNoteImageInElement(container: Element | null, item: NoteImageStripItem | null): HTMLImageElement | null {
   if (!container || !item) return null;
   if (item.id) {
-    const byId = container.querySelector(`img[data-id="${item.id}"]`);
+    const byId = container.querySelector<HTMLImageElement>(`img[data-id="${item.id}"]`);
     if (byId) return byId;
   }
   if (item.assetPath) {
-    const byAsset = container.querySelector(`img[data-asset-path="${item.assetPath}"]`);
+    const byAsset = container.querySelector<HTMLImageElement>(`img[data-asset-path="${item.assetPath}"]`);
     if (byAsset) return byAsset;
   }
-  return Array.from(container.querySelectorAll('img')).find(
+  return Array.from(container.querySelectorAll<HTMLImageElement>('img')).find(
     img => img.src === item.src || img.getAttribute('src') === item.src
   ) || null;
 }
 
-function focusNoteImageFromStrip(item) {
+function focusNoteImageFromStrip(item: NoteImageStripItem | null): void {
   if (!item || !item.src) return;
   const ta = getMainEditorElement();
   const sum = getSummaryEditorElement();
-  let targetImg = null;
-  let targetEditor = null;
+  let targetImg: HTMLImageElement | null = null;
+  let targetEditor: HTMLElement | null = null;
 
   if (ta) {
     targetImg = _findNoteImageInElement(ta, item);
@@ -9431,12 +10239,12 @@ function focusNoteImageFromStrip(item) {
   }
 }
 
-function removeNoteImageFromStrip(item) {
+function removeNoteImageFromStrip(item: NoteImageStripItem | null): void {
   if (!item || !item.src) return;
   const ta = getMainEditorElement();
   const sum = getSummaryEditorElement();
-  let targetImg = null;
-  let targetEditor = null;
+  let targetImg: HTMLImageElement | null = null;
+  let targetEditor: HTMLElement | null = null;
 
   if (ta) {
     targetImg = _findNoteImageInElement(ta, item);
@@ -9466,10 +10274,11 @@ function removeNoteImageFromStrip(item) {
         }
       }
     }
-    if (ta && typeof ta.value === 'string') {
+    const taArea = ta as unknown as HTMLTextAreaElement | null;
+    if (ta && taArea && typeof taArea.value === 'string') {
       const escapedSrc = item.src.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
       const regex = new RegExp(`<img[^>]*(${item.id ? `data-id="${item.id}"|` : ''}src="${escapedSrc}")[^>]*>`, 'g');
-      ta.value = ta.value.replace(regex, '');
+      taArea.value = taArea.value.replace(regex, '');
       ta.dispatchEvent(new Event('input', { bubbles: true }));
     }
   }
@@ -9483,7 +10292,7 @@ if (typeof window !== 'undefined') {
   window.removeNoteImageFromStrip = removeNoteImageFromStrip;
 }
 
-function syncImageStrip() {
+function syncImageStrip(): void {
   const noteEdit = getNoteEditContainerElement();
   const ta = getMainEditorElement();
   const sum = getSummaryEditorElement();
@@ -9501,7 +10310,7 @@ function syncImageStrip() {
   if (signature === _lastImageStripSignature) return;
   _lastImageStripSignature = signature;
 
-  const items = imgs.map(tagHtml => {
+  const items: NoteImageStripItem[] = imgs.map((tagHtml): NoteImageStripItem | null => {
     const srcMatch = tagHtml.match(/src="([^"]+)"/);
     if (!srcMatch) return null;
     const idMatch = tagHtml.match(/data-id="([^"]+)"/);
@@ -9512,7 +10321,7 @@ function syncImageStrip() {
       assetPath: assetMatch ? assetMatch[1] : null,
       tagHtml,
     };
-  }).filter(Boolean);
+  }).filter((x): x is NoteImageStripItem => Boolean(x));
 
   const editorBridge = noteEditorStoreBridge;
   if (editorBridge && typeof editorBridge.syncImageStrip === 'function') {
@@ -9521,7 +10330,7 @@ function syncImageStrip() {
 }
 
 // ── Right Inspector Panel ──────────────────────────────────────────────────
-function _getInspectorPaneBounds(containerWidth) {
+function _getInspectorPaneBounds(containerWidth: number): { minW: number; maxW: number } {
   const safeWidth = Math.max(320, Math.floor(containerWidth || 0));
   const minW = 180;
   const maxByRatio = Math.max(minW, Math.floor(safeWidth * 0.5));
@@ -9530,7 +10339,7 @@ function _getInspectorPaneBounds(containerWidth) {
   return { minW: Math.min(minW, maxW), maxW };
 }
 
-function _applyInspectorPaneWidth() {
+function _applyInspectorPaneWidth(): void {
   const panel = getInspectorPanelElement();
   const main = getOverlayMainLayoutElement();
   if (!panel || !main || panel.classList.contains('collapsed') || panel.style.display === 'none') return;
@@ -9549,7 +10358,7 @@ function _applyInspectorPaneWidth() {
   noteInspectorPaneWidth = Math.round(clamped);
 }
 
-function _initInspectorPaneResizeHandle() {
+function _initInspectorPaneResizeHandle(): void {
   const panel = getInspectorPanelElement();
   const main = getOverlayMainLayoutElement();
   const handle = getInspectorResizeHandleElement();
@@ -9567,11 +10376,11 @@ function _initInspectorPaneResizeHandle() {
   st.handle = handle;
   window._inspectorPaneResizeState = st;
 
-  handle.onmousedown = e => {
-    if (st.panel.classList.contains('collapsed') || st.panel.style.display === 'none') return;
+  handle.onmousedown = (e: MouseEvent) => {
+    if (!st.panel || st.panel.classList.contains('collapsed') || st.panel.style.display === 'none') return;
     st.dragging = true;
     st.mainRect = main.getBoundingClientRect();
-    st.handle.classList.add('dragging');
+    st.handle?.classList.add('dragging');
     document.body.classList.add('note-inspector-resizing');
     e.preventDefault();
   };
@@ -9579,7 +10388,7 @@ function _initInspectorPaneResizeHandle() {
   if (st.bound) return;
   st.bound = true;
 
-  document.addEventListener('mousemove', e => {
+  document.addEventListener('mousemove', (e: MouseEvent) => {
     if (!st.dragging || !st.mainRect || !st.panel) return;
     const { minW, maxW } = _getInspectorPaneBounds(st.mainRect.width);
     const next = st.mainRect.right - e.clientX;
@@ -9606,20 +10415,21 @@ function _initInspectorPaneResizeHandle() {
   });
 }
 
-function toggleNoteInspectorCollapsed() {
+function toggleNoteInspectorCollapsed(): void {
   relatedNotesOpen = !relatedNotesOpen;
   try { localStorage.setItem('secretaryRelatedNotesOpen', relatedNotesOpen ? '1' : '0'); } catch(err) {}
   renderInspectorPanel();
 }
 
-function expandNoteInspectorFromDrag(e) {
+function expandNoteInspectorFromDrag(event: unknown): void {
+  const e = event as MouseEvent;
   const panel = getInspectorPanelElement();
   if (!panel || e.button !== 0) return;
   const downX = e.clientX;
   let isMouseDown = true;
   let didDrag = false;
 
-  const onMouseMove = moveEvt => {
+  const onMouseMove = (moveEvt: MouseEvent) => {
     if (!isMouseDown) return;
     const diff = downX - moveEvt.clientX;
     if (diff > 6) {
@@ -9669,11 +10479,11 @@ function expandNoteInspectorFromDrag(e) {
   window.addEventListener('mouseup', onMouseUp);
 }
 
-function openInspectorLinkNotePicker(anchorEl) {
+function openInspectorLinkNotePicker(anchorEl: HTMLElement | null): void {
   openLinkNotePicker(anchorEl);
 }
 
-function openInspectorBlocAssocPicker(anchorEl, eventId) {
+function openInspectorBlocAssocPicker(anchorEl: HTMLElement | null, eventId: string): void {
   if (!currentNote?.id || typeof plannerEvents === 'undefined') return;
   const ev = plannerEvents.find(item => item && item.id === eventId);
   if (!ev) return;
@@ -9685,41 +10495,41 @@ function openInspectorBlocAssocPicker(anchorEl, eventId) {
     excludeNoteIds: [currentNote.id, ...currentAssociated],
     placeholder: t('editor.inspectorAssocPickerPlaceholder') || 'Search note to associate...',
     emptyText: t('editor.inspectorAssocPickerEmpty') || 'No note available to associate.',
-    onSelect: async (noteMeta) => {
-      if (typeof setPlannerEventAssociatedNote !== 'function') return;
+    onSelect: async (noteMeta: OverlayNoteRecord) => {
+      if (typeof setPlannerEventAssociatedNote !== 'function' || !noteMeta.id) return;
       await setPlannerEventAssociatedNote(ev.id, noteMeta.id, true);
-      if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
+      if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote?.id);
       await renderInspectorPanel();
     }
   });
 }
 
-async function removeInspectorBlocAssocNote(eventId, assocId) {
+async function removeInspectorBlocAssocNote(eventId: string, assocId: string): Promise<void> {
   if (typeof setPlannerEventAssociatedNote !== 'function' || !currentNote?.id) return;
   await setPlannerEventAssociatedNote(eventId, assocId, false);
   if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
   await renderInspectorPanel();
 }
 
-async function linkifyInspectorUnlinkedMention(notePath) {
+async function linkifyInspectorUnlinkedMention(notePath: string): Promise<void> {
   try {
-    let noteText = (htmlLRUCache.get(notePath)?.text) || (noteContentCache[notePath]?.text);
+    let noteText: string | undefined = (htmlLRUCache.get(notePath)?.text) || (noteContentCache[notePath]?.text);
     if (!noteText && StorageAPI && StorageAPI.readNoteContent) {
-      const raw = await StorageAPI.readNoteContent(notePath);
-      noteText = typeof raw === 'string' ? raw : (raw?.text || '');
+      const raw = await StorageAPI.readNoteContent(notePath) as unknown;
+      noteText = typeof raw === 'string' ? raw : ((raw as { text?: string } | null)?.text || '');
     }
     if (noteText && currentNote?.title) {
-      const escapeReg = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escapeReg = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const parser = new DOMParser();
       const doc = parser.parseFromString(noteText, 'text/html');
       const mainEl = doc.querySelector('main') || doc.body;
 
       let modified = false;
-      const textNodes = [];
-      const walk = node => {
+      const textNodes: Text[] = [];
+      const walk = (node: Node): void => {
         if (node.nodeType === Node.TEXT_NODE) {
-          if (node.parentNode && !['SCRIPT', 'STYLE', 'A', 'CODE', 'PRE'].includes(node.parentNode.tagName)) {
-            textNodes.push(node);
+          if (node.parentElement && !['SCRIPT', 'STYLE', 'A', 'CODE', 'PRE'].includes(node.parentElement.tagName)) {
+            textNodes.push(node as Text);
           }
         } else if (node.nodeType === Node.ELEMENT_NODE) {
           Array.from(node.childNodes).forEach(walk);
@@ -9729,7 +10539,7 @@ async function linkifyInspectorUnlinkedMention(notePath) {
 
       const regex = new RegExp(`(^|[^[\\w])(${escapeReg(currentNote.title)})(?=[^\\]\\w]|$)`, 'i');
       for (const tNode of textNodes) {
-        if (regex.test(tNode.nodeValue)) {
+        if (tNode.nodeValue && regex.test(tNode.nodeValue)) {
           tNode.nodeValue = tNode.nodeValue.replace(regex, `$1[[${currentNote.title}]]`);
           modified = true;
           break;
@@ -9739,7 +10549,8 @@ async function linkifyInspectorUnlinkedMention(notePath) {
       if (modified) {
         const nextText = doc.documentElement.outerHTML;
         await StorageAPI.writeNoteContent(notePath, nextText);
-        if (noteContentCache[notePath]) noteContentCache[notePath].text = nextText;
+        const cacheEntry = noteContentCache[notePath];
+        if (cacheEntry) cacheEntry.text = nextText;
         toast(t('editor.mentionLinkified') || 'Mention linked successfully!');
         if (typeof rebuildNoteGraphIndex === 'function') await rebuildNoteGraphIndex();
         if (typeof renderInspectorPanel === 'function') await renderInspectorPanel();
@@ -9750,7 +10561,7 @@ async function linkifyInspectorUnlinkedMention(notePath) {
   }
 }
 
-async function completeInspectorLinkedTodo(todoId) {
+async function completeInspectorLinkedTodo(todoId: string): Promise<void> {
   const todo = (todosManifest || []).find(item => item && item.id === todoId);
   if (!todo) return;
   changeTodoPriority(todo.id, 'Done');
@@ -9768,13 +10579,14 @@ async function completeInspectorLinkedTodo(todoId) {
         marker.classList.remove('note-todo-wip');
       }
     } else {
-      ta.value = patchNoteSpanInText(ta.value, todo.id, {
+      const taInput = ta as unknown as HTMLTextAreaElement;
+      taInput.value = patchNoteSpanInText(taInput.value, todo.id, {
         setAttr: {
           'data-todo-priority': 'Done',
           'data-todo-original-priority': todo.originalPriority || todo.priority || '',
           'data-todo-status': todo.status || ''
         },
-        addClass: ['note-todo-done']
+        addClass: 'note-todo-done'
       });
     }
     ta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -9786,16 +10598,17 @@ async function completeInspectorLinkedTodo(todoId) {
   toast(t('common.todoMarkedDone'));
 }
 
-function updateInspectorAiSuggestionAssignee(idx, nextAssigneeId) {
-  if (typeof window.setAiSuggestionAssignee !== 'function') return;
+function updateInspectorAiSuggestionAssignee(idx: number, nextAssigneeId: string): void {
+  const setAssigneeFn = overlayWin().setAiSuggestionAssignee as ((i: number, label: string) => void) | undefined;
+  if (typeof setAssigneeFn !== 'function') return;
   const assigneeLabel = (typeof getColleagueLabelById === 'function')
     ? getColleagueLabelById(nextAssigneeId || '', nextAssigneeId || '')
     : (nextAssigneeId || '');
-  window.setAiSuggestionAssignee(idx, assigneeLabel || '');
+  setAssigneeFn(idx, assigneeLabel || '');
   toast(t('editor.delegationUpdatedOnProposal'));
 }
 
-async function updateInspectorLinkedTodoOwner(todoId, nextOwnerId) {
+async function updateInspectorLinkedTodoOwner(todoId: string, nextOwnerId: string): Promise<void> {
   const todo = (todosManifest || []).find(item => item && item.id === todoId);
   if (!todo) return;
   const targetOwnerId = String(nextOwnerId || '').trim() || 'me';
@@ -9824,9 +10637,9 @@ if (typeof window !== 'undefined') {
   window.updateInspectorLinkedTodoOwner = updateInspectorLinkedTodoOwner;
 }
 
-async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed) {
-  const activeTab = (activeInspectorTab === 'B' || activeInspectorTab === 'C') ? activeInspectorTab : 'A';
-  const payload = {
+async function _buildInspectorStatePayload(currentNoteId: string | null | undefined, aiEnabled: boolean, isCollapsed: boolean): Promise<NoteInspectorState> {
+  const activeTab: NoteInspectorTabId = (activeInspectorTab === 'B' || activeInspectorTab === 'C') ? activeInspectorTab : 'A';
+  const payload: NoteInspectorState = {
     synced: true,
     visible: !!currentNote,
     collapsed: !!isCollapsed,
@@ -9856,17 +10669,19 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
     return payload;
   }
 
-  const curManifest = (typeof manifest !== 'undefined' && Array.isArray(manifest))
+  const winManifest = overlayWin().manifest;
+  const curManifest: OverlayNoteRecord[] = (typeof manifest !== 'undefined' && Array.isArray(manifest))
     ? manifest
-    : ((typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest : []);
+    : (Array.isArray(winManifest) ? winManifest : []);
 
   if (activeTab === 'A') {
     if (currentNote.id) {
       if (!Array.isArray(plannerEvents) || (typeof plannerLoadState !== 'undefined' && (plannerLoadState === 'loading' || plannerLoadState === 'idle'))) {
         payload.blocAssocStatus = 'loading';
       } else {
+        const curNoteId = String(currentNote.id || '').trim();
         const primaryEvents = plannerEvents
-          .filter(ev => ev && String(ev.noteId || '').trim() === String(currentNote.id || '').trim())
+          .filter(ev => ev && String(ev.noteId || '').trim() === curNoteId)
           .sort((a, b) => {
             const d = String(a.date || '').localeCompare(String(b.date || ''));
             return d !== 0 ? d : String(a.startTime || '').localeCompare(String(b.startTime || ''));
@@ -9875,7 +10690,7 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
         payload.blocAssocEvents = primaryEvents.map(ev => {
           const typeLabel = t(`planner.${String(ev.type || '').toLowerCase()}`) || String(ev.type || 'bloc');
           const assocIds = (typeof getPlannerEventLinkedNoteIds === 'function')
-            ? getPlannerEventLinkedNoteIds(ev, { includePrimary: false }).filter(id => String(id || '').trim() !== String(currentNote.id || '').trim())
+            ? getPlannerEventLinkedNoteIds(ev, { includePrimary: false }).filter(id => String(id || '').trim() !== curNoteId)
             : [];
           return {
             id: ev.id,
@@ -9895,10 +10710,11 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
     } catch (e) { console.warn(e); }
 
     const ta = getMainEditorElement();
-    const textVal = ta ? (ta.contentEditable === 'true' ? ta.textContent : ta.value) : (currentNote.mainHTML || '');
-    const outgoingMatches = [];
+    const taArea = ta as unknown as { value?: string } | null;
+    const textVal = (ta ? (ta.contentEditable === 'true' ? ta.textContent : taArea?.value) : currentNote.mainHTML) || '';
+    const outgoingMatches: string[] = [];
     const wikiLinkRegex = /\[\[([^\]]+)\]\]/g;
-    let match;
+    let match: RegExpExecArray | null;
     while ((match = wikiLinkRegex.exec(textVal)) !== null) {
       outgoingMatches.push(match[1].trim());
     }
@@ -9907,7 +10723,7 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
         const id = a.getAttribute('data-note-id');
         const path = a.getAttribute('data-note-path');
         const resolved = (id ? curManifest.find(n => n.id === id) : null) || (path ? curManifest.find(n => n.path === path) : null);
-        const title = resolved?.title || a.textContent.replace(/^📝\s*/, '').trim();
+        const title = resolved?.title || (a.textContent || '').replace(/^📝\s*/, '').trim();
         if (title) outgoingMatches.push(title);
       });
     }
@@ -9952,8 +10768,8 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
       if (!(decisionMetadataReady && typeof getMetadataDecisionEntriesForNote === 'function')) {
         return isDecisionMetadataLoading ? [] : decisionsList;
       }
-      const seen = new Set();
-      const merged = [];
+      const seen = new Set<string>();
+      const merged: OverlayDecisionRecord[] = [];
       for (const d of [...noteDecisionSource, ...majorDecisionSource]) {
         const key = `${d.status || 'active'}::${d.notePath || ''}::${d.text || ''}::${d.isLinked ? '1' : '0'}`;
         if (seen.has(key)) continue;
@@ -9971,7 +10787,7 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
           ? searchMetadataDecisionEntries(query, { major: activeMajor })
           : (activeMajor ? getMetadataDecisionEntriesForMajor(activeMajor) : getAllMetadataDecisionEntries());
       } else if (query) {
-        optionsList = decisionSource.filter(d => d.text.toLowerCase().includes(query) || d.noteTitle.toLowerCase().includes(query));
+        optionsList = decisionSource.filter(d => d.text.toLowerCase().includes(query) || (d.noteTitle || '').toLowerCase().includes(query));
       }
       payload.decisionOptions = optionsList.map(d => ({
         text: d.text || '',
@@ -9982,10 +10798,10 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
       }));
     }
 
-    const filterNoteOrMajor = (d, expectedStatus) => {
+    const filterNoteOrMajor = (d: OverlayDecisionRecord, expectedStatus: string) => {
       if (d.status !== expectedStatus) return false;
-      const isFromCurrentNote = (currentNote.id && d.noteId === currentNote.id) || (currentNote.path && d.notePath === currentNote.path);
-      const hasSameMajor = (currentNote.major_topic_tags || []).some(major =>
+      const isFromCurrentNote = (currentNote?.id && d.noteId === currentNote.id) || (currentNote?.path && d.notePath === currentNote.path);
+      const hasSameMajor = (currentNote?.major_topic_tags || []).some(major =>
         (d.major_topic_tags || []).map(x => x.toLowerCase()).includes(major.toLowerCase())
       );
       return isFromCurrentNote || hasSameMajor;
@@ -9999,17 +10815,17 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
       .filter(d => filterNoteOrMajor(d, 'superseded'))
       .map(d => ({ text: d.text || '', notePath: d.notePath || '', noteTitle: d.noteTitle || '', date: d.date || '', status: 'superseded' }));
   } else if (activeTab === 'C') {
-    const aiSuggestions = Array.isArray(window._lastLLMSuggestions) ? window._lastLLMSuggestions : [];
-    const aiStates = Array.isArray(window._lastLLMProposalStates) ? window._lastLLMProposalStates : [];
+    const aiSuggestions = (Array.isArray(window._lastLLMSuggestions) ? window._lastLLMSuggestions : []) as Array<{ action?: string; properties?: Record<string, any> }>;
+    const aiStates = (Array.isArray(window._lastLLMProposalStates) ? window._lastLLMProposalStates : []) as string[];
     payload.aiTodoSuggestions = aiSuggestions
       .map((item, idx) => ({ item, idx, state: aiStates[idx] || 'pending' }))
       .filter(entry => entry.item?.action === 'create_todo' && entry.state !== 'rejected')
       .map(({ item, idx, state }) => ({
         idx,
         title: String(item?.properties?.title || t('common.untitled') || 'Untitled').trim(),
-        priority: item?.properties?.priority || 'Medium',
+        priority: String(item?.properties?.priority || 'Medium'),
         state,
-        assignee: item?.properties?.assignee || '',
+        assignee: String(item?.properties?.assignee || ''),
       }));
 
     const linkedTodos = (todosManifest || [])
@@ -10022,27 +10838,29 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
       owner: todo.ownerId || todo.owner || 'me',
     }));
 
-    const knownCollaborators = typeof getAllKnownCollaboratorNames === 'function'
+    const knownCollaborators: string[] = typeof getAllKnownCollaboratorNames === 'function'
       ? getAllKnownCollaboratorNames()
-      : (typeof collaboratorsMap !== 'undefined' ? Object.keys(collaboratorsMap) : []);
+      : (typeof collaboratorsMap !== 'undefined' && collaboratorsMap
+          ? (collaboratorsMap instanceof Map ? Array.from(collaboratorsMap.keys()) : Object.keys(collaboratorsMap))
+          : []);
     const knownByKey = new Map(knownCollaborators.map(name => [String(name || '').trim().toLowerCase(), name]));
-    const resolveCollaboratorName = (name) => {
+    const resolveCollaboratorName = (name: string): string => {
       const clean = String(name || '').trim();
       if (!clean || isUserCollaborator(clean)) return '';
       const lower = clean.toLowerCase();
-      if (knownByKey.has(lower)) return knownByKey.get(lower);
+      if (knownByKey.has(lower)) return knownByKey.get(lower) || '';
       if (typeof getCollaboratorDisplayName === 'function') return getCollaboratorDisplayName(clean);
       return clean.charAt(0).toUpperCase() + clean.slice(1);
     };
 
-    const noteCollaborators = new Set();
+    const noteCollaborators = new Set<string>();
     (currentNote.topic_tags || []).forEach(tag => {
       const matched = resolveCollaboratorName(tag);
       if (matched) noteCollaborators.add(matched);
     });
     if (typeof plannerEvents !== 'undefined') {
       plannerEvents
-        .filter(e => e.noteId === currentNote.id && ((e.type || '').toLowerCase() === 'call' || (e.type || '').toLowerCase() === 'sync'))
+        .filter(ev => ev.noteId === currentNote?.id && ((ev.type || '').toLowerCase() === 'call' || (ev.type || '').toLowerCase() === 'sync'))
         .forEach(evt => {
           if (evt.collaborators && Array.isArray(evt.collaborators)) {
             evt.collaborators.forEach(collab => {
@@ -10071,11 +10889,11 @@ async function _buildInspectorStatePayload(currentNoteId, aiEnabled, isCollapsed
   return payload;
 }
 
-async function renderInspectorPanel() {
+async function renderInspectorPanel(): Promise<void> {
   const inspectorBridge = noteInspectorStoreBridge;
   if (!inspectorBridge || typeof inspectorBridge.syncState !== 'function') return;
 
-  const currentNoteId = currentNote ? currentNote.id : null;
+  const currentNoteId = currentNote ? (currentNote.id || null) : null;
   const aiEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
 
   if (typeof unmountAiLane === 'function') {
@@ -10087,15 +10905,16 @@ async function renderInspectorPanel() {
   inspectorBridge.syncState(payload);
 }
 
-function _dismissDecisionPicker(e) {
+function _dismissDecisionPicker(e: MouseEvent): void {
   const pickerEl = getDecisionPickerElement();
   if (!pickerEl) {
     document.removeEventListener('click', _dismissDecisionPicker);
     return;
   }
-  const linkBtn = e.target.closest('button');
-  const isLinkBtn = linkBtn && (linkBtn.title === t('editor.linkDecisionTooltip') || linkBtn.textContent.includes('Lier Décision'));
-  if (!pickerEl.contains(e.target) && !isLinkBtn) {
+  const target = e.target as Element | null;
+  const linkBtn = target && typeof target.closest === 'function' ? target.closest('button') : null;
+  const isLinkBtn = Boolean(linkBtn && (linkBtn.title === t('editor.linkDecisionTooltip') || (linkBtn.textContent || '').includes('Lier Décision')));
+  if (target && !pickerEl.contains(target) && !isLinkBtn) {
     showDecisionPicker = false;
     decisionPickerQuery = '';
     document.removeEventListener('click', _dismissDecisionPicker);
@@ -10103,8 +10922,8 @@ function _dismissDecisionPicker(e) {
   }
 }
 
-window.switchInspectorTab = function(tab) {
-  activeInspectorTab = tab;
+window.switchInspectorTab = function(tab: NoteInspectorTabId | string): void {
+  activeInspectorTab = tab as NoteInspectorTabId;
   showDecisionPicker = false;
   decisionPickerQuery = '';
   document.removeEventListener('click', _dismissDecisionPicker);
@@ -10112,7 +10931,7 @@ window.switchInspectorTab = function(tab) {
   renderInspectorPanel();
 };
 
-window.toggleDecisionPicker = function() {
+window.toggleDecisionPicker = function(): void {
   showDecisionPicker = !showDecisionPicker;
   if (showDecisionPicker) {
     setTimeout(() => document.addEventListener('click', _dismissDecisionPicker), 0);
@@ -10122,11 +10941,11 @@ window.toggleDecisionPicker = function() {
   renderInspectorPanel();
 };
 
-window.updateDecisionPickerQuery = function(q) {
+window.updateDecisionPickerQuery = function(q: string): void {
   decisionPickerQuery = q;
   renderInspectorPanel();
 };
-window.linkDecisionAction = async function(notePath, decisionText, actionType) {
+window.linkDecisionAction = async function(notePath: string, decisionText: string, actionType: string): Promise<void> {
   const ta = getMainEditorElement();
   if (!ta) return;
 
@@ -10149,7 +10968,7 @@ window.linkDecisionAction = async function(notePath, decisionText, actionType) {
   await renderInspectorPanel();
 };
 
-window.convertToSyncCall = async function(collaboratorName) {
+window.convertToSyncCall = async function(collaboratorName: string): Promise<void> {
   if (!currentNote) return;
 
   // 1. Pre-populate group tags in editor UI with 'Sync'
@@ -10176,11 +10995,11 @@ window.convertToSyncCall = async function(collaboratorName) {
     const unsyncedSyncEv = plannerEvents.find(ev => {
       if ((ev.type || '').toLowerCase() !== 'sync') return false;
       if (ev.noteId) return false;
-      const names = typeof extractPlannerCollaborators === 'function' ? extractPlannerCollaborators(ev) : [ev.title];
+      const names = typeof extractPlannerCollaborators === 'function' ? extractPlannerCollaborators(ev) : [ev.title || ''];
       return names.some(n => n.trim().toLowerCase() === key);
     });
 
-    if (unsyncedSyncEv) {
+    if (unsyncedSyncEv && currentNote.id) {
       unsyncedSyncEv.noteId = currentNote.id;
       if (typeof normalizePlannerLinkedNoteIds === 'function') {
         unsyncedSyncEv.linkedNoteIds = normalizePlannerLinkedNoteIds([currentNote.id, ...(unsyncedSyncEv.linkedNoteIds || [])], currentNote.id);
@@ -10204,7 +11023,7 @@ window.convertToSyncCall = async function(collaboratorName) {
   await renderInspectorPanel();
 };
 
-async function updateDecisionStatusInFile(notePath, decisionText, newStatus) {
+async function updateDecisionStatusInFile(notePath: string, decisionText: string, newStatus: string): Promise<void> {
   try {
     const originalHTML = await StorageAPI.readNoteContent(notePath);
     const parsed = parseNoteHTML(originalHTML);
@@ -10213,7 +11032,7 @@ async function updateDecisionStatusInFile(notePath, decisionText, newStatus) {
     let modified = false;
     doc2.querySelectorAll('.note-decision-wrapper').forEach(el => {
       const textEl = el.querySelector('.note-decision-text');
-      const text = (textEl ? textEl.textContent : (el.getAttribute('data-decision-text') || el.textContent || '')).trim();
+      const text = (textEl ? (textEl.textContent || '') : (el.getAttribute('data-decision-text') || el.textContent || '')).trim();
       if (text === decisionText) {
         el.setAttribute('data-decision-status', newStatus);
         const badge = el.querySelector('.pill-decision');
@@ -10243,7 +11062,7 @@ async function updateDecisionStatusInFile(notePath, decisionText, newStatus) {
         meta.modified = new Date().toISOString();
       }
 
-      if (typeof collaborativeDataCache !== 'undefined' && collaborativeDataCache[notePath]) {
+      if (typeof collaborativeDataCache !== 'undefined' && collaborativeDataCache && collaborativeDataCache[notePath]) {
         const entry = parseNoteContentForCollab(updatedHTML, notePath);
         collaborativeDataCache[notePath] = entry;
         rebuildCollaborativeAggregates();
@@ -10260,7 +11079,7 @@ async function updateDecisionStatusInFile(notePath, decisionText, newStatus) {
 
 // Persist edits to a note-backed decision (matched by its original text) into the note file:
 // status, authority, impact, per-decision major topics (data-decision-major), rationale, and optionally a new text.
-window.updateDecisionInFile = async function(notePath, matchText, fields = {}) {
+window.updateDecisionInFile = async function(notePath: string, matchText: string, fields: Record<string, any> = {}): Promise<boolean> {
   const target = String(matchText || '').trim();
   if (!notePath || !target) return false;
   try {
@@ -10270,7 +11089,7 @@ window.updateDecisionInFile = async function(notePath, matchText, fields = {}) {
     let modified = false;
     doc2.querySelectorAll('.note-decision-wrapper').forEach(el => {
       const textEl = el.querySelector('.note-decision-text');
-      const text = (textEl ? textEl.textContent : (el.getAttribute('data-decision-text') || el.textContent || '')).trim();
+      const text = (textEl ? (textEl.textContent || '') : (el.getAttribute('data-decision-text') || el.textContent || '')).trim();
       if (text !== target) return;
 
       if (typeof fields.status === 'string') {
@@ -10324,7 +11143,7 @@ window.updateDecisionInFile = async function(notePath, matchText, fields = {}) {
       const decisions = extractDecisionsFromHTML(newMainHTML);
       upsertMeta({ ...meta, decisions, decisionsReady: true, modified: new Date().toISOString() });
     }
-    if (typeof collaborativeDataCache !== 'undefined' && collaborativeDataCache[notePath] && typeof parseNoteContentForCollab === 'function') {
+    if (typeof collaborativeDataCache !== 'undefined' && collaborativeDataCache && collaborativeDataCache[notePath] && typeof parseNoteContentForCollab === 'function') {
       collaborativeDataCache[notePath] = parseNoteContentForCollab(updatedHTML, notePath);
       if (typeof rebuildCollaborativeAggregates === 'function') rebuildCollaborativeAggregates();
     }
@@ -10340,9 +11159,9 @@ window.updateDecisionInFile = async function(notePath, matchText, fields = {}) {
 };
 
 // Nested Note Overlay Slide-over (related notes)
-let currentNestedNotePath = null;
+let currentNestedNotePath: string | null = null;
 
-async function openNestedNote(path) {
+async function openNestedNote(path: string): Promise<void> {
   const editorBridge = noteEditorStoreBridge;
   if (!editorBridge || typeof editorBridge.syncNestedNote !== 'function') return;
 
@@ -10368,14 +11187,15 @@ async function openNestedNote(path) {
     // Resolve any pasted images/tokens
     let finalHTML = parsed.mainHTML || '';
     if (parsed.images) {
-      Object.keys(parsed.images).forEach(tok => {
-        finalHTML = finalHTML.replaceAll(tok, parsed.images[tok]);
+      const parsedImages = parsed.images;
+      Object.keys(parsedImages).forEach(tok => {
+        finalHTML = finalHTML.replaceAll(tok, parsedImages[tok]);
       });
     }
     finalHTML = await resolveNoteImages(finalHTML);
     if (currentNestedNotePath !== path) return;
 
-    const noteTitle = parsed.title || path.split('/').pop();
+    const noteTitle = parsed.title || path.split('/').pop() || '';
     const rawTags = [...(parsed.group_tags || []), ...(parsed.major_topic_tags || []), ...(parsed.topic_tags || [])];
     const tags = rawTags.map(tagLabel => {
       const tc = colorForGroup(tagLabel);
@@ -10391,7 +11211,7 @@ async function openNestedNote(path) {
       tags,
       bodyHtml: finalHTML,
     });
-  } catch (e) {
+  } catch (e: unknown) {
     if (currentNestedNotePath !== path) return;
     const errTitle = t('common.couldNotLoadNote') || 'Error';
     editorBridge.syncNestedNote({
@@ -10402,12 +11222,12 @@ async function openNestedNote(path) {
       date: '',
       tags: [],
       bodyHtml: '',
-      error: e?.message || String(e),
+      error: e instanceof Error ? e.message : String(e),
     });
   }
 }
 
-function closeNestedNoteOverlay() {
+function closeNestedNoteOverlay(): void {
   const editorBridge = noteEditorStoreBridge;
   if (editorBridge && typeof editorBridge.syncNestedNote === 'function') {
     editorBridge.syncNestedNote({
@@ -10426,7 +11246,7 @@ if (typeof window !== 'undefined') {
   window.openNestedNote = openNestedNote;
 }
 
-function popoutNestedNoteToWindow() {
+function popoutNestedNoteToWindow(): void {
   if (!currentNestedNotePath) return;
   if (editMode && typeof saveCurrentNote === 'function') {
     saveCurrentNote(true);
@@ -10434,16 +11254,17 @@ function popoutNestedNoteToWindow() {
   const path = currentNestedNotePath;
   const note = (manifest || []).find(n => n.path === path);
   const noteId = note ? note.id : null;
-  if (window.AppBridge?.noteWindow) {
-    window.AppBridge.noteWindow.open(noteId, path);
+  const bridge = appBridge();
+  if (bridge?.noteWindow?.open) {
+    bridge.noteWindow.open(noteId, path);
     closeNestedNoteOverlay();
   }
 }
 window.popoutNestedNoteToWindow = popoutNestedNoteToWindow;
 
 // Helpers for normalized raw todo tags in textarea
-function normalizeRawTodoTagsInText(text) {
-  return text.replace(/\{todo:(high|medium|med|low|wip)\|([^\}]+)\}/gi, (match, priority, contentText) => {
+function normalizeRawTodoTagsInText(text: string): string {
+  return text.replace(/\{todo:(high|medium|med|low|wip)\|([^\}]+)\}/gi, (_match, priority: string, contentText: string) => {
     let pr = priority.charAt(0).toUpperCase() + priority.slice(1).toLowerCase();
     if (pr === 'Med') pr = 'Medium';
     let status = '';
@@ -10456,7 +11277,7 @@ function normalizeRawTodoTagsInText(text) {
   });
 }
 
-function normalizeRawTodoTagsInTextAndAdjustCursor(ta) {
+function normalizeRawTodoTagsInTextAndAdjustCursor(ta: HTMLTextAreaElement | null): void {
   if (!ta) return;
   const val = ta.value;
   const start = ta.selectionStart;
@@ -10468,7 +11289,7 @@ function normalizeRawTodoTagsInTextAndAdjustCursor(ta) {
   let cursorShiftEnd = 0;
 
   const regex = /\{todo:(high|medium|med|low|wip)\|([^\}]+)\}/gi;
-  let match;
+  let match: RegExpExecArray | null;
 
   while ((match = regex.exec(val)) !== null) {
     const matchIdx = match.index;
@@ -10505,10 +11326,10 @@ function normalizeRawTodoTagsInTextAndAdjustCursor(ta) {
   ta.selectionEnd = end + cursorShiftEnd;
 }
 
-async function processDoneCommandsInText(text, taElement = null) {
+async function processDoneCommandsInText(text: string, taElement: HTMLTextAreaElement | null = null): Promise<void> {
   if (!text) return;
   const regex = /!done\s*(?:@([a-zA-ZÀ-ÿ0-9_-]+)\s*)?"([^"]+)"/gi;
-  let match;
+  let match: RegExpExecArray | null;
   let modifiedManifest = false;
 
   while ((match = regex.exec(text)) !== null) {
@@ -10522,7 +11343,7 @@ async function processDoneCommandsInText(text, taElement = null) {
       if (!titleMatch) return false;
 
       if (employee) {
-        return isSameCollaborator(todo.owner, employee);
+        return isSameCollaborator(todo.owner || '', employee);
       }
       return isUserTask(todo);
     });
@@ -10561,7 +11382,7 @@ async function processDoneCommandsInText(text, taElement = null) {
 }
 
 // ─── Interactive Decisions Modal & Status Editing ───
-window.handleDecisionClick = function(element, event) {
+window.handleDecisionClick = function(element: Element | null, event?: Event): void {
   if (event) {
     event.stopPropagation();
     event.preventDefault();
@@ -10575,7 +11396,7 @@ window.handleDecisionClick = function(element, event) {
 
   const status = element.getAttribute('data-decision-status') || 'active';
   const textSpan = element.querySelector('.note-decision-text');
-  let text = element.getAttribute('data-decision-text') || (textSpan ? textSpan.textContent.trim() : element.textContent.trim());
+  let text = element.getAttribute('data-decision-text') || (textSpan ? (textSpan.textContent || '').trim() : (element.textContent || '').trim());
   text = String(text || '').replace(/^!decision:\w+\s*/i, '').trim();
 
   // Major topics: use the decision's own if set, else default to the note's major topics.
@@ -10589,7 +11410,7 @@ window.handleDecisionClick = function(element, event) {
                            (typeof pendingDecisionsList !== 'undefined' && Array.isArray(pendingDecisionsList) && pendingDecisionsList.some(d => (d.text || '').trim().toLowerCase() === normText)) ||
                            (typeof getAllMetadataDecisionEntries === 'function' && getAllMetadataDecisionEntries().some(d => (d.text || '').trim().toLowerCase() === normText));
 
-  const dec = {
+  const dec: OverlayDecisionRecord = {
     id: text,
     text,
     status,
@@ -10608,26 +11429,26 @@ window.handleDecisionClick = function(element, event) {
 
 // Write the good decision modal's values back onto an inline note-decision span, then persist through
 // the editor's autosave (the cleanNode serializer preserves all data-decision-* attributes on save).
-window.saveDecisionModalToNote = function(element, v) {
+window.saveDecisionModalToNote = function(element: HTMLElement | null, v: Record<string, any>): void {
   if (!element) return;
-  const status = v.status || 'active';
+  const status = String(v.status || 'active');
 
   element.setAttribute('data-decision-status', status);
-  element.setAttribute('data-decision-text', v.text || '');
-  if (v.authority) element.setAttribute('data-decision-authority', v.authority);
+  element.setAttribute('data-decision-text', String(v.text || ''));
+  if (v.authority) element.setAttribute('data-decision-authority', String(v.authority));
   else element.removeAttribute('data-decision-authority');
-  if (v.impact) element.setAttribute('data-decision-impact', v.impact);
+  if (v.impact) element.setAttribute('data-decision-impact', String(v.impact));
   else element.removeAttribute('data-decision-impact');
   if (Array.isArray(v.major_topic_tags) && v.major_topic_tags.length) {
     element.setAttribute('data-decision-major', encodeTagListToStorage(v.major_topic_tags));
   } else {
     element.removeAttribute('data-decision-major');
   }
-  if (v.rationale) element.setAttribute('data-decision-context', v.rationale);
+  if (v.rationale) element.setAttribute('data-decision-context', String(v.rationale));
   else element.removeAttribute('data-decision-context');
 
   const textSpan = element.querySelector('.note-decision-text');
-  if (textSpan) textSpan.textContent = v.text || '';
+  if (textSpan) textSpan.textContent = String(v.text || '');
 
   const badge = element.querySelector('.pill-decision');
   if (badge) {
@@ -10650,16 +11471,16 @@ window.saveDecisionModalToNote = function(element, v) {
 
 // Remove a decision (matched by text) from a note. If the note is currently open in the editor, edit
 // the live DOM and let autosave persist; otherwise rewrite the note file directly and refresh metadata.
-window.removeDecisionFromNoteFile = async function(notePath, decisionText) {
+window.removeDecisionFromNoteFile = async function(notePath: string, decisionText: string): Promise<void> {
   const target = String(decisionText || '').trim();
   if (!notePath || !target) return;
   if (typeof notifyDailyReviewNoteChanged === 'function') {
     notifyDailyReviewNoteChanged(notePath, { decisionText });
   }
 
-  const matchesText = (el) => {
+  const matchesText = (el: Element): boolean => {
     const textEl = el.querySelector('.note-decision-text');
-    const text = (textEl ? textEl.textContent : (el.getAttribute('data-decision-text') || el.textContent || '')).trim();
+    const text = (textEl ? (textEl.textContent || '') : (el.getAttribute('data-decision-text') || el.textContent || '')).trim();
     return text === target;
   };
 
@@ -10712,7 +11533,7 @@ window.removeDecisionFromNoteFile = async function(notePath, decisionText) {
       const decisions = extractDecisionsFromHTML(newMainHTML);
       upsertMeta({ ...meta, decisions, decisionsReady: true, modified: new Date().toISOString() });
     }
-    if (typeof collaborativeDataCache !== 'undefined' && collaborativeDataCache[notePath] && typeof parseNoteContentForCollab === 'function') {
+    if (typeof collaborativeDataCache !== 'undefined' && collaborativeDataCache && collaborativeDataCache[notePath] && typeof parseNoteContentForCollab === 'function') {
       collaborativeDataCache[notePath] = parseNoteContentForCollab(updatedHTML, notePath);
       if (typeof rebuildCollaborativeAggregates === 'function') rebuildCollaborativeAggregates();
     }
@@ -10722,11 +11543,12 @@ window.removeDecisionFromNoteFile = async function(notePath, decisionText) {
   }
 };
 
-function getPastSeriesNotesForNote(note) {
+function getPastSeriesNotesForNote(note: OverlayNoteRecord | null | undefined): OverlayNoteRecord[] {
   if (!note || !note.id || !plannerEvents) return [];
-  const readLinkedIds = (event) => {
+  const noteId = note.id;
+  const readLinkedIds = (event: OverlayPlannerEvent | null | undefined): string[] => {
     if (typeof getPlannerEventLinkedNoteIds === 'function') {
-      return getPlannerEventLinkedNoteIds(event, { includePrimary: false });
+      return getPlannerEventLinkedNoteIds(event as OverlayPlannerEvent, { includePrimary: false });
     }
     return Array.isArray(event?.linkedNoteIds)
       ? event.linkedNoteIds.map(v => String(v || '').trim()).filter(Boolean)
@@ -10734,37 +11556,37 @@ function getPastSeriesNotesForNote(note) {
   };
 
   const primaryLinkedEvents = (typeof getPlannerEventsForNote === 'function')
-    ? getPlannerEventsForNote(note.id)
-    : plannerEvents.filter(e => e.noteId === note.id || (Array.isArray(e.linkedNoteIds) && e.linkedNoteIds.includes(note.id)));
+    ? getPlannerEventsForNote(noteId)
+    : plannerEvents.filter(e => e.noteId === noteId || (Array.isArray(e.linkedNoteIds) && e.linkedNoteIds.includes(noteId)));
   const recurrenceIds = [...new Set(
     primaryLinkedEvents
-      .filter(e => e && e.recurrenceId && e.type !== 'prep')
+      .filter((e): e is OverlayPlannerEvent & { recurrenceId: string } => Boolean(e && e.recurrenceId && e.type !== 'prep'))
       .map(e => e.recurrenceId)
   )];
-  const connectedNoteIds = new Set();
+  const connectedNoteIds = new Set<string>();
 
   primaryLinkedEvents.forEach(e => {
     if (!e || e.type === 'prep') return;
-    if (e.noteId && e.noteId !== note.id) connectedNoteIds.add(e.noteId);
+    if (e.noteId && e.noteId !== noteId) connectedNoteIds.add(e.noteId);
     const linked = readLinkedIds(e);
     linked.forEach(id => {
-      if (id && id !== note.id) connectedNoteIds.add(id);
+      if (id && id !== noteId) connectedNoteIds.add(id);
     });
   });
 
   plannerEvents
     .filter(e => e && e.recurrenceId && recurrenceIds.includes(e.recurrenceId) && e.type !== 'prep')
     .forEach(e => {
-      if (e.noteId && e.noteId !== note.id) connectedNoteIds.add(e.noteId);
+      if (e.noteId && e.noteId !== noteId) connectedNoteIds.add(e.noteId);
       const linked = readLinkedIds(e);
       linked.forEach(id => {
-        if (id && id !== note.id) connectedNoteIds.add(id);
+        if (id && id !== noteId) connectedNoteIds.add(id);
       });
     });
 
   if (connectedNoteIds.size === 0) return [];
 
-  const pastNotes = [];
+  const pastNotes: OverlayNoteRecord[] = [];
   connectedNoteIds.forEach(id => {
     const n = getNoteById(id);
     if (n) pastNotes.push(n);
@@ -10772,14 +11594,16 @@ function getPastSeriesNotesForNote(note) {
   return pastNotes.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 }
 
-function getNotesSharingTags(note) {
+function getNotesSharingTags(note: OverlayNoteRecord | null | undefined): OverlayNoteRecord[] {
   if (!note) return [];
   const noteGroup = new Set(note.group_tags || []);
   const noteMajor = new Set(note.major_topic_tags || []);
   const noteTopic = new Set(note.topic_tags || []);
-  const curManifest = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : ((typeof window !== 'undefined' && Array.isArray(window.manifest)) ? window.manifest : []);
+  const curManifest: OverlayNoteRecord[] = (typeof manifest !== 'undefined' && Array.isArray(manifest))
+    ? manifest
+    : ((typeof window !== 'undefined' && Array.isArray(overlayWin().manifest)) ? overlayWin().manifest as OverlayNoteRecord[] : []);
 
-  const results = [];
+  const results: OverlayNoteRecord[] = [];
   for (const n of curManifest) {
     if (n.id === note.id) continue;
     const hasSharedGroup = (n.group_tags || []).some(t => noteGroup.has(t));
@@ -10792,19 +11616,19 @@ function getNotesSharingTags(note) {
   return results.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 }
 
-function closeLinkNotePicker() {
+function closeLinkNotePicker(): void {
   if (typeof window !== 'undefined' && linkNotePickerStoreBridge?.close) {
     linkNotePickerStoreBridge.close();
   }
 }
 
-function openLinkNotePicker(anchorBtn, options = {}) {
+function openLinkNotePicker(anchorBtn: HTMLElement | null, options: Record<string, any> = {}): void {
   if (typeof window !== 'undefined' && linkNotePickerStoreBridge?.open) {
     linkNotePickerStoreBridge.open(anchorBtn, options);
   }
 }
 
-function insertLinkedNoteWikiLink(note) {
+function insertLinkedNoteWikiLink(note: RetroNoteEntry | OverlayNoteRecord): void {
   const ta = getMainEditorElement();
   if (!ta) return;
 
@@ -10833,55 +11657,60 @@ function insertLinkedNoteWikiLink(note) {
       ta.appendChild(p);
     }
   } else {
-    const linkText = `[[${note.title}]] `;
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    const val = ta.value || '';
-    let newVal;
+    const textArea = ta as unknown as HTMLTextAreaElement;
+    const linkText = `[[${note.title || ''}]] `;
+    const start = textArea.selectionStart;
+    const end = textArea.selectionEnd;
+    const val = textArea.value || '';
+    let newVal: string;
     if (start !== undefined) {
       newVal = val.slice(0, start) + linkText + val.slice(end);
-      ta.value = newVal;
-      ta.selectionStart = ta.selectionEnd = start + linkText.length;
+      textArea.value = newVal;
+      textArea.selectionStart = textArea.selectionEnd = start + linkText.length;
     } else {
       newVal = val + (val.endsWith('\n') ? '' : '\n') + '\n' + linkText;
-      ta.value = newVal;
+      textArea.value = newVal;
     }
   }
 
   ta.dispatchEvent(new Event('input', { bubbles: true }));
   if (currentNote?.id && typeof syncPlannerAssociationsFromNote === 'function') {
-    syncPlannerAssociationsFromNote(currentNote.id, { addedNoteId: note.id })
+    const currentNoteId = currentNote.id;
+    Promise.resolve(syncPlannerAssociationsFromNote(currentNoteId, { addedNoteId: note.id }))
       .then(() => {
-        if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNote.id);
+        if (typeof _renderPlannerBlocksForNote === 'function') _renderPlannerBlocksForNote(currentNoteId);
       })
-      .catch(err => console.warn('Could not sync planner note association from note link', err));
+      .catch((err: unknown) => console.warn('Could not sync planner note association from note link', err));
   }
   if (typeof renderInspectorPanel === 'function') renderInspectorPanel();
 }
 
 window.insertLinkedNoteWikiLink = insertLinkedNoteWikiLink;
-window.insertNoteLink = function(anchorBtn) {
+window.insertNoteLink = function(anchorBtn?: HTMLElement | null): void {
   const btn = anchorBtn || getLinkNoteButtonElement();
   if (btn) {
-    const pickerFn = (typeof globalThis !== 'undefined' && typeof globalThis.openLinkNotePicker === 'function')
-      ? globalThis.openLinkNotePicker
+    const pickerFn = (typeof globalThis !== 'undefined' && typeof overlayGlobal().openLinkNotePicker === 'function')
+      ? (overlayGlobal().openLinkNotePicker as typeof openLinkNotePicker)
       : openLinkNotePicker;
-    pickerFn(btn, { activeNoteId: currentNote?.id });
+    pickerFn(btn, { activeNoteId: currentNote?.id || undefined });
   }
 };
 
-window.focusAndSelectElementContents = function(el) {
+window.focusAndSelectElementContents = function(el: HTMLElement | null): void {
   if (!el) return;
   el.focus();
   const range = document.createRange();
   range.selectNodeContents(el);
   const sel = window.getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
+  if (sel) {
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
 };
 
-function handleRichEditorKeydown(e) {
-  const target = e.target;
+function handleRichEditorKeydown(e: KeyboardEvent): void {
+  const target = e.target as HTMLElement | null;
+  if (!target) return;
   const isTodoText = target.classList.contains('note-todo-text');
   const isDecisionText = target.classList.contains('note-decision-text');
 
@@ -10902,8 +11731,10 @@ function handleRichEditorKeydown(e) {
     const selection = window.getSelection();
     range.setStart(p, 0);
     range.setEnd(p, 0);
-    selection.removeAllRanges();
-    selection.addRange(range);
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
     p.focus();
 
     const ta = getMainEditorElement();
@@ -10920,8 +11751,10 @@ function handleRichEditorKeydown(e) {
         const selection = window.getSelection();
         range.setStartBefore(wrapper);
         range.collapse(true);
-        selection.removeAllRanges();
-        selection.addRange(range);
+        if (selection) {
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
 
         wrapper.remove();
 
@@ -10932,7 +11765,7 @@ function handleRichEditorKeydown(e) {
   }
 }
 
-async function generateNoteSummaryWithAI() {
+async function generateNoteSummaryWithAI(): Promise<void> {
   if (typeof LLMService === 'undefined' || !LLMService.isEnabled()) {
     toast(typeof t === 'function' ? t('llm.disabledToast') || 'AI is not enabled' : 'AI is not enabled', true);
     if (typeof setAiActionState === 'function') setAiActionState('idle');
@@ -10963,7 +11796,7 @@ async function generateNoteSummaryWithAI() {
   if (typeof setAiActionState === 'function') {
     setAiActionState('summarizing');
   } else {
-    const btn = getSummaryAiButtonElement();
+    const btn = getSummaryAiButtonElement() as HTMLButtonElement | null;
     if (btn) {
       btn.disabled = true;
       btn.classList.add('loading');
@@ -10974,11 +11807,11 @@ async function generateNoteSummaryWithAI() {
 
   try {
     const mainHTML = ta.innerHTML;
-    const summaryResult = await LLMService.generateNoteSummary(targetNote, mainHTML);
+    const summaryResult = await LLMService.generateNoteSummary?.(targetNote, mainHTML);
     if (summaryResult) {
       const isCurrent = typeof currentNote !== 'undefined' && currentNote && (currentNote.path === targetPath || (targetId && currentNote.id === targetId));
 
-      if (isCurrent) {
+      if (isCurrent && currentNote) {
         summaryEl.innerHTML = summaryResult;
         currentNote.summary = summaryResult;
         summaryEl.dispatchEvent(new Event('input', { bubbles: true }));
@@ -11024,14 +11857,14 @@ async function generateNoteSummaryWithAI() {
     } else {
       toast('Could not generate summary (empty response)', true);
     }
-  } catch (e) {
+  } catch (e: unknown) {
     console.error('AI Summary generation failed:', e);
-    toast('Failed to generate summary: ' + e.message, true);
+    toast('Failed to generate summary: ' + (e instanceof Error ? e.message : String(e)), true);
   } finally {
     if (typeof setAiActionState === 'function') {
       setAiActionState('idle');
     } else {
-      const btn = getSummaryAiButtonElement();
+      const btn = getSummaryAiButtonElement() as HTMLButtonElement | null;
       if (btn) {
         btn.disabled = false;
         btn.classList.remove('loading');
@@ -11042,7 +11875,7 @@ async function generateNoteSummaryWithAI() {
   }
 }
 
-function cleanHtmlBeforeSave(html) {
+function cleanHtmlBeforeSave(html: string): string {
   if (!html) return html;
   try {
     const parser = new DOMParser();
@@ -11051,7 +11884,7 @@ function cleanHtmlBeforeSave(html) {
     if (!container) return html;
 
     // Ensure interactive checkboxes sync checked state to HTML attributes
-    container.querySelectorAll('input[type="checkbox"]').forEach(chk => {
+    container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(chk => {
       chk.toggleAttribute('checked', chk.checked);
     });
 
@@ -11063,12 +11896,12 @@ function cleanHtmlBeforeSave(html) {
         // Remove diff change tags inside delSpan before unwrapping
         delSpan.querySelectorAll('.diff-change-del').forEach(d => {
           const parentNode = d.parentNode;
-          while (d.firstChild) parentNode.insertBefore(d.firstChild, d);
+          while (d.firstChild && parentNode) parentNode.insertBefore(d.firstChild, d);
           d.remove();
         });
         delSpan.querySelectorAll('.inline-correction-hover-actions, .diff-change-ins').forEach(el => el.remove());
         const parent = wrapper.parentNode;
-        while (delSpan.firstChild) {
+        while (delSpan.firstChild && parent) {
           parent.insertBefore(delSpan.firstChild, wrapper);
         }
       }
@@ -11106,12 +11939,12 @@ function cleanHtmlBeforeSave(html) {
 }
 window.cleanHtmlBeforeSave = cleanHtmlBeforeSave;
 
-function convertMentionsToPills(html) {
+function convertMentionsToPills(html: string): string {
   return html || '';
 }
 window.convertMentionsToPills = convertMentionsToPills;
 
-function computeWordDiffHtml(oldStr, newStr) {
+function computeWordDiffHtml(oldStr: string, newStr: string): { redHTML: string; greenHTML: string } {
   const oldText = String(oldStr || '').trim();
   const newText = String(newStr || '').trim();
   if (!oldText) {
@@ -11127,7 +11960,7 @@ function computeWordDiffHtml(oldStr, newStr) {
     };
   }
 
-  const tokenize = (str) => String(str || '').match(/\S+|\s+/g) || [];
+  const tokenize = (str: string): string[] => String(str || '').match(/\S+|\s+/g) || [];
   const oldTokens = tokenize(oldText);
   const newTokens = tokenize(newText);
 
@@ -11146,8 +11979,8 @@ function computeWordDiffHtml(oldStr, newStr) {
   }
 
   let i = n, j = m;
-  const delTokens = [];
-  const insTokens = [];
+  const delTokens: Array<{ type: 'same' | 'del'; text: string }> = [];
+  const insTokens: Array<{ type: 'same' | 'ins'; text: string }> = [];
 
   while (i > 0 || j > 0) {
     if (i > 0 && j > 0 && oldTokens[i - 1] === newTokens[j - 1]) {
@@ -11202,9 +12035,9 @@ function computeWordDiffHtml(oldStr, newStr) {
 }
 window.computeWordDiffHtml = computeWordDiffHtml;
 
-function acceptInlineCorrection(wrapper) {
+function acceptInlineCorrection(wrapper: Element | null): void {
   if (!wrapper) return;
-  const parent = wrapper.parentNode;
+  const parent = wrapper.parentNode as HTMLElement | null;
   if (!parent) return;
 
   let proposalType = wrapper.getAttribute('data-proposal-type');
@@ -11219,12 +12052,12 @@ function acceptInlineCorrection(wrapper) {
     const todoId = wrapper.getAttribute('data-todo-id') || (typeof generateTodoId === 'function' ? generateTodoId() : ('todo-' + Date.now() + Math.random().toString(36).slice(2, 6)));
     let title = wrapper.getAttribute('data-todo-title');
     if (!title) {
-      title = (typeof getTodoMarkerTitleText === 'function') ? getTodoMarkerTitleText(wrapper) : 'New Task';
+      title = (typeof getTodoMarkerTitleText === 'function') ? getTodoMarkerTitleText(wrapper as HTMLElement) : 'New Task';
     }
     title = (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(title) : (title || 'New Task');
     const priority = wrapper.getAttribute('data-todo-priority') || wrapper.querySelector('.todo-urgency-value')?.textContent?.trim() || 'Medium';
     const ownerEl = wrapper.querySelector('.owner-tag, [data-owner]');
-    const rawOwner = wrapper.getAttribute('data-todo-owner') || wrapper.getAttribute('data-owner') || (ownerEl ? ownerEl.getAttribute('data-owner') || ownerEl.textContent.replace(/^[👤@\s]+/, '').trim() : '') || 'me';
+    const rawOwner = wrapper.getAttribute('data-todo-owner') || wrapper.getAttribute('data-owner') || (ownerEl ? (ownerEl.getAttribute('data-owner') || ownerEl.textContent || '').replace(/^[👤@\s]+/, '').trim() : '') || 'me';
     const ownerId = (typeof resolveColleagueId === 'function') ? (resolveColleagueId(rawOwner, { allowCreate: false, allowMe: true }) || 'me') : rawOwner;
     const ownerDisplayName = (typeof getColleagueLabelById === 'function') ? getColleagueLabelById(ownerId, ownerId === 'me' ? 'me' : rawOwner) : (ownerId === 'me' ? 'me' : rawOwner);
     const ownerBadgeLabel = ownerDisplayName ? (ownerDisplayName === 'me' ? '@me' : `@${ownerDisplayName.replace(/^@/, '')}`) : '';
@@ -11255,7 +12088,7 @@ function acceptInlineCorrection(wrapper) {
     let title = wrapper.getAttribute('data-decision-title');
     if (!title) {
       const textEl = wrapper.querySelector('.note-decision-text, strong, .inline-proposal-body');
-      title = textEl ? textEl.textContent.trim() : 'New Decision';
+      title = textEl ? (textEl.textContent || '').trim() : 'New Decision';
     }
     const status = wrapper.getAttribute('data-decision-status') || 'active';
     const badgeText = `!decision:${status}`;
@@ -11268,10 +12101,10 @@ function acceptInlineCorrection(wrapper) {
     parent.replaceChild(containerEl, wrapper);
   } else if (proposalType === 'colleague') {
     let name = wrapper.getAttribute('data-colleague-name');
-    let task = wrapper.getAttribute('data-colleague-task') || '';
+    const task = wrapper.getAttribute('data-colleague-task') || '';
     if (!name) {
       const textEl = wrapper.querySelector('strong');
-      name = textEl ? textEl.textContent.replace(/^@/, '').trim() : 'Colleague';
+      name = textEl ? (textEl.textContent || '').replace(/^@/, '').trim() : 'Colleague';
     }
 
     const isInsideList = parent.tagName === 'UL' || parent.tagName === 'OL';
@@ -11281,14 +12114,14 @@ function acceptInlineCorrection(wrapper) {
 
     parent.replaceChild(containerEl, wrapper);
   } else if (proposalType === 'note') {
-    let noteTitle = wrapper.getAttribute('data-note-title');
-    let notePath = wrapper.getAttribute('data-note-path') || '';
-    let noteId = wrapper.getAttribute('data-note-id') || '';
-    let noteEntry = null;
+    const noteTitle = wrapper.getAttribute('data-note-title');
+    const notePath = wrapper.getAttribute('data-note-path') || '';
+    const noteId = wrapper.getAttribute('data-note-id') || '';
+    let noteEntry: OverlayNoteRecord | undefined;
     if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
-      noteEntry = (noteId ? manifest.find(n => n.id === noteId) : null) ||
-                  (notePath ? manifest.find(n => n.path === notePath) : null) ||
-                  (noteTitle ? manifest.find(n => (n.title || '').toLowerCase() === (noteTitle || '').toLowerCase()) : null);
+      noteEntry = (noteId ? manifest.find(n => n.id === noteId) : undefined) ||
+                  (notePath ? manifest.find(n => n.path === notePath) : undefined) ||
+                  (noteTitle ? manifest.find(n => (n.title || '').toLowerCase() === (noteTitle || '').toLowerCase()) : undefined);
     }
     const finalTitle = noteEntry?.title || noteTitle || 'Untitled';
     const finalPath = noteEntry?.path || notePath;
@@ -11304,7 +12137,7 @@ function acceptInlineCorrection(wrapper) {
     parent.replaceChild(containerEl, wrapper);
 
     if (typeof currentNote !== 'undefined' && currentNote?.id && typeof syncPlannerAssociationsFromNote === 'function' && finalId) {
-      syncPlannerAssociationsFromNote(currentNote.id, { addedNoteId: finalId }).catch(err => console.warn(err));
+      Promise.resolve(syncPlannerAssociationsFromNote(currentNote.id, { addedNoteId: finalId })).catch((err: unknown) => console.warn(err));
     }
   } else {
     const insSpan = wrapper.querySelector('.inline-correction-ins-line');
@@ -11321,7 +12154,7 @@ function acceptInlineCorrection(wrapper) {
         while (div.firstChild) {
           frag.appendChild(div.firstChild);
         }
-        span.parentNode.replaceChild(frag, span);
+        span.parentNode?.replaceChild(frag, span);
       });
 
       const origTag = wrapper.getAttribute('data-original-tag');
@@ -11365,9 +12198,9 @@ function acceptInlineCorrection(wrapper) {
   }
 }
 
-function rejectInlineCorrection(wrapper) {
+function rejectInlineCorrection(wrapper: Element | null): void {
   if (!wrapper) return;
-  const parent = wrapper.parentNode;
+  const parent = wrapper.parentNode as HTMLElement | null;
   if (!parent) return;
 
   let proposalType = wrapper.getAttribute('data-proposal-type');
@@ -11394,7 +12227,7 @@ function rejectInlineCorrection(wrapper) {
         while (div.firstChild) {
           frag.appendChild(div.firstChild);
         }
-        span.parentNode.replaceChild(frag, span);
+        span.parentNode?.replaceChild(frag, span);
       });
 
       const origTag = wrapper.getAttribute('data-original-tag');
@@ -11438,14 +12271,14 @@ function rejectInlineCorrection(wrapper) {
   }
 }
 
-function renderAiSuggestions(parsedData, note) {
+function renderAiSuggestions(parsedData: Record<string, any> | null | undefined, _note?: OverlayNoteRecord | null): void {
   if (!parsedData || !Array.isArray(parsedData.suggested_actions)) return;
 
   const editor = getMainEditorElement();
   if (!editor) return;
 
-  let blocks = Array.from(editor.querySelectorAll('p, li, blockquote, h1, h2, h3, h4, h5, h6, div.note-block'));
-  if (blocks.length === 0 && editor.children.length === 0 && editor.textContent.trim()) {
+  let blocks = Array.from(editor.querySelectorAll<HTMLElement>('p, li, blockquote, h1, h2, h3, h4, h5, h6, div.note-block'));
+  if (blocks.length === 0 && editor.children.length === 0 && (editor.textContent || '').trim()) {
     const p = document.createElement('p');
     p.innerHTML = editor.innerHTML;
     editor.innerHTML = '';
@@ -11455,23 +12288,25 @@ function renderAiSuggestions(parsedData, note) {
 
   let cardIndex = Date.now() + Math.floor(Math.random() * 1000);
 
-  const blockCorrectionsMap = new Map();
-  const otherActions = [];
+  const blockCorrectionsMap = new Map<HTMLElement, Array<{ act: Record<string, any>; target: string; replacement: string }>>();
+  const otherActions: Array<{ act: Record<string, any>; actionType: string; props: Record<string, any>; target: string }> = [];
 
-  parsedData.suggested_actions.forEach(act => {
+  (parsedData.suggested_actions as Array<Record<string, any>>).forEach(act => {
     const actionType = String(act.action || act.kind || '').toLowerCase();
-    const props = act.properties || act;
-    const target = props.target_string || props.target || props.original || '';
+    const props = (act.properties || act) as Record<string, any>;
+    const target = String(props.target_string || props.target || props.original || '');
 
     if (actionType === 'text_correction' || actionType === 'text_mutation' || actionType === 'correction') {
       if (!target) return;
       const block = blocks.find(b => b.isConnected && !b.closest('.inline-correction-wrapper, .inline-proposal-wrapper') && (b.innerText || b.textContent || '').includes(target));
       if (block) {
-        if (!blockCorrectionsMap.has(block)) {
-          blockCorrectionsMap.set(block, []);
+        let list = blockCorrectionsMap.get(block);
+        if (!list) {
+          list = [];
+          blockCorrectionsMap.set(block, list);
         }
-        const replacement = props.replacement_text || props.replacement || props.corrected || target;
-        blockCorrectionsMap.get(block).push({ act, target, replacement });
+        const replacement = String(props.replacement_text || props.replacement || props.corrected || target);
+        list.push({ act, target, replacement });
       }
     } else {
       otherActions.push({ act, actionType, props, target });
@@ -11498,7 +12333,7 @@ function renderAiSuggestions(parsedData, note) {
 
       const wrapper = document.createElement('div');
       wrapper.className = 'inline-correction-wrapper';
-      wrapper.setAttribute('data-card-index', cardIndex++);
+      wrapper.setAttribute('data-card-index', String(cardIndex++));
       wrapper.setAttribute('data-original-tag', originalTag);
       wrapper.setAttribute('contenteditable', 'false');
 
@@ -11516,27 +12351,27 @@ function renderAiSuggestions(parsedData, note) {
   });
 
   // Render non-correction proposal cards (todos, decisions, colleagues)
-  otherActions.forEach(({ act, actionType, props, target }) => {
+  otherActions.forEach(({ actionType, props, target }) => {
     if (actionType === 'create_todo') {
-      const title = props.title || target || 'New Task';
-      const priority = props.priority || 'Medium';
+      const title = String(props.title || target || 'New Task');
+      const priority = String(props.priority || 'Medium');
 
-      let targetBlock = null;
+      let targetBlock: HTMLElement | null = null;
       if (target) {
-        targetBlock = blocks.find(b => b.isConnected && (b.innerText || b.textContent || '').includes(target));
+        targetBlock = blocks.find(b => b.isConnected && (b.innerText || b.textContent || '').includes(target)) || null;
       }
       if (!targetBlock && blocks.length > 0) {
         targetBlock = blocks[blocks.length - 1];
       }
       if (!targetBlock || !targetBlock.parentNode) return;
 
-      const ownerName = props.owner || props.colleague || props.person || 'me';
+      const ownerName = String(props.owner || props.colleague || props.person || 'me');
       const ownerLabel = ownerName === 'me' ? '@me' : `@${ownerName.replace(/^@/, '')}`;
       const reassignTooltip = typeof t === 'function' ? (t('todo.reassignColleagueTooltip') || 'Click to reassign colleague') : 'Click to reassign colleague';
 
       const wrapper = document.createElement('div');
       wrapper.className = 'inline-proposal-wrapper inline-todo-proposal';
-      wrapper.setAttribute('data-card-index', cardIndex++);
+      wrapper.setAttribute('data-card-index', String(cardIndex++));
       wrapper.setAttribute('data-proposal-type', 'todo');
       wrapper.setAttribute('data-todo-title', title);
       wrapper.setAttribute('data-todo-priority', priority);
@@ -11559,12 +12394,12 @@ function renderAiSuggestions(parsedData, note) {
       }
     }
     else if (actionType === 'log_decision' || actionType === 'create_decision') {
-      const title = props.title || props.text || target || 'New Decision';
-      const status = props.status || 'active';
+      const title = String(props.title || props.text || target || 'New Decision');
+      const status = String(props.status || 'active');
 
-      let targetBlock = null;
+      let targetBlock: HTMLElement | null = null;
       if (target) {
-        targetBlock = blocks.find(b => b.isConnected && (b.innerText || b.textContent || '').includes(target));
+        targetBlock = blocks.find(b => b.isConnected && (b.innerText || b.textContent || '').includes(target)) || null;
       }
       if (!targetBlock && blocks.length > 0) {
         targetBlock = blocks[blocks.length - 1];
@@ -11573,7 +12408,7 @@ function renderAiSuggestions(parsedData, note) {
 
       const wrapper = document.createElement('div');
       wrapper.className = 'inline-proposal-wrapper inline-decision-proposal';
-      wrapper.setAttribute('data-card-index', cardIndex++);
+      wrapper.setAttribute('data-card-index', String(cardIndex++));
       wrapper.setAttribute('data-proposal-type', 'decision');
       wrapper.setAttribute('data-decision-title', title);
       wrapper.setAttribute('data-decision-status', status);
@@ -11595,13 +12430,13 @@ function renderAiSuggestions(parsedData, note) {
       }
     }
     else if (actionType === 'create_colleague_mention' || actionType === 'mention_colleague') {
-      const colleagueName = props.name || props.colleague || 'Colleague';
-      const taskText = props.context || props.title || '';
+      const colleagueName = String(props.name || props.colleague || 'Colleague');
+      const taskText = String(props.context || props.title || '');
       const reassignTooltip = typeof t === 'function' ? (t('todo.reassignColleagueTooltip') || 'Click to reassign colleague') : 'Click to reassign colleague';
 
-      let targetBlock = null;
+      let targetBlock: HTMLElement | null = null;
       if (target) {
-        targetBlock = blocks.find(b => b.isConnected && (b.innerText || b.textContent || '').includes(target));
+        targetBlock = blocks.find(b => b.isConnected && (b.innerText || b.textContent || '').includes(target)) || null;
       }
       if (!targetBlock && blocks.length > 0) {
         targetBlock = blocks[blocks.length - 1];
@@ -11610,7 +12445,7 @@ function renderAiSuggestions(parsedData, note) {
 
       const wrapper = document.createElement('div');
       wrapper.className = 'inline-proposal-wrapper inline-colleague-proposal';
-      wrapper.setAttribute('data-card-index', cardIndex++);
+      wrapper.setAttribute('data-card-index', String(cardIndex++));
       wrapper.setAttribute('data-proposal-type', 'colleague');
       wrapper.setAttribute('data-colleague-name', colleagueName);
       wrapper.setAttribute('data-colleague-task', taskText);
@@ -11632,22 +12467,22 @@ function renderAiSuggestions(parsedData, note) {
         targetBlock.parentNode.appendChild(wrapper);
       }
     } else if (actionType === 'link_note' || actionType === 'note_link' || actionType === 'propose_note_link') {
-      const noteTitle = props.title || props.note_title || target || 'Linked Note';
-      const notePath = props.path || props.note_path || '';
-      const noteId = props.id || props.note_id || '';
-      let noteEntry = null;
+      const noteTitle = String(props.title || props.note_title || target || 'Linked Note');
+      const notePath = String(props.path || props.note_path || '');
+      const noteId = String(props.id || props.note_id || '');
+      let noteEntry: OverlayNoteRecord | undefined;
       if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
-        noteEntry = (noteId ? manifest.find(n => n.id === noteId) : null) ||
-                    (notePath ? manifest.find(n => n.path === notePath) : null) ||
-                    (noteTitle ? manifest.find(n => (n.title || '').toLowerCase() === noteTitle.toLowerCase()) : null);
+        noteEntry = (noteId ? manifest.find(n => n.id === noteId) : undefined) ||
+                    (notePath ? manifest.find(n => n.path === notePath) : undefined) ||
+                    (noteTitle ? manifest.find(n => (n.title || '').toLowerCase() === noteTitle.toLowerCase()) : undefined);
       }
       const finalTitle = noteEntry?.title || noteTitle;
       const finalPath = noteEntry?.path || notePath;
       const finalId = noteEntry?.id || noteId;
 
-      let targetBlock = null;
+      let targetBlock: HTMLElement | null = null;
       if (target) {
-        targetBlock = blocks.find(b => b.isConnected && (b.innerText || b.textContent || '').includes(target));
+        targetBlock = blocks.find(b => b.isConnected && (b.innerText || b.textContent || '').includes(target)) || null;
       }
       if (!targetBlock && blocks.length > 0) {
         targetBlock = blocks[blocks.length - 1];
@@ -11659,7 +12494,7 @@ function renderAiSuggestions(parsedData, note) {
 
       const wrapper = document.createElement('div');
       wrapper.className = 'inline-proposal-wrapper inline-note-proposal';
-      wrapper.setAttribute('data-card-index', cardIndex++);
+      wrapper.setAttribute('data-card-index', String(cardIndex++));
       wrapper.setAttribute('data-proposal-type', 'note');
       wrapper.setAttribute('data-note-title', finalTitle);
       wrapper.setAttribute('data-note-path', finalPath);
@@ -11687,11 +12522,11 @@ function renderAiSuggestions(parsedData, note) {
   editor.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-window.renderAiSuggestions = renderAiSuggestions;
+overlayWin().renderAiSuggestions = renderAiSuggestions;
 window.acceptInlineCorrection = acceptInlineCorrection;
 window.rejectInlineCorrection = rejectInlineCorrection;
 
-function _findInlineProposalWrapperByIndex(target) {
+function _findInlineProposalWrapperByIndex(target: string | number): Element | null {
   const selector = `.inline-correction-wrapper[data-card-index="${target}"], .inline-proposal-wrapper[data-card-index="${target}"]`;
   return (
     getMainEditorElement()?.querySelector(selector) ||
@@ -11700,9 +12535,9 @@ function _findInlineProposalWrapperByIndex(target) {
   );
 }
 
-window.acceptInlineProposal = function(target) {
-  let wrapper = null;
-  if (target && target.nodeType === 1) {
+overlayWin().acceptInlineProposal = function(target: Element | string | number): void {
+  let wrapper: Element | null = null;
+  if (target && typeof target === 'object' && target.nodeType === 1) {
     wrapper = target.closest('.inline-proposal-wrapper, .inline-correction-wrapper');
   } else if (typeof target === 'string' || typeof target === 'number') {
     wrapper = _findInlineProposalWrapperByIndex(target);
@@ -11711,13 +12546,14 @@ window.acceptInlineProposal = function(target) {
   if (wrapper) {
     acceptInlineCorrection(wrapper);
   } else if (typeof target === 'number' || typeof target === 'string') {
-    if (typeof currentNote !== 'undefined' && currentNote && typeof getAiState === 'function') {
+    const idx = typeof target === 'number' ? target : parseInt(target, 10);
+    if (!isNaN(idx) && typeof currentNote !== 'undefined' && currentNote && typeof getAiState === 'function') {
       const state = getAiState(currentNote);
       if (state && Array.isArray(state.proposalCards)) {
-        const card = state.proposalCards[target];
+        const card = state.proposalCards[idx];
         if (card) {
           if (!Array.isArray(state.proposalStates)) state.proposalStates = [];
-          state.proposalStates[target] = 'applied';
+          state.proposalStates[idx] = 'applied';
           if (typeof AIChatController !== 'undefined' && typeof AIChatController.executeSuggestion === 'function') {
             AIChatController.executeSuggestion(card);
           }
@@ -11727,9 +12563,9 @@ window.acceptInlineProposal = function(target) {
   }
 };
 
-window.rejectInlineProposal = function(target) {
-  let wrapper = null;
-  if (target && target.nodeType === 1) {
+overlayWin().rejectInlineProposal = function(target: Element | string | number): void {
+  let wrapper: Element | null = null;
+  if (target && typeof target === 'object' && target.nodeType === 1) {
     wrapper = target.closest('.inline-proposal-wrapper, .inline-correction-wrapper');
   } else if (typeof target === 'string' || typeof target === 'number') {
     wrapper = _findInlineProposalWrapperByIndex(target);
@@ -11738,21 +12574,23 @@ window.rejectInlineProposal = function(target) {
   if (wrapper) {
     rejectInlineCorrection(wrapper);
   } else if (typeof target === 'number' || typeof target === 'string') {
-    if (typeof currentNote !== 'undefined' && currentNote && typeof getAiState === 'function') {
+    const idx = typeof target === 'number' ? target : parseInt(target, 10);
+    if (!isNaN(idx) && typeof currentNote !== 'undefined' && currentNote && typeof getAiState === 'function') {
       const state = getAiState(currentNote);
       if (state && Array.isArray(state.proposalCards)) {
         if (!Array.isArray(state.proposalStates)) state.proposalStates = [];
-        state.proposalStates[target] = 'dropped';
+        state.proposalStates[idx] = 'dropped';
       }
     }
   }
 };
 
-window.applyInlineProposal = window.acceptInlineProposal;
+overlayWin().applyInlineProposal = overlayWin().acceptInlineProposal;
 
 // Delegate Accept/Reject button clicks inside the editor (using capture phase for robust click handling)
-const handleInlineProposalButtonClick = (e) => {
-  const btn = e.target && e.target.closest ? e.target.closest('.inline-hover-btn, .btn-accept, .btn-reject') : null;
+const handleInlineProposalButtonClick = (e: Event): void => {
+  const targetEl = e.target as Element | null;
+  const btn = targetEl && typeof targetEl.closest === 'function' ? targetEl.closest('.inline-hover-btn, .btn-accept, .btn-reject') : null;
   if (!btn) return;
 
   const wrapper = btn.closest('.inline-proposal-wrapper, .inline-correction-wrapper');
@@ -11773,13 +12611,13 @@ if (typeof document !== 'undefined') {
   document.addEventListener('mousedown', handleInlineProposalButtonClick, true);
 
   // Cmd+Enter / Ctrl+Enter shortcut to accept inline line-level correction or proposal
-  document.addEventListener('keydown', (e) => {
+  document.addEventListener('keydown', (e: KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-      let wrapper = null;
+      let wrapper: Element | null = null;
       const sel = window.getSelection();
       if (sel && sel.rangeCount > 0) {
         const container = sel.getRangeAt(0).commonAncestorContainer;
-        const node = container && container.nodeType === 1 ? container : (container ? container.parentNode : null);
+        const node = container && container.nodeType === 1 ? (container as Element) : (container ? container.parentElement : null);
         wrapper = node ? node.closest('.inline-correction-wrapper, .inline-proposal-wrapper') : null;
       }
       if (!wrapper && document.activeElement) {
@@ -11823,23 +12661,23 @@ export function installOverlayModule(): void {
   _noteCloseInProgress = false;
   _lastFocusedEditor = null;
   const stateBindings: Array<[string, () => unknown, (v: unknown) => void]> = [
-    ["_noteCloseInProgress", () => _noteCloseInProgress, (v) => { _noteCloseInProgress = v; }],
-    ["_lastFocusedEditor", () => _lastFocusedEditor, (v) => { _lastFocusedEditor = v; }],
-    ["overlayStack", () => overlayStack, (v) => { overlayStack = v; }],
-    ["activeInspectorTab", () => activeInspectorTab, (v) => { activeInspectorTab = v; }],
-    ["paneEditorOn", () => paneEditorOn, (v) => { paneEditorOn = v; }],
-    ["panePreviewOn", () => panePreviewOn, (v) => { panePreviewOn = v; }],
-    ["_lastImageStripSignature", () => _lastImageStripSignature, (v) => { _lastImageStripSignature = v; }],
-    ["showDecisionPicker", () => showDecisionPicker, (v) => { showDecisionPicker = v; }],
-    ["decisionPickerQuery", () => decisionPickerQuery, (v) => { decisionPickerQuery = v; }],
-    ["_activeOpenNotePath", () => _activeOpenNotePath, (v) => { _activeOpenNotePath = v; }],
-    ["_activeOpenNotePromise", () => _activeOpenNotePromise, (v) => { _activeOpenNotePromise = v; }],
-    ["_isNoteLoading", () => _isNoteLoading, (v) => { _isNoteLoading = v; }],
-    ["_lastNoteOpenedAt", () => _lastNoteOpenedAt, (v) => { _lastNoteOpenedAt = v; }],
-    ["_autoSaveTimer", () => _autoSaveTimer, (v) => { _autoSaveTimer = v; }],
-    ["_autoSaveMaxWaitTimer", () => _autoSaveMaxWaitTimer, (v) => { _autoSaveMaxWaitTimer = v; }],
-    ["_editorInputRefreshTimer", () => _editorInputRefreshTimer, (v) => { _editorInputRefreshTimer = v; }],
-    ["currentNestedNotePath", () => currentNestedNotePath, (v) => { currentNestedNotePath = v; }]
+    ["_noteCloseInProgress", () => _noteCloseInProgress, (v) => { _noteCloseInProgress = v as boolean; }],
+    ["_lastFocusedEditor", () => _lastFocusedEditor, (v) => { _lastFocusedEditor = v as HTMLElement | null; }],
+    ["overlayStack", () => overlayStack, (v) => { overlayStack = v as Array<string | null | undefined>; }],
+    ["activeInspectorTab", () => activeInspectorTab, (v) => { activeInspectorTab = v as NoteInspectorTabId; }],
+    ["paneEditorOn", () => paneEditorOn, (v) => { paneEditorOn = v as boolean; }],
+    ["panePreviewOn", () => panePreviewOn, (v) => { panePreviewOn = v as boolean; }],
+    ["_lastImageStripSignature", () => _lastImageStripSignature, (v) => { _lastImageStripSignature = v as string | null; }],
+    ["showDecisionPicker", () => showDecisionPicker, (v) => { showDecisionPicker = v as boolean; }],
+    ["decisionPickerQuery", () => decisionPickerQuery, (v) => { decisionPickerQuery = v as string; }],
+    ["_activeOpenNotePath", () => _activeOpenNotePath, (v) => { _activeOpenNotePath = v as string | null; }],
+    ["_activeOpenNotePromise", () => _activeOpenNotePromise, (v) => { _activeOpenNotePromise = v as Promise<void> | null; }],
+    ["_isNoteLoading", () => _isNoteLoading, (v) => { _isNoteLoading = v as boolean; }],
+    ["_lastNoteOpenedAt", () => _lastNoteOpenedAt, (v) => { _lastNoteOpenedAt = v as number; }],
+    ["_autoSaveTimer", () => _autoSaveTimer, (v) => { _autoSaveTimer = v as ReturnType<typeof setTimeout> | null; }],
+    ["_autoSaveMaxWaitTimer", () => _autoSaveMaxWaitTimer, (v) => { _autoSaveMaxWaitTimer = v as ReturnType<typeof setTimeout> | null; }],
+    ["_editorInputRefreshTimer", () => _editorInputRefreshTimer, (v) => { _editorInputRefreshTimer = v as ReturnType<typeof setTimeout> | null; }],
+    ["currentNestedNotePath", () => currentNestedNotePath, (v) => { currentNestedNotePath = v as string | null; }]
   ];
   for (const [name, getter, setter] of stateBindings) {
     Object.defineProperty(globalThis, name, { get: getter, set: setter, configurable: true });
