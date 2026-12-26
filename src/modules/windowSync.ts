@@ -1,3 +1,4 @@
+import { bindLiveGlobals } from './liveGlobals';
 import {
   getMainEditorElement,
   getOverlayPanelElement,
@@ -588,6 +589,9 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
 
 
 export function installWindowSyncModule(): void {
+  bindLiveGlobals([
+    ['_unsubscribeElectronSync', () => _unsubscribeElectronSync, (v) => { _unsubscribeElectronSync = v as (() => void) | null; }],
+  ]);
   const g = (typeof window !== "undefined" ? window : globalThis) as unknown as Record<string, unknown>;
   const exportsObj: Record<string, unknown> = {
     broadcastSync,

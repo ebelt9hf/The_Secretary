@@ -1,3 +1,4 @@
+import { bindLiveGlobals } from './liveGlobals';
 import { prefsAiStoreBridge } from '../store/prefsStore';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 // Preferences screen: general, schedule, AI and calendar sync settings.
@@ -932,6 +933,9 @@ export function installPrefsModule(): void {
   _currentCalendarSyncTab = 'feeds';
   _currentPrefsGuideTab = 'outlook';
   _prefsGuideOpen = false;
+  bindLiveGlobals([
+    ['activePrefsTab', () => activePrefsTab, (v) => { activePrefsTab = v as PrefsTabId; }],
+  ]);
   const g = (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, unknown>;
   const exportsObj: Record<string, unknown> = {
     switchPrefsTab,

@@ -262,6 +262,7 @@ export function installI18nModule(): void {
   w.getAppLanguage = getAppLanguage;
   w.getAppLocale = getAppLocale;
   w.getLanguagePack = getLanguagePack;
+  w.getNestedValue = getNestedValue;
   w.getSupportedLanguages = getSupportedLanguages;
   w.t = t;
   w.word = word;

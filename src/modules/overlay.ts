@@ -12661,6 +12661,7 @@ export function installOverlayModule(): void {
   _noteCloseInProgress = false;
   _lastFocusedEditor = null;
   const stateBindings: Array<[string, () => unknown, (v: unknown) => void]> = [
+    ["_activeSavePromise", () => _activeSavePromise, (v) => { _activeSavePromise = v as Promise<boolean> | null; }],
     ["_noteCloseInProgress", () => _noteCloseInProgress, (v) => { _noteCloseInProgress = v as boolean; }],
     ["_lastFocusedEditor", () => _lastFocusedEditor, (v) => { _lastFocusedEditor = v as HTMLElement | null; }],
     ["overlayStack", () => overlayStack, (v) => { overlayStack = v as Array<string | null | undefined>; }],

@@ -50,6 +50,7 @@ function preservePwaAssetsPlugin() {
 function cleanDistAssets() {
   return {
     name: 'clean-dist-assets',
+    apply: 'build',
     buildStart() {
       const assetsDir = resolve(__dirname, 'dist/assets');
       if (fs.existsSync(assetsDir)) {

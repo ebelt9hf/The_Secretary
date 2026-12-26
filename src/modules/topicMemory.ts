@@ -198,7 +198,8 @@ interface TopicWindow {
 
 const tmWin = (): TopicWindow => window as unknown as TopicWindow;
 
-declare let workstreamCustomOrder: string[];
+declare const workstreamCustomOrder: string[];
+declare function saveWorkstreamOrder(order: string[]): void;
 
 declare const favoriteRegistryProjects: Set<string>;
 declare const manifest: TopicNoteEntry[];
@@ -807,15 +808,16 @@ async function deleteTopicMemory(majorTopic: string): Promise<boolean> {
     localStorage.removeItem(`secretary_topic_memory_${majorTopic}`);
   } catch {}
 
+  if (typeof workstreamCustomOrder !== 'undefined' && Array.isArray(workstreamCustomOrder)) {
+    saveWorkstreamOrder(workstreamCustomOrder.filter(w => w !== majorTopic && w !== sanitized));
+  }
+
   try {
     if (typeof localStorage !== 'undefined') {
       const order = JSON.parse(localStorage.getItem('secretary_workstream_custom_order') || '[]') as unknown;
       if (Array.isArray(order)) {
         const newOrder = (order as string[]).filter(w => w !== majorTopic && w !== sanitized);
         localStorage.setItem('secretary_workstream_custom_order', JSON.stringify(newOrder));
-        if (typeof workstreamCustomOrder !== 'undefined' && Array.isArray(workstreamCustomOrder)) {
-          workstreamCustomOrder = newOrder;
-        }
       }
       const favs = JSON.parse(localStorage.getItem('secretary_favorite_registry_projects') || '[]') as unknown;
       if (Array.isArray(favs)) {

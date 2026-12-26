@@ -7073,6 +7073,8 @@ export function installCollabModule(): void {
     ['decisionProjectsPaneOpen', () => decisionProjectsPaneOpen, (v) => { decisionProjectsPaneOpen = v as boolean; }],
     ['activeTeamGroupTab', () => activeTeamGroupTab, (v) => { activeTeamGroupTab = v as string; }],
     ['activeTeamManagerTab', () => activeTeamManagerTab, (v) => { activeTeamManagerTab = v as string; }],
+    ['workstreamCustomOrder', () => workstreamCustomOrder, (v) => { workstreamCustomOrder = v as string[]; }],
+    ['favoriteRegistryProjects', () => favoriteRegistryProjects, (v) => { favoriteRegistryProjects = v as Set<string>; }],
     ['teamPlannerPaneOpen', () => teamPlannerPaneOpen, (v) => { teamPlannerPaneOpen = v as boolean; }],
   ];
   for (const [name, getter, setter] of stateBindings) {

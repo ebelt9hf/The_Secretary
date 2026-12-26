@@ -21,7 +21,7 @@ const host = (): Record<string, any> => window as unknown as Record<string, any>
 function getRetroWeekBounds(baseDate: Date) {
   const w = host();
   return computeRetroWeekBounds(baseDate, {
-    locale: w.currentLang || 'en',
+    locale: typeof w.getAppLocale === 'function' ? w.getAppLocale() : 'en-US',
     formatDate: (d: Date) =>
       typeof w.formatLocalDateValue === 'function'
         ? w.formatLocalDateValue(d)

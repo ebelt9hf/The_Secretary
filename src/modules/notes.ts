@@ -1,3 +1,4 @@
+import { bindLiveGlobals } from './liveGlobals';
 import { noteEditorModalsStoreBridge } from '../store/noteEditorModalsStore';
 import {
   getContainerElement,
@@ -4059,6 +4060,9 @@ export function installNotesModule(): void {
       (globalThis as unknown as Record<string, unknown>)[k] = g[k];
     }
   }
+  bindLiveGlobals([
+    ['_saveTodosQueue', () => _saveTodosQueue, (v) => { _saveTodosQueue = v as Promise<void>; }],
+  ]);
   const exportsObj: Record<string, unknown> = {
     htmlToPlainText,
     mergeTodoEntries,

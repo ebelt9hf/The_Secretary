@@ -373,7 +373,6 @@ declare const marked: {
 declare function t(key: string, params?: Record<string, unknown> | string): string;
 declare function escH(s: string | null | undefined): string;
 declare function escA(s: string | null | undefined): string;
-declare function safeEscH(s: string | null | undefined): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function getAppLanguage(): string;
 declare function getLanguagePack(lang: string): Record<string, unknown> | null;
@@ -4514,10 +4513,10 @@ function renderTextCorrectionHTML(card: LLMSuggestionCard): void {
     const after = props.context_after;
 
     // Explicitly escape sliced text chunks before template interpolation
-    const linePrefix = safeEscH(meta.match ? meta.source.slice(Math.max(0, meta.match.index - before.length), meta.match.index) : before);
-    const lineSuffix = safeEscH(meta.match ? meta.source.slice(meta.match.index + meta.match.length, meta.match.index + meta.match.length + after.length) : after);
-    const escapedTarget = safeEscH(target || llmText('llm.missingTarget', '(missing target)'));
-    const escapedReplacement = safeEscH(replacement || target || '');
+    const linePrefix = escH(meta.match ? meta.source.slice(Math.max(0, meta.match.index - before.length), meta.match.index) : before);
+    const lineSuffix = escH(meta.match ? meta.source.slice(meta.match.index + meta.match.length, meta.match.index + meta.match.length + after.length) : after);
+    const escapedTarget = escH(target || llmText('llm.missingTarget', '(missing target)'));
+    const escapedReplacement = escH(replacement || target || '');
 
     formattedLinesHTML = `
       <div style="display:flex;background:color-mix(in srgb, var(--danger,#dc2626) 10%, transparent);color:var(--danger,#dc2626);border-left:3px solid var(--danger,#dc2626);padding:2px 8px;align-items:flex-start;gap:8px;">

@@ -1,3 +1,4 @@
+import { bindLiveGlobals } from './liveGlobals';
 import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 import {
@@ -1449,6 +1450,9 @@ export function installOverlayMediaModule(): void {
   _activeEditorImage = null;
   _imageOverlayRepositionFn = null;
   _activeImageResizeObserver = null;
+  bindLiveGlobals([
+    ['_activeEditorImage', () => _activeEditorImage, (v) => { _activeEditorImage = v as HTMLImageElement | null; }],
+  ]);
   const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
   const exportsObj: Record<string, unknown> = {
     insertAtCursor,
