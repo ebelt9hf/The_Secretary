@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
   chatPanelStoreBridge,
   getChatBodyElement,
@@ -14,7 +13,7 @@ import {
   isChatPanelMounted,
   updateChatQuestionAnswerStore,
 } from '../store/chatPanelStore';
-import { attachContextStoreBridge } from '../store/attachContextStore';
+import { attachContextStoreBridge, type AttachContextTab } from '../store/attachContextStore';
 import {
   appChromeStoreBridge,
   getOverlayAiButton,
@@ -28,42 +27,581 @@ import { renderMarkdownWithLatex } from '../services/richText';
 import { getPrimaryNoteWorkstream } from '../services/collabService';
 import { normalizeTodoDueDate } from '../services/todosService';
 import { getElectronApi } from '../services/platformGateway';
+import type {
+  ChatAttachmentChip,
+  ChatMessageSnapshot,
+  ChatQuestionItem,
+  RetroNoteEntry,
+  RetroPlannerEvent,
+  RetroTodoEntry,
+} from '../types/secretary';
+
+interface ChatNoteEntry extends RetroNoteEntry {
+  group?: string;
+  topic_tags?: string[];
+  extra_tags?: string[];
+  workstream?: string;
+  mainHTML?: string;
+  content?: string;
+  originalHTML?: string;
+  updatedAt?: string;
+  modified?: string;
+  collaborators?: string[];
+  collaboratorIds?: string[];
+  noteTodoMarkerId?: string;
+  [key: string]: unknown;
+}
+
+interface ChatTodoEntry extends RetroTodoEntry {
+  eisenhowerQuadrant?: string;
+  eisenhowerX?: number;
+  eisenhowerY?: number;
+  ownerId?: string;
+  askedBy?: string;
+  askedById?: string;
+  assignmentConfirmed?: boolean;
+  dueDate?: string;
+  noteId?: string;
+  noteTodoMarkerId?: string;
+  workstream?: string;
+  major_topic_tags?: string[];
+  context?: string;
+  status?: string;
+  [key: string]: unknown;
+}
+
+interface ChatPlannerEvent extends RetroPlannerEvent {
+  time?: string;
+  duration?: number | string;
+  description?: string;
+  noteId?: string;
+  linkedNoteIds?: string[];
+  collaboratorIds?: string[];
+  workstream?: string;
+  [key: string]: unknown;
+}
+
+interface ChatColleagueRecord {
+  id: string;
+  label?: string;
+  name?: string;
+  tags?: string[];
+  role?: string;
+  teamId?: string;
+  reportsTo?: string;
+  managerId?: string;
+  isManager?: boolean;
+  [key: string]: unknown;
+}
+
+interface ChatColleagueTeam {
+  id: string;
+  name: string;
+  managerId?: string;
+  teamId?: string;
+  [key: string]: unknown;
+}
+
+interface ChatColleaguesDb {
+  me?: ChatColleagueRecord;
+  colleagues: ChatColleagueRecord[];
+  teams: ChatColleagueTeam[];
+  [key: string]: unknown;
+}
+
+interface ChatSettingsShape {
+  username?: string;
+  language?: string;
+  ai?: {
+    language?: string;
+    [key: string]: unknown;
+  };
+  ui?: {
+    workStartTime?: string;
+    workEndTime?: string;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+interface ChatSuggestedQuestion {
+  id?: string;
+  text: string;
+  options?: string[];
+  allow_custom?: boolean;
+  placeholder?: string;
+}
+
+interface ChatSuggestedActionProps {
+  id?: string;
+  todoId?: string;
+  eventId?: string;
+  title?: string;
+  name?: string;
+  label?: string;
+  priority?: string;
+  status?: string;
+  group?: string;
+  content?: string;
+  noteContent?: string;
+  note_content?: string;
+  noteId?: string;
+  note_id?: string;
+  notePath?: string;
+  note_path?: string;
+  noteTitle?: string;
+  note_title?: string;
+  date?: string;
+  time?: string;
+  startTime?: string;
+  endTime?: string;
+  duration?: string | number;
+  type?: string;
+  description?: string;
+  details?: string;
+  context?: string;
+  context_link?: string;
+  workstream?: string;
+  owner?: string;
+  assignee?: string;
+  reporter?: string;
+  askedBy?: string;
+  dueDate?: string;
+  due_date?: string;
+  deadline?: string;
+  eisenhowerX?: number;
+  eisenhowerY?: number;
+  urgencyPct?: number;
+  importancePct?: number;
+  quadrant?: string;
+  eisenhowerQuadrant?: string;
+  isHighPriority?: boolean;
+  withWhom?: string | string[];
+  collaborators?: string | string[];
+  collaboratorIds?: string | string[];
+  tags?: string | string[];
+  labels?: string | string[];
+  role?: string;
+  team?: string;
+  teamId?: string;
+  reportsTo?: string;
+  reports_to?: string;
+  manager?: string;
+  managerId?: string;
+  isManager?: boolean;
+  is_manager?: boolean;
+  oldName?: string;
+  newName?: string;
+  target_string?: string;
+  target?: string;
+  original?: string;
+  replacement_text?: string;
+  replacement?: string;
+  corrected?: string;
+  text?: string;
+  decision?: string;
+  decisionStatus?: string;
+  major_topic?: string;
+  topic?: string;
+  questions?: ChatSuggestedQuestion[];
+  [key: string]: unknown;
+}
+
+interface ChatSuggestedAction {
+  action: string;
+  properties?: ChatSuggestedActionProps;
+  accepted?: boolean;
+  dismissed?: boolean;
+  createdId?: string;
+}
+
+interface ChatParsedAssistantPayload {
+  general_comment?: string;
+  suggested_actions?: ChatSuggestedAction[];
+  requests?: ChatToolCallRawItem[];
+  tool_calls?: ChatToolCallRawItem[];
+  calls?: ChatToolCallRawItem[];
+  action?: string;
+  name?: string;
+  tool?: string;
+  tool_name?: string;
+  function?: { name?: string; arguments?: unknown };
+  properties?: Record<string, unknown>;
+  arguments?: unknown;
+  parameters?: unknown;
+  props?: Record<string, unknown>;
+  params?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+interface ChatStoredMessage {
+  role: string;
+  content: string;
+  date?: string;
+  thoughtLogs?: string | string[];
+  reasoningText?: string;
+  parsed?: ChatParsedAssistantPayload | null;
+}
+
+interface ChatConversationRecord {
+  id: string;
+  title: string;
+  created?: string;
+  lastModified?: string;
+}
+
+interface ChatToolRequest {
+  action: string;
+  name?: string;
+  function?: { name?: string; arguments?: unknown };
+  properties: Record<string, unknown>;
+  arguments?: unknown;
+  parameters?: unknown;
+  props?: Record<string, unknown>;
+  params?: Record<string, unknown>;
+}
+
+interface ChatToolCallRawItem {
+  action?: string;
+  name?: string;
+  tool?: string;
+  tool_name?: string;
+  function?: { name?: string; arguments?: unknown };
+  properties?: Record<string, unknown>;
+  arguments?: unknown;
+  parameters?: unknown;
+  props?: Record<string, unknown>;
+  params?: Record<string, unknown>;
+}
+
+interface ChatLlmResponse {
+  reply?: string;
+  tool_calls?: ChatToolCallRawItem[];
+  parsed?: ChatParsedAssistantPayload | ChatToolCallRawItem[] | null;
+  reasoningText?: string;
+  thoughtLogs?: string[];
+  [key: string]: unknown;
+}
+
+interface ChatInspectorRefs {
+  messagesEl: HTMLDivElement;
+  attachmentsEl: HTMLDivElement;
+  textareaEl: HTMLTextAreaElement;
+  effortWrapEl: HTMLDivElement;
+  effortSelectEl: HTMLSelectElement;
+}
+
+interface ChatResizableElement extends HTMLElement {
+  _isResizableBound?: boolean;
+}
+
+interface ChatElectronApiShape {
+  closeWindow?: () => void;
+  minimizeWindow?: () => void;
+  toggleMaximizeWindow?: () => void;
+  onFlashWindowUpward?: (cb: () => void) => void;
+  onChatWindowStateChange?: (cb: (isOpen: boolean) => void) => void;
+  isChatWindowOpen?: () => Promise<boolean>;
+}
+
+interface ChatAppBridgeShape {
+  isElectron?: boolean;
+  chatWindow?: { open: () => void };
+  noteWindow?: { open: (noteId: string, notePath?: string) => void };
+  windowControls?: { toggleMaximize?: () => void };
+}
+
+interface ChatGlobalScope {
+  colleaguesDb?: ChatColleaguesDb | null;
+  settings?: ChatSettingsShape | null;
+  manifest?: ChatNoteEntry[];
+  todosManifest?: ChatTodoEntry[];
+  plannerEvents?: ChatPlannerEvent[];
+  AppBridge?: ChatAppBridgeShape;
+  DailyReviewController?: {
+    toggleNoteReviewed?: (path: string, reviewed: boolean) => Promise<void>;
+  };
+  makeDraggable?: (el: HTMLElement, handle: HTMLElement) => void;
+  makeResizable?: (el: HTMLElement | null) => void;
+  AIChatController?: unknown;
+  mountAiConversationLaneInInspector?: (container: HTMLElement | null) => void;
+  renderAiConversationLane?: (note: ChatNoteEntry | null) => void;
+  unmountAiLane?: () => void;
+  updateAiButtons?: (active: boolean) => void;
+  triggerChatFlashUpward?: () => void;
+  toggleFloatingChat?: () => void;
+  minimizeFloatingChat?: () => void;
+  toggleMaximizeFloatingChat?: (el?: HTMLElement | null) => void;
+  openFloatingChatFromOmnibar?: () => void;
+  syncFloatingChatContext?: () => void;
+  __onSecretaryReactMounted?: (fn: () => void) => void;
+}
+
+function chatWin(): ChatGlobalScope {
+  return (typeof window !== 'undefined' ? window : globalThis) as unknown as ChatGlobalScope;
+}
+
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function escH(str: unknown): string;
+declare function escA(str: unknown): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function formatLocalDateValue(date: Date): string;
+declare function formatMinutesToHHMM(mins: number): string;
+declare function generateNoteId(): string;
+declare function generateUniqueId(prefix?: string): string;
+declare function getCanonicalNotePath(noteId: string): string;
+declare function buildNewNoteHTML(note: Partial<ChatNoteEntry>): string;
+declare function upsertManifest(entry: Partial<ChatNoteEntry>): void;
+declare function normalizeManifestEntries(entries: ChatNoteEntry[]): ChatNoteEntry[];
+declare function parseNoteHTML(html: string): {
+  title?: string;
+  date?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  summary?: string;
+  summaryHTML?: string;
+  previewText?: string;
+  mainHTML?: string;
+  [key: string]: unknown;
+};
+declare function buildEditableNoteData(parsed: Record<string, unknown>, entry: ChatNoteEntry): Record<string, unknown>;
+declare function applyNoteEdits(html: string, changes: Record<string, unknown>): string;
+declare function hasValidNoteSummary(summary: string | undefined | null): boolean;
+declare function mdToPreviewHTML(md: string): string;
+declare function getDefaultNoteTemplateHTML(): string;
+declare function getAllNotes(): ChatNoteEntry[];
+declare function getNoteById(idOrPath: string): ChatNoteEntry | null | undefined;
+declare function getNoteWorkstreamName(note: ChatNoteEntry): string;
+declare function getNoteWorkstreams(note: ChatNoteEntry): string[];
+declare function saveManifest(opts?: { force?: boolean }): Promise<void>;
+declare function rebuildIndexHTML(): Promise<void>;
+declare function saveTodosManifest(): Promise<void>;
+declare function refreshTodoViews(): void;
+declare function renderBoard(): void;
+declare function renderPlanner(): void;
+declare function savePlanner(): Promise<void>;
+declare function getPlannerDaysToDisplay(): Date[];
+declare function inferPlannerEventType(title?: string, description?: string): string;
+declare function normalizePlannerLinkedNoteIds(ids: unknown[], primaryId?: string): string[];
+declare function extractPlannerCollaborators(ev: ChatPlannerEvent): string[];
+declare function syncPlannerAssociationsFromNote(noteId: string, opts?: Record<string, unknown>): Promise<void>;
+declare function editPlannerEvent(eventId: string): void;
+declare function openPlanEventModal(prefill?: Record<string, unknown>): void;
+declare function openNoteOverlay(pathOrId: string): void;
+declare function openTodoOverlay(todoId: string): void;
+declare function openNewTodoDialog(prefill?: Record<string, unknown> & { onCreated?: (todo: ChatTodoEntry) => void }): void;
+declare function openLinkNotePicker(
+  btn: HTMLElement,
+  opts: {
+    activeNoteId?: string;
+    excludeNoteIds?: string[];
+    placeholder?: string;
+    emptyText?: string;
+    onSelect: (note: ChatNoteEntry) => void | Promise<void>;
+  },
+): void;
+declare function getTodoById(todoId: string): ChatTodoEntry | null | undefined;
+declare function changeTodoPriority(todoId: string, priority: string): void;
+declare function changeTodoStatus(todoId: string, status: string): void;
+declare function resolveColleagueId(
+  nameOrId: string,
+  opts?: { allowCreate?: boolean; allowMe?: boolean },
+): string | null | undefined;
+declare function getColleagueLabelById(id: string, fallback?: string): string;
+declare function setCollaboratorLabels(name: string, labels: string[]): void;
+declare function saveColleaguesDb(): Promise<void> | void;
+declare function reindexColleaguesDb(): void;
+declare function dedupeColleaguesWorkspaceData(opts?: { persist?: boolean }): Promise<void>;
+declare function updateCollaboratorInAllNotes(oldName: string, newName: string): Promise<void>;
+declare function remapCollaboratorKeyAcrossSettings(oldName: string, newName: string): void;
+declare function normalizeCollaboratorKey(name: string): string;
+declare function renderTeamPanel(): void;
+declare function showCollaboratorModal(name: string): void;
+declare function getColleagueManagerId(id: string): string | null | undefined;
+declare function getColleagueManagerChain(id: string): string[];
+declare function getColleagueDirects(id: string): ChatColleagueRecord[];
+declare function getColleaguePeers(id: string): ChatColleagueRecord[];
+declare function formatNoteContextForAI(note: ChatNoteEntry, mdOrMaxChars?: string | number): string;
+declare function formatTaskContextForAI(todo: ChatTodoEntry): string;
+declare function formatPlannerEventContextForAI(ev: ChatPlannerEvent): string;
+declare function convertMentionsToPills(text: string): string;
+declare function appendHTMLToEditor(editor: HTMLElement, html: string): void;
+declare function insertLinkedNoteWikiLink(note: { id: string; path: string; title: string }): void;
+declare function scheduleAutoSave(): void;
+declare function renderAiSuggestions(parsed: unknown, note?: ChatNoteEntry | null): void;
+declare function switchTab(tab: string): Promise<void> | void;
+declare function showConfirmDialog(
+  msg: string,
+  opts?: { isDanger?: boolean; confirmLabel?: string },
+): Promise<boolean>;
+declare function showPromptDialog(msg: string, defaultValue?: string): Promise<string | null>;
+declare function broadcastSync(payload: { type: string; [key: string]: unknown }): void;
+declare function getAppLanguage(): string;
+declare function supportsThinkingEffort(): boolean;
+declare function getPromptThinkingEffortScopeKeyForChat(chatId?: string): string;
+declare function getStoredPromptThinkingEffort(scopeKey: string, fallback?: string): string;
+declare function setPromptThinkingEffort(scope: string, effort: string, id?: string): void;
+declare function getThinkingEffortOptions(): Array<{ value: string; label: string }>;
+declare function populateThinkingEffortSelect(select: HTMLSelectElement, scopeKey: string, fallback?: string): void;
+
+declare let manifest: ChatNoteEntry[];
+declare let currentNote: ChatNoteEntry | null | undefined;
+declare let plannerEvents: ChatPlannerEvent[];
+declare let todosManifest: ChatTodoEntry[];
+declare let colleaguesDb: ChatColleaguesDb | undefined;
+declare let colleaguesById: Map<string, ChatColleagueRecord> | undefined;
+declare let colleaguesByNormLabel: Map<string, ChatColleagueRecord> | undefined;
+declare let collaborativeDataCache: Record<string, {
+  mentions?: Array<{ collaborator: string }>;
+  delegations?: Array<{ collaborator: string }>;
+  [key: string]: unknown;
+}> | undefined;
+declare let noteContentCache: Record<string, string | { modified: string; text: string }> | undefined;
+declare let settings: ChatSettingsShape | undefined;
+declare let activeTab: string | undefined;
+declare let selectedPlannerEventId: string | undefined;
+declare let rootHandle: unknown;
+
+declare const StorageAPI: {
+  readNoteContent: (path: string) => Promise<string>;
+  writeNoteContent: (path: string, html: string) => Promise<void>;
+  writePlanner: (data: { events: ChatPlannerEvent[] }) => Promise<void>;
+  readNotesManifest: () => Promise<ChatNoteEntry[]>;
+  writeChatHistory: (data: unknown) => Promise<void>;
+  readChatHistory: () => Promise<{
+    conversations?: ChatConversationRecord[];
+    currentConversationId?: string;
+    messages?: Record<string, ChatStoredMessage[]>;
+    attachments?: Record<string, { notes?: string[]; tasks?: string[] }>;
+  } | null>;
+  getStorageEngine?: () => string;
+  startLoad?: () => unknown;
+  isLoadOutdated?: (load: unknown) => boolean;
+  dataOwner?: () => string | null;
+};
+
+declare const LLMService: {
+  isSetup?: () => boolean;
+  isEnabled?: () => boolean;
+  chat: (
+    messages: Array<{ role: string; content: string }>,
+    opts?: Record<string, unknown>,
+  ) => Promise<ChatLlmResponse>;
+  extractReasoningAndContent?: (text: string) => { reasoningText: string; cleanContent: string };
+  renderThinkingAccordionHTML?: (text: string, opts?: { isOpen?: boolean; title?: string }) => string;
+  retrieveRelevantNotesContext?: (
+    query: string,
+    opts?: Record<string, unknown>,
+  ) => Promise<string | {
+    contextText?: string;
+    matchedNotes?: Array<{ id?: string; path?: string; title?: string; date?: string }>;
+    [key: string]: unknown;
+  } | null>;
+};
+
+interface ChatWorkstreamCatalogItem {
+  topicName?: string;
+  key?: string;
+  status?: string;
+  summary?: string;
+  factsCount?: number;
+  decisionsCount?: number;
+  associatedNotesCount?: number;
+  [key: string]: unknown;
+}
+
+interface ChatWorkstreamMemoryItem {
+  topicName?: string;
+  status?: string;
+  pinned?: boolean;
+  summary?: string;
+  oneSentenceSummary?: string;
+  keyFacts?: string[];
+  activeMilestones?: Array<string | { title?: string; status?: string }>;
+  decisions?: Array<string | { text?: string }>;
+  openThreads?: string[];
+  participants?: string[];
+  associatedNotes?: Array<string | { title?: string }>;
+  [key: string]: unknown;
+}
+
+interface ChatWorkstreamSearchItem {
+  topicName?: string;
+  status?: string;
+  summary?: string;
+  snippets?: Array<{ match?: string }>;
+  [key: string]: unknown;
+}
+
+declare const WorkstreamMemoryEngine: {
+  getTopicMemoriesCatalog?: (opts?: { includeArchived?: boolean; force?: boolean }) => Promise<ChatWorkstreamCatalogItem[]>;
+  getMajorTopicMemory?: (wsName: string, opts?: { skipAutoArchive?: boolean }) => Promise<ChatWorkstreamMemoryItem | null>;
+  searchTopicMemories?: (query: string, opts?: Record<string, unknown>) => Promise<ChatWorkstreamSearchItem[]>;
+  synthesizeWorkstreamMemoryWithAI?: (wsName: string, opts?: Record<string, unknown>) => Promise<ChatWorkstreamMemoryItem | null>;
+} | undefined;
+
+declare const EisenhowerUtils: {
+  getQuadrantFromCoords?: (x: number, y: number) => string;
+  getDefaultCoordsForQuadrant?: (quadrant: string, seed?: string) => { x: number; y: number };
+  getPriorityForQuadrant?: (quadrant: string) => string;
+} | undefined;
+
+declare const OmnibarController: {
+  close?: () => void;
+} | undefined;
+
+declare const AppPrompts: {
+  getLanguageName?: (lang: string) => string;
+} | undefined;
+
+declare const turndownService: {
+  turndown: (html: string) => string;
+} | undefined;
 
 /**
  * Secretary - AI Chat & Agentic Tool Resolver Controller
  */
 const AIChatController = {
-  messages: [],
-  attachedNotes: [], // Array of note paths
-  attachedTasks: [], // Array of task IDs
-  attachedEvents: [], // Array of event IDs
+  messages: [] as ChatStoredMessage[],
+  attachedNotes: [] as string[], // Array of note paths
+  attachedTasks: [] as string[], // Array of task IDs
+  attachedEvents: [] as string[], // Array of event IDs
   
   // Note-specific chat state
-  noteMessages: [],
-  noteAttachedNotes: [], // Array of note paths
-  noteAttachedTasks: [], // Array of task IDs
+  noteMessages: [] as ChatStoredMessage[],
+  noteAttachedNotes: [] as string[], // Array of note paths
+  noteAttachedTasks: [] as string[], // Array of task IDs
   isNoteThinking: false,
   noteThinkingMessage: '',
   currentNoteChatId: '',
   
   // Multiple conversations state
-  conversations: [],
+  conversations: [] as ChatConversationRecord[],
   currentConversationId: '',
   historySearchQuery: '',
   
   // Autocomplete state
   autocompleteOpen: false,
   autocompleteIndex: 0,
-  autocompleteFilteredNotes: [],
+  autocompleteFilteredNotes: [] as ChatNoteEntry[],
   
   // Attach Context Modal state
-  modalTab: 'notes', // 'notes' | 'tasks'
+  modalTab: 'notes' as AttachContextTab, // 'notes' | 'tasks'
   modalSearchQuery: '',
   
   // Agent loop state
   isThinking: false,
   thinkingMessage: '',
-  currentRequestController: null,
+  currentRequestController: null as AbortController | null,
+  leftSidebarCollapsed: true,
+  rightSidebarCollapsed: true,
+  leftSidebarWidth: 260,
+  rightSidebarWidth: 240,
+  currentQuestionsState: null as { answers: string[] } | null,
+  activeSuggestionRoute: null as { msgIdx: number; actIdx: number } | null,
+  _inspectorRefs: null as ChatInspectorRefs | null,
 
   init() {
     try {
@@ -77,13 +615,13 @@ const AIChatController = {
       this.rightSidebarCollapsed = true;
     }
     try {
-      const savedLeftW = parseInt(localStorage.getItem('secretaryChatHistoryPaneWidth'), 10);
+      const savedLeftW = parseInt(localStorage.getItem('secretaryChatHistoryPaneWidth') || '', 10);
       this.leftSidebarWidth = (!isNaN(savedLeftW) && savedLeftW >= 180 && savedLeftW <= 600) ? savedLeftW : 260;
     } catch (e) {
       this.leftSidebarWidth = 260;
     }
     try {
-      const savedRightW = parseInt(localStorage.getItem('secretaryChatCommandsPaneWidth'), 10);
+      const savedRightW = parseInt(localStorage.getItem('secretaryChatCommandsPaneWidth') || '', 10);
       this.rightSidebarWidth = (!isNaN(savedRightW) && savedRightW >= 180 && savedRightW <= 600) ? savedRightW : 240;
     } catch (e) {
       this.rightSidebarWidth = 240;
@@ -250,7 +788,7 @@ const AIChatController = {
         leftHandle.classList.add('dragging');
         document.body.classList.add('chat-history-resizing');
 
-        const onMouseMove = (moveEvent) => {
+        const onMouseMove = (moveEvent: MouseEvent) => {
           const containerRect = container.getBoundingClientRect();
           const containerW = (containerRect && containerRect.width > 0) ? containerRect.width : 1000;
           const rightRect = rightSidebar ? rightSidebar.getBoundingClientRect() : null;
@@ -293,7 +831,7 @@ const AIChatController = {
         rightHandle.classList.add('dragging');
         document.body.classList.add('chat-commands-resizing');
 
-        const onMouseMove = (moveEvent) => {
+        const onMouseMove = (moveEvent: MouseEvent) => {
           const containerRect = container.getBoundingClientRect();
           const containerW = (containerRect && containerRect.width > 0) ? containerRect.width : 1000;
           const leftRect = leftSidebar ? leftSidebar.getBoundingClientRect() : null;
@@ -368,7 +906,7 @@ const AIChatController = {
     }
   },
 
-  toggleLeftSidebar(event) {
+  toggleLeftSidebar(event?: Event) {
     if (event) {
       event.stopPropagation();
     }
@@ -379,7 +917,7 @@ const AIChatController = {
     this.render();
   },
 
-  toggleRightSidebar(event) {
+  toggleRightSidebar(event?: Event) {
     if (event) {
       event.stopPropagation();
     }
@@ -390,11 +928,11 @@ const AIChatController = {
     this.render();
   },
 
-  handleContextSelectChange(select) {
+  handleContextSelectChange(select: HTMLSelectElement) {
     const val = select.value;
     if (!val) return;
     select.value = "";
-    this.openAttachModal(val);
+    this.openAttachModal(val as AttachContextTab);
   },
 
   showAgentGuide() {
@@ -404,8 +942,9 @@ const AIChatController = {
   },
 
   popoutToWindow() {
-    if (window.AppBridge?.chatWindow) {
-      window.AppBridge.chatWindow.open();
+    const bridge = chatWin().AppBridge;
+    if (bridge?.chatWindow) {
+      bridge.chatWindow.open();
       const floating = getFloatingChatWindowEl();
       if (floating && !document.body.classList.contains('chat-window-mode')) {
         floating.classList.remove('is-open');
@@ -427,14 +966,14 @@ const AIChatController = {
       return;
     }
 
-    const items = [];
+    const items: ChatMessageSnapshot[] = [];
     this.messages.forEach((msg, idx) => {
       const contentStr = String(msg.content || '');
       if (msg.role === 'system') return; // Hide internal system prompts
       if (msg.role === 'user' && contentStr.startsWith('[SYSTEM]')) return; // Hide internal tool responses
 
       const isUser = msg.role === 'user';
-      const bubbleClass = isUser ? 'user' : 'assistant';
+      const bubbleClass: 'user' | 'assistant' = isUser ? 'user' : 'assistant';
       const senderName = isUser ? (t('chat.you') || 'You') : (t('chat.assistant') || 'Assistant');
 
       let bodyHTML = '';
@@ -442,7 +981,8 @@ const AIChatController = {
         bodyHTML = escH(contentStr).replace(/\n/g, '<br>');
       } else {
         // Parse markdown & format tool calls & thinking accordion for assistant replies
-        bodyHTML = this.formatToolCallsToHTML(contentStr, msg.thoughtLogs || msg.reasoningText);
+        const extraLogs = Array.isArray(msg.thoughtLogs) ? msg.thoughtLogs.join('\n') : (msg.thoughtLogs || msg.reasoningText || '');
+        bodyHTML = this.formatToolCallsToHTML(contentStr, extraLogs);
 
         // Append execution suggestion cards if available
         if (msg.parsed && Array.isArray(msg.parsed.suggested_actions)) {
@@ -467,7 +1007,7 @@ const AIChatController = {
     });
   },
 
-  formatToolCallsToHTML(text, extraThoughtLogs = '') {
+  formatToolCallsToHTML(text: string, extraThoughtLogs: string | string[] = '') {
     let rawText = String(text || '').trim();
     let thinkingHTML = '';
 
@@ -479,7 +1019,7 @@ const AIChatController = {
         combinedReasoning = (combinedReasoning ? combinedReasoning + '\n\n' : '') + logsStr;
       }
       if (combinedReasoning) {
-        thinkingHTML = LLMService.renderThinkingAccordionHTML(combinedReasoning);
+        thinkingHTML = LLMService.renderThinkingAccordionHTML?.(combinedReasoning) || '';
         rawText = extracted.cleanContent;
       }
     }
@@ -487,9 +1027,9 @@ const AIChatController = {
     let result = rawText;
     if (!result && thinkingHTML) return thinkingHTML;
     if (!result) return '';
-    const placeholders = [];
+    const placeholders: string[] = [];
 
-    const addPlaceholder = (action, propsJson) => {
+    const addPlaceholder = (action: string, propsJson: unknown) => {
       const idx = placeholders.length;
       let formattedProps = propsJson;
       if (typeof formattedProps === 'object' && formattedProps !== null) {
@@ -605,11 +1145,11 @@ const AIChatController = {
     return thinkingHTML + bodyHTML;
   },
 
-  extractToolRequests(response) {
+  extractToolRequests(response: ChatLlmResponse | null | undefined): ChatToolRequest[] {
     if (!response) return [];
-    const requests = [];
+    const requests: ChatToolRequest[] = [];
 
-    const canonicalToolMap = {
+    const canonicalToolMap: Record<string, string> = {
       'find_relevant_notes': 'find_relevant_notes',
       'search_relevant_notes': 'find_relevant_notes',
       'get_relevant_notes': 'find_relevant_notes',
@@ -658,21 +1198,22 @@ const AIChatController = {
       'generate_workstream_memory': 'synthesize_workstream_memory'
     };
 
-    const normalizeToolItem = (item) => {
+    const normalizeToolItem = (item: unknown): ChatToolRequest | null => {
       if (!item || typeof item !== 'object') return null;
+      const rawItem = item as ChatToolCallRawItem;
       const rawName = String(
-        item.action ||
-        item.name ||
-        item.function?.name ||
-        item.tool ||
-        item.tool_name ||
+        rawItem.action ||
+        rawItem.name ||
+        rawItem.function?.name ||
+        rawItem.tool ||
+        rawItem.tool_name ||
         ''
       ).trim().toLowerCase();
 
       const action = canonicalToolMap[rawName];
       if (!action) return null;
 
-      let rawProps = item.properties || item.arguments || item.parameters || item.props || item.params || item.function?.arguments || {};
+      let rawProps = rawItem.properties || rawItem.arguments || rawItem.parameters || rawItem.props || rawItem.params || rawItem.function?.arguments || {};
       if (typeof rawProps === 'string') {
         try {
           rawProps = JSON.parse(rawProps);
@@ -681,12 +1222,12 @@ const AIChatController = {
         }
       }
       if (!rawProps || typeof rawProps !== 'object') rawProps = {};
-      return { action, properties: rawProps };
+      return { action, properties: rawProps as Record<string, unknown> };
     };
 
     // 1. Direct tool_calls from API envelope
     if (Array.isArray(response.tool_calls)) {
-      response.tool_calls.forEach(tc => {
+      response.tool_calls.forEach((tc: ChatToolCallRawItem) => {
         const norm = normalizeToolItem(tc);
         if (norm) requests.push(norm);
       });
@@ -695,29 +1236,30 @@ const AIChatController = {
     // 2. response.parsed objects or arrays
     if (response.parsed) {
       if (Array.isArray(response.parsed)) {
-        response.parsed.forEach(p => {
+        response.parsed.forEach((p: ChatToolCallRawItem) => {
           const norm = normalizeToolItem(p);
           if (norm) requests.push(norm);
         });
       } else if (typeof response.parsed === 'object') {
-        const norm = normalizeToolItem(response.parsed);
+        const parsedObj = response.parsed as ChatParsedAssistantPayload;
+        const norm = normalizeToolItem(parsedObj);
         if (norm) {
           requests.push(norm);
         }
-        if (Array.isArray(response.parsed.requests)) {
-          response.parsed.requests.forEach(p => {
+        if (Array.isArray(parsedObj.requests)) {
+          parsedObj.requests.forEach((p: ChatToolCallRawItem) => {
             const n = normalizeToolItem(p);
             if (n) requests.push(n);
           });
         }
-        if (Array.isArray(response.parsed.tool_calls)) {
-          response.parsed.tool_calls.forEach(p => {
+        if (Array.isArray(parsedObj.tool_calls)) {
+          parsedObj.tool_calls.forEach((p: ChatToolCallRawItem) => {
             const n = normalizeToolItem(p);
             if (n) requests.push(n);
           });
         }
-        if (Array.isArray(response.parsed.calls)) {
-          response.parsed.calls.forEach(p => {
+        if (Array.isArray(parsedObj.calls)) {
+          parsedObj.calls.forEach((p: ChatToolCallRawItem) => {
             const n = normalizeToolItem(p);
             if (n) requests.push(n);
           });
@@ -892,7 +1434,7 @@ const AIChatController = {
     return requests;
   },
 
-  async copyMessageText(btn, idx) {
+  async copyMessageText(btn: HTMLElement | null, idx: number) {
     const msg = this.messages[idx];
     if (!msg) return false;
 
@@ -931,7 +1473,7 @@ const AIChatController = {
 
     const isPlannerActive = typeof activeTab !== 'undefined' && activeTab === 'planner';
     const selectedEvent = (isPlannerActive && typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId) ? plannerEvents.find(e => e.id === selectedPlannerEventId) : null;
-    const suggestedEvent = (selectedEvent && !this.attachedEvents.includes(selectedPlannerEventId)) ? selectedEvent : null;
+    const suggestedEvent = (selectedEvent && selectedPlannerEventId && !this.attachedEvents.includes(selectedPlannerEventId)) ? selectedEvent : null;
 
     // Prune attachments whose underlying items no longer exist
     let attachmentsPruned = false;
@@ -955,7 +1497,7 @@ const AIChatController = {
     }
 
     if (typeof window !== 'undefined' && chatPanelStoreBridge?.syncAttachments) {
-      const chips = [];
+      const chips: ChatAttachmentChip[] = [];
       this.attachedNotes.forEach(path => {
         const note = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.path === path);
         const title = note ? note.title : String(path || '').split('/').pop();
@@ -967,7 +1509,7 @@ const AIChatController = {
       });
       this.attachedEvents.forEach(id => {
         const ev = (typeof plannerEvents !== 'undefined' ? plannerEvents : []).find(e => e.id === id);
-        chips.push({ kind: 'event', id: String(id), title: ev ? ev.title : String(id) });
+        chips.push({ kind: 'event', id: String(id), title: String(ev ? (ev.title || id) : id) });
       });
       if (suggestedNote) {
         chips.push({ kind: 'note', id: suggestedNote.path, title: suggestedNote.title || '', suggested: true });
@@ -979,7 +1521,7 @@ const AIChatController = {
     }
   },
 
-  renderSuggestionCardsHTML(actions, msgIdx) {
+  renderSuggestionCardsHTML(actions: ChatSuggestedAction[], msgIdx: number) {
     let html = '<div class="chat-suggestion-cards">';
     actions.forEach((act, actIdx) => {
       const actionType = String(act.action || '').toLowerCase();
@@ -1088,7 +1630,7 @@ const AIChatController = {
     return html;
   },
 
-  acceptSuggestion(msgIdx, actIdx) {
+  acceptSuggestion(msgIdx: number, actIdx: number) {
     const msg = this.messages[msgIdx];
     if (!msg || !msg.parsed || !Array.isArray(msg.parsed.suggested_actions)) return;
     const action = msg.parsed.suggested_actions[actIdx];
@@ -1100,7 +1642,7 @@ const AIChatController = {
     this.renderMessages();
   },
 
-  dismissSuggestion(msgIdx, actIdx) {
+  dismissSuggestion(msgIdx: number, actIdx: number) {
     const msg = this.messages[msgIdx];
     if (!msg || !msg.parsed || !Array.isArray(msg.parsed.suggested_actions)) return;
     const action = msg.parsed.suggested_actions[actIdx];
@@ -1111,15 +1653,15 @@ const AIChatController = {
     this.renderMessages();
   },
 
-  extractCollaboratorsFromProps(props) {
+  extractCollaboratorsFromProps(props: ChatSuggestedActionProps = {}) {
     let rawWithWhom = props.withWhom || props.collaborators || props.collaboratorIds;
     if (!rawWithWhom) {
       // Fallback scan: search description and title for existing colleague labels or IDs
       const searchSource = `${props.title || ''} ${props.description || ''} ${props.details || ''}`;
-      const foundIds = [];
-      const db = (typeof window !== 'undefined' && window.colleaguesDb) || (typeof colleaguesDb !== 'undefined' ? colleaguesDb : null);
+      const foundIds: string[] = [];
+      const db = chatWin().colleaguesDb || (typeof colleaguesDb !== 'undefined' ? colleaguesDb : null);
       if (db && Array.isArray(db.colleagues)) {
-        db.colleagues.forEach(c => {
+        db.colleagues.forEach((c: ChatColleagueRecord) => {
           if (!c.id || c.id === 'me') return;
           // Check for ID match
           if (searchSource.includes(c.id)) {
@@ -1141,30 +1683,31 @@ const AIChatController = {
       }
     }
     
-    let collaboratorIds = [];
-    let collaborators = [];
+    let collaboratorIds: string[] = [];
+    let collaborators: string[] = [];
     if (rawWithWhom) {
       const collabArray = Array.isArray(rawWithWhom) ? rawWithWhom : [rawWithWhom];
-      const resolvedList = [];
-      const dbColleagues = (typeof window !== 'undefined' && window.colleaguesDb && Array.isArray(window.colleaguesDb.colleagues))
-        ? window.colleaguesDb.colleagues
+      const resolvedList: Array<{ id: string; label: string }> = [];
+      const winDb = chatWin().colleaguesDb;
+      const dbColleagues = (winDb && Array.isArray(winDb.colleagues))
+        ? winDb.colleagues
         : ((typeof colleaguesDb !== 'undefined' && colleaguesDb && Array.isArray(colleaguesDb.colleagues)) ? colleaguesDb.colleagues : []);
       
-      collabArray.forEach(val => {
+      collabArray.forEach((val: unknown) => {
         const cleanVal = String(val || '').trim();
         if (!cleanVal || cleanVal === 'me') return;
         
         // 1. Direct ID match in dbColleagues
-        const matchById = dbColleagues.find(c => c.id === cleanVal);
+        const matchById = dbColleagues.find((c: ChatColleagueRecord) => c.id === cleanVal);
         if (matchById) {
-          resolvedList.push({ id: matchById.id, label: matchById.label });
+          resolvedList.push({ id: matchById.id, label: String(matchById.label || matchById.id) });
           return;
         }
         
         // 2. Label match in dbColleagues
-        const matchByLabel = dbColleagues.find(c => String(c.label || '').toLowerCase() === cleanVal.toLowerCase());
+        const matchByLabel = dbColleagues.find((c: ChatColleagueRecord) => String(c.label || '').toLowerCase() === cleanVal.toLowerCase());
         if (matchByLabel) {
-          resolvedList.push({ id: matchByLabel.id, label: matchByLabel.label });
+          resolvedList.push({ id: matchByLabel.id, label: String(matchByLabel.label || matchByLabel.id) });
           return;
         }
         
@@ -1183,8 +1726,8 @@ const AIChatController = {
       });
       
       // Deduplicate by ID
-      const seenIds = new Set();
-      const uniqueResolved = [];
+      const seenIds = new Set<string>();
+      const uniqueResolved: Array<{ id: string; label: string }> = [];
       resolvedList.forEach(item => {
         if (!seenIds.has(item.id)) {
           seenIds.add(item.id);
@@ -1198,7 +1741,7 @@ const AIChatController = {
     return { collaboratorIds, collaborators };
   },
 
-  async executeSuggestion(act) {
+  async executeSuggestion(act: ChatSuggestedAction) {
     try {
       const type = String(act.action || '').toLowerCase();
       const props = act.properties || {};
@@ -1299,7 +1842,7 @@ const AIChatController = {
 
         const existingIdx = todosManifest.findIndex(t => t.id === todoId);
         todosManifest = existingIdx !== -1
-          ? todosManifest.with(existingIdx, { ...todosManifest[existingIdx], ...todo })
+          ? todosManifest.map((item, idx) => (idx === existingIdx ? { ...item, ...todo } : item))
           : [...todosManifest, todo];
         await saveTodosManifest();
         if (typeof refreshTodoViews === 'function') {
@@ -1315,7 +1858,7 @@ const AIChatController = {
         toast(toastMsg);
       } 
       else if (type === 'update_todo' || type === 'modify_todo') {
-        const todoId = props.id || props.todoId;
+        const todoId = String(props.id || props.todoId || '');
         const todo = getTodoById(todoId);
         if (todo) {
           if (props.title !== undefined) todo.title = String(props.title).slice(0, 120);
@@ -1332,7 +1875,7 @@ const AIChatController = {
             }
           }
           if (props.assignee !== undefined || props.owner !== undefined) {
-            const ownerId = props.assignee || props.owner;
+            const ownerId = String(props.assignee || props.owner || '');
             const resolvedOwnerId = (typeof resolveColleagueId === 'function')
               ? (resolveColleagueId(ownerId, { allowCreate: true, allowMe: true }) || 'me')
               : ownerId;
@@ -1406,7 +1949,7 @@ const AIChatController = {
       } 
       else if (type === 'create_event') {
         const eventId = 'evt-' + Date.now();
-        const duration = parseInt(props.duration) || 30;
+        const duration = parseInt(String(props.duration ?? ''), 10) || 30;
         const startTime = props.time || props.startTime || '';
         let startMin = NaN;
         if (startTime && startTime.includes(':')) {
@@ -1491,9 +2034,9 @@ const AIChatController = {
             startTime = props.startTime || props.time;
             event.startTime = startTime;
           }
-          let duration = event.duration || 30;
+          let duration = Number(event.duration) || 30;
           if (props.duration !== undefined) {
-            duration = parseInt(props.duration) || 30;
+            duration = parseInt(String(props.duration ?? ''), 10) || 30;
             event.duration = duration;
           }
           if (props.endTime !== undefined) {
@@ -1570,7 +2113,7 @@ const AIChatController = {
         const title = String(props.title || 'Task from Chat').slice(0, 120);
         const dateInput = props.date || 'tomorrow';
         const dateStr = this.resolveScheduleDate(dateInput);
-        const duration = parseInt(props.duration) || 30;
+        const duration = parseInt(String(props.duration ?? ''), 10) || 30;
         const desc = props.description || 'Tâche planifiée via l\'assistant IA.';
         
         // Support creating a note!
@@ -1682,10 +2225,11 @@ const AIChatController = {
             }
           }
 
-          if (props.tags || props.labels) {
-            const tags = Array.isArray(props.tags || props.labels)
-              ? (props.tags || props.labels)
-              : String(props.tags || props.labels).split(',').map(t => t.trim()).filter(Boolean);
+          if (typeof props.tags === 'string' || Array.isArray(props.tags) || typeof props.labels === 'string' || Array.isArray(props.labels)) {
+            const rawTags = props.tags ?? props.labels ?? [];
+            const tags: string[] = Array.isArray(rawTags)
+              ? rawTags.map((x: unknown) => String(x || '').trim()).filter(Boolean)
+              : String(rawTags).split(',').map((item: string) => item.trim()).filter(Boolean);
             if (typeof setCollaboratorLabels === 'function') {
               setCollaboratorLabels(cleanName, tags);
             }
@@ -1704,7 +2248,7 @@ const AIChatController = {
         }
       }
       else if (type === 'update_colleague' || type === 'modify_colleague') {
-        const id = props.id || (typeof resolveColleagueId === 'function' ? resolveColleagueId(props.oldName || props.name || props.label, { allowCreate: false, allowMe: false }) : '');
+        const id = props.id || (typeof resolveColleagueId === 'function' ? resolveColleagueId(String(props.oldName || props.name || props.label || ''), { allowCreate: false, allowMe: false }) : '');
         if (!id) throw new Error('Colleague not found');
 
         if (typeof colleaguesDb === 'undefined' || !colleaguesDb) {
@@ -1714,12 +2258,12 @@ const AIChatController = {
         const colRecord = (id === 'me') ? colleaguesDb.me : colleaguesDb.colleagues.find(c => c.id === id);
         if (!colRecord) throw new Error('Colleague record not found');
 
-        const oldName = colRecord.label;
+        const oldName = String(colRecord.label || '');
         const newName = props.name || props.label;
 
         if (newName && newName.trim() !== '' && newName !== oldName) {
           const cleanNewName = newName.trim();
-          if (id === 'me') {
+          if (id === 'me' && colleaguesDb.me) {
             colleaguesDb.me.label = cleanNewName;
             if (typeof remapCollaboratorKeyAcrossSettings === 'function') remapCollaboratorKeyAcrossSettings(oldName, cleanNewName);
             if (typeof updateCollaboratorInAllNotes === 'function') await updateCollaboratorInAllNotes(oldName, cleanNewName);
@@ -1754,7 +2298,7 @@ const AIChatController = {
           }
         }
 
-        const activeName = colRecord.label;
+        const activeName = String(colRecord.label || '');
 
         if (props.team !== undefined || props.teamId !== undefined) {
           const proposedTeam = props.team !== undefined ? props.team : props.teamId;
@@ -1811,9 +2355,10 @@ const AIChatController = {
         }
 
         if (props.tags !== undefined || props.labels !== undefined) {
-          const tags = Array.isArray(props.tags || props.labels)
-            ? (props.tags || props.labels)
-            : String(props.tags || props.labels).split(',').map(t => t.trim()).filter(Boolean);
+          const rawTags = props.tags ?? props.labels ?? [];
+          const tags: string[] = Array.isArray(rawTags)
+            ? rawTags.map((x: unknown) => String(x || '').trim()).filter(Boolean)
+            : String(rawTags).split(',').map((item: string) => item.trim()).filter(Boolean);
           if (typeof setCollaboratorLabels === 'function') {
             setCollaboratorLabels(activeName, tags);
           }
@@ -1850,9 +2395,9 @@ const AIChatController = {
           let formattedReplacement = (typeof convertMentionsToPills === 'function')
             ? convertMentionsToPills(replacement)
             : replacement;
-          formattedReplacement = formattedReplacement.replace(/\[\[([^\]]+)\]\]/g, (_m, rawTitle) => {
+          formattedReplacement = formattedReplacement.replace(/\[\[([^\]]+)\]\]/g, (_m: string, rawTitle: string) => {
             const trimmed = rawTitle.trim();
-            let nEntry = null;
+            let nEntry: ChatNoteEntry | undefined;
             if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
               nEntry = manifest.find(n => (n.title || '').toLowerCase() === trimmed.toLowerCase() || n.id === trimmed);
             }
@@ -1879,9 +2424,9 @@ const AIChatController = {
             let formattedReplacement = (typeof convertMentionsToPills === 'function')
               ? convertMentionsToPills(replacement)
               : replacement;
-            formattedReplacement = formattedReplacement.replace(/\[\[([^\]]+)\]\]/g, (_m, rawTitle) => {
+            formattedReplacement = formattedReplacement.replace(/\[\[([^\]]+)\]\]/g, (_m: string, rawTitle: string) => {
               const trimmed = rawTitle.trim();
-              let nEntry = null;
+              let nEntry: ChatNoteEntry | undefined;
               if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
                 nEntry = manifest.find(n => (n.title || '').toLowerCase() === trimmed.toLowerCase() || n.id === trimmed);
               }
@@ -1942,9 +2487,9 @@ const AIChatController = {
                       (notePath ? manifest.find(n => n.path === notePath) : null) ||
                       (noteTitle ? manifest.find(n => (n.title || '').toLowerCase() === noteTitle.toLowerCase()) : null);
         }
-        const finalTitle = targetNote?.title || noteTitle || 'Linked Note';
-        const finalPath = targetNote?.path || notePath;
-        const finalId = targetNote?.id || noteId;
+        const finalTitle = String(targetNote?.title || noteTitle || 'Linked Note');
+        const finalPath = String(targetNote?.path || notePath || '');
+        const finalId = String(targetNote?.id || noteId || '');
 
         if (typeof insertLinkedNoteWikiLink === 'function') {
           insertLinkedNoteWikiLink({ id: finalId, path: finalPath, title: finalTitle });
@@ -1971,15 +2516,22 @@ const AIChatController = {
         this.saveCurrentConversation();
         toast(t('editor.linkNote') || 'Note linked');
       }
-    } catch (e) {
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
       console.error('Execute suggestion failed', e);
-      toast((t('chat.suggExecuteError') || 'Could not execute suggestion: ') + e.message, true);
+      toast((t('chat.suggExecuteError') || 'Could not execute suggestion: ') + msg, true);
     }
   },
 
-  async scheduleTaskInPlanner(title, dateStr, durationMinutes, description = '', extra = {}) {
-    const workStart = window.settings?.ui?.workStartTime || "09:00";
-    const workEnd = window.settings?.ui?.workEndTime || "17:00";
+  async scheduleTaskInPlanner(
+    title: string,
+    dateStr: string,
+    durationMinutes: number,
+    description = '',
+    extra: { noteId?: string; collaboratorIds?: string[]; collaborators?: string[] } = {},
+  ) {
+    const workStart = chatWin().settings?.ui?.workStartTime || "09:00";
+    const workEnd = chatWin().settings?.ui?.workEndTime || "17:00";
     
     const [startH, startM] = workStart.split(':').map(Number);
     const [endH, endM] = workEnd.split(':').map(Number);
@@ -1989,9 +2541,9 @@ const AIChatController = {
     
     const dayEvents = plannerEvents.filter(e => e.date === dateStr);
     
-    const timeToMin = (t) => {
-      if (!t || typeof t !== 'string') return NaN;
-      const parts = t.split(':');
+    const timeToMin = (timeStr?: string) => {
+      if (!timeStr || typeof timeStr !== 'string') return NaN;
+      const parts = timeStr.split(':');
       if (parts.length < 2) return NaN;
       const h = parseInt(parts[0], 10);
       const m = parseInt(parts[1], 10);
@@ -2046,7 +2598,7 @@ const AIChatController = {
     return { date: dateStr, startTime, endTime, id: newEvent.id };
   },
 
-  markSuggestionAccepted(msgIdx, actIdx, createdId) {
+  markSuggestionAccepted(msgIdx: number, actIdx: number, createdId: string) {
     const action = this.messages[msgIdx]?.parsed?.suggested_actions?.[actIdx];
     if (!action) return;
     action.accepted = true;
@@ -2055,7 +2607,7 @@ const AIChatController = {
     this.renderMessages();
   },
 
-  resolveScheduleDate(dateInput) {
+  resolveScheduleDate(dateInput?: string) {
     const today = new Date();
     let target = new Date();
     
@@ -2083,7 +2635,7 @@ const AIChatController = {
     return typeof formatLocalDateValue === 'function' ? formatLocalDateValue(target) : target.toISOString().slice(0, 10);
   },
 
-  handleSuggestionDblClick(msgIdx, actIdx) {
+  handleSuggestionDblClick(msgIdx: number, actIdx: number) {
     const msg = this.messages[msgIdx];
     if (!msg || !msg.parsed || !Array.isArray(msg.parsed.suggested_actions)) return;
     const action = msg.parsed.suggested_actions[actIdx];
@@ -2131,7 +2683,7 @@ const AIChatController = {
             priority: props.priority || 'Medium',
             ownerId: props.assignee || props.owner || (typeof settings !== 'undefined' && settings ? settings.username : '') || 'me',
             focusTitle: true,
-            onCreated: (todo) => this.markSuggestionAccepted(msgIdx, actIdx, todo.id)
+            onCreated: (todo: ChatTodoEntry) => this.markSuggestionAccepted(msgIdx, actIdx, todo.id)
           });
         } else {
           toast("New todo dialog function not found.", true);
@@ -2144,7 +2696,7 @@ const AIChatController = {
 
           let prefill = {};
           if (type === 'create_event') {
-            const duration = parseInt(props.duration) || 30;
+            const duration = parseInt(String(props.duration ?? ''), 10) || 30;
             const startTime = props.time || props.startTime || '';
             let startMin = NaN;
             if (startTime && startTime.includes(':')) {
@@ -2174,7 +2726,7 @@ const AIChatController = {
             const title = String(props.title || 'Task from Chat').slice(0, 120);
             const dateInput = props.date || 'tomorrow';
             const dateStr = this.resolveScheduleDate(dateInput);
-            const duration = parseInt(props.duration) || 30;
+            const duration = parseInt(String(props.duration ?? ''), 10) || 30;
             const desc = props.description || props.details || 'Tâche planifiée via l\'assistant IA.';
             prefill = {
               title: title,
@@ -2248,9 +2800,10 @@ const AIChatController = {
               }
             }
             if (props.tags || props.labels) {
-              const tags = Array.isArray(props.tags || props.labels)
-                ? (props.tags || props.labels)
-                : String(props.tags || props.labels).split(',').map(t => t.trim()).filter(Boolean);
+              const rawTags = props.tags ?? props.labels ?? [];
+              const tags: string[] = Array.isArray(rawTags)
+                ? rawTags.map((x: unknown) => String(x || '').trim()).filter(Boolean)
+                : String(rawTags).split(',').map((item: string) => item.trim()).filter(Boolean);
               if (typeof setCollaboratorLabels === 'function') {
                 setCollaboratorLabels(name, tags);
               }
@@ -2279,16 +2832,16 @@ const AIChatController = {
           toast("Colleague name/label property is missing.", true);
         }
       } else if (type === 'update_colleague' || type === 'modify_colleague') {
-        const id = props.id || (typeof resolveColleagueId === 'function' ? resolveColleagueId(props.oldName || props.name || props.label, { allowCreate: false, allowMe: false }) : '');
+        const id = props.id || (typeof resolveColleagueId === 'function' ? resolveColleagueId(String(props.oldName || props.name || props.label || ''), { allowCreate: false, allowMe: false }) : '');
         if (id) {
           const colRecord = (id === 'me') ? colleaguesDb?.me : colleaguesDb?.colleagues?.find(c => c.id === id);
-          if (colRecord) {
+          if (colRecord && colleaguesDb) {
             if (props.name && id !== 'me') {
               colRecord.label = props.name;
             }
             if (props.team || props.teamId) {
-              const proposedTeam = props.team || props.teamId;
-              let teamRecord = colleaguesDb.teams.find(t => t.id === proposedTeam || t.name.toLowerCase() === String(proposedTeam).toLowerCase());
+              const proposedTeam = String(props.team || props.teamId || '');
+              let teamRecord = colleaguesDb.teams.find(t => t.id === proposedTeam || t.name.toLowerCase() === proposedTeam.toLowerCase());
               if (!teamRecord && proposedTeam) {
                 const newTeamId = 'team-' + proposedTeam.toLowerCase().replace(/[^a-z0-9]+/g, '-');
                 teamRecord = {
@@ -2343,11 +2896,12 @@ const AIChatController = {
             }
             
             if (props.tags || props.labels) {
-              const tags = Array.isArray(props.tags || props.labels)
-                ? (props.tags || props.labels)
-                : String(props.tags || props.labels).split(',').map(t => t.trim()).filter(Boolean);
+              const rawTags = props.tags ?? props.labels ?? [];
+              const tags: string[] = Array.isArray(rawTags)
+                ? rawTags.map((x: unknown) => String(x || '').trim()).filter(Boolean)
+                : String(rawTags).split(',').map((item: string) => item.trim()).filter(Boolean);
               if (typeof setCollaboratorLabels === 'function') {
-                setCollaboratorLabels(colRecord.label, tags);
+                setCollaboratorLabels(String(colRecord.label || ''), tags);
               }
             }
 
@@ -2358,7 +2912,7 @@ const AIChatController = {
             if (typeof renderTeamPanel === 'function') renderTeamPanel();
             if (typeof renderBoard === 'function') renderBoard();
             
-            const activeName = colRecord.label;
+            const activeName = String(colRecord.label || '');
             if (typeof showCollaboratorModal === 'function') {
               showCollaboratorModal(activeName);
             }
@@ -2375,7 +2929,7 @@ const AIChatController = {
     }
   },
 
-  openNoteFromChat(pathOrId, title = '') {
+  openNoteFromChat(pathOrId: string, _title = '') {
     if (!pathOrId) return;
     let resolvedPath = pathOrId;
     let resolvedId = '';
@@ -2389,11 +2943,12 @@ const AIChatController = {
       resolvedId = foundByPath.id || '';
     } else if (foundById) {
       resolvedPath = foundById.path;
-      resolvedId = foundById.id;
+      resolvedId = foundById.id || '';
     }
 
-    if (window.AppBridge?.noteWindow?.open && (resolvedId || resolvedPath)) {
-      window.AppBridge.noteWindow.open(resolvedId || resolvedPath, resolvedPath);
+    const appBridge = chatWin().AppBridge;
+    if (appBridge?.noteWindow?.open && (resolvedId || resolvedPath)) {
+      appBridge.noteWindow.open(resolvedId || resolvedPath, resolvedPath);
       return;
     }
 
@@ -2407,7 +2962,7 @@ const AIChatController = {
     }
   },
 
-  openTodoFromChat(todoId) {
+  openTodoFromChat(todoId: string) {
     if (!todoId) return;
     const cleanId = String(todoId).replace(/^#?todo:/i, '');
     if (typeof openTodoOverlay === 'function') {
@@ -2419,7 +2974,7 @@ const AIChatController = {
     }
   },
 
-  async openDecisionFromChat(decisionText) {
+  async openDecisionFromChat(decisionText: string) {
     if (!decisionText) return;
     const cleanText = String(decisionText).trim().toLowerCase();
     const manifestList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
@@ -2453,7 +3008,7 @@ const AIChatController = {
     }
   },
 
-  toggleAttachNote(path, event) {
+  toggleAttachNote(path: string, event?: Event) {
     if (event) {
       event.stopPropagation();
       event.preventDefault();
@@ -2469,7 +3024,7 @@ const AIChatController = {
     this.saveCurrentConversation();
   },
 
-  toggleAttachTask(id, event) {
+  toggleAttachTask(id: string, event?: Event) {
     if (event) {
       event.stopPropagation();
       event.preventDefault();
@@ -2485,7 +3040,7 @@ const AIChatController = {
     this.saveCurrentConversation();
   },
 
-  toggleAttachEvent(id, event) {
+  toggleAttachEvent(id: string, event?: Event) {
     if (event) {
       event.stopPropagation();
       event.preventDefault();
@@ -2502,7 +3057,7 @@ const AIChatController = {
     this.saveCurrentConversation();
   },
 
-  pruneTask(todoId) {
+  pruneTask(todoId: string) {
     if (!todoId) return;
     const targetId = String(todoId).trim();
     let changed = false;
@@ -2528,7 +3083,7 @@ const AIChatController = {
     }
   },
 
-  pruneNote(notePath, noteId) {
+  pruneNote(notePath?: string, noteId?: string) {
     let changed = false;
     const targetPath = notePath ? String(notePath).trim() : '';
     const targetId = noteId ? String(noteId).trim() : '';
@@ -2564,7 +3119,7 @@ const AIChatController = {
     }
   },
 
-  pruneEvent(eventId) {
+  pruneEvent(eventId?: string) {
     if (!eventId) return;
     const targetId = String(eventId).trim();
     let changed = false;
@@ -2591,8 +3146,8 @@ const AIChatController = {
   },
 
   // Floating note link autocomplete triggered by '['
-  handleInput(e) {
-    const textarea = e.target;
+  handleInput(e: Event) {
+    const textarea = e.target as HTMLTextAreaElement;
     
     // Auto-grow textarea height
     textarea.style.height = 'auto';
@@ -2607,7 +3162,7 @@ const AIChatController = {
     if (match) {
       const query = match[1].toLowerCase();
       this.autocompleteFilteredNotes = manifest
-        .filter(n => n.title.toLowerCase().includes(query))
+        .filter(n => (n.title || '').toLowerCase().includes(query))
         .slice(0, 10);
         
       if (this.autocompleteFilteredNotes.length > 0) {
@@ -2621,7 +3176,7 @@ const AIChatController = {
     this.closeAutocomplete();
   },
 
-  handleKeyDown(e) {
+  handleKeyDown(e: KeyboardEvent) {
     const textarea = e.target;
     
     if (this.autocompleteOpen) {
@@ -2673,7 +3228,7 @@ const AIChatController = {
     this.selectAutocompleteItemIdx(this.autocompleteIndex);
   },
 
-  selectAutocompleteItemIdx(idx) {
+  selectAutocompleteItemIdx(idx: number) {
     const textarea = getChatInputElement();
     if (!textarea) return;
 
@@ -2687,7 +3242,7 @@ const AIChatController = {
     
     const match = textBeforeCursor.match(/\[([^\]]*)$/);
     if (match) {
-      const matchIndex = match.index;
+      const matchIndex = match.index ?? 0;
       // Insert markdown link format [Note Title](note-path)
       const replacement = `[${note.title}](${note.path}) `;
       textarea.value = value.slice(0, matchIndex) + replacement + textAfterCursor;
@@ -2705,7 +3260,7 @@ const AIChatController = {
     textarea.focus();
   },
 
-  async askFromOmnibar(query) {
+  async askFromOmnibar(query: string) {
     await switchTab('chat');
     if (this.messages.length > 0) {
       this.newConversation(true);
@@ -2762,8 +3317,9 @@ const AIChatController = {
 
     try {
       await this.runAgentLoop(text, requestController, reasoningEffort);
-    } catch (e) {
-      if (e && e.name === 'AbortError') {
+    } catch (e: unknown) {
+      const errObj = e as { name?: string; message?: string } | null;
+      if (errObj && errObj.name === 'AbortError') {
         this.messages.push({
           role: 'assistant',
           content: `⏹ ${t('chat.stopped') || 'Generation stopped.'}`,
@@ -2773,7 +3329,7 @@ const AIChatController = {
         console.error('Agent loop failed', e);
         this.messages.push({
           role: 'assistant',
-          content: `❌ ${t('chat.errorPrefix') || 'Error'}: ${e.message}`,
+          content: `❌ ${t('chat.errorPrefix') || 'Error'}: ${errObj?.message || String(e)}`,
           date: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
         });
       }
@@ -2788,7 +3344,7 @@ const AIChatController = {
   },
 
   // Recursive agent resolver loop (max 5 iterations)
-  async runAgentLoop(originalPrompt, requestController = null, reasoningEffort = 'high') {
+  async runAgentLoop(originalPrompt: string, requestController: AbortController | null = null, reasoningEffort = 'high') {
     const MAX_ITERATIONS = 5;
     let iteration = 0;
     
@@ -2853,7 +3409,7 @@ const AIChatController = {
           plannerContext += `Jours affichés: ${formattedDays.join(', ')}\n`;
           
           // Filter and serialize planner events in the visible range
-          const visibleEvents = plannerEvents.filter(e => e.date >= minDateStr && e.date <= maxDateStr);
+          const visibleEvents = plannerEvents.filter(e => !!e.date && e.date >= minDateStr && e.date <= maxDateStr);
           if (visibleEvents.length > 0) {
             plannerContext += "Événements affichés dans le Planner:\n";
             visibleEvents.forEach(e => {
@@ -2888,7 +3444,9 @@ const AIChatController = {
     const activeChatLang = (typeof settings !== 'undefined' && settings?.ai?.language && settings.ai.language !== 'auto')
       ? settings.ai.language
       : (typeof getAppLanguage === 'function' ? getAppLanguage() : 'en');
-    const chatLangName = (typeof AppPrompts !== 'undefined') ? AppPrompts.getLanguageName(activeChatLang) : 'Français';
+    const chatLangName = (typeof AppPrompts !== 'undefined' && typeof AppPrompts.getLanguageName === 'function')
+      ? AppPrompts.getLanguageName(activeChatLang)
+      : 'Français';
 
     const systemPrompt = `Tu es l'assistant local "Secretary".
 Tu es un assistant IA utile et réactif pour gérer les notes, tâches (todos), réunions du planner et mémoires de Workstreams.
@@ -3080,18 +3638,18 @@ Directives importantes:
         reasoningEffort
       });
       
-      let toolRequests = [];
+      let toolRequests: ChatToolRequest[] = [];
       
       if (iteration < MAX_ITERATIONS) {
         toolRequests = this.extractToolRequests(response);
       }
 
       if (toolRequests.length > 0) {
-        let resultParts = [];
+        const resultParts: string[] = [];
         
         for (const req of toolRequests) {
           const actionType = String(req.action || req.name || req.function?.name || '').toLowerCase();
-          let props = req.properties || req.arguments || req.parameters || req.props || req.params || {};
+          let props: Record<string, unknown> = req.properties || req.arguments || req.parameters || req.props || req.params || {};
           if (typeof props === 'string') {
             try { props = JSON.parse(props); } catch (e) { props = {}; }
           }
@@ -3099,12 +3657,14 @@ Directives importantes:
           let resultText = '';
           
           if (actionType === 'get_planner_events' || actionType === 'get_events' || actionType === 'get_planner' || actionType === 'planner_events' || actionType === 'list_events') {
-            const relDate = props.date || props.day || props.target_date || 'today';
+            const relDate = String(props.date || props.day || props.target_date || 'today');
             const resolved = this.resolveRelativeDate(relDate);
             this.thinkingMessage = `Retrieving meetings for ${relDate} (${resolved})...`;
             this.renderMessages();
             
-            const evtsList = Array.isArray(plannerEvents) ? plannerEvents : (plannerEvents?.events || []);
+            const evtsList: ChatPlannerEvent[] = Array.isArray(plannerEvents)
+              ? plannerEvents
+              : ((plannerEvents as { events?: ChatPlannerEvent[] } | undefined)?.events || []);
             const evts = evtsList.filter(e => e.date === resolved);
             if (evts.length === 0) {
               resultText = `Aucun événement dans le planner le ${resolved}.`;
@@ -3115,7 +3675,7 @@ Directives importantes:
             }
           } 
           else if (actionType === 'get_note_content' || actionType === 'read_note' || actionType === 'get_note' || actionType === 'read_note_content') {
-            let path = props.path || props.note_path || props.id || props.note_id || props.noteId || '';
+            let path = String(props.path || props.note_path || props.id || props.note_id || props.noteId || '');
             this.thinkingMessage = `Reading note content: ${path.split('/').pop()}...`;
             this.renderMessages();
             
@@ -3139,8 +3699,9 @@ Directives importantes:
                   md = turndownService.turndown(html);
                 }
                 resultText = `Contenu de la note "${path}":\n${md}`;
-              } catch (err) {
-                resultText = `Erreur lors de la lecture de la note "${path}": ${err.message}`;
+              } catch (err: unknown) {
+                const errMsg = err instanceof Error ? err.message : String(err);
+                resultText = `Erreur lors de la lecture de la note "${path}": ${errMsg}`;
               }
             }
           } 
@@ -3149,13 +3710,15 @@ Directives importantes:
             this.thinkingMessage = t('chat.searchingContext') || 'Identifying relevant notes...';
             this.renderMessages();
             try {
-              const context = await LLMService.retrieveRelevantNotesContext(query, {
-                controller: requestController
-              });
-              resultText = context || `Aucune note pertinente trouvée pour la question: "${query}".`;
-            } catch (err) {
+              const context = typeof LLMService.retrieveRelevantNotesContext === 'function'
+                ? await LLMService.retrieveRelevantNotesContext(query, { controller: requestController })
+                : null;
+              const contextStr = typeof context === 'string' ? context : (context?.contextText || '');
+              resultText = contextStr || `Aucune note pertinente trouvée pour la question: "${query}".`;
+            } catch (err: unknown) {
+              const errMsg = err instanceof Error ? err.message : String(err);
               console.error('find_relevant_notes tool failed', err);
-              resultText = `Erreur lors de la récupération intelligente des notes: ${err.message}`;
+              resultText = `Erreur lors de la récupération intelligente des notes: ${errMsg}`;
             }
           }
           else if (actionType === 'get_tasks' || actionType === 'get_todos' || actionType === 'list_tasks' || actionType === 'list_todos') {
@@ -3231,7 +3794,7 @@ Directives importantes:
                 relationship = 'Membre de l\'organisation hors de votre ligne de reporting direct.';
               }
               
-              const db = (typeof window !== 'undefined' && window.colleaguesDb) || (typeof colleaguesDb !== 'undefined' ? colleaguesDb : null);
+              const db = chatWin().colleaguesDb || (typeof colleaguesDb !== 'undefined' ? colleaguesDb : null);
               const rec = (typeof colleaguesById !== 'undefined') ? colleaguesById.get(colleagueId) : (db?.colleagues?.find(c => c.id === colleagueId) || (colleagueId === 'me' ? db?.me : null));
               const team = (rec && rec.teamId && db?.teams) ? db.teams.find(t => t.id === rec.teamId) : null;
               const teamName = team ? team.name : 'Inconnu';
@@ -3248,7 +3811,7 @@ Directives importantes:
             }
           }
           else if (actionType === 'mark_note_reviewed' || actionType === 'set_note_reviewed' || actionType === 'review_note') {
-            const path = props.path || props.note_path || props.id || props.note_id || '';
+            const path = String(props.path || props.note_path || props.id || props.note_id || '');
             const reviewed = props.reviewed !== false && props.is_reviewed !== false;
             this.thinkingMessage = `Validation de la note...`;
             this.renderMessages();
@@ -3267,12 +3830,13 @@ Directives importantes:
               }
               
               try {
-                if (window.DailyReviewController && typeof window.DailyReviewController.toggleNoteReviewed === 'function') {
-                  await window.DailyReviewController.toggleNoteReviewed(resolvedPath, reviewed);
+                const drCtrl = chatWin().DailyReviewController;
+                if (drCtrl && typeof drCtrl.toggleNoteReviewed === 'function') {
+                  await drCtrl.toggleNoteReviewed(resolvedPath, reviewed);
                 } else {
                   const originalHTML = await StorageAPI.readNoteContent(resolvedPath);
                   const parsed = parseNoteHTML(originalHTML);
-                  const entry = manifest.find(n => n.path === resolvedPath);
+                  const entry = manifest.find(n => n.path === resolvedPath) || { path: resolvedPath };
                   const base = buildEditableNoteData(parsed, entry);
                   const changes = { ...base, reviewed };
                   const updatedHTML = applyNoteEdits(originalHTML, changes);
@@ -3281,8 +3845,9 @@ Directives importantes:
                   await saveManifest({ force: true });
                 }
                 resultText = `Note "${resolvedPath}" marquée comme ${reviewed ? 'validée (reviewed)' : 'non validée'}.`;
-              } catch (err) {
-                resultText = `Erreur lors de la validation de la note "${resolvedPath}": ${err.message}`;
+              } catch (err: unknown) {
+                const errMsg = err instanceof Error ? err.message : String(err);
+                resultText = `Erreur lors de la validation de la note "${resolvedPath}": ${errMsg}`;
               }
             }
           }
@@ -3291,11 +3856,11 @@ Directives importantes:
             this.thinkingMessage = t('chat.searchingColleague') || 'Searching colleagues...';
             this.renderMessages();
             
-            const db = (typeof window !== 'undefined' && window.colleaguesDb) || (typeof colleaguesDb !== 'undefined' ? colleaguesDb : null);
+            const db = chatWin().colleaguesDb || (typeof colleaguesDb !== 'undefined' ? colleaguesDb : null);
             if (!db || !Array.isArray(db.colleagues)) {
               resultText = "Base de données des collègues non disponible.";
             } else {
-              let matches = [];
+              let matches: ChatColleagueRecord[] = [];
               if (!query || query === 'all' || query === '*' || query === 'tous') {
                 if (db.me) matches.push(db.me);
                 matches.push(...db.colleagues);
@@ -3353,7 +3918,7 @@ Directives importantes:
             }
           }
           else if (actionType === 'get_workstream_memory' || actionType === 'read_workstream_memory' || actionType === 'get_topic_memory') {
-            const wsName = props.workstream || props.topic || props.key || props.name || '';
+            const wsName = String(props.workstream || props.topic || props.key || props.name || '');
             this.thinkingMessage = `Loading workstream dossier for "${wsName}"...`;
             this.renderMessages();
             if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.getMajorTopicMemory) {
@@ -3385,7 +3950,7 @@ Directives importantes:
                 resultText = `Aucun résultat dans les mémoires de workstream pour "${query}".`;
               } else {
                 resultText = `Résultats de recherche dans les mémoires de workstream (${results.length}) :\n` + results.map(r =>
-                  `--- Workstream: "${r.topicName}" (${r.status}) ---\nRésumé: ${r.summary}\nMatches: ${r.snippets.map(s => s.match).join(' | ')}`
+                  `--- Workstream: "${r.topicName}" (${r.status}) ---\nRésumé: ${r.summary}\nMatches: ${(r.snippets || []).map(s => s.match).join(' | ')}`
                 ).join('\n\n');
               }
             } else {
@@ -3393,8 +3958,8 @@ Directives importantes:
             }
           }
           else if (actionType === 'synthesize_workstream_memory' || actionType === 'generate_workstream_memory') {
-            const wsName = props.workstream || props.topic || props.name || '';
-            const prompt = props.prompt || props.instructions || '';
+            const wsName = String(props.workstream || props.topic || props.name || '');
+            const prompt = String(props.prompt || props.instructions || '');
             this.thinkingMessage = `Synthesizing workstream memory with AI for "${wsName}"...`;
             this.renderMessages();
             if (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine.synthesizeWorkstreamMemoryWithAI) {
@@ -3428,11 +3993,12 @@ Directives importantes:
       }
 
       // If the LLM didn't request a tool or it returned a final response JSON/text:
-      let replyContent = response.reply;
-      let parsed = null;
-      if (response.parsed && (response.parsed.general_comment || response.parsed.suggested_actions)) {
-        replyContent = response.parsed.general_comment || '';
-        parsed = response.parsed;
+      let replyContent = response.reply || '';
+      let parsed: ChatParsedAssistantPayload | null = null;
+      const rawParsed = response.parsed;
+      if (rawParsed && !Array.isArray(rawParsed) && (rawParsed.general_comment || rawParsed.suggested_actions)) {
+        replyContent = rawParsed.general_comment || '';
+        parsed = rawParsed;
       }
       
       const timestamp = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -3444,7 +4010,7 @@ Directives importantes:
       });
       
       if (parsed && Array.isArray(parsed.suggested_actions)) {
-        const askActIdx = parsed.suggested_actions.findIndex(act => String(act.action || '').toLowerCase() === 'ask_questions');
+        const askActIdx = parsed.suggested_actions.findIndex((act: ChatSuggestedAction) => String(act.action || '').toLowerCase() === 'ask_questions');
         if (askActIdx !== -1) {
           const msgIdx = this.messages.length - 1;
           setTimeout(() => {
@@ -3457,7 +4023,7 @@ Directives importantes:
     }
   },
 
-  resolveRelativeDate(dateStr) {
+  resolveRelativeDate(dateStr: string) {
     const today = new Date();
     const normalized = String(dateStr || '').trim().toLowerCase();
     
@@ -3515,7 +4081,7 @@ Directives importantes:
     return dateStr;
   },
 
-  triggerQuickCommand(cmd) {
+  triggerQuickCommand(cmd: string) {
     const textarea = getChatInputElement();
     if (!textarea) return;
 
@@ -3609,7 +4175,7 @@ Directives importantes:
     }
   },
 
-  selectConversation(id) {
+  selectConversation(id: string) {
     if (id === this.currentConversationId) return;
     
     // Save current active one first
@@ -3625,7 +4191,7 @@ Directives importantes:
     this.render();
   },
 
-  async deleteConversation(id) {
+  async deleteConversation(id: string) {
     const confirmMsg = t('chat.deleteConfirm') || 'Are you sure you want to delete this conversation?';
     const confirmed = await showConfirmDialog(confirmMsg, { isDanger: true, confirmLabel: t('common.delete') || 'Delete' });
     if (!confirmed) return;
@@ -3653,7 +4219,7 @@ Directives importantes:
     this.render();
   },
 
-  async promptRenameConversation(id) {
+  async promptRenameConversation(id: string) {
     const conv = this.conversations.find(c => c.id === id);
     if (!conv) return;
     
@@ -3664,7 +4230,7 @@ Directives importantes:
     this.renameConversation(id, cleanTitle);
   },
 
-  renameConversation(id, newTitle) {
+  renameConversation(id: string, newTitle: string) {
     const conv = this.conversations.find(c => c.id === id);
     if (conv) {
       conv.title = newTitle;
@@ -3710,7 +4276,7 @@ Directives importantes:
     }
   },
 
-  _historyLoad: null, // the StorageAPI.startLoad() result the conversations were loaded with
+  _historyLoad: null as unknown, // the StorageAPI.startLoad() result the conversations were loaded with
 
   /** The copy in localStorage is shared by all workspaces. Before it was marked, it counts as this one's. */
   _isLocalHistoryOfOpenWorkspace() {
@@ -3734,7 +4300,12 @@ Directives importantes:
     const isStorageReady = Boolean((typeof rootHandle !== 'undefined' && rootHandle) || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
     if (!isStorageReady || !this._canSaveHistory()) return;
     try {
-      const data = {
+      const data: {
+        conversations: ChatConversationRecord[];
+        currentConversationId: string;
+        messages: Record<string, unknown>;
+        attachments: Record<string, { notes: unknown; tasks: unknown }>;
+      } = {
         conversations: this.conversations,
         currentConversationId: this.currentConversationId,
         messages: {},
@@ -3781,7 +4352,7 @@ Directives importantes:
         this._clearConversations();
         this.render();
       }
-      if (hasHistory) {
+      if (data && hasHistory && Array.isArray(data.conversations)) {
         this.conversations = data.conversations;
         
         localStorage.setItem('secretaryConversationsList', JSON.stringify(this.conversations));
@@ -3819,8 +4390,8 @@ Directives importantes:
     }
   },
 
-  handleHistorySearch(e) {
-    this.historySearchQuery = e.target.value;
+  handleHistorySearch(e: Event) {
+    this.historySearchQuery = (e.target as HTMLInputElement).value;
     if (typeof window !== 'undefined' && chatPanelStoreBridge && typeof chatPanelStoreBridge.setHistorySearchQuery === 'function') {
       chatPanelStoreBridge.setHistorySearchQuery(this.historySearchQuery || '');
     }
@@ -3839,19 +4410,19 @@ Directives importantes:
       const items = filtered.map(conv => ({
         id: conv.id,
         title: conv.title,
-        formattedDate: this.formatConversationDate(new Date(conv.lastModified || conv.created)),
+        formattedDate: this.formatConversationDate(new Date(conv.lastModified || conv.created || '')),
         isActive: conv.id === this.currentConversationId,
       }));
       chatPanelStoreBridge.syncHistoryList(items);
     }
   },
 
-  formatConversationDate(date) {
+  formatConversationDate(date: Date) {
     if (!date || isNaN(date.getTime())) {
       return '';
     }
     const now = new Date();
-    const diffTime = Math.abs(now - date);
+    const diffTime = Math.abs(now.getTime() - date.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
     const isToday = now.toDateString() === date.toDateString();
@@ -3896,7 +4467,7 @@ Directives importantes:
   },
 
   // Modal selector for attachments
-  openAttachModal(tab) {
+  openAttachModal(tab: AttachContextTab) {
     this.modalTab = tab;
     this.modalSearchQuery = '';
 
@@ -3913,7 +4484,7 @@ Directives importantes:
     }
   },
 
-  switchModalTab(tab) {
+  switchModalTab(tab: AttachContextTab) {
     this.modalTab = tab;
     const bridge = attachContextStoreBridge;
     if (bridge && typeof bridge.update === 'function') {
@@ -3921,8 +4492,8 @@ Directives importantes:
     }
   },
 
-  handleModalSearchInput(e) {
-    this.modalSearchQuery = e.target.value;
+  handleModalSearchInput(e: Event) {
+    this.modalSearchQuery = (e.target as HTMLInputElement).value;
     const bridge = attachContextStoreBridge;
     if (bridge && typeof bridge.update === 'function') {
       bridge.update(this._getAttachContextPayload());
@@ -3943,7 +4514,11 @@ Directives importantes:
     }
   },
 
-  async generateNoteSummaries(notes, onProgress, signal) {
+  async generateNoteSummaries(
+    notes: ChatNoteEntry[],
+    onProgress?: (note: ChatNoteEntry, completed: number, total: number) => void,
+    signal?: AbortSignal,
+  ) {
     let completed = 0;
     const total = notes.length;
     for (const n of notes) {
@@ -4037,8 +4612,8 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
             }
           }
         }
-      } catch (e) {
-        if (e.name === 'AbortError') {
+      } catch (e: unknown) {
+        if ((e as { name?: string } | null)?.name === 'AbortError') {
           console.log('Summary generation aborted for', n.path);
           break;
         }
@@ -4057,7 +4632,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
   },
 
   // ── Note specific chat functions ──
-  loadNoteConversation(note) {
+  loadNoteConversation(note: ChatNoteEntry) {
     this.currentNoteChatId = 'note_chat_' + note.id;
     this.noteMessages = JSON.parse(localStorage.getItem('secretary_conv_messages_' + this.currentNoteChatId) || '[]');
     this.noteAttachedNotes = JSON.parse(localStorage.getItem('secretary_conv_notes_' + this.currentNoteChatId) || '[]');
@@ -4110,7 +4685,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
     }
   },
 
-  handleInspectorKeyDown(e) {
+  handleInspectorKeyDown(e: KeyboardEvent) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       this.submitInspectorMessage();
@@ -4149,8 +4724,9 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
 
     try {
       await this.runNoteAgentLoop(text, requestController, reasoningEffort);
-    } catch (e) {
-      if (e && e.name === 'AbortError') {
+    } catch (e: unknown) {
+      const errObj = e as { name?: string; message?: string } | null;
+      if (errObj && errObj.name === 'AbortError') {
         this.noteMessages.push({
           role: 'assistant',
           content: `⏹ Génération interrompue.`,
@@ -4160,7 +4736,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
         console.error('Agent loop failed for note chat', e);
         this.noteMessages.push({
           role: 'assistant',
-          content: `❌ Erreur: ${e.message}`,
+          content: `❌ Erreur: ${errObj?.message || String(e)}`,
           date: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
         });
       }
@@ -4173,7 +4749,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
     }
   },
 
-  async runNoteAgentLoop(originalPrompt, requestController = null, reasoningEffort = 'medium') {
+  async runNoteAgentLoop(originalPrompt: string, requestController: AbortController | null = null, reasoningEffort = 'medium') {
     // Simplified note-chat: corrections + suggestions only.
     // This agent does NOT have tools. For general queries (planner, other notes, etc.)
     // the user should use the main Secretary chat.
@@ -4191,7 +4767,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
       .map(m => ({ role: m.role, content: m.content }));
 
     // Collect colleague names for @ correction hint
-    let colleagueNames = [];
+    let colleagueNames: string[] = [];
     try {
       if (typeof colleaguesDb !== 'undefined' && Array.isArray(colleaguesDb.colleagues)) {
         colleagueNames = colleaguesDb.colleagues.map(c => c.label || '').filter(Boolean);
@@ -4299,17 +4875,22 @@ ${noteSection}`;
 
     // Parse the response — always expect the JSON envelope
     let replyContent = response.reply || '';
-    let parsed = response.parsed || null;
+    const rawParsed = response.parsed || null;
+    let parsed: ChatParsedAssistantPayload | null = null;
 
-    // Normalise: if parsed doesn't have the expected shape, try to wrap it
-    if (parsed && !parsed.general_comment && !parsed.suggested_actions) {
-      // Maybe it's a single action object or an array
-      if (Array.isArray(parsed)) {
-        parsed = { general_comment: '', suggested_actions: parsed };
-      } else if (parsed.action) {
-        parsed = { general_comment: '', suggested_actions: [parsed] };
-      } else {
-        parsed = null;
+    if (rawParsed) {
+      if (Array.isArray(rawParsed)) {
+        const actions = rawParsed
+          .filter((item): item is ChatToolCallRawItem & { action: string } => typeof item?.action === 'string')
+          .map(item => ({ action: item.action, properties: item.properties as ChatSuggestedActionProps | undefined }));
+        parsed = { general_comment: '', suggested_actions: actions };
+      } else if (rawParsed.general_comment || rawParsed.suggested_actions) {
+        parsed = rawParsed;
+      } else if (typeof rawParsed.action === 'string') {
+        parsed = {
+          general_comment: '',
+          suggested_actions: [{ action: rawParsed.action, properties: rawParsed.properties as ChatSuggestedActionProps | undefined }],
+        };
       }
     }
 
@@ -4402,15 +4983,16 @@ ${noteSection}`;
     container.scrollTop = container.scrollHeight;
   },
 
-  async copyNoteMessageText(btn, idx) {
+  async copyNoteMessageText(btn: HTMLElement | null, idx: number) {
     const msg = this.noteMessages[idx];
     if (!msg) return;
     try {
       await navigator.clipboard.writeText(msg.content || '');
-      const oldText = btn.textContent;
-      btn.textContent = '✓ ' + (t('common.copied') || 'Copied');
-      btn.style.color = 'var(--success, #10b981)';
-      setTimeout(() => { btn.textContent = '📋'; btn.style.color = ''; }, 1800);
+      if (btn) {
+        btn.textContent = '✓ ' + (t('common.copied') || 'Copied');
+        btn.style.color = 'var(--success, #10b981)';
+        setTimeout(() => { btn.textContent = '📋'; btn.style.color = ''; }, 1800);
+      }
       toast(t('common.copied') || 'Copied to clipboard.');
     } catch (err) {
       console.error('Could not copy message text', err);
@@ -4418,7 +5000,7 @@ ${noteSection}`;
     }
   },
 
-  renderNoteSuggestionCardsHTML(actions, msgIdx) {
+  renderNoteSuggestionCardsHTML(actions: ChatSuggestedAction[], msgIdx: number) {
     let html = '<div class="chat-suggestion-cards">';
     let renderedCount = 0;
     actions.forEach((act, actIdx) => {
@@ -4503,7 +5085,7 @@ ${noteSection}`;
     return renderedCount > 0 ? html : '';
   },
 
-  acceptNoteSuggestion(msgIdx, actIdx) {
+  acceptNoteSuggestion(msgIdx: number, actIdx: number) {
     const msg = this.noteMessages[msgIdx];
     if (!msg || !msg.parsed || !Array.isArray(msg.parsed.suggested_actions)) return;
     const action = msg.parsed.suggested_actions[actIdx];
@@ -4515,7 +5097,7 @@ ${noteSection}`;
     this.renderNoteMessages();
   },
 
-  dismissNoteSuggestion(msgIdx, actIdx) {
+  dismissNoteSuggestion(msgIdx: number, actIdx: number) {
     const msg = this.noteMessages[msgIdx];
     if (!msg || !msg.parsed || !Array.isArray(msg.parsed.suggested_actions)) return;
     const action = msg.parsed.suggested_actions[actIdx];
@@ -4557,7 +5139,7 @@ ${noteSection}`;
     container.innerHTML = html;
   },
 
-  pickNoteToAttachToNoteChat(btn) {
+  pickNoteToAttachToNoteChat(btn: HTMLElement) {
     if (typeof openLinkNotePicker === 'function') {
       openLinkNotePicker(btn, {
         activeNoteId: typeof currentNote !== 'undefined' ? currentNote?.id : undefined,
@@ -4575,7 +5157,7 @@ ${noteSection}`;
     }
   },
 
-  toggleAttachNoteToNoteChat(path) {
+  toggleAttachNoteToNoteChat(path: string) {
     const idx = this.noteAttachedNotes.indexOf(path);
     if (idx >= 0) {
       this.noteAttachedNotes.splice(idx, 1);
@@ -4586,7 +5168,7 @@ ${noteSection}`;
     this.renderNoteAttachments();
   },
 
-  openQuestionsPopup(msgIdx, actIdx) {
+  openQuestionsPopup(msgIdx: number, actIdx: number) {
     const msg = this.messages[msgIdx];
     if (!msg || !msg.parsed || !Array.isArray(msg.parsed.suggested_actions)) return;
     const act = msg.parsed.suggested_actions[actIdx];
@@ -4615,14 +5197,14 @@ ${noteSection}`;
     }
   },
 
-  selectQuestionOption(_btn, qIdx, value) {
+  selectQuestionOption(_btn: HTMLElement | null, qIdx: number, value: string) {
     if (this.currentQuestionsState) {
       this.currentQuestionsState.answers[qIdx] = value;
     }
     updateChatQuestionAnswerStore(qIdx, value);
   },
 
-  handleQuestionInput(qIdx, value) {
+  handleQuestionInput(qIdx: number, value: string) {
     if (this.currentQuestionsState && typeof value === 'string') {
       this.currentQuestionsState.answers[qIdx] = value;
       updateChatQuestionAnswerStore(qIdx, value);
@@ -4643,8 +5225,9 @@ ${noteSection}`;
     }
   },
 
-  async submitQuestions(msgIdx, actIdx) {
-    if (!this.currentQuestionsState) return;
+  async submitQuestions(msgIdx: number, actIdx: number) {
+    const questionsState = this.currentQuestionsState;
+    if (!questionsState) return;
     
     const msg = this.messages[msgIdx];
     if (!msg || !msg.parsed || !Array.isArray(msg.parsed.suggested_actions)) return;
@@ -4654,7 +5237,7 @@ ${noteSection}`;
     let answersText = '';
     act.properties.questions.forEach((q, qIdx) => {
       const qText = q.text;
-      const answer = (this.currentQuestionsState.answers[qIdx] || '').trim();
+      const answer = (questionsState.answers[qIdx] || '').trim();
       if (answer) {
         answersText += `- **${qText}** : ${answer}\n`;
       }
@@ -4676,7 +5259,7 @@ ${noteSection}`;
     }
   },
 
-  async executeSearchNotesTool(props = {}) {
+  async executeSearchNotesTool(props: Record<string, unknown> = {}) {
     const query = String(props.query || props.keywords || props.search || '').trim();
     const colleague = String(props.colleague || props.collaborator || props.author || props.mention || '').trim();
     const tagFilter = String(props.tag || props.topic || '').trim().toLowerCase();
@@ -4684,10 +5267,10 @@ ${noteSection}`;
     const workstreamFilter = String(props.workstream || '').trim().toLowerCase();
 
     // Pagination settings
-    const limit = Math.max(1, Math.min(100, parseInt(props.limit || props.page_size || props.count, 10) || 15));
-    let offset = Math.max(0, parseInt(props.offset || props.skip, 10) || 0);
+    const limit = Math.max(1, Math.min(100, parseInt(String(props.limit || props.page_size || props.count || ''), 10) || 15));
+    let offset = Math.max(0, parseInt(String(props.offset || props.skip || ''), 10) || 0);
     if (props.page && !props.offset) {
-      const pageNum = Math.max(1, parseInt(props.page, 10) || 1);
+      const pageNum = Math.max(1, parseInt(String(props.page || ''), 10) || 1);
       offset = (pageNum - 1) * limit;
     }
 
@@ -4763,7 +5346,7 @@ ${noteSection}`;
         let hasPlannerCollab = false;
         if (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
           hasPlannerCollab = plannerEvents.some(e => {
-            const isLinked = (e.noteId === n.id) || (Array.isArray(e.linkedNoteIds) && e.linkedNoteIds.includes(n.id));
+            const isLinked = (e.noteId === n.id) || (Boolean(n.id) && Array.isArray(e.linkedNoteIds) && e.linkedNoteIds.includes(n.id || ''));
             if (!isLinked) return false;
 
             const eventCollabs = (typeof extractPlannerCollaborators === 'function') ? extractPlannerCollaborators(e) : [];
@@ -4774,7 +5357,7 @@ ${noteSection}`;
           });
         }
 
-        colleagueMatches = hasMention || hasPlannerCollab;
+        colleagueMatches = Boolean(hasMention || hasPlannerCollab);
       }
 
       if (!colleagueMatches) continue;
@@ -4797,7 +5380,7 @@ ${noteSection}`;
           try {
             let text = '';
             const cachedContent = (typeof noteContentCache !== 'undefined') ? noteContentCache[n.path] : null;
-            if (cachedContent && cachedContent.modified === n.modified) {
+            if (cachedContent && typeof cachedContent === 'object' && cachedContent.modified === n.modified) {
               text = cachedContent.text;
             } else {
               const html = await StorageAPI.readNoteContent(n.path);
@@ -4870,9 +5453,9 @@ ${noteSection}`;
   }
 };
 
-window.AIChatController = AIChatController;
+chatWin().AIChatController = AIChatController;
 
-window.mountAiConversationLaneInInspector = function(container) {
+chatWin().mountAiConversationLaneInInspector = function(container: HTMLElement | null) {
   if (!container) return;
   container.innerHTML = '';
 
@@ -4962,12 +5545,12 @@ window.mountAiConversationLaneInInspector = function(container) {
   };
 };
 
-window.renderAiConversationLane = function(note) {
+chatWin().renderAiConversationLane = function(note: ChatNoteEntry | null) {
   if (!note) return;
   AIChatController.loadNoteConversation(note);
 };
 
-window.unmountAiLane = function() {
+chatWin().unmountAiLane = function() {
   if (AIChatController.isNoteThinking) {
     AIChatController.stopCurrentRequest();
   }
@@ -4981,7 +5564,7 @@ function getActiveAiButton() {
   return getTopbarAiButton() || overlayAi;
 }
 
-function animateFloatingChatToButton(el, callback) {
+function animateFloatingChatToButton(el: HTMLElement | null, callback?: () => void) {
   const btn = getActiveAiButton();
   if (!btn || !el) {
     if (callback) callback();
@@ -5020,7 +5603,7 @@ function animateFloatingChatToButton(el, callback) {
   setTimeout(finish, 380);
 }
 
-function animateFloatingChatFromButton(el) {
+function animateFloatingChatFromButton(el: HTMLElement | null) {
   const btn = getActiveAiButton();
   if (!btn || !el) return;
 
@@ -5060,7 +5643,7 @@ function animateFloatingChatFromButton(el) {
   setTimeout(finish, 420);
 }
 
-function updateAiButtons(active) {
+function updateAiButtons(active: boolean) {
   if (typeof window !== 'undefined') {
     appChromeStoreBridge?.setFloatingChatOpen?.(!!active);
   }
@@ -5081,11 +5664,12 @@ function triggerChatFlashUpward() {
 
 function toggleFloatingChat() {
   const el = getFloatingChatWindowEl();
+  const electronApi = getElectronApi() as ChatElectronApiShape | null;
 
   // If in chat window mode, clicking close inside the header closes the window!
   if (document.body.classList.contains('chat-window-mode') || document.body.classList.contains('secretary-window-standalone')) {
-    if (getElectronApi()?.closeWindow) {
-      getElectronApi().closeWindow();
+    if (electronApi?.closeWindow) {
+      electronApi.closeWindow();
       return;
     }
     try { window.close(); } catch (e) {}
@@ -5093,9 +5677,10 @@ function toggleFloatingChat() {
   }
 
   // If running inside Electron, AI agent always opens in a dedicated window!
-  if (window.AppBridge?.isElectron) {
-    if (window.AppBridge?.chatWindow) {
-      window.AppBridge.chatWindow.open();
+  const appBridge = chatWin().AppBridge;
+  if (appBridge?.isElectron) {
+    if (appBridge?.chatWindow) {
+      appBridge.chatWindow.open();
       // Ensure in-page floating chat modal is not kept open
       if (el && el.classList.contains('is-open')) {
         el.classList.remove('is-open');
@@ -5153,11 +5738,12 @@ function toggleFloatingChat() {
     }
 
     const header = getFloatingChatHeaderEl();
-    if (header && typeof window.makeDraggable === 'function') {
-      window.makeDraggable(el, header);
+    const g = chatWin();
+    if (header && typeof g.makeDraggable === 'function') {
+      g.makeDraggable(el, header);
     }
-    if (typeof window.makeResizable === 'function') {
-      window.makeResizable(el);
+    if (typeof g.makeResizable === 'function') {
+      g.makeResizable(el);
     }
 
     try {
@@ -5181,9 +5767,10 @@ function toggleFloatingChat() {
 }
 
 function minimizeFloatingChat() {
+  const electronApi = getElectronApi() as ChatElectronApiShape | null;
   if (document.body.classList.contains('chat-window-mode') || document.body.classList.contains('secretary-window-standalone')) {
-    if (getElectronApi()?.minimizeWindow) {
-      getElectronApi().minimizeWindow();
+    if (electronApi?.minimizeWindow) {
+      electronApi.minimizeWindow();
       return;
     }
   }
@@ -5218,14 +5805,15 @@ function minimizeFloatingChat() {
   }
 }
 
-function toggleMaximizeFloatingChat(el) {
+function toggleMaximizeFloatingChat(el?: HTMLElement | null) {
+  const electronApi = getElectronApi() as ChatElectronApiShape | null;
   if (document.body.classList.contains('chat-window-mode') || document.body.classList.contains('secretary-window-standalone')) {
     if (window.AppBridge?.windowControls?.toggleMaximize) {
       window.AppBridge.windowControls.toggleMaximize();
       return;
     }
-    if (getElectronApi()?.toggleMaximizeWindow) {
-      getElectronApi().toggleMaximizeWindow();
+    if (electronApi?.toggleMaximizeWindow) {
+      electronApi.toggleMaximizeWindow();
       return;
     }
   }
@@ -5292,45 +5880,46 @@ function syncFloatingChatContext() {
 }
 
 // Bind to window for programmatic calls
-window.updateAiButtons = updateAiButtons;
-window.triggerChatFlashUpward = triggerChatFlashUpward;
-window.toggleFloatingChat = toggleFloatingChat;
-window.minimizeFloatingChat = minimizeFloatingChat;
-window.toggleMaximizeFloatingChat = toggleMaximizeFloatingChat;
-window.openFloatingChatFromOmnibar = openFloatingChatFromOmnibar;
-window.syncFloatingChatContext = syncFloatingChatContext;
+chatWin().updateAiButtons = updateAiButtons;
+chatWin().triggerChatFlashUpward = triggerChatFlashUpward;
+chatWin().toggleFloatingChat = toggleFloatingChat;
+chatWin().minimizeFloatingChat = minimizeFloatingChat;
+chatWin().toggleMaximizeFloatingChat = toggleMaximizeFloatingChat;
+chatWin().openFloatingChatFromOmnibar = openFloatingChatFromOmnibar;
+chatWin().syncFloatingChatContext = syncFloatingChatContext;
 
 // Listen for Electron IPC events for upward flashing & state sync
-if (typeof window !== 'undefined' && getElectronApi()) {
-  if (typeof getElectronApi().onFlashWindowUpward === 'function') {
-    getElectronApi().onFlashWindowUpward(() => {
+const _chatElectronApi = getElectronApi() as ChatElectronApiShape | null;
+if (typeof window !== 'undefined' && _chatElectronApi) {
+  if (typeof _chatElectronApi.onFlashWindowUpward === 'function') {
+    _chatElectronApi.onFlashWindowUpward(() => {
       triggerChatFlashUpward();
     });
   }
-  if (typeof getElectronApi().onChatWindowStateChange === 'function') {
-    getElectronApi().onChatWindowStateChange((isOpen) => {
+  if (typeof _chatElectronApi.onChatWindowStateChange === 'function') {
+    _chatElectronApi.onChatWindowStateChange((isOpen: boolean) => {
       updateAiButtons(isOpen);
     });
   }
-  if (typeof getElectronApi().isChatWindowOpen === 'function') {
-    getElectronApi().isChatWindowOpen().then((isOpen) => {
+  if (typeof _chatElectronApi.isChatWindowOpen === 'function') {
+    _chatElectronApi.isChatWindowOpen().then((isOpen: boolean) => {
       updateAiButtons(isOpen);
     }).catch(() => {});
   }
 }
 
-function makeResizable(el) {
+function makeResizable(el: ChatResizableElement | null) {
   if (!el || el._isResizableBound) return;
   el._isResizableBound = true;
 
-  const handles = el.querySelectorAll('.chat-resize-handle');
+  const handles = el.querySelectorAll<HTMLElement>('.chat-resize-handle');
   const minW = 440;
   const minH = 320;
   const margin = 8;
 
-  handles.forEach(handle => {
-    handle.addEventListener('mousedown', (e) => {
-      if (el.classList.contains('minimized') || document.body.classList.contains('chat-window-mode')) return;
+  handles.forEach((handle: HTMLElement) => {
+    handle.addEventListener('mousedown', (e: MouseEvent) => {
+      if (!el || el.classList.contains('minimized') || document.body.classList.contains('chat-window-mode')) return;
       e.preventDefault();
       e.stopPropagation();
 
@@ -5350,7 +5939,8 @@ function makeResizable(el) {
       const prevUserSelect = document.body.style.userSelect;
       document.body.style.userSelect = 'none';
 
-      function doResize(me) {
+      function doResize(me: MouseEvent) {
+        if (!el) return;
         me.preventDefault();
         const dx = me.clientX - startX;
         const dy = me.clientY - startY;
@@ -5401,13 +5991,13 @@ function makeResizable(el) {
   });
 }
 
-window.makeResizable = makeResizable;
+chatWin().makeResizable = makeResizable;
 
 export function installChatModule(): void {
   try {
-    const _runChatInit = (typeof window !== 'undefined' && typeof window.__onSecretaryReactMounted === 'function')
-      ? window.__onSecretaryReactMounted
-      : (fn) => fn();
+    const _runChatInit = (typeof window !== 'undefined' && typeof chatWin().__onSecretaryReactMounted === 'function')
+      ? chatWin().__onSecretaryReactMounted!
+      : (fn: () => void) => fn();
     _runChatInit(() => {
       try {
         AIChatController.init();

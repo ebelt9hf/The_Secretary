@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
   getMainEditorElement,
   getNoteEditorHostContainer,
@@ -6,7 +5,14 @@ import {
   noteEditorStoreBridge,
 } from '../store/noteEditorHostStore';
 import { setNoteInspectorCollapsed } from '../store/noteInspectorStore';
-import { dailyReviewStoreBridge, getDrElement } from '../store/dailyReviewStore';
+import {
+  dailyReviewStoreBridge,
+  getDrElement,
+  type DailyReviewIntegratedTab,
+  type DailyReviewStep5Tab,
+  type DailyReviewStepDomId,
+  type DailyReviewViewState,
+} from '../store/dailyReviewStore';
 import { getPlannerPanelElement, setPlannerEmbeddedInDailyReview } from '../store/plannerStore';
 import { isPlannerEventModalOpen } from '../store/plannerDialogsStore';
 import { isAppModalClosedOrClosing, openAppModal } from '../store/modalStore';
@@ -14,18 +20,434 @@ import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import { overlaysRepository } from '../store/ui/overlaysRepository';
+import type { DailyReviewSuggestionActionState } from '../types/secretary';
 
 'use strict';
+
+interface DailyReviewNoteItem {
+  id?: string;
+  path: string;
+  title?: string;
+  date?: string;
+  group?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  workstream?: string;
+  summary?: string;
+  preview?: string;
+  mainHTML?: string;
+  content?: string;
+  reviewed?: boolean;
+  updatedAt?: string;
+  modified?: string;
+  originalHTML?: string;
+  [key: string]: unknown;
+}
+
+interface DailyReviewPlannerEvent {
+  id: string;
+  title?: string;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  duration?: number | string;
+  type?: string;
+  description?: string;
+  context?: string;
+  collaborators?: string[];
+  todoId?: string;
+  noteId?: string;
+  linkedNoteIds?: string[];
+  prepForEventId?: string;
+  recurrenceId?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  [key: string]: unknown;
+}
+
+interface DailyReviewTodoItem {
+  id: string;
+  title: string;
+  priority?: string;
+  eisenhowerQuadrant?: string;
+  eisenhowerX?: number;
+  eisenhowerY?: number;
+  ownerId?: string;
+  owner?: string;
+  askedById?: string;
+  askedBy?: string;
+  dueDate?: string;
+  noteId?: string;
+  noteTodoMarkerId?: string;
+  depends_on?: string[];
+  context?: string;
+  created?: string;
+  modified?: string;
+  [key: string]: unknown;
+}
+
+interface DailyReviewStashEntry {
+  id: string;
+  text?: string;
+  [key: string]: unknown;
+}
+
+interface DailyReviewParsedNote {
+  title?: string;
+  date?: string;
+  group_tags?: string[];
+  major_topic_tags?: string[];
+  topic_tags?: string[];
+  extra_tags?: string[];
+  summary?: string;
+  summaryHTML?: string;
+  previewText?: string;
+  mainHTML?: string;
+  [key: string]: unknown;
+}
+
+interface DailyReviewWorkstreamUpdateStatus {
+  workstream: string;
+  updates?: string;
+  summary?: string;
+  name?: string;
+  is_untagged_source?: boolean;
+  status: 'syncing' | 'synced' | 'failed' | 'cancelled' | string;
+}
+
+interface DailyReviewSuggestedWorkstreamItem {
+  topic_name?: string;
+  topicName?: string;
+  workstream?: string;
+  title?: string;
+  scope?: string;
+  reason?: string;
+  tags?: { group?: string; major?: string; topic?: string; [key: string]: unknown };
+  created?: boolean;
+  createdName?: string;
+}
+
+interface DailyReviewSuggestionEntry {
+  title: string;
+  duration: number;
+  priority: string;
+  isUpdate?: boolean;
+  targetTodoId?: string | null;
+  todoId?: string;
+  eventId?: string;
+  dependsOn?: string | null;
+  reason?: string;
+  eisenhowerX?: number;
+  eisenhowerY?: number;
+  urgencyPct?: number;
+  importancePct?: number;
+  quadrant?: string;
+  eisenhowerQuadrant?: string;
+  askedBy?: string;
+  owner?: string;
+  assignee?: string;
+  reporter?: string;
+  dueDate?: string;
+  noteId?: string;
+  context?: string;
+  workstream?: string;
+  _actionState?: DailyReviewSuggestionActionState;
+}
+
+interface DailyReviewProposalActions {
+  decisions?: Array<{ text?: string }>;
+  todos?: Array<{ title?: string }>;
+  [key: string]: unknown;
+}
+
+interface DailyReviewNoteProposal {
+  status: 'queued' | 'processing' | 'ready' | 'error';
+  note: DailyReviewNoteItem;
+  originalHtml?: string;
+  originalHtmlSnapshot?: string;
+  proposalA?: string;
+  proposalB?: string;
+  proposalC?: string;
+  proposalActionsA?: DailyReviewProposalActions | null;
+  proposalActionsB?: DailyReviewProposalActions | null;
+  proposalActionsC?: DailyReviewProposalActions | null;
+  meetingSummary?: string;
+  meetingSummaryA?: string;
+  meetingSummaryB?: string;
+  meetingSummaryC?: string;
+  scratchpad?: string;
+  scratchpadLog?: Array<{ step?: number | string; title?: string; content?: unknown }>;
+  topicMemories?: unknown;
+  proposedWorkstreams?: unknown[];
+  proposedGroup?: unknown;
+  proposedTopic?: unknown;
+  tagChangeReason?: string;
+  acceptedTagChanges?: boolean;
+  questions?: Array<{ question?: string; context?: string }>;
+  activeTab?: DailyReviewIntegratedTab;
+}
+
+interface DailyReviewSettingsShape {
+  username?: string;
+  ai?: {
+    language?: string;
+    suggestWorkstreams?: boolean;
+    [key: string]: unknown;
+  };
+  ui?: {
+    workStartTime?: string;
+    workEndTime?: string;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+interface DailyReviewWindowShape {
+  _plannerInitialScrollDone?: boolean;
+  updateRetroFlashAndHoverState?: () => void;
+  AppBridge?: {
+    noteWindow?: {
+      open: (noteId?: string | null, notePath?: string | null) => void;
+      isNoteOpen: (noteId?: string | null, notePath?: string | null) => boolean;
+      onOpenNotesChanged?: (cb: () => void) => void;
+    };
+  };
+  WorkstreamMemoryEngine?: {
+    synthesizeWorkstreamMemoryWithAI?: (wsName: string, opts: Record<string, unknown>) => Promise<unknown>;
+  };
+  DailyReviewTimeTracker?: {
+    recordSession?: (dateStr: string, durationMinutes: number, notesCount: number) => void;
+  };
+  createNewTodo?: (...args: unknown[]) => unknown;
+  createNewNote?: (...args: unknown[]) => unknown;
+  settings?: DailyReviewSettingsShape;
+  startDailyReview?: (reviewDateValue?: string | Date | null, targetStep?: number) => Promise<void>;
+  startDailyReviewForSelectedDate?: () => Promise<void>;
+  confirmQuitDailyReview?: () => Promise<void>;
+  navigateDailyReviewStep?: (dir: number) => Promise<void>;
+  commitDailyReviewFinal?: () => Promise<void>;
+  switchStep5Tab?: (tabName: DailyReviewStep5Tab) => void;
+  refreshStep5SummariesList?: () => Promise<void>;
+  openStandaloneNoteReader?: (path: string) => Promise<void>;
+  DailyReviewController?: typeof DailyReviewController;
+  toggleSuggestWorkstreams?: (enabled: boolean) => void;
+  finalStep?: (options?: Record<string, unknown>) => Promise<void>;
+  finalstep?: (options?: Record<string, unknown>) => Promise<void>;
+  finalizeStep?: (options?: Record<string, unknown>) => Promise<void>;
+  finalizeSummary?: (options?: Record<string, unknown>) => Promise<void>;
+}
+
+function drWin(): DailyReviewWindowShape {
+  return (typeof window !== 'undefined' ? window : globalThis) as unknown as DailyReviewWindowShape;
+}
+
+declare let manifest: DailyReviewNoteItem[];
+declare let currentNote: DailyReviewNoteItem | null | undefined;
+declare let plannerEvents: DailyReviewPlannerEvent[];
+declare let todosManifest: DailyReviewTodoItem[];
+declare let relatedNotesOpen: boolean | null | undefined;
+declare let plannerViewMode: string | undefined;
+declare let currentPlannerWeekStart: Date | null | undefined;
+declare let plannerDisplayDateOverride: string | null | undefined;
+declare let plannerInitialFocusDate: string | null | undefined;
+declare let plannerRightSidebarCollapsed: boolean | undefined;
+declare let metadataCollapsed: boolean;
+declare const activeTab: string | undefined;
+declare const settings: DailyReviewSettingsShape | undefined;
+declare const _topicMemoriesIndexCache: { topics?: Array<{ topicName?: string; key?: string; status?: string }> } | undefined;
+
+declare const StorageAPI: {
+  readNoteContent: (path: string) => Promise<string>;
+  writeNoteContent: (path: string, html: string) => Promise<void>;
+  getNoteFromCache?: (key: string) => string | null | undefined;
+  saveSnapshot?: (path: string, html: string, reason: string) => Promise<void>;
+};
+
+declare const StashService: {
+  list: () => Promise<DailyReviewStashEntry[]>;
+  delete: (id: string) => Promise<void>;
+};
+
+declare const LLMService: {
+  isEnabled: () => boolean;
+  chat: (
+    messages: Array<{ role: string; content: string }>,
+    opts?: { temperature?: number; reasoningEffort?: string; signal?: AbortSignal },
+  ) => Promise<{ parsed?: Record<string, unknown> | null; reply?: string }>;
+  extractJsonPayloadFromText: (text: string) => { parsed?: Record<string, unknown> | null };
+  renderThinkingAccordionHTML?: (text: string, opts?: { isOpen?: boolean; title?: string }) => string;
+  runRefactorAgentLoop: (
+    note: DailyReviewNoteItem,
+    content: string,
+    opts: Record<string, unknown>,
+  ) => Promise<{
+    proposalA: string;
+    proposalB: string;
+    proposedDecisionsA?: unknown;
+    proposedTodosA?: unknown;
+    proposedColleaguesA?: unknown;
+    proposedNotesA?: unknown;
+    proposedDecisionsB?: unknown;
+    proposedTodosB?: unknown;
+    proposedColleaguesB?: unknown;
+    proposedNotesB?: unknown;
+    meetingSummary?: string;
+    meetingSummaryA?: string;
+    meetingSummaryB?: string;
+    scratchpad?: string;
+    scratchpadLog?: Array<{ step?: number | string; title?: string; content?: unknown }>;
+    topicMemories?: unknown;
+    proposedWorkstreams?: unknown[];
+    proposedGroup?: unknown;
+    proposedTopic?: unknown;
+    tagChangeReason?: string;
+    questions?: Array<{ question?: string; context?: string }>;
+  }>;
+  refineAmendedProposal: (
+    note: DailyReviewNoteItem,
+    originalHtml: string | undefined,
+    baseHtml: string,
+    feedback: string,
+  ) => Promise<{
+    proposalC: string;
+    meetingSummary?: string;
+    proposedDecisions?: unknown;
+    proposedTodos?: unknown;
+    proposedColleagues?: unknown;
+    proposedNotes?: unknown;
+  }>;
+};
+
+declare const RefactorModalController: {
+  renderTagsBanner?: (container: HTMLElement, opts: Record<string, unknown>) => void;
+  commitWorkstreamAndTagChanges?: (note: DailyReviewNoteItem | null | undefined, proposal: DailyReviewNoteProposal) => Promise<void>;
+} | undefined;
+
+declare const WorkstreamMemoryEngine: {
+  getTopicMemoriesCatalog?: (opts?: { includeArchived?: boolean; force?: boolean }) => Promise<Array<{ topicName?: string; key?: string }>>;
+  getMajorTopicMemory?: (wsName: string, opts?: { skipAutoArchive?: boolean }) => Promise<{ oneSentenceSummary?: string; summary?: string } | null>;
+  synthesizeWorkstreamMemoryWithAI?: (wsName: string, opts: Record<string, unknown>) => Promise<unknown>;
+} | undefined;
+
+declare const EisenhowerUtils: {
+  getQuadrantFromCoords?: (x: number, y: number) => string;
+  getDefaultCoordsForQuadrant?: (quadrant: string, seed?: string) => { x: number; y: number };
+  getPriorityForQuadrant?: (quadrant: string) => string;
+} | undefined;
+
+declare const TaskGraphEngine: {
+  validateNoCircularDependency?: (todoId: string, prereqId: string) => { valid?: boolean };
+} | undefined;
+
+declare const AIChatController: {
+  generateNoteSummaries?: (
+    notes: DailyReviewNoteItem[],
+    onProgress: (note: DailyReviewNoteItem, completed: number, total: number) => void,
+    signal?: AbortSignal,
+  ) => Promise<void>;
+} | undefined;
+
+declare const turndownService: { turndown: (html: string) => string } | undefined;
+
+declare function t(key: string, params?: Record<string, unknown>): string;
+declare function toast(msg: string, isError?: boolean): void;
+declare function escH(s: string | null | undefined): string;
+declare function stripHtmlTags(html: unknown): string;
+declare function formatLocalDateValue(value: Date | string): string;
+declare function parseLocalDateValue(value: unknown): Date | null;
+declare function parseNoteHTML(html: string): DailyReviewParsedNote;
+declare function isDateCoveredByOoo(dateStr: string): boolean;
+declare function getCoveringOooEvent(dateStr: string): DailyReviewPlannerEvent | null;
+declare function switchTab(tab: string): Promise<void> | void;
+declare function showConfirmDialog(msg: string, opts?: Record<string, unknown>): Promise<boolean>;
+declare function setPlannerViewMode(mode: string): void;
+declare function renderPlanner(): void;
+declare function savePlanner(): Promise<void> | void;
+declare function updateUrlHash(): void;
+declare function loadManifest(): Promise<void>;
+declare function saveManifest(opts?: { force?: boolean }): Promise<void>;
+declare function upsertManifest(entry: Record<string, unknown>): void;
+declare function openNoteOverlay(
+  path: string,
+  a?: unknown,
+  b?: unknown,
+  c?: boolean,
+  d?: unknown,
+  opts?: Record<string, unknown>,
+): Promise<void>;
+declare function setOverlayViewMode(viewMode: boolean): void;
+declare function _applyMetadataCollapseState(): void;
+declare function _updateMetaTitlePreview(): void;
+declare function updateLLMToolbarVisibility(): void;
+declare function getDefaultNoteTemplateHTML(): string;
+declare function getAppLocale(): string;
+declare function getAppLanguage(): string;
+declare function normalizeLanguageCode(code: string): string;
+declare function populateCollaboratorPicker(id: string, val: string, opts?: Record<string, unknown>): void;
+declare function openPlanEventModal(opts?: Record<string, unknown>): void;
+declare function generateNoteId(): string;
+declare function getCanonicalNotePath(noteId: string): string;
+declare function generateEventNoteMarkdown(event: DailyReviewPlannerEvent, type?: string): Promise<string>;
+declare function mdToPreviewHTML(md: string): string;
+declare function buildNewNoteHTML(note: DailyReviewNoteItem): string;
+declare function rebuildIndexHTML(): Promise<void>;
+declare function applyNoteEdits(html: string, changes: Record<string, unknown>): string;
+declare function syncTagsBetweenBlocAndNote(event: DailyReviewPlannerEvent, note: DailyReviewNoteItem): Promise<void>;
+declare function deleteCurrentNote(): Promise<void>;
+declare function broadcastSync(payload: Record<string, unknown>): void;
+declare function finalizeReviewedNoteSnapshot(snapshot: DailyReviewNoteItem): Promise<boolean>;
+declare function updateReviewNoteButtonState(): void;
+declare function htmlToPlainText(html: string): string;
+declare function getDefaultMeLabel(): string;
+declare function cleanProposalHtml(html: string): string;
+declare function restoreOriginalImagesToProposal(origHtml: string, proposalHtml: string): string;
+declare function cleanMeetingSummaryHtml(html: string, userName: string): string;
+declare function extractProposedActionsFromProposal(
+  html: string,
+  extra?: Record<string, unknown>,
+): DailyReviewProposalActions;
+declare function attachRichTextShortcutsAndToolbar(el: HTMLElement): void;
+declare function formatRichTextInEditor(el: HTMLElement, cmd: string): void;
+declare function formatRichText(cmd: string): void;
+declare function resolveNoteImagesSync(html: string): string;
+declare function resolveNoteImages(html: string): Promise<string>;
+declare function setupUncertaintyHoverCards(el: HTMLElement | null): void;
+declare function writeSummaryMetadataHTML(html: string): void;
+declare function autoSaveNote(opts?: { silent?: boolean }): void;
+declare function saveCurrentNote(): void;
+declare function syncPreview(): void;
+declare function markDailyReviewDateReviewed(dateStr: string): void;
+declare function getNoteWorkstreams(note: DailyReviewNoteItem): string[];
+declare function saveMajorTopicMemory(ws: string, payload: Record<string, unknown>): Promise<void>;
+declare function getKnownWorkstreamsList(manifestList: DailyReviewNoteItem[]): string[];
+declare function getNoteById(id: string): DailyReviewNoteItem | null | undefined;
+declare function saveTodosManifest(): Promise<void>;
+declare function refreshTodoViews(): void;
+declare function notifyDailyReviewNoteChanged(path: string, extra?: Record<string, unknown>): void;
+declare function resolveColleagueId(name: string, opts?: Record<string, unknown>): string;
+declare function timeToMinutes(tStr: string, isEnd?: boolean): number;
+declare function formatMinutesToHHMM(mins: number): string;
+declare function generateUniqueId(prefix: string): string;
+declare function openTodoOverlay(todoId: string): void;
+declare function openTopicMemoryModal(wsName: string): void;
+declare function openCreateWorkstreamModal(opts: Record<string, unknown>): void;
+declare function getColleagueManagerChain(id: string): string[];
+declare function getColleagueLabelById(id: string, fallback?: string): string;
+declare function saveLocalSettings(): void;
+declare function saveFolderSettingsDebounced(): void;
 
 /**
  * Secretary - Daily Review Wizard Controller
  * Manages the 4-step end-of-day cleanup workflow.
  */
-function _stripHtml(html) {
+function _stripHtml(html: unknown): string {
   if (typeof stripHtmlTags === 'function') return stripHtmlTags(html);
   if (!html || typeof html !== 'string') return '';
   let str = html;
-  let prev;
+  let prev: string;
   do {
     prev = str;
     str = str.replace(/<[^>]*>/g, '');
@@ -35,99 +457,116 @@ function _stripHtml(html) {
 
 const DailyReviewController = {
   currentStep: 0,
-  stashItems: [],
-  todayNotes: [],
-  activeNotePath: null,
-  activeRoutingStashId: null,
-  activeRoutingModalId: null, // dialog the stash item was sent to (the planner dialog holds the id itself)
-  reviewDate: null,
-  reviewDateValue: null,
-  plannerQASignature: null,
-  plannerQADoneSignature: null,
-  originalTab: null,
+  stashItems: [] as DailyReviewStashEntry[],
+  todayNotes: [] as DailyReviewNoteItem[],
+  activeNotePath: null as string | null,
+  activeRoutingStashId: null as string | null,
+  activeRoutingModalId: null as string | null, // dialog the stash item was sent to (the planner dialog holds the id itself)
+  reviewDate: null as Date | string | null,
+  reviewDateValue: null as string | null,
+  plannerQASignature: null as string | null,
+  plannerQADoneSignature: null as string | null,
+  originalTab: null as string | null,
   step3PlannerVisible: true,
   plannerReviewDefaultApplied: false,
   step3NotePaneVisible: true,
-  step3NotePaneWidth: null,
+  step3NotePaneWidth: null as number | null,
   isGeneratingSummaries: false,
-  noteProposals: {},
+  noteProposals: {} as Record<string, DailyReviewNoteProposal>,
   batchState: {
     active: false,
     cancelled: false,
     currentIndex: 0,
     totalCount: 0,
-    abortController: null
+    abortController: null as AbortController | null,
   },
-  integratedActiveTab: 'A',
+  integratedActiveTab: 'A' as DailyReviewIntegratedTab | null,
   viewingIntegratedProposal: false,
   // Hidden buffers of the Step 5 summary; React shows them from the view state
   aiSummaryTitle: '',
   aiSummaryHtml: '',
-  step5ActiveTab: 'note',
+  step5ActiveTab: 'note' as DailyReviewStep5Tab,
   integratedFeedbackOpen: false,
-  lockedNoteWindow: null,
-  
+  lockedNoteWindow: null as { noteId: string | null; notePath: string } | null,
+  reviewSessionStartTime: null as number | null,
+  isClosingDay: false,
+  ignoredBlockIds: new Set<string>(),
+  currentSuggestions: [] as DailyReviewSuggestionEntry[],
+  suggestedWorkstreams: [] as DailyReviewSuggestedWorkstreamItem[],
+  summaryJustGenerated: false,
+  extractedWorkstreamUpdates: [] as DailyReviewWorkstreamUpdateStatus[],
+  workstreamUpdateStatuses: [] as DailyReviewWorkstreamUpdateStatus[],
+  workstreamUpdatesAbortController: null as AbortController | null,
+  workstreamSyncPromise: null as Promise<void> | null,
+  aiAbortController: null as AbortController | null,
+  _openNotesListenerBound: false,
+  _finalizingNotePath: null as string | null,
+  _pendingStashDeletes: null as Set<string> | null,
+  _step3Resize: null as { startX: number; startWidth: number } | null,
+  _step3ResizeBound: false,
+  _autosaveSummaryTimer: null as ReturnType<typeof setTimeout> | null,
+
   // Keep track of original planner parent to restore on quit/finish
-  plannerOriginalParent: null,
-  originalPlannerViewMode: null,
-  originalPlannerWeekStart: null,
-  originalRelatedNotesOpen: null,
-  
+  plannerOriginalParent: null as HTMLElement | null,
+  originalPlannerViewMode: null as string | null,
+  originalPlannerWeekStart: null as Date | null,
+  originalRelatedNotesOpen: null as boolean | null,
+
   // Store original globals to restore when review finishes
-  originalCreateNewTodo: null,
-  originalCreateNewNote: null,
-  originalOpenPlannerModal: null,
+  originalCreateNewTodo: null as ((...args: unknown[]) => unknown) | null,
+  originalCreateNewNote: null as ((...args: unknown[]) => unknown) | null,
+  originalOpenPlannerModal: null as ((...args: unknown[]) => unknown) | null,
   interceptorsHooked: false,
 
   /**
    * Hand what the wizard shows to React (src/store/dailyReviewStore.ts). No-op without React.
    */
-  setView(patch) {
+  setView(patch: Partial<DailyReviewViewState>): void {
     if (typeof window === 'undefined') return;
     dailyReviewStoreBridge?.patchView?.(patch);
   },
 
-  getView() {
+  getView(): DailyReviewViewState | null {
     if (typeof window === 'undefined') return null;
     return dailyReviewStoreBridge?.getView?.() || null;
   },
 
   /** Marks the overlay open or closed for other modules (`overlaysRepository`). */
-  setOverlayOpen(open) {
+  setOverlayOpen(open: boolean): void {
     overlaysRepository.set('dailyReview', !!open);
   },
 
   /** Shows or hides the note editor's overlay dialog, and renders it before returning. */
-  setNoteEditOverlayVisible(isVisible) {
+  setNoteEditOverlayVisible(isVisible: boolean): void {
     overlaysRepository.set('noteEdit', !!isVisible);
     if (typeof window !== 'undefined') noteEditorStoreBridge?.flush?.();
   },
 
-  setAISummaryTitle(title) {
+  setAISummaryTitle(title: unknown): void {
     this.aiSummaryTitle = typeof title === 'string' ? title : '';
     this.setView({ aiSummaryTitle: this.aiSummaryTitle });
     this.scheduleAutosaveAISummaryNote();
   },
 
-  setAISummaryContent(html) {
+  setAISummaryContent(html: unknown): void {
     this.aiSummaryHtml = typeof html === 'string' ? html : '';
     this.setView({ aiSummaryHtml: this.aiSummaryHtml });
   },
 
-  resetAISummaryBuffers() {
+  resetAISummaryBuffers(): void {
     this.aiSummaryTitle = '';
     this.aiSummaryHtml = '';
     this.setView({ aiSummaryTitle: '', aiSummaryHtml: '' });
   },
 
-  getAISummaryText() {
+  getAISummaryText(): string {
     return _stripHtml(this.aiSummaryHtml || '').trim();
   },
 
   /**
    * Start the Daily Review wizard
    */
-  async start(reviewDateValue = null, targetStep = 0) {
+  async start(reviewDateValue: string | Date | null = null, targetStep = 0): Promise<void> {
     const targetDateStr = reviewDateValue
       ? (typeof formatLocalDateValue === 'function' ? formatLocalDateValue(reviewDateValue) : String(reviewDateValue).slice(0, 10))
       : (typeof formatLocalDateValue === 'function' ? formatLocalDateValue(new Date()) : new Date().toISOString().slice(0, 10));
@@ -224,7 +663,7 @@ const DailyReviewController = {
   /**
    * Interactive 4-step guided tour for Daily Review
    */
-  startGuidedTour() {
+  startGuidedTour(): void {
     const steps = [
       {
         title: (typeof t === 'function' && t('tutorial.dailyReviewGuide.step1Title')) || '1/4 Inbox & Stash Triage',
@@ -255,7 +694,7 @@ const DailyReviewController = {
   /**
    * Quit the wizard with confirmation
    */
-  async confirmQuit() {
+  async confirmQuit(): Promise<void> {
     const confirmed = await showConfirmDialog(t('dailyreview.quitConfirm'), {
       title: t('dailyreview.quitTitle'),
       confirmLabel: t('dailyreview.quitBtn'),
@@ -269,7 +708,7 @@ const DailyReviewController = {
   /**
    * Pause the wizard and restore DOM state
    */
-  pause() {
+  pause(): void {
     this.setOverlayOpen(false);
     this.cancelBatchPerfectNotes();
     this.switchToRawEditor();
@@ -289,7 +728,7 @@ const DailyReviewController = {
       planner.style.display = (currentTab === 'planner') ? 'flex' : 'none';
       
       // Restore planner view mode & week start date
-      if (typeof setPlannerViewMode === 'function') {
+      if (typeof setPlannerViewMode === 'function' && this.originalPlannerViewMode) {
         setPlannerViewMode(this.originalPlannerViewMode);
       }
       if (typeof currentPlannerWeekStart !== 'undefined') {
@@ -307,7 +746,7 @@ const DailyReviewController = {
   /**
    * Close the wizard, reset state and restore DOM
    */
-  async close() {
+  async close(): Promise<void> {
     this.pause();
 
     // switchTab (js/app-shell.js) hides #daily-review-overlay when it leaves the tab below
@@ -316,7 +755,7 @@ const DailyReviewController = {
 
     plannerDisplayDateOverride = null;
     plannerInitialFocusDate = null;
-    if (typeof window !== 'undefined') window._plannerInitialScrollDone = false;
+    if (typeof window !== 'undefined') drWin()._plannerInitialScrollDone = false;
 
     // Reset state
     this.currentStep = 0;
@@ -346,8 +785,9 @@ const DailyReviewController = {
     if (typeof switchTab === 'function') {
       await switchTab(returnTab);
     }
-    if (typeof window.updateRetroFlashAndHoverState === 'function') {
-      window.updateRetroFlashAndHoverState();
+    const win = drWin();
+    if (typeof win.updateRetroFlashAndHoverState === 'function') {
+      win.updateRetroFlashAndHoverState();
     }
   },
 
@@ -355,7 +795,7 @@ const DailyReviewController = {
    * Resume the wizard
    */
   // Called by switchTab (js/app-shell.js), which has already shown #daily-review-overlay
-  async resume() {
+  async resume(): Promise<void> {
     try {
       if (typeof loadManifest === 'function') await loadManifest();
     } catch (e) {}
@@ -370,7 +810,7 @@ const DailyReviewController = {
     await this.loadStep(this.currentStep);
   },
 
-  mountStep3NoteEditor() {
+  mountStep3NoteEditor(): void {
     const editorContainer = getNoteEditorHostContainer('daily-review-step3');
     if (!editorContainer) return;
 
@@ -390,7 +830,7 @@ const DailyReviewController = {
     if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
   },
 
-  restoreStep3NoteEditor() {
+  restoreStep3NoteEditor(): void {
     const noteEditorBridge = noteEditorStoreBridge;
     if (noteEditorBridge && noteEditorBridge.getHost() !== 'overlay') {
       noteEditorBridge.setHost('overlay');
@@ -400,24 +840,26 @@ const DailyReviewController = {
     this.setStep3OverlayActionMode(false);
   },
 
-  focusLockedNoteWindow() {
+  focusLockedNoteWindow(): void {
     const locked = this.lockedNoteWindow;
-    if (locked && window.AppBridge?.noteWindow) {
-      window.AppBridge.noteWindow.open(locked.noteId, locked.notePath);
+    const noteWin = drWin().AppBridge?.noteWindow;
+    if (locked && noteWin) {
+      noteWin.open(locked.noteId, locked.notePath);
     }
   },
 
-  initOpenNotesListener() {
+  initOpenNotesListener(): void {
     if (this._openNotesListenerBound) return;
     this._openNotesListenerBound = true;
-    if (window.AppBridge?.noteWindow?.onOpenNotesChanged) {
-      window.AppBridge.noteWindow.onOpenNotesChanged(() => {
+    const noteWin = drWin().AppBridge?.noteWindow;
+    if (noteWin?.onOpenNotesChanged) {
+      noteWin.onOpenNotesChanged(() => {
         this.handleOpenNotesChanged();
       });
     }
   },
 
-  handleOpenNotesChanged() {
+  handleOpenNotesChanged(): void {
     if (this.currentStep === 4) {
       this.updateStep3NotesListBadges();
       this.updateNoteEditorLockState(this.activeNotePath);
@@ -428,11 +870,11 @@ const DailyReviewController = {
     }
   },
 
-  updateStep3NotesListBadges() {
+  updateStep3NotesListBadges(): void {
     this._syncStep3NotesListToReact();
   },
 
-  updateNoteSummaryBadge(notePath, summaryText = '') {
+  updateNoteSummaryBadge(notePath: string, summaryText = ''): void {
     if (!notePath) return;
 
     if (Array.isArray(this.todayNotes)) {
@@ -445,7 +887,7 @@ const DailyReviewController = {
     this._syncStep3NotesListToReact();
   },
 
-  updateNoteEditorLockState(notePath, targetContainerId = 'dr-note-review-editor-container') {
+  updateNoteEditorLockState(notePath: string | null, targetContainerId = 'dr-note-review-editor-container'): void {
     const host = targetContainerId === 'dr-step5-editor-container' ? 'step5' : 'step3';
     const editorContainer = getNoteEditorHostContainer(
       host === 'step5' ? 'daily-review-step5' : 'daily-review-step3',
@@ -462,8 +904,11 @@ const DailyReviewController = {
       return;
     }
 
-    const note = (this.todayNotes || []).find(n => n.path === notePath) || (typeof manifest !== 'undefined' ? manifest.find(n => n.path === notePath) : null) || { path: notePath };
-    const isNoteOpen = window.AppBridge?.noteWindow ? window.AppBridge.noteWindow.isNoteOpen(note?.id, notePath) : false;
+    const note: Partial<DailyReviewNoteItem> = (this.todayNotes || []).find(n => n.path === notePath)
+      || (typeof manifest !== 'undefined' ? manifest.find(n => n.path === notePath) : null)
+      || { path: notePath };
+    const noteWin = drWin().AppBridge?.noteWindow;
+    const isNoteOpen = noteWin ? noteWin.isNoteOpen(note?.id, notePath) : false;
 
     if (isNoteOpen) {
       this.lockedNoteWindow = { noteId: note?.id || null, notePath };
@@ -480,35 +925,37 @@ const DailyReviewController = {
     }
   },
 
-  isCurrentNoteLocked(path) {
-    if (!path) path = this.activeNotePath;
-    if (!path) return false;
+  isCurrentNoteLocked(path?: string | null): boolean {
+    const targetPath = path || this.activeNotePath;
+    if (!targetPath) return false;
     if (this.currentStep !== 4 && this.currentStep !== 5) return false;
-    const note = (this.todayNotes || []).find(n => n.path === path) || (typeof manifest !== 'undefined' ? manifest.find(n => n.path === path) : null);
-    return window.AppBridge?.noteWindow ? window.AppBridge.noteWindow.isNoteOpen(note?.id, path) : false;
+    const note = (this.todayNotes || []).find(n => n.path === targetPath)
+      || (typeof manifest !== 'undefined' ? manifest.find(n => n.path === targetPath) : null);
+    const noteWin = drWin().AppBridge?.noteWindow;
+    return noteWin ? noteWin.isNoteOpen(note?.id, targetPath) : false;
   },
 
-  getDefaultDailySummaryTitle() {
+  getDefaultDailySummaryTitle(): string {
     const dateDisplay = this.getReviewDateDisplay();
     const prefix = (typeof t === 'function' ? t('notes.dailySummary') : null) || 'Résumé quotidien';
     return `${prefix} - ${dateDisplay}`;
   },
 
-  isMeetingTitle(title) {
+  isMeetingTitle(title: string | null | undefined): boolean {
     if (!title) return false;
     const norm = String(title).trim().toLowerCase();
     const notes = (this.todayNotes && this.todayNotes.length > 0) ? this.todayNotes : this.collectTodayNotes();
     return (notes || []).some(n => n && n.title && String(n.title).trim().toLowerCase() === norm);
   },
 
-  collectTodayNotes(reviewDateStr) {
-    if (!reviewDateStr) reviewDateStr = this.getReviewDateValue();
+  collectTodayNotes(reviewDateStr?: string): DailyReviewNoteItem[] {
+    const dateStr = reviewDateStr || this.getReviewDateValue();
     const allNotes = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
 
     // Collect all note IDs linked to today's planner events (primary or secondary)
-    const linkedNoteIds = new Set();
+    const linkedNoteIds = new Set<string>();
     const evToday = ((typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : [])
-      .filter(ev => ev && ev.date === reviewDateStr && ev.type !== 'ooo');
+      .filter(ev => ev && ev.date === dateStr && ev.type !== 'ooo');
 
     for (const ev of evToday) {
       if (ev.noteId) linkedNoteIds.add(String(ev.noteId).trim());
@@ -528,15 +975,15 @@ const DailyReviewController = {
       if (Array.isArray(note.major_topic_tags) && note.major_topic_tags.includes("Daily Summary")) return false;
       if (Array.isArray(note.group_tags) && note.group_tags.includes("Summary")) return false;
 
-      const isDateMatch = (note.date === reviewDateStr);
-      const isUpdatedToday = (typeof note.updatedAt === 'string' && note.updatedAt.startsWith(reviewDateStr));
-      const isModifiedToday = (typeof note.modified === 'string' && note.modified.startsWith(reviewDateStr));
+      const isDateMatch = (note.date === dateStr);
+      const isUpdatedToday = (typeof note.updatedAt === 'string' && note.updatedAt.startsWith(dateStr));
+      const isModifiedToday = (typeof note.modified === 'string' && note.modified.startsWith(dateStr));
       const isLinkedToTodayEvent = linkedNoteIds.has(noteId);
 
       return isDateMatch || isUpdatedToday || isModifiedToday || isLinkedToTodayEvent;
     });
 
-    const orderByNoteId = new Map();
+    const orderByNoteId = new Map<string, number>();
     evToday
       .slice()
       .sort((a, b) =>
@@ -559,14 +1006,16 @@ const DailyReviewController = {
       });
 
     return todayNotesRaw.slice().sort((a, b) => {
-      const ia = orderByNoteId.has(String(a.id).trim()) ? orderByNoteId.get(String(a.id).trim()) : Number.POSITIVE_INFINITY;
-      const ib = orderByNoteId.has(String(b.id).trim()) ? orderByNoteId.get(String(b.id).trim()) : Number.POSITIVE_INFINITY;
+      const aId = String(a.id || '').trim();
+      const bId = String(b.id || '').trim();
+      const ia = orderByNoteId.has(aId) ? (orderByNoteId.get(aId) ?? Number.POSITIVE_INFINITY) : Number.POSITIVE_INFINITY;
+      const ib = orderByNoteId.has(bId) ? (orderByNoteId.get(bId) ?? Number.POSITIVE_INFINITY) : Number.POSITIVE_INFINITY;
       if (ia !== ib) return ia - ib;
       return (a.title || '').localeCompare(b.title || '');
     });
   },
 
-  async ensureDailySummaryNoteExists() {
+  async ensureDailySummaryNoteExists(): Promise<string> {
     const reviewDateStr = this.getReviewDateValue();
     const summaryPath = `notes/daily-summary-${reviewDateStr}.html`;
     const allNotes = typeof manifest !== 'undefined' ? manifest : [];
@@ -609,7 +1058,7 @@ const DailyReviewController = {
           console.warn("Could not auto-create daily summary note", err);
         }
       }
-      const manifestItem = {
+      const manifestItem: DailyReviewNoteItem = {
         id: `summary-${reviewDateStr}`,
         path: summaryPath,
         title: defaultTitle,
@@ -625,7 +1074,9 @@ const DailyReviewController = {
       };
       if (typeof manifest !== 'undefined') {
         const idx = manifest.findIndex(m => m.path === summaryPath || m.id === `summary-${reviewDateStr}`);
-        manifest = idx !== -1 ? manifest.with(idx, manifestItem) : [...manifest, manifestItem];
+        manifest = idx !== -1
+          ? manifest.map((item, i) => (i === idx ? manifestItem : item))
+          : [...manifest, manifestItem];
       }
     } else {
       // If summary note exists but has corrupted meeting title from prior title bleed, sanitize it back
@@ -639,7 +1090,7 @@ const DailyReviewController = {
     return summaryPath;
   },
 
-  async compileManualDailySummary() {
+  async compileManualDailySummary(): Promise<string> {
     const dateDisplay = this.getReviewDateDisplay();
     const notes = this.todayNotes || [];
     const summaryHeading = (typeof t === 'function' ? t('notes.dailySummary') : null) || 'Résumé quotidien';
@@ -664,10 +1115,11 @@ const DailyReviewController = {
       html += `<ul>\n`;
       for (const n of notes) {
         let plainSummary = _stripHtml(n.summary).trim();
+        let parsed: DailyReviewParsedNote | null = null;
         if (!plainSummary && n.path && typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
           try {
             const rawHtml = await StorageAPI.readNoteContent(n.path);
-            const parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(rawHtml) : null;
+            parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(rawHtml) : null;
             if (parsed && parsed.summary) {
               plainSummary = _stripHtml(parsed.summary).trim();
             }
@@ -680,8 +1132,8 @@ const DailyReviewController = {
           }
         }
         const nId = n.id || (n.path ? n.path.replace(/^notes\//i, '').replace(/\.html$/i, '') : '');
-        const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
-        const displayTitle = (!isDummy(n.title, nId) ? n.title : (parsed?.title && !isDummy(parsed.title, nId) ? parsed.title : (n.title || n.path)));
+        const isDummy = (titleStr: string | undefined, id: string) => !titleStr || titleStr === id || titleStr === 'Untitled' || titleStr === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(titleStr) || /^note[-_]/.test(titleStr);
+        const displayTitle = (!isDummy(n.title, nId) ? n.title : (parsed?.title && !isDummy(parsed.title, nId) ? parsed.title : (n.title || n.path))) || n.path;
         if (!plainSummary) {
           plainSummary = displayTitle;
         }
@@ -692,15 +1144,15 @@ const DailyReviewController = {
 
     // Time spent per topic (from planner blocs) — parity with the AI summary path.
     const reviewDateStr = this.getReviewDateValue();
-    const parseHM = (s) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(s || '')); return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null; };
-    const blocMinutes = (ev) => { const a = parseHM(ev.startTime), b = parseHM(ev.endTime); if (a != null && b != null && b >= a) return b - a; const d = Number(ev.duration); return Number.isFinite(d) && d > 0 ? d : 0; };
-    const fmtDur = (mins) => { const h = Math.floor(mins / 60), m = mins % 60; return h > 0 ? (m > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`) : `${m}min`; };
+    const parseHM = (s: string | undefined): number | null => { const m = /^(\d{1,2}):(\d{2})/.exec(String(s || '')); return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null; };
+    const blocMinutes = (ev: DailyReviewPlannerEvent): number => { const a = parseHM(ev.startTime), b = parseHM(ev.endTime); if (a != null && b != null && b >= a) return b - a; const d = Number(ev.duration); return Number.isFinite(d) && d > 0 ? d : 0; };
+    const fmtDur = (mins: number): string => { const h = Math.floor(mins / 60), m = mins % 60; return h > 0 ? (m > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`) : `${m}min`; };
     const evToday = ((typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) ? plannerEvents : []).filter(ev => ev && ev.date === reviewDateStr && ev.type !== 'ooo' && ev.type !== 'custom');
-    const rowsByLabel = new Map();
+    const rowsByLabel = new Map<string, number>();
     for (const ev of evToday) {
       const note = ev.noteId ? notes.find(n => n.id === ev.noteId) : null;
       const noteId = note ? (note.id || (note.path ? note.path.replace(/^notes\//i, '').replace(/\.html$/i, '') : '')) : '';
-      const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
+      const isDummy = (titleStr: string | undefined, id: string) => !titleStr || titleStr === id || titleStr === 'Untitled' || titleStr === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(titleStr) || /^note[-_]/.test(titleStr);
       const noteTitle = note ? (!isDummy(note.title, noteId) ? note.title : (note.title || note.path)) : null;
       const label = noteTitle || String(ev.title || ev.type || 'Untitled block').trim();
       rowsByLabel.set(label, (rowsByLabel.get(label) || 0) + blocMinutes(ev));
@@ -718,7 +1170,7 @@ const DailyReviewController = {
     return html;
   },
 
-  async mountStep5NoteEditor() {
+  async mountStep5NoteEditor(): Promise<void> {
     const editorContainer = getNoteEditorHostContainer('daily-review-step5');
     if (!editorContainer) return;
 
@@ -754,13 +1206,13 @@ const DailyReviewController = {
     this.setStep3OverlayActionMode(false);
 
     // Auto-fill summary content if note is empty or AI is disabled
-    const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
     const editArea = getMainEditorElement();
+    const editText = editArea?.textContent || '';
     const isDefaultTemplate = editArea && (
       (typeof getDefaultNoteTemplateHTML === 'function' && editArea.innerHTML.trim() === getDefaultNoteTemplateHTML().trim()) ||
-      (typeof getDefaultNoteTemplateHTML === 'function' && typeof DOMParser !== 'undefined' && (editArea.textContent.replace(/\s+/g, ' ').trim() === (new DOMParser().parseFromString(getDefaultNoteTemplateHTML(), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim()))
+      (typeof getDefaultNoteTemplateHTML === 'function' && typeof DOMParser !== 'undefined' && (editText.replace(/\s+/g, ' ').trim() === (new DOMParser().parseFromString(getDefaultNoteTemplateHTML(), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim()))
     );
-    const isCurrentEmpty = !editArea || !editArea.textContent.trim() || editArea.innerHTML === '<p><br></p>' || editArea.innerHTML === '<p></p>' || isDefaultTemplate;
+    const isCurrentEmpty = !editArea || !editText.trim() || editArea.innerHTML === '<p><br></p>' || editArea.innerHTML === '<p></p>' || isDefaultTemplate;
 
     const isCurrentNoteSummary = typeof currentNote !== 'undefined' && currentNote && 
       (currentNote.id === `summary-${reviewDateStr}` || currentNote.path === summaryPath);
@@ -781,7 +1233,7 @@ const DailyReviewController = {
     this.setNoteEditOverlayVisible(false);
   },
 
-  async openStandaloneNoteReader(notePath) {
+  async openStandaloneNoteReader(notePath: string): Promise<void> {
     if (!notePath || typeof openNoteOverlay !== 'function') return;
     this.restoreStep3NoteEditor();
     await openNoteOverlay(notePath, null, null, false, null, { viewMode: true, sameWindow: true });
@@ -789,30 +1241,30 @@ const DailyReviewController = {
     this.setNoteEditOverlayVisible(true);
   },
 
-  async insertNoteIntoSummary(notePath) {
+  async insertNoteIntoSummary(notePath: string): Promise<void> {
     if (!notePath) return;
     const note = (this.todayNotes || []).find(n => n.path === notePath) ||
       (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest.find(n => n.path === notePath) : null);
     if (!note) return;
 
     let summaryText = _stripHtml(note.summary).trim();
-    let parsed = null;
+    let parsed: DailyReviewParsedNote | null = null;
     if (!summaryText && note.path && typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
       try {
         const raw = await StorageAPI.readNoteContent(note.path);
         parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(raw) : null;
         if (parsed?.summary) summaryText = _stripHtml(parsed.summary).trim();
         else if (parsed?.mainHTML) {
-          const t = _stripHtml(parsed.mainHTML).trim();
-          if (t) summaryText = t.slice(0, 300) + (t.length > 300 ? '...' : '');
+          const textVal = _stripHtml(parsed.mainHTML).trim();
+          if (textVal) summaryText = textVal.slice(0, 300) + (textVal.length > 300 ? '...' : '');
         }
       } catch (e) {}
     }
 
     const editArea = getMainEditorElement();
     const noteId = note.id || (note.path ? note.path.replace(/^notes\//i, '').replace(/\.html$/i, '') : '');
-    const isDummy = (t, id) => !t || t === id || t === 'Untitled' || t === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(t) || /^note[-_]/.test(t);
-    const displayTitle = (!isDummy(note.title, noteId) ? note.title : (parsed?.title && !isDummy(parsed.title, noteId) ? parsed.title : (note.title || note.path)));
+    const isDummy = (titleStr: string | undefined, id: string) => !titleStr || titleStr === id || titleStr === 'Untitled' || titleStr === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(titleStr) || /^note[-_]/.test(titleStr);
+    const displayTitle = (!isDummy(note.title, noteId) ? note.title : (parsed?.title && !isDummy(parsed.title, noteId) ? parsed.title : (note.title || note.path))) || '';
     const itemHTML = `<li><strong>${escH(displayTitle)}</strong>: ${escH(summaryText || displayTitle || '')}</li>`;
 
     if (editArea) {
@@ -836,7 +1288,7 @@ const DailyReviewController = {
     const reviewDateStr = this.getReviewDateValue();
     const isCurrentNoteSummary = (typeof currentNote !== 'undefined' && currentNote && 
       (currentNote.id === `summary-${reviewDateStr}` || currentNote.path === `notes/daily-summary-${reviewDateStr}.html`));
-    if (isCurrentNoteSummary && editArea) {
+    if (isCurrentNoteSummary && currentNote && editArea) {
       currentNote.mainHTML = editArea.innerHTML;
     }
 
@@ -846,7 +1298,7 @@ const DailyReviewController = {
     }
   },
 
-  switchStep5Tab(tabName) {
+  switchStep5Tab(tabName: string): void {
     if (tabName === 'note' || tabName === 'list' || tabName === 'workstreams') {
       this.step5ActiveTab = tabName;
       this.setView({ step5Tab: tabName });
@@ -861,7 +1313,7 @@ const DailyReviewController = {
     }
   },
 
-  openWorkstreamDossier(wsName) {
+  openWorkstreamDossier(wsName: string): void {
     if (!wsName) return;
     if (typeof switchTab === 'function') {
       switchTab('decisions');
@@ -871,7 +1323,7 @@ const DailyReviewController = {
     }
   },
 
-  renderStep5WorkstreamUpdatesList() {
+  renderStep5WorkstreamUpdatesList(): void {
     const list = this.workstreamUpdateStatuses || [];
     const bridge = dailyReviewStoreBridge;
     bridge?.syncStep5WorkstreamUpdates?.(
@@ -884,7 +1336,7 @@ const DailyReviewController = {
     );
   },
 
-  updateStep5SyncBanner(options = {}) {
+  updateStep5SyncBanner(options: { hide?: boolean; complete?: boolean; currentItem?: DailyReviewWorkstreamUpdateStatus } = {}): void {
     if (options.hide || !this.workstreamUpdateStatuses || this.workstreamUpdateStatuses.length === 0) {
       this.setView({ wsSyncVisible: false, wsSyncComplete: false });
       return;
@@ -924,7 +1376,7 @@ const DailyReviewController = {
     }
   },
 
-  processWorkstreamUpdatesInBackground(updates = []) {
+  processWorkstreamUpdatesInBackground(updates: DailyReviewWorkstreamUpdateStatus[] = []): void {
     this.cancelWorkstreamUpdates();
     if (!Array.isArray(updates) || updates.length === 0) {
       this.workstreamUpdateStatuses = [];
@@ -934,10 +1386,10 @@ const DailyReviewController = {
     }
 
     // Filter updates against known active workstreams to avoid rogue syncs
-    let validWorkstreams = new Set();
+    const validWorkstreams = new Set<string>();
     if (typeof _topicMemoriesIndexCache !== 'undefined' && _topicMemoriesIndexCache?.topics) {
-      _topicMemoriesIndexCache.topics.filter(t => t && t.status !== 'archived').forEach(t => {
-        const name = (t.topicName || t.key || '').trim().toLowerCase();
+      _topicMemoriesIndexCache.topics.filter(topic => topic && topic.status !== 'archived').forEach(topic => {
+        const name = (topic.topicName || topic.key || '').trim().toLowerCase();
         if (name) validWorkstreams.add(name);
       });
     }
@@ -974,13 +1426,13 @@ const DailyReviewController = {
     this.updateStep5SyncBanner();
 
     this.workstreamSyncPromise = this.runBackgroundWorkstreamSync(signal).catch(err => {
-      if (err.name !== 'AbortError') {
+      if ((err as { name?: string })?.name !== 'AbortError') {
         console.error('Error in background workstream sync:', err);
       }
     });
   },
 
-  async runBackgroundWorkstreamSync(signal) {
+  async runBackgroundWorkstreamSync(signal: AbortSignal): Promise<void> {
     if (!Array.isArray(this.workstreamUpdateStatuses) || this.workstreamUpdateStatuses.length === 0) return;
 
     for (let i = 0; i < this.workstreamUpdateStatuses.length; i++) {
@@ -991,7 +1443,7 @@ const DailyReviewController = {
       this.updateStep5SyncBanner({ currentItem: item });
 
       try {
-        const engine = (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine) || (typeof window !== 'undefined' && window.WorkstreamMemoryEngine);
+        const engine = (typeof WorkstreamMemoryEngine !== 'undefined' && WorkstreamMemoryEngine) || drWin().WorkstreamMemoryEngine;
         if (engine && typeof engine.synthesizeWorkstreamMemoryWithAI === 'function') {
           await engine.synthesizeWorkstreamMemoryWithAI(item.workstream, {
             prompt: item.updates,
@@ -1005,7 +1457,7 @@ const DailyReviewController = {
           this.updateStep5SyncBanner();
         }
       } catch (err) {
-        if (err.name === 'AbortError') throw err;
+        if ((err as { name?: string })?.name === 'AbortError') throw err;
         console.warn(`Workstream Agent background update failed for "${item.workstream}":`, err);
         item.status = 'failed';
         this.renderStep5WorkstreamUpdatesList();
@@ -1018,7 +1470,7 @@ const DailyReviewController = {
     }
   },
 
-  cancelWorkstreamUpdates() {
+  cancelWorkstreamUpdates(): void {
     if (this.workstreamUpdatesAbortController) {
       this.workstreamUpdatesAbortController.abort();
       this.workstreamUpdatesAbortController = null;
@@ -1033,7 +1485,7 @@ const DailyReviewController = {
     this.updateStep5SyncBanner({ hide: true });
   },
 
-  async refreshStep5SummariesList() {
+  async refreshStep5SummariesList(): Promise<void> {
     const bridge = dailyReviewStoreBridge;
     if (!bridge || typeof bridge.syncStep5MeetingSummaries !== 'function') return;
 
@@ -1062,19 +1514,22 @@ const DailyReviewController = {
     bridge.syncStep5MeetingSummaries(items);
   },
 
-  setStep3OverlayActionMode(reviewMode) {
+  setStep3OverlayActionMode(reviewMode: boolean): void {
     noteEditorRepository.set('isValidateVisible', Boolean(reviewMode));
     noteEditorRepository.set('isCloseVisible', !reviewMode);
   },
 
-  revealStep3NotePreviewPane() {},
-  hideStep3NotePreviewPane() {},
+  revealStep3NotePreviewPane(): void {},
+  hideStep3NotePreviewPane(): void {},
 
-  getReviewDateValue() {
-    return this.reviewDateValue || this.reviewDate || formatLocalDateValue(new Date());
+  getReviewDateValue(): string {
+    if (this.reviewDateValue) return this.reviewDateValue;
+    if (typeof this.reviewDate === 'string' && this.reviewDate) return this.reviewDate;
+    if (this.reviewDate instanceof Date) return formatLocalDateValue(this.reviewDate);
+    return formatLocalDateValue(new Date());
   },
 
-  getReviewDate() {
+  getReviewDate(): Date {
     const parsed = parseLocalDateValue(this.getReviewDateValue());
     const fallback = new Date();
     const date = parsed || fallback;
@@ -1082,7 +1537,7 @@ const DailyReviewController = {
     return date;
   },
 
-  getReviewDateDisplay() {
+  getReviewDateDisplay(): string {
     const date = this.getReviewDate();
     return new Intl.DateTimeFormat(getAppLocale(), {
       weekday: 'short',
@@ -1092,12 +1547,12 @@ const DailyReviewController = {
     }).format(date);
   },
 
-  loadIgnoredBlocks() {
+  loadIgnoredBlocks(): void {
     const reviewDateStr = this.getReviewDateValue();
     try {
       const stored = localStorage.getItem(`secretary_ignored_blocks_${reviewDateStr}`);
       if (stored) {
-        this.ignoredBlockIds = new Set(JSON.parse(stored));
+        this.ignoredBlockIds = new Set(JSON.parse(stored) as string[]);
       } else {
         this.ignoredBlockIds = new Set();
       }
@@ -1107,7 +1562,7 @@ const DailyReviewController = {
     }
   },
 
-  saveIgnoredBlocks() {
+  saveIgnoredBlocks(): void {
     const reviewDateStr = this.getReviewDateValue();
     try {
       localStorage.setItem(`secretary_ignored_blocks_${reviewDateStr}`, JSON.stringify([...this.ignoredBlockIds]));
@@ -1116,9 +1571,9 @@ const DailyReviewController = {
     }
   },
 
-  getPlannerReviewDates(daysCount = 3) {
+  getPlannerReviewDates(daysCount = 3): string[] {
     const base = this.getReviewDate();
-    const dates = [];
+    const dates: string[] = [];
     for (let i = 0; i < daysCount; i++) {
       const date = new Date(base);
       date.setDate(base.getDate() + i);
@@ -1127,11 +1582,11 @@ const DailyReviewController = {
     return dates.filter(Boolean);
   },
 
-  getStep3NotePaneDefaultWidth() {
+  getStep3NotePaneDefaultWidth(): number {
     return 320;
   },
 
-  getStep3NotePaneBounds(splitWidth) {
+  getStep3NotePaneBounds(splitWidth: number): { minW: number; maxW: number } {
     const safeWidth = Math.max(360, Math.floor(splitWidth || 0));
     const minW = 0;
     const maxByRatio = Math.floor(safeWidth * 0.48);
@@ -1140,7 +1595,7 @@ const DailyReviewController = {
     return { minW, maxW };
   },
 
-  loadStep3NotePaneWidth() {
+  loadStep3NotePaneWidth(): number {
     try {
       const stored = localStorage.getItem('secretary_dr_step3_left_width');
       if (stored) {
@@ -1152,7 +1607,7 @@ const DailyReviewController = {
     return (Number.isFinite(sess) && sess >= 180 && sess <= 600) ? sess : this.getStep3NotePaneDefaultWidth();
   },
 
-  saveStep3NotePaneWidth(width) {
+  saveStep3NotePaneWidth(width: number): void {
     const numericWidth = Math.round(width);
     if (!Number.isFinite(numericWidth) || numericWidth < 180 || numericWidth > 600) return;
     this.step3NotePaneWidth = numericWidth;
@@ -1162,8 +1617,8 @@ const DailyReviewController = {
     } catch (e) {}
   },
 
-  setStepTitle(stepNum) {
-    const titleKeys = {
+  setStepTitle(stepNum: number): void {
+    const titleKeys: Record<number, string> = {
       1: 'dailyreview.step1Title',
       2: 'dailyreview.step2Title',
       3: 'dailyreview.step3Title',
@@ -1182,7 +1637,7 @@ const DailyReviewController = {
     this.setView({ stepTitle: title || '' });
   },
 
-  applyStep3NotePaneWidth() {
+  applyStep3NotePaneWidth(): void {
     const visible = this.step3NotePaneVisible !== false;
     this.setView({ step3NotePaneVisible: visible });
     if (!visible) return;
@@ -1198,7 +1653,7 @@ const DailyReviewController = {
   },
 
   /** Starts dragging the Step 3 resize handle (called by React on mousedown). */
-  startStep3Resize(event) {
+  startStep3Resize(event: MouseEvent | null | undefined): void {
     if (this.step3NotePaneVisible === false || !event) return;
     const pane = getDrElement('step3NotesPane');
     const split = getDrElement('step3SplitContainer');
@@ -1214,7 +1669,7 @@ const DailyReviewController = {
     if (typeof event.preventDefault === 'function') event.preventDefault();
   },
 
-  moveStep3Resize(event) {
+  moveStep3Resize(event: MouseEvent): void {
     const drag = this._step3Resize;
     if (!drag) return;
     const split = getDrElement('step3SplitContainer');
@@ -1227,7 +1682,7 @@ const DailyReviewController = {
     this.setView({ step3NotePaneWidth: nextWidth });
   },
 
-  endStep3Resize() {
+  endStep3Resize(): void {
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.remove('dr-step3-resizing');
     }
@@ -1239,20 +1694,20 @@ const DailyReviewController = {
     if (width > 0) this.saveStep3NotePaneWidth(width);
   },
 
-  bindStep3ResizeListeners() {
+  bindStep3ResizeListeners(): void {
     if (this._step3ResizeBound || typeof document === 'undefined') return;
     document.addEventListener('mousemove', (event) => this.moveStep3Resize(event));
     document.addEventListener('mouseup', () => this.endStep3Resize());
     this._step3ResizeBound = true;
   },
 
-  toggleStep3EditorPane(forceVisible = null) {
+  toggleStep3EditorPane(forceVisible: boolean | null = null): void {
     const visible = forceVisible === null ? !this.step3NotePaneVisible : !!forceVisible;
     this.step3NotePaneVisible = visible;
     this.applyStep3NotePaneWidth();
   },
 
-  ensureStep3EditorPaneVisible() {
+  ensureStep3EditorPaneVisible(): void {
     if (this.step3NotePaneVisible === false) {
       this.step3NotePaneVisible = true;
     }
@@ -1260,12 +1715,12 @@ const DailyReviewController = {
   },
 
   // React shows the date input's value from the review context
-  syncReviewDateUI() {
+  syncReviewDateUI(): void {
     this.syncReviewContext();
   },
 
   // React words the review header and Step 5 from this, so it follows language changes by itself
-  syncReviewContext() {
+  syncReviewContext(): void {
     if (typeof window === 'undefined') return;
     dailyReviewStoreBridge?.syncReviewContext?.({
       aiEnabled: typeof LLMService !== 'undefined' && LLMService.isEnabled(),
@@ -1273,14 +1728,14 @@ const DailyReviewController = {
     });
   },
 
-  updateDailyReviewButtonBadge() {
+  updateDailyReviewButtonBadge(): void {
     // Safe no-op hook for button state/badge sync
   },
 
-  syncPlannerForReviewDate() {
+  syncPlannerForReviewDate(): void {
     plannerDisplayDateOverride = null;
     plannerInitialFocusDate = this.getReviewDateValue();
-    if (typeof window !== 'undefined') window._plannerInitialScrollDone = false;
+    if (typeof window !== 'undefined') drWin()._plannerInitialScrollDone = false;
 
     if (typeof currentPlannerWeekStart !== 'undefined') {
       const reviewDate = this.getReviewDate();
@@ -1288,7 +1743,7 @@ const DailyReviewController = {
     }
   },
 
-  async setReviewDate(reviewDateValue, { rerender = true } = {}) {
+  async setReviewDate(reviewDateValue: string | Date | null, { rerender = true }: { rerender?: boolean } = {}): Promise<void> {
     const parsed = parseLocalDateValue(reviewDateValue) || new Date();
     parsed.setHours(0, 0, 0, 0);
     const normalizedValue = formatLocalDateValue(parsed);
@@ -1320,14 +1775,14 @@ const DailyReviewController = {
     if (typeof updateUrlHash === 'function') updateUrlHash();
   },
 
-  buildPlannerQASignature() {
+  buildPlannerQASignature(): string {
     const reviewDate = this.getReviewDate();
     const nextDate = new Date(reviewDate);
     nextDate.setDate(reviewDate.getDate() + 1);
     const daySet = new Set([formatLocalDateValue(reviewDate), formatLocalDateValue(nextDate)]);
 
     const relevant = (Array.isArray(plannerEvents) ? plannerEvents : [])
-      .filter(ev => ev && daySet.has(ev.date))
+      .filter(ev => ev && ev.date && daySet.has(ev.date))
       .map(ev => ({
         id: ev.id || '',
         date: ev.date || '',
@@ -1352,17 +1807,17 @@ const DailyReviewController = {
     return JSON.stringify(relevant);
   },
 
-  updatePlannerQAStatusUI() {
+  updatePlannerQAStatusUI(): void {
     this.plannerQASignature = this.buildPlannerQASignature();
   },
 
-  markPlannerQAComplete() {
+  markPlannerQAComplete(): void {
     this.plannerQADoneSignature = this.buildPlannerQASignature();
     this.updatePlannerQAStatusUI();
     toast(t('dailyreview.plannerQaMarkedToast'));
   },
 
-  isPlannerQASatisfied() {
+  isPlannerQASatisfied(): boolean {
     const currentSig = this.buildPlannerQASignature();
     return !!this.plannerQADoneSignature && this.plannerQADoneSignature === currentSig;
   },
@@ -1370,25 +1825,32 @@ const DailyReviewController = {
   /**
    * Hook global save handlers to auto-delete routed stash items on success
    */
-  hookInterceptors() {
+  hookInterceptors(): void {
     if (this.interceptorsHooked) return;
-    
-    if (window.createNewTodo) {
-      this.originalCreateNewTodo = window.createNewTodo;
-      window.createNewTodo = (...args) =>
-        this._createFromDialog(this.originalCreateNewTodo, args, 'modal-new-todo');
+    const w = drWin();
+
+    if (w.createNewTodo) {
+      const origTodo = w.createNewTodo;
+      this.originalCreateNewTodo = origTodo;
+      w.createNewTodo = (...args: unknown[]) =>
+        this._createFromDialog(origTodo, args, 'modal-new-todo');
     }
-    if (window.createNewNote) {
-      this.originalCreateNewNote = window.createNewNote;
-      window.createNewNote = (...args) =>
-        this._createFromDialog(this.originalCreateNewNote, args, 'modal-new-note');
+    if (w.createNewNote) {
+      const origNote = w.createNewNote;
+      this.originalCreateNewNote = origNote;
+      w.createNewNote = (...args: unknown[]) =>
+        this._createFromDialog(origNote, args, 'modal-new-note');
     }
 
     this.interceptorsHooked = true;
   },
 
   /** Runs a dialog's create function, then deletes the stash item that was sent to that dialog. */
-  async _createFromDialog(create, args, modalId) {
+  async _createFromDialog(
+    create: (...args: unknown[]) => unknown,
+    args: unknown[],
+    modalId: string,
+  ): Promise<unknown> {
     // Read first: closing the dialog forgets the item (forgetRoutedStash).
     const stashId = this.activeRoutingModalId === modalId ? this.activeRoutingStashId : null;
     const res = await create.apply(window, args);
@@ -1399,23 +1861,24 @@ const DailyReviewController = {
   },
 
   /** The dialog closed: a later task or note no longer belongs to the stash item sent to it. */
-  forgetRoutedStash(modalId) {
+  forgetRoutedStash(modalId: string): void {
     if (this.activeRoutingModalId !== modalId) return;
     this.activeRoutingStashId = null;
     this.activeRoutingModalId = null;
   },
 
-  unhookInterceptors() {
+  unhookInterceptors(): void {
     if (!this.interceptorsHooked) return;
-    if (this.originalCreateNewTodo) window.createNewTodo = this.originalCreateNewTodo;
-    if (this.originalCreateNewNote) window.createNewNote = this.originalCreateNewNote;
+    const w = drWin();
+    if (this.originalCreateNewTodo) w.createNewTodo = this.originalCreateNewTodo;
+    if (this.originalCreateNewNote) w.createNewNote = this.originalCreateNewNote;
     this.interceptorsHooked = false;
   },
 
   /**
    * Action trigger when routing successfully completes
    */
-  async onRoutingSuccess(stashId) {
+  async onRoutingSuccess(stashId: string): Promise<void> {
     if (!stashId) return;
     await StashService.delete(stashId);
     if (this.activeRoutingStashId === stashId) {
@@ -1429,7 +1892,7 @@ const DailyReviewController = {
   /**
    * Move between steps with validation
    */
-  async navigateStep(dir) {
+  async navigateStep(dir: number): Promise<void> {
     if (this.isGeneratingSummaries) {
       return;
     }
@@ -1464,7 +1927,7 @@ const DailyReviewController = {
         await this.commitFinal();
       } catch (err) {
         console.error('Error closing daily review:', err);
-        toast(err.message, true);
+        toast(err instanceof Error ? err.message : String(err), true);
         this.isClosingDay = false;
         drBridge?.setButtonsDisabled?.(false, false);
         drBridge?.setNextMode?.('commit');
@@ -1516,8 +1979,8 @@ const DailyReviewController = {
     await this.loadStep(targetStep);
   },
 
-  getStepMapping(stepNum) {
-    const mapping = {
+  getStepMapping(stepNum: number): { domId: DailyReviewStepDomId; render: () => Promise<void> | void; descKey: string } | null {
+    const mapping: Record<number, { domId: DailyReviewStepDomId; render: () => Promise<void> | void; descKey: string }> = {
       1: { domId: 'dr-step-date-select', render: () => this.renderDateSelectStep(), descKey: 'dailyreview.step1Desc' },
       2: { domId: 'dr-step-1', render: () => this.renderStep1(), descKey: 'dailyreview.step2Desc' },
       3: { domId: 'dr-step-2', render: () => this.renderStep2(), descKey: 'dailyreview.step3Desc' },
@@ -1530,7 +1993,7 @@ const DailyReviewController = {
   /**
    * Load and render a specific step
    */
-  async loadStep(stepNum) {
+  async loadStep(stepNum: number): Promise<void> {
     if (stepNum === 2) {
       this.stashItems = await StashService.list();
       if (this.stashItems.length === 0) {
@@ -1581,11 +2044,11 @@ const DailyReviewController = {
   },
 
   // The date input calls setReviewDate itself when the user picks a day
-  async renderDateSelectStep() {
+  async renderDateSelectStep(): Promise<void> {
     this.syncReviewDateUI();
   },
 
-  async startForSelectedDate() {
+  async startForSelectedDate(): Promise<void> {
     const selectedDate = this.getReviewDateValue();
     if (typeof isDateCoveredByOoo === 'function' && isDateCoveredByOoo(selectedDate)) {
       const oooEv = typeof getCoveringOooEvent === 'function' ? getCoveringOooEvent(selectedDate) : null;
@@ -1603,7 +2066,7 @@ const DailyReviewController = {
   /**
    * Render Step 2: Stash routing list (Inbox)
    */
-  async renderStep1() {
+  async renderStep1(): Promise<void> {
     const bridge = dailyReviewStoreBridge;
 
     this.stashItems = await StashService.list();
@@ -1625,7 +2088,7 @@ const DailyReviewController = {
   /**
    * Actions for Step 1
    */
-  async discardStashItem(id) {
+  async discardStashItem(id: string): Promise<void> {
     if (!this._pendingStashDeletes) this._pendingStashDeletes = new Set();
     if (this._pendingStashDeletes.has(id)) return;
     this._pendingStashDeletes.add(id);
@@ -1641,7 +2104,7 @@ const DailyReviewController = {
     }
   },
 
-  routeStashToTodo(id, text) {
+  routeStashToTodo(id: string, text: string): void {
     this.activeRoutingStashId = id;
     this.activeRoutingModalId = 'modal-new-todo';
     
@@ -1656,7 +2119,7 @@ const DailyReviewController = {
     openAppModal('modal-new-todo');
   },
 
-  routeStashToNote(id, text) {
+  routeStashToNote(id: string, text: string): void {
     this.activeRoutingStashId = id;
     this.activeRoutingModalId = 'modal-new-note';
 
@@ -1667,7 +2130,7 @@ const DailyReviewController = {
     openAppModal('modal-new-note');
   },
 
-  routeStashToBloc(id, text) {
+  routeStashToBloc(id: string, text: string): void {
     // The planner dialog holds the id itself, so that no other event can delete the item.
     this.activeRoutingStashId = null;
     this.activeRoutingModalId = null;
@@ -1679,7 +2142,7 @@ const DailyReviewController = {
   /**
    * Render Step 2: Calendar adjustments
    */
-  renderStep2() {
+  renderStep2(): void {
     const container = getDrElement('plannerQaContent');
     const planner = getPlannerPanelElement();
     if (!container || !planner) return;
@@ -1708,7 +2171,7 @@ const DailyReviewController = {
     this.updatePlannerQAStatusUI();
   },
 
-  async createNoteForUnassociatedBlock(eventId) {
+  async createNoteForUnassociatedBlock(eventId: string): Promise<void> {
     const event = (Array.isArray(plannerEvents) ? plannerEvents : []).find(e => e.id === eventId);
     if (!event) return;
 
@@ -1723,7 +2186,7 @@ const DailyReviewController = {
 
     const markdown = await generateEventNoteMarkdown(event, event.type);
     const mainHTML = mdToPreviewHTML(markdown);
-    const note = {
+    const note: DailyReviewNoteItem = {
       id: noteId,
       path: notePath,
       title: noteTitle,
@@ -1759,11 +2222,11 @@ const DailyReviewController = {
       await this.renderStep3();
     } catch (err) {
       console.error('Failed to create note for unassociated block:', err);
-      toast('Failed to create note: ' + err.message, true);
+      toast('Failed to create note: ' + (err instanceof Error ? err.message : String(err)), true);
     }
   },
 
-  async associateNoteToBlock(eventId, noteId) {
+  async associateNoteToBlock(eventId: string, noteId: string): Promise<void> {
     const event = (Array.isArray(plannerEvents) ? plannerEvents : []).find(e => e.id === eventId);
     if (!event) return;
 
@@ -1821,7 +2284,7 @@ const DailyReviewController = {
   },
 
 
-  openBlockAssociationModal(eventId) {
+  openBlockAssociationModal(eventId: string): void {
     const event = (Array.isArray(plannerEvents) ? plannerEvents : []).find(e => e.id === eventId);
     if (!event) return;
 
@@ -1927,7 +2390,7 @@ const DailyReviewController = {
 
     // Find if any notes are already linked to other planner events (primary note check)
     const currentEventId = String(event.id || '').trim();
-    const linkedNoteMap = new Map(); // noteId -> event
+    const linkedNoteMap = new Map<string, DailyReviewPlannerEvent>(); // noteId -> event
     (Array.isArray(plannerEvents) ? plannerEvents : []).forEach(pe => {
       if (pe && pe.noteId && String(pe.id || '').trim() !== currentEventId) {
         linkedNoteMap.set(String(pe.noteId).trim(), pe);
@@ -1938,19 +2401,15 @@ const DailyReviewController = {
       ? this.getReviewDateValue()
       : (event.date || '');
 
-    let selectedNote = null;
-
     const showSearchView = () => {
       confirmPill.style.display = 'none';
       searchWrap.style.display = 'block';
       searchInput.value = '';
       resultsList.style.display = 'none';
-      selectedNote = null;
       setTimeout(() => searchInput.focus(), 50);
     };
 
-    const showConfirmView = (note) => {
-      selectedNote = note;
+    const showConfirmView = (note: DailyReviewNoteItem) => {
       searchWrap.style.display = 'none';
       resultsList.style.display = 'none';
 
@@ -1965,27 +2424,28 @@ const DailyReviewController = {
         <span class="dr-assoc-confirm-title">${escH(note.title)}</span>
       `;
       confirmBtn.onclick = async () => {
-        const isLinked = linkedNoteMap.has(String(note.id).trim());
+        const noteIdKey = String(note.id || '').trim();
+        const isLinked = noteIdKey ? linkedNoteMap.has(noteIdKey) : false;
         if (isLinked) {
-          const ownerEvent = linkedNoteMap.get(String(note.id).trim());
-          const ownerTitle = ownerEvent.title || `Block ${ownerEvent.id || ''}`;
+          const ownerEvent = linkedNoteMap.get(noteIdKey);
+          const ownerTitle = ownerEvent?.title || `Block ${ownerEvent?.id || ''}`;
           const msg = t('planner.noteAlreadyLinkedToOtherMeeting', {
             noteTitle: note.title || 'Untitled',
             blockTitle: ownerTitle,
-            date: ownerEvent.date || ''
-          }) || `The note "${note.title || 'Untitled'}" is already linked as primary note to "${ownerTitle}" (${ownerEvent.date || ''}). Unlink it from that block and use it here?`;
+            date: ownerEvent?.date || ''
+          }) || `The note "${note.title || 'Untitled'}" is already linked as primary note to "${ownerTitle}" (${ownerEvent?.date || ''}). Unlink it from that block and use it here?`;
 
           const confirmed = await showConfirmDialog(msg, {
             confirmLabel: t('planner.unlinkFromOtherMeeting') || 'Unlink from other meeting',
           });
           if (!confirmed) return;
 
-          ownerEvent.noteId = '';
+          if (ownerEvent) ownerEvent.noteId = '';
           savePlanner();
         }
 
         overlay.remove();
-        await this.associateNoteToBlock(event.id, note.id);
+        if (note.id) await this.associateNoteToBlock(event.id, note.id);
       };
       confirmPill.appendChild(confirmBtn);
 
@@ -1998,21 +2458,22 @@ const DailyReviewController = {
       confirmPill.appendChild(clearBtn);
     };
 
-    const addSectionHeader = (text) => {
+    const addSectionHeader = (text: string) => {
       const hdr = document.createElement('div');
       hdr.className = 'dr-dropdown-section-header';
       hdr.textContent = text;
       resultsList.appendChild(hdr);
     };
 
-    const addNoteItem = (note) => {
+    const addNoteItem = (note: DailyReviewNoteItem) => {
       const item = document.createElement('div');
       item.className = 'planner-dropdown-item';
       item.style.flexDirection = 'column';
       item.style.alignItems = 'flex-start';
       item.style.gap = '2px';
 
-      const isLinked = linkedNoteMap.has(String(note.id).trim());
+      const noteIdKey = String(note.id || '').trim();
+      const isLinked = noteIdKey ? linkedNoteMap.has(noteIdKey) : false;
 
       const rowDiv = document.createElement('div');
       rowDiv.style.cssText = 'display:flex; justify-content:space-between; align-items:center; width:100%;';
@@ -2022,15 +2483,15 @@ const DailyReviewController = {
       tSpan.style.overflow = 'hidden';
       tSpan.style.textOverflow = 'ellipsis';
       tSpan.style.whiteSpace = 'nowrap';
-      tSpan.textContent = note.title;
+      tSpan.textContent = note.title || '';
       rowDiv.appendChild(tSpan);
 
       if (isLinked) {
-        const ownerEvent = linkedNoteMap.get(String(note.id).trim());
+        const ownerEvent = linkedNoteMap.get(noteIdKey);
         const badge = document.createElement('span');
         badge.className = 'badge';
         badge.textContent = t('planner.linkedNote') || 'Linked';
-        badge.title = `Linked to: ${ownerEvent.title || ownerEvent.id}`;
+        badge.title = `Linked to: ${ownerEvent?.title || ownerEvent?.id || ''}`;
         badge.style.cssText = 'background:var(--warning-bg,#fef3c7); color:var(--warning-text,#d97706); padding:2px 6px; border-radius:4px; font-size:0.7rem; font-weight:600; margin-left:8px; flex-shrink:0;';
         rowDiv.appendChild(badge);
         item.classList.add('linked');
@@ -2063,7 +2524,7 @@ const DailyReviewController = {
         .filter(n => n.id && n.title && !n.id.startsWith('retro-') && !n.id.startsWith('summary-') && !(n.major_topic_tags || []).includes("Daily Summary"));
 
       if (isSearching) {
-        allNotes = allNotes.filter(n => n.title.toLowerCase().includes(q));
+        allNotes = allNotes.filter(n => (n.title || '').toLowerCase().includes(q));
       } else {
         allNotes = allNotes.filter(n => !n.date || n.date >= cutoffStr);
       }
@@ -2104,8 +2565,8 @@ const DailyReviewController = {
     searchInput.oninput = () => renderResults(searchInput.value);
 
     // Close dropdown on outside click
-    const outsideClickHandler = (e) => {
-      if (!searchWrap.contains(e.target)) {
+    const outsideClickHandler = (e: MouseEvent) => {
+      if (!searchWrap.contains(e.target as Node | null)) {
         resultsList.style.display = 'none';
       }
     };
@@ -2127,8 +2588,8 @@ const DailyReviewController = {
     overlay.appendChild(box);
     document.body.appendChild(overlay);
 
-    const keyHandler = (e) => {
-      const isBelowOther = window.__secretaryEscapeStack?.length > 0;
+    const keyHandler = (e: KeyboardEvent) => {
+      const isBelowOther = (window.__secretaryEscapeStack?.length ?? 0) > 0;
       if (e.key === 'Escape' && !isBelowOther) {
         overlay.remove();
         document.removeEventListener('keydown', keyHandler);
@@ -2137,7 +2598,7 @@ const DailyReviewController = {
     document.addEventListener('keydown', keyHandler);
   },
 
-  async openAssociatedBlockNote(eventId) {
+  async openAssociatedBlockNote(eventId: string): Promise<void> {
     const ev = (Array.isArray(plannerEvents) ? plannerEvents : []).find(e => e && e.id === eventId);
     if (!ev || !ev.noteId) return;
     const note = (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest : []).find(n => n && n.id === ev.noteId);
@@ -2151,12 +2612,12 @@ const DailyReviewController = {
     }
   },
 
-  _buildStep3UnassociatedEvents(reviewDateStr) {
+  _buildStep3UnassociatedEvents(reviewDateStr: string): DailyReviewPlannerEvent[] {
     return (Array.isArray(plannerEvents) ? plannerEvents : [])
       .filter(ev => ev && ev.date === reviewDateStr && !ev.noteId && ev.type !== 'custom' && ev.type !== 'ooo');
   },
 
-  _syncStep3NotesListToReact(explicitUnassociated = null) {
+  _syncStep3NotesListToReact(explicitUnassociated: DailyReviewPlannerEvent[] | null = null): boolean {
     const bridge = dailyReviewStoreBridge;
     if (!bridge || typeof bridge.syncStep3NotesList !== 'function') return false;
 
@@ -2165,8 +2626,9 @@ const DailyReviewController = {
     const unassociatedEvents = Array.isArray(explicitUnassociated)
       ? explicitUnassociated
       : this._buildStep3UnassociatedEvents(reviewDateStr);
-    const isDummy = (title, id) => !title || title === id || title === 'Untitled' || title === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(title) || /^note[-_]/.test(title);
+    const isDummy = (title: string | undefined, id: string) => !title || title === id || title === 'Untitled' || title === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(title) || /^note[-_]/.test(title);
     const manifestArr = typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest : [];
+    const noteWin = drWin().AppBridge?.noteWindow;
 
     bridge.syncStep3NotesList({
       emptyAll: notesList.length === 0 && unassociatedEvents.length === 0,
@@ -2191,7 +2653,7 @@ const DailyReviewController = {
           reviewed: Boolean(note.reviewed),
           finalizing: this._finalizingNotePath === note.path,
           hasSummary: _stripHtml(note.summary).trim().length > 0,
-          isOpenInWindow: Boolean(window.AppBridge?.noteWindow?.isNoteOpen?.(note.id, note.path)),
+          isOpenInWindow: Boolean(noteWin?.isNoteOpen?.(note.id, note.path)),
           proposalStatus: prop && prop.status ? prop.status : 'idle',
         };
       }),
@@ -2215,7 +2677,7 @@ const DailyReviewController = {
   /**
    * Render Step 4: Split-screen note normalizer
    */
-  async renderStep3() {
+  async renderStep3(): Promise<void> {
     this.toggleStep3EditorPane(this.step3NotePaneVisible !== false);
 
     const reviewDateStr = this.getReviewDateValue();
@@ -2260,7 +2722,7 @@ const DailyReviewController = {
     this.updateStep3DeleteButtonState();
   },
 
-  toggleBlockIgnored(eventId) {
+  toggleBlockIgnored(eventId: string): void {
     if (this.ignoredBlockIds.has(eventId)) {
       this.ignoredBlockIds.delete(eventId);
     } else {
@@ -2271,15 +2733,15 @@ const DailyReviewController = {
   },
 
   // The Step 3 planner sidebar was removed from the wizard; these stay as safe no-ops
-  renderStep3PlannerSidebar() {
+  renderStep3PlannerSidebar(): void {
     this.step3PlannerVisible = false;
   },
 
-  toggleStep3PlannerSidebar() {
+  toggleStep3PlannerSidebar(): void {
     this.step3PlannerVisible = false;
   },
 
-  async deleteCurrentNote() {
+  async deleteCurrentNote(): Promise<void> {
     const deletedPath = this.activeNotePath || (typeof currentNote !== 'undefined' && currentNote ? currentNote.path : null);
     if (!deletedPath) return;
 
@@ -2299,7 +2761,7 @@ const DailyReviewController = {
   /**
    * Select a note inside the Step 3 Split Screen View
    */
-  async selectNoteForReview(path) {
+  async selectNoteForReview(path: string): Promise<void> {
     this.activeNotePath = path;
 
     // Update active highlight classes
@@ -2339,9 +2801,9 @@ const DailyReviewController = {
     this.updateStep3DeleteButtonState();
   },
 
-  updateStep3DeleteButtonState() {},
+  updateStep3DeleteButtonState(): void {},
 
-  setStep3NoteItemState(notePath, { finalizing = false, reviewed = null } = {}) {
+  setStep3NoteItemState(notePath: string, { finalizing = false, reviewed = null }: { finalizing?: boolean; reviewed?: boolean | null } = {}): void {
     if (!notePath) return;
     this._finalizingNotePath = finalizing ? notePath : (this._finalizingNotePath === notePath ? null : this._finalizingNotePath);
     if (Array.isArray(this.todayNotes) && reviewed !== null) {
@@ -2351,7 +2813,7 @@ const DailyReviewController = {
     this._syncStep3NotesListToReact();
   },
 
-  isNoteReviewed(note) {
+  isNoteReviewed(note: DailyReviewNoteItem | string | null | undefined): boolean {
     if (!note) return false;
     if (typeof note === 'object' && note.reviewed === true) return true;
     const path = typeof note === 'string' ? note : note.path;
@@ -2361,11 +2823,11 @@ const DailyReviewController = {
     return !!(found && found.reviewed);
   },
 
-  updateMarkReviewedButtonState() {},
+  updateMarkReviewedButtonState(): void {},
 
-  async toggleNoteReviewed(notePath, isReviewed) {
+  async toggleNoteReviewed(notePath: string, isReviewed: boolean): Promise<void> {
     const activeNote = typeof currentNote !== 'undefined' ? currentNote : null;
-    let noteSnapshot;
+    let noteSnapshot: DailyReviewNoteItem;
     
     if (activeNote && activeNote.path === notePath) {
       noteSnapshot = { ...activeNote, reviewed: isReviewed };
@@ -2438,7 +2900,7 @@ const DailyReviewController = {
   /**
    * Mark current active note as reviewed
    */
-  async markCurrentNoteAsReviewed() {
+  async markCurrentNoteAsReviewed(): Promise<void> {
     const allReviewed = this.todayNotes.every(note => this.isNoteReviewed(note));
 
     if (allReviewed) {
@@ -2485,7 +2947,7 @@ const DailyReviewController = {
   },
 
   /* ── 🌟 Batch Perfect Notes & Integrated Proposal Review ── */
-  async startBatchPerfectNotes() {
+  async startBatchPerfectNotes(): Promise<void> {
     if (this.batchState && this.batchState.active) {
       toast((typeof t === 'function' && t('dailyreview.statusProcessing')) || 'Batch conversion is already running.');
       return;
@@ -2527,7 +2989,6 @@ const DailyReviewController = {
     this.renderStep3ListBadges();
 
     const total = unreviewedNotes.length;
-    let completedCount = 0;
 
     for (let i = 0; i < total; i++) {
       if (this.batchState.cancelled) break;
@@ -2537,7 +2998,6 @@ const DailyReviewController = {
       if (this.isNoteReviewed(note)) continue;
 
       if (this.noteProposals[note.path]?.status === 'ready') {
-        completedCount++;
         continue;
       }
 
@@ -2572,7 +3032,7 @@ const DailyReviewController = {
         const result = await LLMService.runRefactorAgentLoop(note, noteContent, {
           noteHtml: noteHtml,
           controller: this.batchState.abortController,
-          onProgress: (pct, msg) => {
+          onProgress: (pct: number, msg: string) => {
             this.updateBatchProgress(i, total, pct, `${noteTitle}: ${msg}`);
           }
         });
@@ -2614,7 +3074,6 @@ const DailyReviewController = {
           activeTab: 'A'
         };
 
-        completedCount++;
         this.renderStep3ListBadges();
 
         // If this note is currently selected on screen, immediately show integrated proposal
@@ -2622,7 +3081,7 @@ const DailyReviewController = {
           await this.renderIntegratedProposalView(note.path);
         }
       } catch (err) {
-        if (err && err.name === 'AbortError') break;
+        if (err && (err as { name?: string }).name === 'AbortError') break;
         console.error('Batch refactor failed for note', note.path, err);
         if (this.noteProposals[note.path]) {
           this.noteProposals[note.path].status = 'error';
@@ -2645,7 +3104,7 @@ const DailyReviewController = {
     }
   },
 
-  cancelBatchPerfectNotes() {
+  cancelBatchPerfectNotes(): void {
     if (this.batchState && this.batchState.abortController) {
       try { this.batchState.abortController.abort(); } catch (_e) {}
     }
@@ -2665,7 +3124,7 @@ const DailyReviewController = {
     toast((typeof t === 'function' && t('dailyreview.cancelBatch')) || 'Batch conversion cancelled.');
   },
 
-  updateBatchProgress(currentIndex, totalCount, stepPct, statusText) {
+  updateBatchProgress(currentIndex: number, totalCount: number, stepPct: number, statusText: string): void {
     const total = Math.max(1, totalCount || 1);
     const overallPct = Math.min(100, Math.round(((currentIndex + (Math.max(0, Math.min(100, stepPct || 0)) / 100)) / total) * 100));
     const template = (typeof t === 'function' && t('dailyreview.batchProgress')) || 'Converting notes to Perfect Notes... ({current}/{total})';
@@ -2676,13 +3135,13 @@ const DailyReviewController = {
     });
   },
 
-  renderStep3ListBadges() {
+  renderStep3ListBadges(): void {
     this._syncStep3NotesListToReact();
   },
 
-  async renderIntegratedProposalView(notePath) {
+  async renderIntegratedProposalView(notePath: string | null = null): Promise<void> {
     if (notePath) this.activeNotePath = notePath;
-    const proposal = this.noteProposals && this.noteProposals[this.activeNotePath];
+    const proposal = this.activeNotePath ? (this.noteProposals && this.noteProposals[this.activeNotePath]) : null;
     if (!proposal || proposal.status !== 'ready') {
       this.switchToRawEditor();
       return;
@@ -2730,8 +3189,8 @@ const DailyReviewController = {
     this.switchIntegratedTab(proposal.activeTab || 'A');
   },
 
-  toggleIntegratedAcceptTags(btn) {
-    const proposal = this.noteProposals && this.noteProposals[this.activeNotePath];
+  toggleIntegratedAcceptTags(btn: HTMLElement | null | undefined): void {
+    const proposal = this.activeNotePath ? (this.noteProposals && this.noteProposals[this.activeNotePath]) : null;
     if (!proposal) return;
     proposal.acceptedTagChanges = !proposal.acceptedTagChanges;
     if (btn) {
@@ -2746,7 +3205,7 @@ const DailyReviewController = {
     }
   },
 
-  formatProposal(cmd) {
+  formatProposal(cmd: string): void {
     const previewPane = getDrElement('integratedPreviewPane');
     if (!previewPane) return;
     previewPane.focus();
@@ -2757,8 +3216,8 @@ const DailyReviewController = {
     }
   },
 
-  switchIntegratedTab(tabKey) {
-    const proposal = this.noteProposals && this.noteProposals[this.activeNotePath];
+  switchIntegratedTab(tabKey: DailyReviewIntegratedTab): void {
+    const proposal = this.activeNotePath ? (this.noteProposals && this.noteProposals[this.activeNotePath]) : null;
     if (!proposal) return;
 
     // Save any inline edits from previous tab if switching away
@@ -2786,16 +3245,16 @@ const DailyReviewController = {
       let html = '';
       let descText = '';
       if (tabKey === 'A') {
-        html = proposal.proposalA;
+        html = proposal.proposalA || '';
         descText = (typeof t === 'function' && t('refactor.proposalADesc')) || 'Action-oriented structure with clear headings, bold takeaways, and bulleted decisions.';
       } else if (tabKey === 'B') {
-        html = proposal.proposalB;
+        html = proposal.proposalB || '';
         descText = (typeof t === 'function' && t('refactor.proposalBDesc')) || 'Comprehensive discussion flow preserving all context, nuance, and thematic details.';
       } else if (tabKey === 'C') {
-        html = proposal.proposalC;
+        html = proposal.proposalC || '';
         descText = (typeof t === 'function' && t('refactor.proposalCDesc')) || 'Custom synthesized version incorporating your specific feedback and instructions.';
       } else if (tabKey === 'original') {
-        html = proposal.originalHtml;
+        html = proposal.originalHtml || '';
         descText = (typeof t === 'function' && t('refactor.originalDesc')) || 'Original raw note before AI refactoring.';
       }
 
@@ -2838,7 +3297,7 @@ const DailyReviewController = {
     }
   },
 
-  renderIntegratedScratchpadView(proposal) {
+  renderIntegratedScratchpadView(proposal: DailyReviewNoteProposal | null | undefined): void {
     if (!proposal) return;
 
     let markup = '';
@@ -2863,7 +3322,7 @@ const DailyReviewController = {
     });
   },
 
-  renderIntegratedActionsReviewPanel(proposal, tabKey) {
+  renderIntegratedActionsReviewPanel(proposal: DailyReviewNoteProposal, tabKey: DailyReviewIntegratedTab): void {
     const bridge = dailyReviewStoreBridge;
     if (!bridge || typeof bridge.syncStep3IntegratedActions !== 'function') return;
 
@@ -2872,13 +3331,13 @@ const DailyReviewController = {
       return;
     }
 
-    let actions = null;
+    let actions: DailyReviewProposalActions | null | undefined = null;
     if (tabKey === 'A') actions = proposal.proposalActionsA;
     else if (tabKey === 'B') actions = proposal.proposalActionsB;
     else if (tabKey === 'C') actions = proposal.proposalActionsC;
 
     if (!actions) {
-      const html = tabKey === 'A' ? proposal.proposalA : (tabKey === 'B' ? proposal.proposalB : proposal.proposalC);
+      const html = (tabKey === 'A' ? proposal.proposalA : (tabKey === 'B' ? proposal.proposalB : proposal.proposalC)) || '';
       actions = extractProposedActionsFromProposal(html);
       if (tabKey === 'A') proposal.proposalActionsA = actions;
       else if (tabKey === 'B') proposal.proposalActionsB = actions;
@@ -2898,22 +3357,23 @@ const DailyReviewController = {
     }
   },
 
-  switchToRawEditor() {
+  switchToRawEditor(): void {
     this.viewingIntegratedProposal = false;
     // When a proposal is ready, a banner at the top of the raw editor offers to go back to it
-    const proposal = this.noteProposals && this.noteProposals[this.activeNotePath];
+    const proposal = this.activeNotePath ? (this.noteProposals && this.noteProposals[this.activeNotePath]) : null;
     this.setView({
       integratedProposalVisible: false,
       proposalReadyBannerVisible: Boolean(proposal && proposal.status === 'ready')
     });
   },
 
-  showActiveNoteProposal() {
+  showActiveNoteProposal(): Promise<void> {
     return this.renderIntegratedProposalView(this.activeNotePath);
   },
 
-  async applyIntegratedProposal() {
+  async applyIntegratedProposal(): Promise<void> {
     const notePath = this.activeNotePath;
+    if (!notePath) return;
     const proposal = this.noteProposals && this.noteProposals[notePath];
     if (!proposal) return;
 
@@ -2999,7 +3459,7 @@ const DailyReviewController = {
     this.advanceToNextNote();
   },
 
-  async keepOriginalNote() {
+  async keepOriginalNote(): Promise<void> {
     const notePath = this.activeNotePath;
     // Remove the proposal entry and update badges so "Ready" tag is removed
     if (this.noteProposals && notePath) {
@@ -3014,10 +3474,10 @@ const DailyReviewController = {
     this.advanceToNextNote();
   },
 
-  async advanceToNextNote() {
+  async advanceToNextNote(): Promise<void> {
     if (!Array.isArray(this.todayNotes) || this.todayNotes.length === 0) return;
     const currentIndex = this.todayNotes.findIndex(n => n.path === this.activeNotePath);
-    let nextNote = null;
+    let nextNote: DailyReviewNoteItem | null = null;
 
     // Search forward from currentIndex + 1
     for (let i = currentIndex + 1; i < this.todayNotes.length; i++) {
@@ -3050,19 +3510,19 @@ const DailyReviewController = {
     }
   },
 
-  toggleIntegratedFeedbackDrawer(show) {
+  toggleIntegratedFeedbackDrawer(show?: boolean): void {
     this.integratedFeedbackOpen = show === undefined ? !this.integratedFeedbackOpen : !!show;
     this.setView({ feedbackDrawerOpen: this.integratedFeedbackOpen });
   },
 
-  async generateIntegratedOptionC() {
+  async generateIntegratedOptionC(): Promise<void> {
     const feedback = ((this.getView() || {}).feedbackText || '').trim();
     if (!feedback) {
       toast((typeof t === 'function' && t('refactor.enterFeedbackPrompt')) || 'Please enter instructions for Option C.', true);
       return;
     }
 
-    const proposal = this.noteProposals && this.noteProposals[this.activeNotePath];
+    const proposal = this.activeNotePath ? (this.noteProposals && this.noteProposals[this.activeNotePath]) : null;
     if (!proposal) return;
 
     this.setView({ generatingOptionC: true });
@@ -3078,7 +3538,7 @@ const DailyReviewController = {
       );
 
       proposal.proposalC = cleanProposalHtml(result.proposalC);
-      proposal.meetingSummaryC = cleanMeetingSummaryHtml(result.meetingSummary || proposal.meetingSummary, currentUserName);
+      proposal.meetingSummaryC = cleanMeetingSummaryHtml(result.meetingSummary || proposal.meetingSummary || '', currentUserName);
       proposal.proposalActionsC = extractProposedActionsFromProposal(proposal.proposalC, { proposed_decisions: result.proposedDecisions, proposed_todos: result.proposedTodos, proposed_colleague_links: result.proposedColleagues, proposed_note_links: result.proposedNotes });
 
       this.setView({ proposalCVisible: true });
@@ -3088,13 +3548,13 @@ const DailyReviewController = {
       toast((typeof t === 'function' && t('refactor.reperfectReady')) || 'Option C generated!');
     } catch (err) {
       console.error('Failed generating Option C in integrated review', err);
-      toast(`${t('common.error')}: ${err.message}`, true);
+      toast(`${t('common.error')}: ${err instanceof Error ? err.message : String(err)}`, true);
     } finally {
       this.setView({ generatingOptionC: false });
     }
   },
 
-  copyIntegratedProposal() {
+  copyIntegratedProposal(): void {
     const htmlContainer = getDrElement('integratedProposalHtml');
     const html = htmlContainer ? htmlContainer.innerHTML : '';
     if (!html) return;
@@ -3108,14 +3568,14 @@ const DailyReviewController = {
   /**
    * Render Step 4: Final commit screen
    */
-  renderStep4() {
+  renderStep4(): void {
     // Nothing special to render dynamically for step 4, button action handles final commit.
   },
 
   /**
    * Final commit button click
    */
-  async commitFinal() {
+  async commitFinal(): Promise<void> {
     markDailyReviewDateReviewed(this.getReviewDateValue());
     // Auto-update Workstream Memories for all notes reviewed on this day
     try {
@@ -3138,8 +3598,9 @@ const DailyReviewController = {
         const durationMs = Date.now() - this.reviewSessionStartTime;
         const durationMinutes = durationMs / (60 * 1000);
         const dayNotes = (typeof manifest !== 'undefined' ? manifest : []).filter(n => n && n.date === this.getReviewDateValue());
-        if (typeof window.DailyReviewTimeTracker !== 'undefined' && typeof window.DailyReviewTimeTracker.recordSession === 'function') {
-          window.DailyReviewTimeTracker.recordSession(this.getReviewDateValue(), durationMinutes, dayNotes.length);
+        const timeTracker = drWin().DailyReviewTimeTracker;
+        if (timeTracker && typeof timeTracker.recordSession === 'function') {
+          timeTracker.recordSession(this.getReviewDateValue(), durationMinutes, dayNotes.length);
         }
       } catch (_eTrack) {
         console.warn('Failed to record Daily Review duration', _eTrack);
@@ -3149,7 +3610,7 @@ const DailyReviewController = {
     await this.close();
   },
 
-  async generateNoteSummaries(signal) {
+  async generateNoteSummaries(signal?: AbortSignal): Promise<void> {
     const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
     if (!isAIEnabled) return;
 
@@ -3209,7 +3670,7 @@ const DailyReviewController = {
     }
   },
 
-  async renderAISummaryStep() {
+  async renderAISummaryStep(): Promise<void> {
     const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
 
     // Ensure today's notes are resolved
@@ -3222,7 +3683,7 @@ const DailyReviewController = {
 
     // Check if we have an existing daily summary note
     const summaryPath = `notes/daily-summary-${reviewDateStr}.html`;
-    let existingNote = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.path === summaryPath || n.id === `summary-${reviewDateStr}`);
+    const existingNote = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.path === summaryPath || n.id === `summary-${reviewDateStr}`);
 
     const drBridge5 = dailyReviewStoreBridge;
     drBridge5?.setRegenVisibility?.(isAIEnabled && (Boolean(existingNote) || Boolean(this.summaryJustGenerated)), isAIEnabled);
@@ -3300,12 +3761,12 @@ const DailyReviewController = {
           this.updateStep5SyncBanner();
         } catch (e) {
           this.isGeneratingSummaries = false;
-          if (e.name === 'AbortError') {
+          if ((e as { name?: string })?.name === 'AbortError') {
             console.log("Daily Review Step 5 AI compilation cancelled by user.");
             toast(t('dailyreview.compilationCancelled') || "Génération annulée.");
           } else {
             console.error("Error during Daily Review Step 5 AI compilation:", e);
-            toast(t('dailyreview.aiSummaryFailed', { message: e.message }), true);
+            toast(t('dailyreview.aiSummaryFailed', { message: e instanceof Error ? e.message : String(e) }), true);
           }
           this.setView({ aiLoadingVisible: false, aiEditorVisible: true, aiEditorDimmed: false });
           await this.mountStep5NoteEditor();
@@ -3353,7 +3814,7 @@ const DailyReviewController = {
     }
   },
 
-  async generateAISummary(options = {}) {
+  async generateAISummary(options: { force?: boolean; signal?: AbortSignal; context?: string; suggestWorkstreams?: boolean } = {}): Promise<void> {
     const isAIEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
     if (!isAIEnabled) return;
     
@@ -3362,7 +3823,7 @@ const DailyReviewController = {
     try {
       const suggestWorkstreams = options.suggestWorkstreams !== undefined
         ? !!options.suggestWorkstreams
-        : (window.settings?.ai?.suggestWorkstreams !== false);
+        : (drWin().settings?.ai?.suggestWorkstreams !== false);
 
       this.setView({ suggestWorkstreamsChecked: suggestWorkstreams });
       if (typeof window !== 'undefined') {
@@ -3398,18 +3859,18 @@ const DailyReviewController = {
 
       let workstreamCatalogContext = '';
       try {
-        let knownWsNames = [];
+        let knownWsNames: string[] = [];
         if (typeof WorkstreamMemoryEngine !== 'undefined' && typeof WorkstreamMemoryEngine.getTopicMemoriesCatalog === 'function') {
           const catalog = await WorkstreamMemoryEngine.getTopicMemoriesCatalog({ includeArchived: false });
-          knownWsNames = (catalog || []).map(t => t.topicName || t.key).filter(Boolean);
+          knownWsNames = (catalog || []).map(topic => topic.topicName || topic.key || '').filter(Boolean);
         }
         if (!knownWsNames.length && typeof getKnownWorkstreamsList === 'function') {
           knownWsNames = getKnownWorkstreamsList(typeof manifest !== 'undefined' ? manifest : []);
         }
 
-        const wsScopeDetails = [];
+        const wsScopeDetails: string[] = [];
         for (const wsName of knownWsNames) {
-          let mem = null;
+          let mem: { oneSentenceSummary?: string; summary?: string } | null = null;
           if (typeof WorkstreamMemoryEngine !== 'undefined' && typeof WorkstreamMemoryEngine.getMajorTopicMemory === 'function') {
             mem = await WorkstreamMemoryEngine.getMajorTopicMemory(wsName, { skipAutoArchive: true });
           }
@@ -3430,16 +3891,16 @@ const DailyReviewController = {
       let existingTodosContext = '';
       try {
         const openTodos = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest))
-          ? todosManifest.filter(t => t && t.priority !== 'Done')
+          ? todosManifest.filter(todoItem => todoItem && todoItem.priority !== 'Done')
           : [];
         if (openTodos.length > 0) {
-          const todosListStr = openTodos.map(t => {
-            const p = t.priority || 'Medium';
-            const q = t.eisenhowerQuadrant || '';
-            const ws = t.workstream || '';
-            const owner = t.owner || 'me';
-            const deps = Array.isArray(t.depends_on) && t.depends_on.length > 0 ? t.depends_on.join(', ') : 'none';
-            return `- [ID: ${t.id}] "${t.title}" (Priority: ${p}${q ? `, Quadrant: ${q}` : ''}${ws ? `, Workstream: "${ws}"` : ''}, Owner: @${owner}, Dependencies: [${deps}])`;
+          const todosListStr = openTodos.map(todoItem => {
+            const p = todoItem.priority || 'Medium';
+            const q = todoItem.eisenhowerQuadrant || '';
+            const ws = todoItem.workstream || '';
+            const owner = todoItem.owner || 'me';
+            const deps = Array.isArray(todoItem.depends_on) && todoItem.depends_on.length > 0 ? todoItem.depends_on.join(', ') : 'none';
+            return `- [ID: ${todoItem.id}] "${todoItem.title}" (Priority: ${p}${q ? `, Quadrant: ${q}` : ''}${ws ? `, Workstream: "${ws}"` : ''}, Owner: @${owner}, Dependencies: [${deps}])`;
           }).join('\n');
           existingTodosContext = `Existing Active Tasks / Todos in Board:\n${todosListStr}\n`;
         }
@@ -3464,7 +3925,7 @@ const DailyReviewController = {
           .slice(0, 3);
 
         if (prevSummaryNotes.length > 0) {
-          const summariesSnippets = [];
+          const summariesSnippets: string[] = [];
           for (const sn of prevSummaryNotes) {
             let summaryText = '';
             if (sn.path && typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
@@ -3683,13 +4144,18 @@ Directives de priorité :
       let scratchpad = "Initial scratchpad: Starting daily review synthesis. Analyze notes to extract tasks and daily achievements.";
       let draftSummary = "";
       let draftSuggestions = "";
-      let draftWorkstreamUpdates = [];
-      let draftSuggestedWorkstreams = [];
+      let draftWorkstreamUpdates: DailyReviewWorkstreamUpdateStatus[] = [];
+      let draftSuggestedWorkstreams: DailyReviewSuggestedWorkstreamItem[] = [];
       let iteration = 0;
       const maxResearchIterations = 4; // research turns (read/update)
       let completed = false;
-      let activeNoteDetails = {};
-      let finalResult = null;
+      const activeNoteDetails: Record<number, string> = {};
+      let finalResult: {
+        summary?: unknown;
+        suggestions?: unknown;
+        workstream_updates?: DailyReviewWorkstreamUpdateStatus[];
+        suggested_workstreams?: DailyReviewSuggestedWorkstreamItem[];
+      } | null = null;
 
       while (iteration < maxResearchIterations && !completed) {
         iteration++;
@@ -3705,35 +4171,35 @@ Directives de priorité :
         let userContent = "";
 
         // ── TIME SPENT PER TOPIC (from planner blocs) ──
-        const _parseHM = (s) => {
+        const _parseHM = (s: string | undefined): number | null => {
           const m = /^(\d{1,2}):(\d{2})/.exec(String(s || ''));
           return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null;
         };
-        const _blocMinutes = (ev) => {
+        const _blocMinutes = (ev: DailyReviewPlannerEvent): number => {
           const a = _parseHM(ev.startTime), b = _parseHM(ev.endTime);
           if (a != null && b != null && b >= a) return b - a;
           const d = Number(ev.duration);
           return Number.isFinite(d) && d > 0 ? d : 0;
         };
-        const _fmtDur = (mins) => {
+        const _fmtDur = (mins: number): string => {
           const h = Math.floor(mins / 60), m = mins % 60;
           return h > 0 ? (m > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`) : `${m}min`;
         };
         const _evToday = (Array.isArray(plannerEvents) ? plannerEvents : [])
           .filter(ev => ev && ev.date === reviewDateStr && ev.type !== 'ooo');
-        const minutesByNoteId = new Map();
+        const minutesByNoteId = new Map<string, number>();
         for (const ev of _evToday) {
           if (!ev.noteId) continue;
           minutesByNoteId.set(ev.noteId, (minutesByNoteId.get(ev.noteId) || 0) + _blocMinutes(ev));
         }
-        const timeRows = [];
+        const timeRows: Array<{ label: string; mins: number }> = [];
         for (const [noteId, mins] of minutesByNoteId.entries()) {
           if (mins <= 0) continue;
           const note = this.todayNotes.find(n => n.id === noteId);
-          const label = note ? note.title : ((typeof getNoteById === 'function' && getNoteById(noteId)?.title) || noteId);
+          const label = note ? (note.title || noteId) : ((typeof getNoteById === 'function' && getNoteById(noteId)?.title) || noteId);
           timeRows.push({ label, mins });
         }
-        const _unassocByTitle = new Map();
+        const _unassocByTitle = new Map<string, number>();
         for (const ev of _evToday) {
           if (ev.noteId || ev.type === 'custom') continue;
           const key = String(ev.title || ev.type || 'Untitled block').trim();
@@ -3759,7 +4225,7 @@ Directives de priorité :
           : '';
 
         const meetingsListFormatted = this.todayNotes.map((n, idx) => {
-          const mins = minutesByNoteId.get(n.id) || 0;
+          const mins = n.id ? (minutesByNoteId.get(n.id) || 0) : 0;
           const timeTag = mins > 0 ? `  ⏱ ${_fmtDur(mins)} booked` : '';
           const noteWsList = (typeof getNoteWorkstreams === 'function') ? getNoteWorkstreams(n) : (n.workstream ? [n.workstream] : []);
           const wsTagStr = noteWsList.join(', ');
@@ -3783,7 +4249,43 @@ Directives de priorité :
           ? `\n${eventsSectionLabel}:\n${calendarEventsFormatted}\n`
           : '';
 
-        const promptCopyByLang = {
+        const promptCopyByLang: Record<string, {
+          header: string;
+          prevSummaries: string;
+          scratchpad: string;
+          draftSummary: string;
+          noDraft: string;
+          draftSuggestions: string;
+          noSuggestions: string;
+          noteDetails: string;
+          noNotes: string;
+          existingCtx: (s: string, ctx: string) => string;
+          lastTurn: string;
+          formatsHeader: string;
+          readStep: string;
+          readIndex: string;
+          updateStep: string;
+          finalizeStep: string;
+          finalIntro: string;
+          finalScratchpad: string;
+          finalDraftSummary: string;
+          finalNoDraft: string;
+          finalDraftSuggestions: string;
+          finalNoSuggestions: string;
+          finalMandatory: string;
+          finalOnly: string;
+          scratchpadVal: string;
+          draftSumVal: string;
+          draftSugVal: string;
+          wsName: string;
+          facts: string;
+          topicName: string;
+          why: string;
+          finalSumVal: string;
+          finalSugVal: string;
+          completeSumVal: string;
+          allSugVal: string;
+        }> = {
           de: {
             header: `Tageszusammenfassung für den: ${reviewDateDisplay}\nHier ist die Liste der Besprechungen heute:\n${meetingsListFormatted || 'Keine Besprechungen heute.'}`,
             prevSummaries: 'Zusammenfassungen der Vortage (zur Verfolgung des Projektfortschritts und offener Themen):',
@@ -3897,7 +4399,7 @@ Directives de priorité :
           },
         };
         const pc = promptCopyByLang[activeLang] || promptCopyByLang.fr;
-        const buildWsSchema = (sumKey, sugKey, sumVal, sugVal, wsUpdatesKey, sugWsKey) =>
+        const buildWsSchema = (sumKey: string, sugKey: string, sumVal: string, sugVal: string, wsUpdatesKey: string, sugWsKey: string) =>
           `"${sumKey}": "${sumVal}", "${sugKey}": "${sugVal}", "${wsUpdatesKey}": [{"workstream": "${pc.wsName}", "updates": "${pc.facts}", "is_untagged_source": boolean}], "${sugWsKey}": [{"topic_name": "${pc.topicName}", "scope": "Périmètre...", "reason": "${pc.why}", "tags": {"group": "...", "major": "...", "topic": "..."}}]`;
 
         const noteDetailsText = Object.keys(activeNoteDetails).length > 0
@@ -3965,11 +4467,11 @@ ${pc.finalizeStep}
         }
 
         const action = String(parsed.action || parsed.type || parsed.command || '').toLowerCase().trim();
-        const props = parsed.properties || parsed.args || parsed.parameters || parsed || {};
+        const props = (parsed.properties || parsed.args || parsed.parameters || parsed || {}) as Record<string, unknown>;
 
         if (action === 'read_note_detail' || action === 'read_note' || action === 'read') {
           const rawIdx = props.note_index !== undefined ? props.note_index : (props.index !== undefined ? props.index : props.idx);
-          const idx = parseInt(rawIdx, 10);
+          const idx = parseInt(String(rawIdx), 10);
           if (Number.isInteger(idx) && idx >= 0 && idx < this.todayNotes.length) {
             const note = this.todayNotes[idx];
             this.setView({ aiLoadingDetails: t('dailyreview.aiReadingNote', { title: note.title }) });
@@ -3983,7 +4485,7 @@ ${pc.finalizeStep}
               activeNoteDetails[idx] = noteText.slice(0, 3000);
               scratchpad += `\n- Read full note [${idx}] "${note.title}".`;
             } catch (err) {
-              activeNoteDetails[idx] = `Error reading note: ${err.message}`;
+              activeNoteDetails[idx] = `Error reading note: ${err instanceof Error ? err.message : String(err)}`;
             }
           } else {
             console.warn("Invalid note_index requested by agent", props.note_index);
@@ -3993,17 +4495,17 @@ ${pc.finalizeStep}
           draftSummary = typeof props.draft_summary === 'string' ? props.draft_summary : (typeof props.summary === 'string' ? props.summary : draftSummary);
           draftSuggestions = typeof props.draft_suggestions === 'string' ? props.draft_suggestions : (Array.isArray(props.draft_suggestions) ? props.draft_suggestions.join('\n') : draftSuggestions);
           if (Array.isArray(props.draft_workstream_updates) || Array.isArray(props.workstream_updates)) {
-            draftWorkstreamUpdates = props.draft_workstream_updates || props.workstream_updates;
+            draftWorkstreamUpdates = (props.draft_workstream_updates || props.workstream_updates) as DailyReviewWorkstreamUpdateStatus[];
           }
           if (Array.isArray(props.draft_suggested_workstreams) || Array.isArray(props.suggested_workstreams)) {
-            draftSuggestedWorkstreams = props.draft_suggested_workstreams || props.suggested_workstreams;
+            draftSuggestedWorkstreams = (props.draft_suggested_workstreams || props.suggested_workstreams) as DailyReviewSuggestedWorkstreamItem[];
           }
         } else if (action === 'finalize_summary' || action === 'finalize' || action === 'final_step' || action === 'finalstep' || action === 'finish' || action === 'finish_summary' || action === 'complete_summary') {
           finalResult = {
             summary: props.final_summary || props.summary || draftSummary,
             suggestions: props.final_suggestions !== undefined ? props.final_suggestions : (props.suggestions !== undefined ? props.suggestions : draftSuggestions),
-            workstream_updates: props.workstream_updates || props.draft_workstream_updates || draftWorkstreamUpdates || [],
-            suggested_workstreams: props.suggested_workstreams || props.draft_suggested_workstreams || draftSuggestedWorkstreams || []
+            workstream_updates: (props.workstream_updates || props.draft_workstream_updates || draftWorkstreamUpdates || []) as DailyReviewWorkstreamUpdateStatus[],
+            suggested_workstreams: (props.suggested_workstreams || props.draft_suggested_workstreams || draftSuggestedWorkstreams || []) as DailyReviewSuggestedWorkstreamItem[]
           };
           completed = true;
         }
@@ -4018,7 +4520,22 @@ ${pc.finalizeStep}
         this.setView({ aiLoadingDetails: t('dailyreview.aiFinalizingSummary', { step: lastStep, total: lastStep }) });
 
         // Build a forced finalization prompt
-        const pcFinal = ({
+        const finalLangMap: Record<string, {
+          intro: string;
+          scratchpad: string;
+          draftSummary: string;
+          noDraft: string;
+          draftSuggestions: string;
+          noSuggestions: string;
+          mandatory: string;
+          only: string;
+          sumVal: string;
+          sugVal: string;
+          wsName: string;
+          facts: string;
+          topicName: string;
+          why: string;
+        }> = {
           de: {
             intro: 'Du hast alle Erkundungsschritte abgeschlossen.',
             scratchpad: 'Letzter Stand deines Scratchpads:',
@@ -4067,22 +4584,8 @@ ${pc.finalizeStep}
             topicName: 'Nom',
             why: 'Pourquoi...',
           },
-        }[activeLang]) || {
-          intro: 'Tu as terminé tous les tours d\'exploration.',
-          scratchpad: 'État final de ton scratchpad :',
-          draftSummary: 'Brouillon final du résumé :',
-          noDraft: 'Aucun brouillon disponible.',
-          draftSuggestions: 'Brouillon final des suggestions :',
-          noSuggestions: 'Aucune suggestion encore.',
-          mandatory: '🚨 OBLIGATOIRE : Ceci est ton DERNIER tour. Tu DOIS maintenant finaliser le résumé. Aucune autre action n\'est autorisée.',
-          only: 'Réponds UNIQUEMENT avec :',
-          sumVal: 'Résumé complet en Markdown',
-          sugVal: 'Toutes les suggestions de tâches',
-          wsName: 'Nom Workstream',
-          facts: 'Faits...',
-          topicName: 'Nom',
-          why: 'Pourquoi...',
         };
+        const pcFinal = finalLangMap[activeLang] || finalLangMap.fr;
         const finalUserContent = `${pcFinal.intro}
 
 ${pcFinal.scratchpad}
@@ -4124,12 +4627,12 @@ ${pcFinal.only}
           actionName === 'complete';
 
         if (finalParsed && isFinalAction) {
-          const fp = finalParsed.properties || finalParsed.args || finalParsed.parameters || finalParsed || {};
+          const fp = (finalParsed.properties || finalParsed.args || finalParsed.parameters || finalParsed || {}) as Record<string, unknown>;
           finalResult = {
             summary: fp.final_summary || fp.summary || fp.draft_summary || draftSummary,
             suggestions: fp.final_suggestions !== undefined ? fp.final_suggestions : (fp.suggestions !== undefined ? fp.suggestions : (fp.draft_suggestions !== undefined ? fp.draft_suggestions : draftSuggestions)),
-            workstream_updates: fp.workstream_updates || fp.draft_workstream_updates || draftWorkstreamUpdates || [],
-            suggested_workstreams: fp.suggested_workstreams || fp.draft_suggested_workstreams || draftSuggestedWorkstreams || []
+            workstream_updates: (fp.workstream_updates || fp.draft_workstream_updates || draftWorkstreamUpdates || []) as DailyReviewWorkstreamUpdateStatus[],
+            suggested_workstreams: (fp.suggested_workstreams || fp.draft_suggested_workstreams || draftSuggestedWorkstreams || []) as DailyReviewSuggestedWorkstreamItem[]
           };
         }
       }
@@ -4151,7 +4654,7 @@ ${pcFinal.only}
         : [];
 
       // Normalize summary to a safe string without throwing .trim is not a function
-      let rawSummary = finalResult.summary;
+      const rawSummary = finalResult.summary;
       let reply = '';
       if (typeof rawSummary === 'string') {
         reply = rawSummary.trim();
@@ -4159,8 +4662,9 @@ ${pcFinal.only}
         if (Array.isArray(rawSummary)) {
           reply = rawSummary.map(s => typeof s === 'string' ? s : JSON.stringify(s)).join('\n\n').trim();
         } else {
-          reply = (rawSummary.summary || rawSummary.final_summary || rawSummary.text ||
-            Object.values(rawSummary).map(v => typeof v === 'string' ? v : JSON.stringify(v)).join('\n\n')
+          const sumObj = rawSummary as Record<string, unknown>;
+          reply = String(sumObj.summary || sumObj.final_summary || sumObj.text ||
+            Object.values(sumObj).map(v => typeof v === 'string' ? v : JSON.stringify(v)).join('\n\n')
           ).trim();
         }
       } else {
@@ -4175,7 +4679,7 @@ ${pcFinal.only}
       }
 
       // Normalize suggestions to a safe string without throwing .trim is not a function
-      let rawSuggestions = finalResult.suggestions;
+      const rawSuggestions = finalResult.suggestions;
       let cleanSuggestions = '';
       if (typeof rawSuggestions === 'string') {
         cleanSuggestions = rawSuggestions.trim();
@@ -4183,10 +4687,11 @@ ${pcFinal.only}
         cleanSuggestions = rawSuggestions.map(item => {
           if (typeof item === 'string') return item;
           if (item && typeof item === 'object') {
-            const taskTitle = item.title || item.task || item.description || '';
-            const taskDur = item.duration ? ` (Duration: ${item.duration} min)` : '';
-            const taskPrio = item.priority ? ` (Priority: ${item.priority})` : '';
-            const taskDep = item.dependsOn ? ` (Depends on: ${item.dependsOn})` : '';
+            const obj = item as Record<string, unknown>;
+            const taskTitle = obj.title || obj.task || obj.description || '';
+            const taskDur = obj.duration ? ` (Duration: ${obj.duration} min)` : '';
+            const taskPrio = obj.priority ? ` (Priority: ${obj.priority})` : '';
+            const taskDep = obj.dependsOn ? ` (Depends on: ${obj.dependsOn})` : '';
             return `- ${taskTitle}${taskDur}${taskPrio}${taskDep}`;
           }
           return String(item || '');
@@ -4224,7 +4729,7 @@ ${pcFinal.only}
             if (cleaned) {
               // Check for [UPDATE: <todo_id>] or [UPDATE: todo-xxx]
               let isUpdate = false;
-              let targetTodoId = null;
+              let targetTodoId: string | null = null;
               const updateMatch = cleaned.match(/\[UPDATE:\s*([^\]]+)\]/i);
               if (updateMatch) {
                 isUpdate = true;
@@ -4249,7 +4754,7 @@ ${pcFinal.only}
               }
 
               // Extract dependencies: Depends on: <id> / Dépend de: <id> / Abhängig von: <id>
-              let dependsOn = null;
+              let dependsOn: string | null = null;
               const depMatch = cleaned.match(/(?:depends\s*on|dépend\s*de|abhängig\s*von)\s*:\s*([a-zA-Z0-9_\-]+)/i);
               if (depMatch) {
                 dependsOn = depMatch[1].trim();
@@ -4263,7 +4768,7 @@ ${pcFinal.only}
               }
               
               // Strip metadata patterns to construct clean title
-              let cleanTitle = cleaned
+              const cleanTitle = cleaned
                 .replace(/\[UPDATE:\s*[^\]]+\]/gi, '')
                 .replace(/\((?:durée\s*estimée|durée|duration|time|estimé|est)\s*:\s*\d+\s*(?:min|minutes|m)?.*?\)/i, '')
                 .replace(/\b\d+\s*(?:min|minutes|m)\b/gi, '')
@@ -4282,7 +4787,7 @@ ${pcFinal.only}
               const manifestList = (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) ? todosManifest : [];
               if (!isUpdate && cleanTitle) {
                 const cleanLow = cleanTitle.toLowerCase();
-                const matchedExisting = manifestList.find(t => t && t.priority !== 'Done' && t.title && t.title.trim().toLowerCase() === cleanLow);
+                const matchedExisting = manifestList.find(todoItem => todoItem && todoItem.priority !== 'Done' && todoItem.title && todoItem.title.trim().toLowerCase() === cleanLow);
                 if (matchedExisting) {
                   isUpdate = true;
                   targetTodoId = matchedExisting.id;
@@ -4317,14 +4822,14 @@ ${pcFinal.only}
         }
         
         // Render suggestion cards
-        const isWsSuggestEnabled = (window.settings?.ai?.suggestWorkstreams !== false);
+        const isWsSuggestEnabled = (drWin().settings?.ai?.suggestWorkstreams !== false);
         this.setView({ suggestWorkstreamsChecked: isWsSuggestEnabled });
 
         this._syncStep5SuggestionsToReact('list');
       }
     } catch (e) {
       console.error('Failed to generate daily summary AI', e);
-      toast(t('dailyreview.aiSummaryFailed', { message: e.message }), true);
+      toast(t('dailyreview.aiSummaryFailed', { message: e instanceof Error ? e.message : String(e) }), true);
     } finally {
       this.setView({ aiLoadingVisible: false, aiEditorDimmed: false });
       await this.autosaveAISummaryNote();
@@ -4337,29 +4842,29 @@ ${pcFinal.only}
   // ── FINAL STEP AGENT ALIASES ──
   // Ensures that calls to finalStep, finalstep, finalizeStep, or finalizeSummary
   // are always defined functions on DailyReviewController and route to the final agent.
-  async finalStep(options = {}) {
+  async finalStep(options: { force?: boolean; signal?: AbortSignal; context?: string; suggestWorkstreams?: boolean } = {}): Promise<void> {
     return this.generateAISummary(options);
   },
 
-  async finalstep(options = {}) {
+  async finalstep(options: { force?: boolean; signal?: AbortSignal; context?: string; suggestWorkstreams?: boolean } = {}): Promise<void> {
     return this.generateAISummary(options);
   },
 
-  async finalizeStep(options = {}) {
+  async finalizeStep(options: { force?: boolean; signal?: AbortSignal; context?: string; suggestWorkstreams?: boolean } = {}): Promise<void> {
     return this.generateAISummary(options);
   },
 
-  async finalizeSummary(options = {}) {
+  async finalizeSummary(options: { force?: boolean; signal?: AbortSignal; context?: string; suggestWorkstreams?: boolean } = {}): Promise<void> {
     return this.generateAISummary(options);
   },
 
-  _syncStep5SuggestionsToReact(mode = 'list') {
+  _syncStep5SuggestionsToReact(mode: 'empty' | 'regenerate-prompt' | 'list' = 'list'): boolean {
     const bridge = dailyReviewStoreBridge;
     if (!bridge || typeof bridge.syncStep5Suggestions !== 'function') return false;
 
     const showWorkstreams = mode === 'regenerate-prompt'
       ? false
-      : (window.settings?.ai?.suggestWorkstreams !== false);
+      : (drWin().settings?.ai?.suggestWorkstreams !== false);
 
     bridge.syncStep5Suggestions({
       mode,
@@ -4393,23 +4898,23 @@ ${pcFinal.only}
     return true;
   },
 
-  renderAISuggestionsList() {
+  renderAISuggestionsList(): void {
     this._syncStep5SuggestionsToReact('list');
   },
 
-  appendSuggestionToSummaryText(title, type) {
+  appendSuggestionToSummaryText(title: string, type: string): void {
     const editArea = getMainEditorElement();
 
-    let html = this.aiSummaryHtml || '';
+    const html = this.aiSummaryHtml || '';
     
     const tempDiv = document.createElement('div');
     tempDiv.innerHTML = html;
 
     const headings = Array.from(tempDiv.querySelectorAll('h3, h4, h2, p strong, p b, strong, b'));
-    let pendingHeading = null;
+    let pendingHeading: Element | null = null;
     
     for (const h of headings) {
-      const text = h.textContent.toLowerCase();
+      const text = (h.textContent || '').toLowerCase();
       if (text.includes(t('dailyreview.summarySectionPending').toLowerCase()) ||
           text.includes('pending/new topics') || 
           text.includes('sujets en attente') || 
@@ -4421,7 +4926,7 @@ ${pcFinal.only}
       }
     }
 
-    const typeLabelKeys = { workstream: 'todo.workstreamLabel', session: 'dailyreview.workSession' };
+    const typeLabelKeys: Record<string, string> = { workstream: 'todo.workstreamLabel', session: 'dailyreview.workSession' };
     const typeLabel = t(typeLabelKeys[type] || 'team.taskFallback');
 
     const newListItemHtml = `<li><strong>${typeLabel}</strong> : ${title}</li>`;
@@ -4432,7 +4937,7 @@ ${pcFinal.only}
         nextSibling = pendingHeading.parentElement.nextElementSibling;
       }
 
-      let listEl = null;
+      let listEl: Element | null = null;
       let siblingToCheck = nextSibling;
       for (let i = 0; i < 3 && siblingToCheck; i++) {
         if (siblingToCheck.tagName === 'UL' || siblingToCheck.tagName === 'OL') {
@@ -4463,13 +4968,13 @@ ${pcFinal.only}
     const reviewDateStr = this.getReviewDateValue();
     const isCurrentNoteSummary = (typeof currentNote !== 'undefined' && currentNote && 
       (currentNote.id === `summary-${reviewDateStr}` || currentNote.path === `notes/daily-summary-${reviewDateStr}.html`));
-    if (isCurrentNoteSummary) {
+    if (isCurrentNoteSummary && currentNote) {
       currentNote.mainHTML = updatedHTML;
     }
     this.scheduleAutosaveAISummaryNote();
   },
 
-  scheduleAutosaveAISummaryNote(delay = 1500) {
+  scheduleAutosaveAISummaryNote(delay = 1500): void {
     if (this._autosaveSummaryTimer) clearTimeout(this._autosaveSummaryTimer);
     this._autosaveSummaryTimer = setTimeout(() => {
       this._autosaveSummaryTimer = null;
@@ -4477,7 +4982,7 @@ ${pcFinal.only}
     }, delay);
   },
 
-  async autosaveAISummaryNote() {
+  async autosaveAISummaryNote(): Promise<void> {
     const editArea = getMainEditorElement();
     
     const reviewDateStr = this.getReviewDateValue();
@@ -4486,12 +4991,12 @@ ${pcFinal.only}
       (currentNote.id === `summary-${reviewDateStr}` || currentNote.path === `notes/daily-summary-${reviewDateStr}.html`));
 
     const rawTitle = (this.aiSummaryTitle || '').trim()
-      || (isCurrentNoteSummary && currentNote.title ? currentNote.title : null)
+      || (isCurrentNoteSummary && currentNote?.title ? currentNote.title : null)
       || defaultTitle;
     const title = this.isMeetingTitle(rawTitle) ? defaultTitle : rawTitle;
 
     const contentHTML = (editArea && editArea.innerHTML.trim()) 
-      || (isCurrentNoteSummary && currentNote.mainHTML ? currentNote.mainHTML : '')
+      || (isCurrentNoteSummary && currentNote?.mainHTML ? currentNote.mainHTML : '')
       || (this.aiSummaryHtml || '').trim();
     
     if (!contentHTML || contentHTML === '<p><br></p>' || contentHTML === '<p></p>') {
@@ -4522,7 +5027,7 @@ ${pcFinal.only}
         await StorageAPI.writeNoteContent(summaryPath, newHTML);
       }
       
-      const manifestItem = {
+      const manifestItem: DailyReviewNoteItem = {
         id: `summary-${reviewDateStr}`,
         path: summaryPath,
         title: title,
@@ -4540,7 +5045,7 @@ ${pcFinal.only}
       if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
         const mfIdx = manifest.findIndex(item => item.path === summaryPath);
         manifest = mfIdx !== -1
-          ? manifest.with(mfIdx, { ...manifest[mfIdx], ...manifestItem })
+          ? manifest.map((item, i) => (i === mfIdx ? { ...item, ...manifestItem } : item))
           : [...manifest, manifestItem];
       }
       
@@ -4552,13 +5057,13 @@ ${pcFinal.only}
     }
   },
 
-  handleRegenerateClick() {
+  handleRegenerateClick(): void {
     const editArea = getMainEditorElement();
-    const hasSummary = (editArea && editArea.textContent.trim().length > 0) || this.getAISummaryText().length > 0;
+    const hasSummary = (editArea && (editArea.textContent || '').trim().length > 0) || this.getAISummaryText().length > 0;
     
     const drBridgeRegen = dailyReviewStoreBridge;
     if (hasSummary) {
-      const suggestWs = window.settings?.ai?.suggestWorkstreams !== false;
+      const suggestWs = drWin().settings?.ai?.suggestWorkstreams !== false;
       drBridgeRegen?.setRegenSuggestWorkstreams?.(suggestWs);
       drBridgeRegen?.setRegenPopoverOpen?.(true, true);
     } else {
@@ -4566,30 +5071,30 @@ ${pcFinal.only}
     }
   },
   
-  hideRegeneratePopover() {
+  hideRegeneratePopover(): void {
     const drBridgeRegen = dailyReviewStoreBridge;
     drBridgeRegen?.setRegenPopoverOpen?.(false);
   },
   
-  async submitRegenerateWithContext() {
+  async submitRegenerateWithContext(): Promise<void> {
     this.cancelWorkstreamUpdates();
     const drBridgeRegen = dailyReviewStoreBridge;
     const context = drBridgeRegen ? drBridgeRegen.getRegenContext() : '';
     const suggestWs = drBridgeRegen
       ? drBridgeRegen.getRegenSuggestWorkstreams()
-      : (window.settings?.ai?.suggestWorkstreams !== false);
+      : (drWin().settings?.ai?.suggestWorkstreams !== false);
     this.hideRegeneratePopover();
     await this.generateAISummary({ force: true, context: context, suggestWorkstreams: suggestWs });
   },
 
-  cancelAISummaryGeneration() {
+  cancelAISummaryGeneration(): void {
     this.cancelWorkstreamUpdates();
     if (this.aiAbortController) {
       this.aiAbortController.abort();
     }
   },
 
-  async saveAISummaryNote() {
+  async saveAISummaryNote(): Promise<boolean> {
     const editArea = getMainEditorElement();
     
     const reviewDateStr = this.getReviewDateValue();
@@ -4598,12 +5103,12 @@ ${pcFinal.only}
       (currentNote.id === `summary-${reviewDateStr}` || currentNote.path === `notes/daily-summary-${reviewDateStr}.html`));
 
     const rawTitle = (this.aiSummaryTitle || '').trim()
-      || (isCurrentNoteSummary && currentNote.title ? currentNote.title : null)
+      || (isCurrentNoteSummary && currentNote?.title ? currentNote.title : null)
       || defaultTitle;
     const title = this.isMeetingTitle(rawTitle) ? defaultTitle : rawTitle;
 
     const contentHTML = (editArea && editArea.innerHTML.trim()) 
-      || (isCurrentNoteSummary && currentNote.mainHTML ? currentNote.mainHTML : '')
+      || (isCurrentNoteSummary && currentNote?.mainHTML ? currentNote.mainHTML : '')
       || (this.aiSummaryHtml || '').trim();
     
     if (!contentHTML || contentHTML === '<p><br></p>' || contentHTML === '<p></p>') {
@@ -4636,7 +5141,7 @@ ${pcFinal.only}
       }
       
       const date = this.getReviewDateValue();
-      const manifestItem = {
+      const manifestItem: DailyReviewNoteItem = {
         id: `summary-${date}`,
         path: summaryPath,
         title: title,
@@ -4653,7 +5158,7 @@ ${pcFinal.only}
       
       const mfIdx = manifest.findIndex(item => item.path === summaryPath);
       manifest = mfIdx !== -1
-        ? manifest.with(mfIdx, { ...manifest[mfIdx], ...manifestItem })
+        ? manifest.map((item, i) => (i === mfIdx ? { ...item, ...manifestItem } : item))
         : [...manifest, manifestItem];
       
       await saveManifest({ force: true });
@@ -4667,12 +5172,12 @@ ${pcFinal.only}
       return true;
     } catch (e) {
       console.error('Failed to save daily summary note', e);
-      toast(t('common.saveFailed', { message: e.message }), true);
+      toast(t('common.saveFailed', { message: e instanceof Error ? e.message : String(e) }), true);
       return false;
     }
   },
 
-  async createTodoFromSuggestion(index) {
+  async createTodoFromSuggestion(index: number): Promise<void> {
     if (!Array.isArray(this.currentSuggestions) || !this.currentSuggestions[index]) return;
     const item = this.currentSuggestions[index];
     const date = formatLocalDateValue(new Date());
@@ -4680,11 +5185,11 @@ ${pcFinal.only}
     const cleanTitleLow = cleanTitle.toLowerCase();
 
     // Check if a matching open todo already exists in the manifest
-    const existingTodo = todosManifest.find(t =>
-      t && t.priority !== 'Done' && (
-        (item.targetTodoId && t.id === item.targetTodoId) ||
-        (item.todoId && t.id === item.todoId) ||
-        (t.title && t.title.trim().toLowerCase() === cleanTitleLow)
+    const existingTodo = todosManifest.find(todoItem =>
+      todoItem && todoItem.priority !== 'Done' && (
+        (item.targetTodoId && todoItem.id === item.targetTodoId) ||
+        (item.todoId && todoItem.id === item.todoId) ||
+        (todoItem.title && todoItem.title.trim().toLowerCase() === cleanTitleLow)
       )
     );
 
@@ -4735,8 +5240,8 @@ ${pcFinal.only}
     const todoId = item.todoId || 'todo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     item.todoId = todoId;
 
-    let x = null;
-    let y = null;
+    let x: number | null = null;
+    let y: number | null = null;
 
     if (typeof item.eisenhowerX === 'number' && Number.isFinite(item.eisenhowerX)) {
       x = Math.max(0, Math.min(100, item.eisenhowerX));
@@ -4768,10 +5273,10 @@ ${pcFinal.only}
       ? EisenhowerUtils.getPriorityForQuadrant(quadrant)
       : (item.priority || "Medium");
 
-    const ownerUser = item.owner || item.assignee || window.settings?.username || 'me';
+    const ownerUser = item.owner || item.assignee || drWin().settings?.username || 'me';
     const reporterUser = item.askedBy || item.reporter || '';
 
-    const todo = {
+    const todo: DailyReviewTodoItem = {
       id: todoId,
       title: (item.title || '').slice(0, 120),
       priority: priority,
@@ -4792,7 +5297,7 @@ ${pcFinal.only}
     };
     
     try {
-      if (!todosManifest.some(t => t && t.id === todoId)) {
+      if (!todosManifest.some(todoItem => todoItem && todoItem.id === todoId)) {
         todosManifest = [...todosManifest, todo];
         if (typeof saveTodosManifest === 'function') await saveTodosManifest();
       }
@@ -4816,11 +5321,11 @@ ${pcFinal.only}
       toast(t('dailyreview.aiSuggestionBoardBtn') ? (t('dailyreview.aiSuggestionCreated') + ' — ' + item.title).slice(0, 80) : '✓ Task added to Board');
       this.appendSuggestionToSummaryText(item.title, 'todo');
     } catch (e) {
-      toast(e.message, true);
+      toast(e instanceof Error ? e.message : String(e), true);
     }
   },
   
-  async planTimeFromSuggestion(index) {
+  async planTimeFromSuggestion(index: number): Promise<void> {
     if (!Array.isArray(this.currentSuggestions) || !this.currentSuggestions[index]) return;
     const item = this.currentSuggestions[index];
     const date = formatLocalDateValue(new Date());
@@ -4837,20 +5342,20 @@ ${pcFinal.only}
       
       const dateStr = formatLocalDateValue(targetDate);
       
-      const workStart = window.settings?.ui?.workStartTime || "09:00";
-      const workEnd = window.settings?.ui?.workEndTime || "17:00";
+      const workStart = drWin().settings?.ui?.workStartTime || "09:00";
+      const workEnd = drWin().settings?.ui?.workEndTime || "17:00";
       
       const [startH, startM] = workStart.split(':').map(Number);
       const [endH, endM] = workEnd.split(':').map(Number);
       
-      let startMin = (startH || 9) * 60 + (startM || 0);
+      const startMin = (startH || 9) * 60 + (startM || 0);
       const endMin = (endH || 17) * 60 + (endM || 0);
       const durationMinutes = item.duration || 30;
       
       const dayEvents = plannerEvents.filter(e => e && e.date === dateStr);
       
-      const parseMin = (tStr, isEnd = false) => {
-        if (typeof timeToMinutes === 'function') return timeToMinutes(tStr, isEnd);
+      const parseMin = (tStr: string | undefined, isEnd = false): number => {
+        if (typeof timeToMinutes === 'function' && tStr) return timeToMinutes(tStr, isEnd);
         if (!tStr) return NaN;
         const parts = tStr.split(':').map(Number);
         return parts[0] * 60 + (parts[1] || 0);
@@ -4879,14 +5384,14 @@ ${pcFinal.only}
       const endTime = formatMinutesToHHMM(chosenStart + durationMinutes);
       
       // Check if a matching open todo already exists in the manifest
-      let existingTodo = todosManifest.find(t =>
-        t && t.priority !== 'Done' && (
-          (item.todoId && t.id === item.todoId) ||
-          (t.title && t.title.trim().toLowerCase() === cleanTitleLow)
+      const existingTodo = todosManifest.find(todoItem =>
+        todoItem && todoItem.priority !== 'Done' && (
+          (item.todoId && todoItem.id === item.todoId) ||
+          (todoItem.title && todoItem.title.trim().toLowerCase() === cleanTitleLow)
         )
       );
 
-      let todoId;
+      let todoId: string;
       if (existingTodo) {
         existingTodo.priority = 'High';
         existingTodo.eisenhowerQuadrant = 'Q1';
@@ -4908,10 +5413,10 @@ ${pcFinal.only}
           ? EisenhowerUtils.getPriorityForQuadrant(quadrant)
           : (item.priority || "Medium");
 
-        const ownerUser = item.owner || item.assignee || window.settings?.username || 'me';
+        const ownerUser = item.owner || item.assignee || drWin().settings?.username || 'me';
         const reporterUser = item.askedBy || item.reporter || '';
 
-        const todo = {
+        const todo: DailyReviewTodoItem = {
           id: todoId,
           title: (item.title || '').slice(0, 120),
           priority: priority,
@@ -4928,14 +5433,14 @@ ${pcFinal.only}
           modified: date
         };
 
-        if (!todosManifest.some(t => t && t.id === todoId)) {
+        if (!todosManifest.some(todoItem => todoItem && todoItem.id === todoId)) {
           todosManifest = [...todosManifest, todo];
           if (typeof saveTodosManifest === 'function') await saveTodosManifest();
         }
         if (typeof refreshTodoViews === 'function') refreshTodoViews();
       }
 
-      const newEvent = {
+      const newEvent: DailyReviewPlannerEvent = {
         id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         type: 'todo',
         title: item.title,
@@ -4965,31 +5470,36 @@ ${pcFinal.only}
       toast(t('dailyreview.plannedToast', { date: dateStr, start: startTime, end: endTime }));
       this.appendSuggestionToSummaryText(item.title, 'session');
     } catch (e) {
-      toast(e.message, true);
+      toast(e instanceof Error ? e.message : String(e), true);
     }
   },
 
-  openPlanEventFromSuggestion(eventId, todoId, index) {
+  openPlanEventFromSuggestion(eventId: string, todoId?: string, index?: number): void {
     if (!eventId) {
       if (todoId && typeof openTodoOverlay === 'function') {
         openTodoOverlay(todoId);
       }
       return;
     }
-    const ev = Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === eventId) : null;
+    const ev = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
+      ? plannerEvents.find(e => e && e.id === eventId)
+      : null;
     if (ev && typeof openPlanEventModal === 'function') {
       openPlanEventModal(ev);
       if (index !== undefined && index !== null) {
         const checkInterval = setInterval(() => {
           if (!isPlannerEventModalOpen()) {
             clearInterval(checkInterval);
-            const updatedEv = Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === eventId) : null;
+            const updatedEv = (typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents))
+              ? plannerEvents.find(e => e && e.id === eventId)
+              : null;
             if (updatedEv) {
               const sTime = updatedEv.startTime || '';
               const eTime = updatedEv.endTime || '';
               const timing = (sTime && eTime) ? `${sTime}–${eTime}: ` : '';
-              if (this.currentSuggestions?.[index]?._actionState) {
-                this.currentSuggestions[index]._actionState.displayText = `${timing}${updatedEv.title || ''}`;
+              const actionState = this.currentSuggestions?.[index]?._actionState;
+              if (actionState) {
+                actionState.displayText = `${timing}${updatedEv.title || ''}`;
               }
               this._syncStep5SuggestionsToReact('list');
             }
@@ -5003,14 +5513,14 @@ ${pcFinal.only}
     }
   },
 
-  openCreateWorkstreamFromSuggestion(index) {
+  openCreateWorkstreamFromSuggestion(index: number): void {
     if (!Array.isArray(this.suggestedWorkstreams) || !this.suggestedWorkstreams[index]) return;
     const item = this.suggestedWorkstreams[index];
     const initialData = {
       topicName: item.topic_name || item.workstream || item.title || '',
       scope: item.scope || '',
       tags: item.tags || {},
-      onCreated: (createdName) => this.onWorkstreamCreatedFromSuggestion(index, createdName)
+      onCreated: (createdName?: string) => this.onWorkstreamCreatedFromSuggestion(index, createdName)
     };
     if (typeof openCreateWorkstreamModal === 'function') {
       openCreateWorkstreamModal(initialData);
@@ -5019,7 +5529,7 @@ ${pcFinal.only}
     }
   },
 
-  onWorkstreamCreatedFromSuggestion(index, createdName) {
+  onWorkstreamCreatedFromSuggestion(index: number, createdName?: string): void {
     if (!Array.isArray(this.suggestedWorkstreams) || !this.suggestedWorkstreams[index]) return;
     const item = this.suggestedWorkstreams[index];
     const finalName = createdName || item.topic_name || item.workstream || item.title || 'Workstream';
@@ -5052,12 +5562,12 @@ ${pcFinal.only}
     }
   },
 
-  async createTodoForWorkstream(wsName) {
+  async createTodoForWorkstream(wsName: string): Promise<void> {
     if (!wsName) return;
     const todoId = 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const date = formatLocalDateValue(new Date());
     const title = `${wsName}: Follow-up`;
-    const todo = {
+    const todo: DailyReviewTodoItem = {
       id: todoId,
       title: title,
       priority: 'Medium',
@@ -5065,7 +5575,7 @@ ${pcFinal.only}
       eisenhowerX: 75,
       eisenhowerY: 25,
       ownerId: (typeof resolveColleagueId === 'function' ? resolveColleagueId('me', { allowMe: true }) : 'me') || "me",
-      owner: window.settings?.username || 'me',
+      owner: drWin().settings?.username || 'me',
       askedById: '',
       askedBy: '',
       dueDate: '',
@@ -5082,9 +5592,9 @@ ${pcFinal.only}
     }
   },
 
-  async planEventForWorkstream(wsName) {
+  async planEventForWorkstream(wsName: string): Promise<void> {
     if (!wsName) return;
-    const item = {
+    const item: DailyReviewSuggestionEntry = {
       title: `${wsName}: Deep Work`,
       duration: 45,
       priority: 'High',
@@ -5097,10 +5607,11 @@ ${pcFinal.only}
     await this.planTimeFromSuggestion(idx);
   },
 
-  toggleSuggestWorkstreams(enabled) {
-    if (!window.settings) window.settings = {};
-    if (!window.settings.ai) window.settings.ai = {};
-    window.settings.ai.suggestWorkstreams = !!enabled;
+  toggleSuggestWorkstreams(enabled: boolean): void {
+    const win = drWin();
+    if (!win.settings) win.settings = {};
+    if (!win.settings.ai) win.settings.ai = {};
+    win.settings.ai.suggestWorkstreams = !!enabled;
 
     this.setView({ suggestWorkstreamsChecked: !!enabled });
 
@@ -5120,20 +5631,21 @@ ${pcFinal.only}
 };
 
 // Expose functions globally for app.html event handlers
-window.startDailyReview = (reviewDateValue = null, targetStep = 0) => DailyReviewController.start(reviewDateValue, targetStep);
-window.startDailyReviewForSelectedDate = () => DailyReviewController.startForSelectedDate();
-window.confirmQuitDailyReview = () => DailyReviewController.confirmQuit();
-window.navigateDailyReviewStep = (dir) => DailyReviewController.navigateStep(dir);
-window.commitDailyReviewFinal = () => DailyReviewController.commitFinal();
-window.switchStep5Tab = (tabName) => DailyReviewController.switchStep5Tab(tabName);
-window.refreshStep5SummariesList = () => DailyReviewController.refreshStep5SummariesList();
-window.openStandaloneNoteReader = (path) => DailyReviewController.openStandaloneNoteReader(path);
-window.DailyReviewController = DailyReviewController;
-window.toggleSuggestWorkstreams = (enabled) => DailyReviewController.toggleSuggestWorkstreams(enabled);
-window.finalStep = (options) => DailyReviewController.finalStep(options);
-window.finalstep = (options) => DailyReviewController.finalstep(options);
-window.finalizeStep = (options) => DailyReviewController.finalizeStep(options);
-window.finalizeSummary = (options) => DailyReviewController.finalizeSummary(options);
+const _drGlobal = drWin();
+_drGlobal.startDailyReview = (reviewDateValue = null, targetStep = 0) => DailyReviewController.start(reviewDateValue, targetStep);
+_drGlobal.startDailyReviewForSelectedDate = () => DailyReviewController.startForSelectedDate();
+_drGlobal.confirmQuitDailyReview = () => DailyReviewController.confirmQuit();
+_drGlobal.navigateDailyReviewStep = (dir: number) => DailyReviewController.navigateStep(dir);
+_drGlobal.commitDailyReviewFinal = () => DailyReviewController.commitFinal();
+_drGlobal.switchStep5Tab = (tabName: DailyReviewStep5Tab) => DailyReviewController.switchStep5Tab(tabName);
+_drGlobal.refreshStep5SummariesList = () => DailyReviewController.refreshStep5SummariesList();
+_drGlobal.openStandaloneNoteReader = (path: string) => DailyReviewController.openStandaloneNoteReader(path);
+_drGlobal.DailyReviewController = DailyReviewController;
+_drGlobal.toggleSuggestWorkstreams = (enabled: boolean) => DailyReviewController.toggleSuggestWorkstreams(enabled);
+_drGlobal.finalStep = (options) => DailyReviewController.finalStep(options);
+_drGlobal.finalstep = (options) => DailyReviewController.finalstep(options);
+_drGlobal.finalizeStep = (options) => DailyReviewController.finalizeStep(options);
+_drGlobal.finalizeSummary = (options) => DailyReviewController.finalizeSummary(options);
 
 export function installDailyReviewModule(): void {
   const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
