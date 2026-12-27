@@ -952,7 +952,13 @@ export function NoteInspectorPanel(): React.ReactElement {
                         }}
                         onClick={() => window.switchInspectorTab?.(tab.id)}
                       >
-                        {tab.label}
+                        {/* A label can hold <br> to be shown on two lines */}
+                        {tab.label.split(/<br\s*\/?>/i).map((line, idx) => (
+                          <React.Fragment key={idx}>
+                            {idx > 0 ? <br /> : null}
+                            {line}
+                          </React.Fragment>
+                        ))}
                       </button>
                     );
                   })}

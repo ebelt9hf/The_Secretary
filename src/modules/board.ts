@@ -178,7 +178,7 @@ declare const favoriteRegistryProjects: Set<string> | undefined;
 declare const StorageAPI: {
   _deleteNoteTier1?: (noteId: string | null, path: string) => Promise<void>;
   moveToTrash: (path: string, meta?: Record<string, unknown>) => Promise<void>;
-  restoreFromTrash: (filename: string) => Promise<void>;
+  restoreFromTrash: (filename: string) => Promise<{ path: string; content: string; title?: string }>;
   permanentDeleteFromTrash: (filename: string) => Promise<void>;
   emptyTrash: () => Promise<void>;
   readNoteContent: (path: string) => Promise<string>;
@@ -203,7 +203,7 @@ declare function renderPlanner(): void;
 declare function renderPlannerInspector(): void;
 declare function renderTodosBoard(): void;
 declare function refreshTodoViews(): void;
-declare function rebuildAll(): Promise<unknown>;
+declare function addRestoredNote(path: string, html: string, title?: string): Promise<void>;
 declare function rebuildIndexHTML(): Promise<void>;
 declare function parseNoteHTML(html: string): BoardParsedNote;
 declare function applyNoteEdits(originalHTML: string, changes: Record<string, unknown>): string;
@@ -509,8 +509,8 @@ boardWin().renderTrashBinList = renderTrashBinList;
 
 async function restoreNoteFromTrashUI(filename: string): Promise<void> {
   try {
-    await StorageAPI.restoreFromTrash(filename);
-    await rebuildAll();
+    const { path, content, title } = await StorageAPI.restoreFromTrash(filename);
+    await addRestoredNote(path, content, title);
     await renderTrashBinList();
     toast(t('trash.noteRestored') || 'Note restored successfully!');
     renderBoard();

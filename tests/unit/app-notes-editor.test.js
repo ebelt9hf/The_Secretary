@@ -1459,6 +1459,33 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
         expect(editor.querySelector('code')).toBeNull();
       });
 
+      it('puts the caret behind the new checkbox, so that typing does not replace it', async () => {
+        const insertAt = async (html, node, offset) => {
+          editor.innerHTML = html;
+          const range = document.createRange();
+          range.setStart(node(), offset);
+          range.collapse(true);
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+          await formatRichTextInEditor(editor, 'checklist');
+          return window.getSelection().getRangeAt(0);
+        };
+
+        // Empty line: the sample text is selected, the checkbox is not
+        const caret = await insertAt('<p>Before</p><p><br></p>', () => editor.lastChild, 0);
+        const li = editor.querySelector('li');
+        expect(caret.toString()).toBe('Task');
+        expect(caret.startContainer).toBe(li.lastChild);
+        expect(caret.endContainer).toBe(li.lastChild);
+        expect(li.firstChild.type).toBe('checkbox');
+        expect([...editor.children].map(el => el.tagName)).toEqual(['P', 'UL']);
+
+        // In the middle of a line: no text is lost, and the list is not inside the paragraph
+        await insertAt('<p>One two</p>', () => editor.querySelector('p').firstChild, 4);
+        expect([...editor.children].map(el => [el.tagName, el.textContent.trim()]))
+          .toEqual([['P', 'One'], ['UL', 'Task'], ['P', 'two']]);
+      });
+
       it('handles Enter key on checklist items by continuing the checklist or exiting on empty item', () => {
         // 1. Non-empty checklist item -> Enter creates next checklist item
         editor.innerHTML = '<ul><li><input type="checkbox"> Task 1</li></ul>';
@@ -1492,6 +1519,25 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
         expect(enterEv2.defaultPrevented).toBe(true);
         expect(editor.querySelectorAll('ul li').length).toBe(1);
         expect(editor.querySelector('p')).not.toBeNull();
+      });
+
+      it('keeps a line in its place when it leaves the checklist', async () => {
+        const item = text => `<li><input type="checkbox"> ${text}</li>`;
+        const leave = async (index) => {
+          const range = document.createRange();
+          range.selectNodeContents(editor.querySelectorAll('li')[index]);
+          range.collapse(false);
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+          await formatRichTextInEditor(editor, 'checklist');
+          return [...editor.children].map(el => [el.tagName, el.textContent.trim()]);
+        };
+        editor.innerHTML = `<ul>${item('Milk')}${item('Eggs')}${item('Tea')}</ul>`;
+        expect(await leave(1)).toEqual([['UL', 'Milk'], ['P', 'Eggs'], ['UL', 'Tea']]);
+
+        editor.innerHTML = `<ul>${item('Milk')}${item('')}</ul>`;
+        expect(await leave(1)).toEqual([['UL', 'Milk'], ['P', '']]);
+        expect(editor.querySelector('p').contains(window.getSelection().anchorNode)).toBe(true);
       });
 
       it('handles Backspace on an empty checklist item to remove it cleanly', () => {

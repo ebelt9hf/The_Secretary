@@ -4562,6 +4562,8 @@ function insertChecklistItemRichText(): void {
   if (!selection || !selection.rangeCount) return;
   const range = selection.getRangeAt(0);
   const selectedText = range.toString();
+  const node = range.startContainer;
+  const paragraph = (node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element))?.closest('p');
 
   const li = document.createElement('li');
   li.style.listStyleType = 'none';
@@ -4571,8 +4573,9 @@ function insertChecklistItemRichText(): void {
   checkbox.style.marginRight = '6px';
   checkbox.style.verticalAlign = 'middle';
   
+  const text = document.createTextNode(selectedText || ' Task');
   li.appendChild(checkbox);
-  li.appendChild(document.createTextNode(selectedText || ' Task'));
+  li.appendChild(text);
 
   const ul = document.createElement('ul');
   ul.style.listStyleType = 'none';
@@ -4580,7 +4583,24 @@ function insertChecklistItemRichText(): void {
   ul.appendChild(li);
 
   range.deleteContents();
-  range.insertNode(ul);
+  if (paragraph) {
+    // A list cannot be inside a paragraph, so it goes between the text before and after the caret
+    range.setEndAfter(paragraph);
+    const rest = range.extractContents();
+    paragraph.after(ul, rest);
+    [paragraph, ul.nextElementSibling].forEach(p => {
+      if (p?.tagName === 'P' && !p.textContent?.trim() && !p.querySelector('img, input')) p.remove();
+    });
+  } else {
+    range.insertNode(ul);
+  }
+
+  // What is typed next replaces the sample text, but not the checkbox
+  const newRange = document.createRange();
+  newRange.setStart(text, selectedText ? text.length : 1);
+  newRange.setEnd(text, text.length);
+  selection.removeAllRanges();
+  selection.addRange(newRange);
 }
 
 function isSelectionInChecklist(): boolean {
@@ -4611,8 +4631,13 @@ function removeChecklistItemRichText(): void {
     }
     
     const ul = li.closest('ul');
+    if (!p.textContent?.trim() && !p.querySelector('img')) p.innerHTML = '<br>';
     if (ul && ul.parentNode) {
-      ul.parentNode.insertBefore(p, ul);
+      // The line takes the place it had: after the items above it and before those below it
+      const rest = ul.cloneNode(false) as HTMLElement;
+      while (li.nextSibling) rest.appendChild(li.nextSibling);
+      ul.after(p);
+      if (rest.querySelector('li')) p.after(rest);
       li.remove();
       if (!ul.querySelector('li')) {
         ul.remove();

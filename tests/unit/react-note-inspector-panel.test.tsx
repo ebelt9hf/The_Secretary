@@ -99,6 +99,19 @@ describe('NoteInspectorPanel React Component', () => {
     delete window.t;
   });
 
+  it('shows a label with <br> on two lines instead of printing the tag', () => {
+    window.t = ((key: string, fallback?: string) =>
+      key === 'editor.inspectorTabC' ? 'Delegated<br>Tasks' : fallback || key) as typeof window.t;
+    render(<NoteInspectorPanel />);
+    act(() => {
+      noteInspectorStoreBridge.syncState(createBaseState());
+    });
+
+    const tab = document.querySelector('.inspector-tab-btn.tab-C') as HTMLButtonElement;
+    expect(tab.textContent).toBe('DelegatedTasks');
+    expect(tab.querySelectorAll('br')).toHaveLength(1);
+  });
+
   it('starts hidden before sync, supports collapsed click/drag expand, and runs layout effects when expanded', () => {
     const applyWidthSpy = vi.fn();
     const initResizeSpy = vi.fn();

@@ -3134,6 +3134,24 @@ async function finalizeRecoveredNote(
   return (typeof getNoteById === 'function' && note.id ? getNoteById(note.id) : null) || note;
 }
 
+/** Puts a note that came back from the trash into the list again. */
+async function addRestoredNote(path: string, html: string, title = ''): Promise<void> {
+  const parsed = parseNoteHTML(html);
+  let id = parsed.id;
+  if (!id || manifest.some(n => n && n.id === id && n.path !== path)) {
+    // Another note took its place meanwhile, so this one needs an id of its own
+    id = generateNoteId();
+    await StorageAPI.writeNoteContent(path, injectNoteIdMeta(html, id));
+  }
+  upsertManifest({
+    ..._buildRecoveredManifestEntry({ ...parsed, id, path, title: parsed.title || title }),
+    mainHTML: parsed.mainHTML
+  });
+  await saveManifest({ force: true });
+  await rebuildIndexHTML();
+  renderFilterChips();
+}
+
 async function finalizeAllNonDuplicateRecoveredNotes(): Promise<number> {
   let count = 0;
   for (let i = 0; i < _stagedRecoveredNotes.length; i++) {
@@ -4180,6 +4198,7 @@ export function installNotesModule(): void {
     rebuildAll,
     previewRecoveredNoteReadOnly,
     finalizeRecoveredNote,
+    addRestoredNote,
     finalizeAllNonDuplicateRecoveredNotes,
     openRecoveredBlocPickerModal,
     assignRecoveredNoteToBlocById,
