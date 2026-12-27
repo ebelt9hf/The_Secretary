@@ -3377,6 +3377,11 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
   defaultUntil.setMonth(defaultUntil.getMonth() + 6);
   const defaultUntilStr = formatLocalDateValue(defaultUntil);
 
+  // People that a proposal names, but who are not colleagues yet. They are only added once the form is saved.
+  const newPeople = (isEdit || typeof resolveColleagueId !== 'function' || !Array.isArray(event.collaborators))
+    ? []
+    : event.collaborators.map(name => String(name || '').trim()).filter(name => name && !resolveColleagueId(name));
+
   if (event.noteId) {
     const note = manifest.find(n => n.id === event.noteId);
     if (note) {
@@ -3435,7 +3440,8 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
       ? event.collaborators.map(name => (typeof resolveColleagueId === 'function')
         ? resolveColleagueId(name, { allowCreate: false, allowMe: false })
         : String(name || '').trim())
-      : [])
+      : []),
+    ...newPeople
   ].filter(Boolean)));
 
   const currentEventId = String(event.id || '').trim();

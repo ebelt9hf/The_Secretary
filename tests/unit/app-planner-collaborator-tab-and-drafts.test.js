@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { fireEvent } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 import { readScriptWithCompanions } from '../helpers/load-globals.js';
@@ -186,6 +186,31 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
     delete window.renderPlanner;
     vi.restoreAllMocks();
     installGlobalEventBus();
+  });
+
+  describe('Accepting a proposal through the form', () => {
+    const openProposal = () => {
+      window.setPlannerProposals([{
+        id: 'p-1', title: 'Kick-off', date: '2099-09-16', startTime: '14:00', endTime: '15:00', type: 'call',
+        status: 'pending', source: 'Agent', collaborators: ['Bob Martin', 'Nina Kovac', 'Al']
+      }]);
+      act(() => window.openPlanEventModalFromProposal('p-1'));
+      return vi.waitFor(() => {
+        const pills = [...document.querySelectorAll('#pe-collaborators-list .tag-pill')];
+        expect(pills.length).toBeGreaterThan(0);
+        return pills.map(pill => pill.dataset.tag);
+      });
+    };
+    const names = () => window.colleaguesDb.colleagues.map(c => c.label);
+
+    it('keeps people who are not colleagues yet, and does not take them for somebody else', async () => {
+      expect(await openProposal()).toEqual(['Bob Martin', 'Nina Kovac', 'Al']); // not "Alan Walker"
+      expect(names()).not.toContain('Nina Kovac'); // the form could still be cancelled
+      fireEvent.click(document.querySelector('#planner-dynamic-modal .btn-save:last-of-type'));
+      await vi.waitFor(() => expect(window.plannerEvents).toHaveLength(1));
+      expect(window.plannerEvents[0].collaborators).toEqual(['Bob Martin', 'Nina Kovac', 'Al']);
+      expect(names()).toEqual(expect.arrayContaining(['Nina Kovac', 'Al']));
+    });
   });
 
   describe('populateCollaboratorMultiPicker Tab Autofill & Visual Hints', () => {

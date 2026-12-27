@@ -8628,7 +8628,7 @@ function getKnownCollaboratorRecords(options: { includeMe?: boolean; includeHidd
 
 function resolveCollaboratorPickerEntry(
   value: string,
-  options: { includeMe?: boolean; allowCreate?: boolean; allowEphemeral?: boolean } = {}
+  options: { includeMe?: boolean; allowCreate?: boolean; allowEphemeral?: boolean; isExact?: boolean } = {}
 ): { id: string; label: string } | null {
   const includeMe = options.includeMe !== false;
   const allowCreate = options.allowCreate === true;
@@ -8653,11 +8653,13 @@ function resolveCollaboratorPickerEntry(
     return { id: resolvedId, label };
   }
 
-  const prefixMatch = known.find(item => item.label.toLowerCase().startsWith(clean.toLowerCase()));
-  if (prefixMatch && !allowCreate) return prefixMatch;
+  if (!options.isExact) {
+    const prefixMatch = known.find(item => item.label.toLowerCase().startsWith(clean.toLowerCase()));
+    if (prefixMatch && !allowCreate) return prefixMatch;
 
-  const subMatch = known.find(item => item.label.toLowerCase().includes(clean.toLowerCase()));
-  if (subMatch && !allowCreate) return subMatch;
+    const subMatch = known.find(item => item.label.toLowerCase().includes(clean.toLowerCase()));
+    if (subMatch && !allowCreate) return subMatch;
+  }
 
   if (allowCreate || allowEphemeral) return { id: clean, label: clean };
   return null;
@@ -8837,12 +8839,13 @@ function populateCollaboratorMultiPicker(
     }
   };
 
-  const addSelection = (value: string, { silent = false }: { allowCreate?: boolean; silent?: boolean } = {}): boolean => {
+  const addSelection = (value: string, { silent = false, isExact = false }: { allowCreate?: boolean; silent?: boolean; isExact?: boolean } = {}): boolean => {
     if (!el) return false;
     const normalized = resolveCollaboratorPickerEntry(value, {
       includeMe,
       allowCreate: false, // In multi-picker UI, defer DB creation until the form is saved
       allowEphemeral: createOnType,
+      isExact,
     });
     if (!normalized) return false;
 
@@ -9163,7 +9166,7 @@ function populateCollaboratorMultiPicker(
   });
 
   el.appendChild(inputWrap);
-  (Array.isArray(selectedValues) ? selectedValues : []).forEach(value => addSelection(value, { allowCreate: false, silent: true }));
+  (Array.isArray(selectedValues) ? selectedValues : []).forEach(value => addSelection(value, { allowCreate: false, silent: true, isExact: true })); // "Tom" must not become "Tomas"
   notify();
   el.addEventListener('click', () => input.focus());
 }
