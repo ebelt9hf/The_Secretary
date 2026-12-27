@@ -113,6 +113,27 @@ describe('Note and todo dialogs state in the classic scripts', () => {
     expect(closeModal).toHaveBeenCalledWith('modal-edit-decision');
   });
 
+  // Regression: with a list followed by more text the decision was dropped, yet reported as saved
+  it.each([
+    ['a list followed by text', '<ul><li>One</li></ul><p>After</p>', /<\/ul><p>After<\/p>\s*<p><span[^>]*note-decision-wrapper/],
+    ['a list at the end', '<p>Before</p><ul><li>One</li></ul>', /<li>One<\/li><li><span[^>]*note-decision-wrapper[\s\S]*<\/li><\/ul>/],
+    ['no list', '<p>Only text</p>', /<p>Only text<\/p>\s*<p><span[^>]*note-decision-wrapper/],
+  ])('writes the decision into a linked note with %s', async (_name, main, expected) => {
+    manifest = [{ path: 'notes/a.html', title: 'Alpha', date: '2026-12-01' }];
+    pendingDecisionsList = [];
+    const writeNoteContent = vi.fn().mockResolvedValue(true);
+    globalThis.StorageAPI = {
+      readNoteContent: vi.fn().mockResolvedValue(`<html><head><title>Alpha</title></head><body><main>${main}</main></body></html>`),
+      writeNoteContent,
+    };
+    openEditDecisionModal({ id: 'd-3', text: 'Pay $1 less', isNew: true });
+    decisionModal.onAddNote(decisionModal.searchNotes('')[0]);
+    await saveDecisionFromModal();
+    const written = writeNoteContent.mock.calls[0][1];
+    expect(written).toMatch(expected);
+    expect(written).toContain('Pay $1 less');
+  });
+
   it('does not save a decision without a title', async () => {
     pendingDecisionsList = [];
     openEditDecisionModal({ id: 'd-2', text: 'Draft' });

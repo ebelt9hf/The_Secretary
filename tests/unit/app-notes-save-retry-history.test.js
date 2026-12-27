@@ -219,5 +219,17 @@ describe('Note Save Error Retry & Auto-History Snapshot Engine', () => {
     // The specific known exception message is now surfaced to the user
     expect(saveIndicatorText()).toContain('permission denied');
   });
-});
 
+  it('shows the restored version in the editor, so that the next auto-save keeps it', async () => {
+    globalThis.showConfirmDialog = vi.fn().mockResolvedValue(true);
+    globalThis.StorageAPI.restoreSnapshot.mockResolvedValue(
+      '<html><head><title>Older title</title><meta name="group-tags" content="G1"></head><body><section id="note-summary"><p>Older summary</p></section><main><p>Older text</p></main></body></html>'
+    );
+    await restoreSnapshotFromUI('rev-1');
+    expect(document.getElementById('edit-textarea').innerHTML).toContain('Older text');
+    expect(document.getElementById('edit-summary').innerHTML).toContain('Older summary');
+    expect(noteEditorRepository.get('title')).toBe('Older title');
+    expect(globalThis.currentNote.mainHTML).toContain('Older text');
+    expect(readTagEditor('editor-group')).toEqual(['G1']);
+  });
+});

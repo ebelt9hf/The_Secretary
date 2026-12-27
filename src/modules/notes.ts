@@ -2440,7 +2440,11 @@ function applyNoteEdits(originalHTML: string, changes: NoteEditsInput): string {
 
   const doc = new DOMParser().parseFromString(originalHTML, 'text/html');
 
-  const titleEl = doc.querySelector('title');
+  let titleEl = doc.querySelector('title');
+  if (!titleEl && changes.title) {
+    titleEl = doc.createElement('title');
+    doc.head.appendChild(titleEl);
+  }
   if (titleEl) {
     titleEl.textContent = changes.title || '';
   }
@@ -2505,6 +2509,14 @@ function applyNoteEdits(originalHTML: string, changes: NoteEditsInput): string {
 
   const dateEl = doc.querySelector('header .date, header .meta .date, .meta .date');
   if (dateEl) dateEl.textContent = changes.date || '';
+  // parseNoteHTML prefers <meta name="date">, so an existing one has to follow the edit
+  let dateMeta = doc.querySelector('meta[name="date"]');
+  if (!dateMeta && !dateEl && changes.date) {
+    dateMeta = doc.createElement('meta');
+    dateMeta.setAttribute('name', 'date');
+    doc.head.appendChild(dateMeta);
+  }
+  if (dateMeta && changes.date) dateMeta.setAttribute('content', changes.date);
 
   const metaDiv = doc.querySelector('header .meta, .meta');
   if (metaDiv) {
@@ -2526,8 +2538,18 @@ function applyNoteEdits(originalHTML: string, changes: NoteEditsInput): string {
     metaDiv.insertAdjacentHTML('beforeend', newTags);
   }
 
-  const main = doc.querySelector('main');
-  if (main && Object.prototype.hasOwnProperty.call(changes, 'mainHTML')) {
+  let main = doc.querySelector('main');
+  if (Object.prototype.hasOwnProperty.call(changes, 'mainHTML')) {
+    if (!main) {
+      // Without a <main>, parseNoteHTML reads the loose body content as the note text: replace exactly that
+      const keep = 'header, nav, section#note-summary, script, style';
+      const loose = [...doc.body.childNodes].filter(node => !(node instanceof Element && (node.matches(keep) || node.querySelector(keep))));
+      main = doc.createElement('main');
+      const firstLoose = loose[0];
+      if (firstLoose) doc.body.insertBefore(main, firstLoose);
+      else doc.body.insertBefore(main, doc.querySelector('body > section#note-summary'));
+      loose.forEach(node => node.remove());
+    }
     main.innerHTML = changes.mainHTML || '';
   }
 
@@ -3386,7 +3408,7 @@ async function migrateToManifest(): Promise<void> {
           noteTodoMarkerId: noteTodoIdLine || todoId,
           context,
           created: formatLocalDateValue(new Date()),
-          modified: new Date().toISOString().slice(0, 10),
+          modified: formatLocalDateValue(new Date()),
         });
       } catch (e) { console.warn('Migration: could not parse', filename, e); }
     }

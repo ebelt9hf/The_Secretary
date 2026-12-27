@@ -115,6 +115,22 @@ describe('NoteEditorOverlay React Module', () => {
     document.body.innerHTML = '';
   });
 
+  it('keeps the text and tags of the open note when the editor moves to another host', () => {
+    render(<NoteEditorOverlay />);
+    act(() => noteEditorStoreBridge.setHost('daily-review-step3'));
+    const fill = (id: string, html: string) => { document.getElementById(id)!.innerHTML = html; };
+    fill('edit-textarea', '<p>Typed text</p>');
+    fill('edit-summary', '<p>Short</p>');
+    fill('editor-group', '<span class="tag-pill" data-tag="Client">Client</span>');
+
+    act(() => noteEditorStoreBridge.setHost('overlay'));
+
+    expect(document.getElementById('note-edit-overlay')!.contains(document.getElementById('edit-textarea'))).toBe(true);
+    expect(document.getElementById('edit-textarea')!.innerHTML).toBe('<p>Typed text</p>');
+    expect(document.getElementById('edit-summary')!.innerHTML).toBe('<p>Short</p>');
+    expect(document.querySelectorAll('#editor-group .tag-pill')).toHaveLength(1);
+  });
+
   it('portals full editor tree, triggers bindNoteEditorDomEvents, and renders its state from noteEditorRepository', () => {
     const bindNoteEditorDomEvents = vi.fn();
     const setupFocusListeners = vi.fn();

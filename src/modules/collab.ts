@@ -4065,13 +4065,13 @@ async function saveDecisionFromModal() {
         const badgeHTML = `<strong class="pill-decision pill-decision-${escH(statusVal)}" contenteditable="false">!decision:${escH(statusVal)}</strong>`;
         const decisionHTML = `<span class="note-decision-wrapper note-decision-draft" data-decision-status="${escH(statusVal)}" data-decision-text="${escH(textVal)}" data-decision-authority="${escH(authorityVal)}" data-decision-impact="${escH(impactVal)}" data-decision-major="${escH(encodeTagListToStorage(majorTags))}" data-decision-context="${escH(rationaleVal)}" contenteditable="false">${badgeHTML} <span class="note-decision-text" contenteditable="true">${escH(textVal)}</span></span>`;
         
-        let newMainHTML = parsed.mainHTML || '';
-        if (newMainHTML.includes('</ul>')) {
-          newMainHTML = newMainHTML.replace(/<\/ul>([^<\/ul>]*)$/, `<li>${decisionHTML}</li></ul>$1`);
-        } else {
-          newMainHTML += `\n<p>${decisionHTML}</p>`;
-        }
-        
+        // Into the list that ends the note, or else as a paragraph of its own
+        const oldMainHTML = parsed.mainHTML || '';
+        const listEnd = /<\/ul>\s*$/i;
+        const newMainHTML = listEnd.test(oldMainHTML)
+          ? oldMainHTML.replace(listEnd, () => `<li>${decisionHTML}</li></ul>`)
+          : `${oldMainHTML}\n<p>${decisionHTML}</p>`;
+
         const changes = {
           title: parsed.title,
           date: parsed.date || '',

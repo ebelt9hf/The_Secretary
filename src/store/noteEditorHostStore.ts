@@ -409,14 +409,38 @@ export const useNoteImageStrip = (): NoteImageStripState => store.useSelector((s
 export const useSelectedNoteCardPath = (): string | undefined =>
   store.useSelector((s) => s.selectedNoteCardPath);
 
+const TAG_EDITOR_IDS = ['editor-group', 'editor-major', 'editor-topic', 'editor-extra'];
+
+/** The parts of the editor that scripts fill, so React renders them empty after a remount. */
+function getScriptFilledElements(): Record<string, HTMLElement | null> {
+  const elements: Record<string, HTMLElement | null> = {
+    main: getMainEditorElement(),
+    summary: getSummaryEditorElement(),
+  };
+  for (const id of TAG_EDITOR_IDS) elements[id] = getContainerElement(id);
+  return elements;
+}
+
 export const noteEditorStoreBridge: NoteEditorBridgeApi = {
+  // Changing the host remounts the editor. The open note's text and tags move along with it:
+  // a save that runs before the next note is opened would otherwise store an empty note.
   setHost: (nextHost: NoteEditorHost) => {
+    if (getNoteEditorHost() === nextHost) return;
+    const previous = getScriptFilledElements();
+    const content = Object.entries(previous).map(
+      ([key, el]) => [key, el, el ? Array.from(el.childNodes) : []] as const,
+    );
     try {
       flushSync(() => {
         setNoteEditorHost(nextHost);
       });
     } catch {
       setNoteEditorHost(nextHost);
+    }
+    const current = getScriptFilledElements();
+    for (const [key, previousEl, nodes] of content) {
+      const el = current[key];
+      if (el && el !== previousEl && nodes.length > 0) el.replaceChildren(...nodes);
     }
   },
   getHost: getNoteEditorHost,

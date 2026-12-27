@@ -2408,19 +2408,7 @@ async function restoreSnapshotFromUI(snapshotId: string): Promise<void> {
 
   try {
     const restoredContent = await StorageAPI.restoreSnapshot(currentNote.path, snapshotId);
-    const parsed = parseNoteHTML(restoredContent);
-
-    const ta = getMainEditorElement();
-    if (ta) {
-      if (ta.contentEditable === 'true') {
-        ta.innerHTML = parsed.body_html || parsed.content || '';
-      } else {
-        (ta as unknown as { value: string }).value = parsed.body_html || parsed.content || '';
-      }
-    }
-
-    currentNote.mainHTML = parsed.body_html || parsed.content || '';
-    if (typeof syncPreview === 'function') syncPreview();
+    await showNoteHTMLInEditor(restoredContent);
     if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
 
     await renderNoteHistoryList();
@@ -3524,47 +3512,52 @@ async function openNoteInNewWindow(): Promise<void> {
   }
 }
 
+/** Shows a saved version of the open note in the editor: text, summary, title, date and tags. */
+async function showNoteHTMLInEditor(html: string): Promise<void> {
+  const parsed = parseNoteHTML(html);
+  currentNote = { ...currentNote, originalHTML: html, ...parsed };
+  setNoteEditorUI('title', currentNote.title || '');
+  setNoteEditorUI('date', currentNote.date || '');
+  const summaryEl = getSummaryEditorElement();
+  if (summaryEl) {
+    summaryEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
+    if (typeof renderLatexInElement === 'function') renderLatexInElement(summaryEl);
+  }
+  
+  const ta = getMainEditorElement();
+  if (ta) {
+    let cleanHTML = parsed.mainHTML || '<p><br></p>';
+    if (typeof resolveNoteImages === 'function') {
+      cleanHTML = await resolveNoteImages(cleanHTML);
+    }
+    if (typeof window.cleanHtmlBeforeSave === 'function') {
+      cleanHTML = window.cleanHtmlBeforeSave(cleanHTML);
+    }
+    ta.innerHTML = cleanHTML;
+    if (typeof renderLatexInElement === 'function') renderLatexInElement(ta);
+  }
+  if (typeof populateTagEditor === 'function') {
+    populateTagEditor('editor-group', currentNote.group_tags, 'group');
+    populateTagEditor('editor-major', currentNote.major_topic_tags, 'major');
+    populateTagEditor('editor-topic', currentNote.topic_tags, 'topic');
+    populateTagEditor('editor-extra', currentNote.extra_tags, 'extra');
+  }
+  if (typeof populateWorkstreamEditor === 'function') populateWorkstreamEditor(currentNote);
+  _updateMetaTitlePreview();
+  syncPreview();
+  updateNoteWindowTitle(currentNote);
+  if (typeof renderInspectorPanel === 'function') renderInspectorPanel().catch(() => {});
+  if (typeof syncImageStrip === 'function') syncImageStrip();
+  if (typeof _renderPlannerBlocksForNote === 'function' && currentNote?.id) {
+    _renderPlannerBlocksForNote(currentNote.id);
+  }
+}
+
 async function reloadNoteFromDisk(): Promise<void> {
   if (!currentNote?.path) return;
   try {
     const html = await StorageAPI.readNoteContent(currentNote.path);
-    const parsed = parseNoteHTML(html);
-    currentNote = { ...currentNote, originalHTML: html, ...parsed };
-    setNoteEditorUI('title', currentNote.title || '');
-    setNoteEditorUI('date', currentNote.date || '');
-    const summaryEl = getSummaryEditorElement();
-    if (summaryEl) {
-      summaryEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
-      if (typeof renderLatexInElement === 'function') renderLatexInElement(summaryEl);
-    }
-    
-    const ta = getMainEditorElement();
-    if (ta) {
-      let cleanHTML = parsed.mainHTML || '<p><br></p>';
-      if (typeof resolveNoteImages === 'function') {
-        cleanHTML = await resolveNoteImages(cleanHTML);
-      }
-      if (typeof window.cleanHtmlBeforeSave === 'function') {
-        cleanHTML = window.cleanHtmlBeforeSave(cleanHTML);
-      }
-      ta.innerHTML = cleanHTML;
-      if (typeof renderLatexInElement === 'function') renderLatexInElement(ta);
-    }
-    if (typeof populateTagEditor === 'function') {
-      populateTagEditor('editor-group', currentNote.group_tags, 'group');
-      populateTagEditor('editor-major', currentNote.major_topic_tags, 'major');
-      populateTagEditor('editor-topic', currentNote.topic_tags, 'topic');
-      populateTagEditor('editor-extra', currentNote.extra_tags, 'extra');
-    }
-    if (typeof populateWorkstreamEditor === 'function') populateWorkstreamEditor(currentNote);
-    _updateMetaTitlePreview();
-    syncPreview();
-    updateNoteWindowTitle(currentNote);
-    if (typeof renderInspectorPanel === 'function') renderInspectorPanel().catch(() => {});
-    if (typeof syncImageStrip === 'function') syncImageStrip();
-    if (typeof _renderPlannerBlocksForNote === 'function' && currentNote?.id) {
-      _renderPlannerBlocksForNote(currentNote.id);
-    }
+    await showNoteHTMLInEditor(html);
     dismissReloadBanner();
     toast(t('common.noteReloaded'));
   } catch(e: unknown) { toast(t('common.reloadFailed', { message: (e as { message?: string })?.message || String(e) }), true); }
