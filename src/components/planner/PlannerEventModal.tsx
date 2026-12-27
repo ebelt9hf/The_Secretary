@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getContainerRefRegistrar } from '../../store/noteEditorHostStore';
 import { useI18n } from '../../bridge/useI18n';
 import { notifyToast } from '../../hooks/useAppUI';
 import type {
@@ -22,6 +23,14 @@ import {
 } from '../../services/dateTime';
 
 const minsToTimeStr = (mins: number) => minutesToTime(mins, 1439);
+
+/** Until a repeat is switched on, its suggested weekday and day of the month follow the date of the event. */
+function withEventDate<T extends { date: string; recurrence: PlannerRecurrenceDraft }>(values: T, date: string): T {
+  const [y, m, d] = date.split('-').map(Number);
+  if (values.recurrence.enabled || !y || !m || !d) return { ...values, date };
+  const weekday = new Date(y, m - 1, d).getDay();
+  return { ...values, date, recurrence: { ...values.recurrence, weekdays: [weekday], monthlyDay: d } };
+}
 
 interface PlannerEventModalProps {
   payload: PlannerEventModalPayload & { requestId: number };
@@ -647,7 +656,7 @@ export function PlannerEventModal({
               </label>
               <input
                 type="text"
-                id="pe-title"
+                id="pe-title" ref={getContainerRefRegistrar('pe-title')}
                 className="field-input"
                 value={values.title}
                 onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
@@ -692,7 +701,7 @@ export function PlannerEventModal({
                   id="pe-date"
                   className="field-input"
                   value={values.date}
-                  onChange={(e) => setValues((prev) => ({ ...prev, date: e.target.value }))}
+                  onChange={(e) => setValues((prev) => withEventDate(prev, e.target.value))}
                   style={{ width: '100%' }}
                   title={t('planner.date') || 'Date'}
                 />
@@ -1139,7 +1148,7 @@ export function PlannerEventModal({
                         ) : null}
                       </div>
                     )}
-                    <input type="hidden" id="pe-todo-id" value={values.todoId} readOnly />
+                    <input type="hidden" id="pe-todo-id" ref={getContainerRefRegistrar('pe-todo-id')} value={values.todoId} readOnly />
                   </div>
                 ) : null}
 
@@ -1149,7 +1158,7 @@ export function PlannerEventModal({
                   style={{ marginBottom: '0.8rem', display: showCollaborators ? undefined : 'none' }}
                 >
                   <span className="field-label">{t('planner.withWhom') || 'With Whom'}</span>
-                  <div className="tags-editor" id="pe-collaborators-list" data-type="collaborator" style={{ minHeight: '36px', padding: '2px 6px' }} />
+                  <div className="tags-editor" id="pe-collaborators-list" ref={getContainerRefRegistrar('pe-collaborators-list')} data-type="collaborator" style={{ minHeight: '36px', padding: '2px 6px' }} />
                 </div>
 
                 {!hideNotes ? (
@@ -1284,7 +1293,7 @@ export function PlannerEventModal({
                           />
                         </div>
                       )}
-                      <input type="hidden" id="pe-note-id" value={values.noteId} readOnly />
+                      <input type="hidden" id="pe-note-id" ref={getContainerRefRegistrar('pe-note-id')} value={values.noteId} readOnly />
                     </div>
 
                     <div className="field-row" id="pe-linked-notes-field" style={{ marginBottom: '0.8rem', width: '100%' }}>
@@ -1368,7 +1377,7 @@ export function PlannerEventModal({
                           />
                         ) : null}
                       </div>
-                      <input type="hidden" id="pe-linked-note-ids" value={values.linkedNoteIds.join(',')} readOnly />
+                      <input type="hidden" id="pe-linked-note-ids" ref={getContainerRefRegistrar('pe-linked-note-ids')} value={values.linkedNoteIds.join(',')} readOnly />
                     </div>
                   </>
                 ) : null}
@@ -1556,12 +1565,12 @@ export function PlannerEventModal({
                 <div className="field-row field-row-split" id="pe-group-workstream-row" style={{ marginBottom: '0.8rem', display: 'flex', gap: '0.75rem', width: '100%' }}>
                   <div className="field-col" style={{ flex: 1, minWidth: '130px' }}>
                     <span className="field-label" id="label-pe-group">{t('editor.groupTag')}</span>
-                    <div className="tags-editor" id="pe-group-tags" data-type="group" style={{ minHeight: '36px', padding: '2px 6px' }} />
+                    <div className="tags-editor" id="pe-group-tags" ref={getContainerRefRegistrar('pe-group-tags')} data-type="group" style={{ minHeight: '36px', padding: '2px 6px' }} />
                   </div>
                   <div className="field-col" style={{ flex: 1, minWidth: '130px' }}>
                     <span className="field-label" id="label-pe-workstream">{t('editor.workstreamLabel') || 'Workstream'}</span>
                     <div className="workstream-editor-box" id="pe-workstream-box" style={{ minHeight: '36px' }}>
-                      <div className="workstream-chip-selector" id="pe-workstream-chip-selector">
+                      <div className="workstream-chip-selector" id="pe-workstream-chip-selector" ref={getContainerRefRegistrar('pe-workstream-chip-selector')}>
                         {(() => {
                           const detected = payload.onDetectWorkstreams?.(values) ?? [];
                           const activeNames = detected.map((d) => d.name);
@@ -1768,12 +1777,12 @@ export function PlannerEventModal({
 
                 <div className="field-row" id="pe-major-tags-field" style={{ marginBottom: '0.8rem' }}>
                   <span className="field-label" id="label-pe-major">{t('editor.majorTopicTag')}</span>
-                  <div className="tags-editor" id="pe-major-tags" data-type="major" style={{ minHeight: '36px', padding: '2px 6px' }} />
+                  <div className="tags-editor" id="pe-major-tags" ref={getContainerRefRegistrar('pe-major-tags')} data-type="major" style={{ minHeight: '36px', padding: '2px 6px' }} />
                 </div>
 
                 <div className="field-row" id="pe-topic-tags-field" style={{ marginBottom: '0.2rem' }}>
                   <span className="field-label" id="label-pe-topic">{t('editor.topicTag')}</span>
-                  <div className="tags-editor" id="pe-topic-tags" data-type="topic" style={{ minHeight: '36px', padding: '2px 6px' }} />
+                  <div className="tags-editor" id="pe-topic-tags" ref={getContainerRefRegistrar('pe-topic-tags')} data-type="topic" style={{ minHeight: '36px', padding: '2px 6px' }} />
                 </div>
               </div>
             </div>

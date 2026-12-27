@@ -1,6 +1,7 @@
 // Extracted companion module from js/app-planner.js (lines 49-1793)
 // Replaces legacy `js/app-planner-autobalance.js`.
 import { plannerDialogsStoreBridge } from '../store/plannerDialogsStore';
+import { WINDOWS_TIMEZONES } from './utils';
 import {
   addDissolvingPlannerEventId,
   getPlannerEventCardElement,
@@ -142,6 +143,10 @@ declare function _filterTodosBySideQueryAndPriority(todos: PlannerTodoItem[]): P
 declare function getPlannerDaysToDisplay(): Date[];
 declare function getTodoById(id: string): PlannerTodoItem | null | undefined;
 declare function shouldEventOccurOnDate(event: PlannerEventItem, dateStr: string): boolean;
+declare function findPlannerSeriesRuleEvent(recurrenceId: string | undefined, dateStr?: string): PlannerEventItem | undefined;
+declare function parsePlannerDuration(raw: unknown, fallback?: number | null): number | null;
+declare function passOnPlannerSeriesRule(event: PlannerEventItem): void;
+declare function shiftPlannerPrepDate(prepDate: string, fromDate: string, toDate: string): string;
 declare function renderPlanner(): void;
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function toast(msg: string, isError?: boolean): void;
@@ -201,6 +206,7 @@ const PlannerScheduler = {
     const startMins = timeToMinutes(workStart) || 540;
     const endMins = timeToMinutes(workEnd) || 1110;
     if (endMins <= startMins) return [];
+    if ((eventsList || []).some(e => e && e.type === 'ooo' && e.allDay && dateStr >= e.date && dateStr <= String(e.endDate || e.date))) return [];
 
     let effectiveStartMins = startMins;
     if (futureOnly && dateStr === todayStr) {
@@ -308,40 +314,25 @@ const PlannerScheduler = {
     if (!allGaps.length) return [];
 
     const assignments: PlannerSimulatedAssignment[] = [];
-    let gapIdx = 0;
 
     for (const todo of candidateTodos) {
       const taskDuration = Math.max(15, todo.durationMins || (typeof defaultPlannerDuration !== 'undefined' ? defaultPlannerDuration : 30));
+      // The first gap with enough room: a task that fits nowhere must not keep the others from being planned
+      const gap = allGaps.find(g => g.usableDuration - g.currentOffset >= taskDuration);
+      if (!gap) continue;
 
-      while (gapIdx < allGaps.length) {
-        const gap = allGaps[gapIdx];
-        const remainingInGap = gap.usableDuration - gap.currentOffset;
-
-        if (remainingInGap >= taskDuration) {
-          const startMins = gap.startMins + gap.currentOffset;
-          const endMins = startMins + taskDuration;
-
-          assignments.push({
-            todo,
-            date: gap.date,
-            startTime: minutesToTime(startMins),
-            endTime: minutesToTime(endMins),
-            startMins,
-            endMins,
-            durationMins: taskDuration
-          });
-
-          gap.currentOffset += taskDuration;
-          if (gap.currentOffset + 15 > gap.usableDuration) {
-            gapIdx++;
-          }
-          break;
-        } else {
-          gapIdx++;
-        }
-      }
-
-      if (gapIdx >= allGaps.length) break;
+      const startMins = gap.startMins + gap.currentOffset;
+      const endMins = startMins + taskDuration;
+      assignments.push({
+        todo,
+        date: gap.date,
+        startTime: minutesToTime(startMins),
+        endTime: minutesToTime(endMins),
+        startMins,
+        endMins,
+        durationMins: taskDuration
+      });
+      gap.currentOffset += taskDuration;
     }
 
     return assignments;
@@ -401,6 +392,7 @@ const PlannerScheduler = {
       const todo = item.todo;
       return {
         id: 'evt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+        type: 'todo', // only a block of this type keeps its link to the task
         title: typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || 'Task'),
         date: item.date,
         startTime: item.startTime,
@@ -620,8 +612,9 @@ function duplicatePlannerSelectedEvent(): void {
   delete clone.recurrenceId;
   delete clone.recurrenceExceptions;
 
-  const startMin = timeToMinutes(clone.startTime) || 540;
-  const endMin = timeToMinutes(clone.endTime) || 570;
+  const rawStart = timeToMinutes(clone.startTime);
+  const startMin = isNaN(rawStart) ? 540 : rawStart; // 0 is midnight, not a missing time
+  const endMin = timeToMinutes(clone.endTime) || startMin + 30;
   const dur = Math.max(15, endMin - startMin);
   const newStart = Math.min(1440 - dur, endMin);
   clone.startTime = minutesToTime(newStart);
@@ -639,13 +632,16 @@ function nudgePlannerSelectedEventTime(deltaMins: number): void {
   const evt = plannerEvents.find(e => e.id === selectedPlannerEventId);
   if (!evt) return;
   pushPlannerUndoState('Nudge time');
-  const startMins = timeToMinutes(evt.startTime) || 540;
-  const endMins = timeToMinutes(evt.endTime) || 570;
-  const dur = endMins - startMins;
+  const rawStart = timeToMinutes(evt.startTime);
+  const startMins = isNaN(rawStart) ? 540 : rawStart; // 0 is midnight, not a missing time
+  const rawEnd = timeToMinutes(evt.endTime) || 1440;
+  const isOvernight = rawEnd < startMins;
+  const dur = isOvernight ? rawEnd + 1440 - startMins : (rawEnd - startMins || 30);
 
-  const newStart = Math.max(0, Math.min(1440 - dur, startMins + deltaMins));
+  const newStart = Math.max(0, Math.min(isOvernight ? 1439 : 1440 - dur, startMins + deltaMins));
+  const newEnd = newStart + dur;
   evt.startTime = minutesToTime(newStart);
-  evt.endTime = minutesToTime(newStart + dur);
+  evt.endTime = minutesToTime(newEnd > 1440 ? newEnd - 1440 : newEnd);
 
   void savePlanner();
   renderPlanner();
@@ -686,8 +682,9 @@ function recordPlannerSeriesMoveException(evt: PlannerEventItem | null | undefin
   }
 
   // Otherwise, find parent event in plannerEvents
-  const parent = (plannerEvents || []).find(e => e && e.recurrenceId === seriesRecId && e.recurrenceRule);
-  if (parent && parent.recurrenceRule) {
+  const parent = findPlannerSeriesRuleEvent(seriesRecId, prevDate);
+  // A prep block shares the id of its call's series, but moving it does not change the dates of the calls
+  if (parent && parent.recurrenceRule && (evt.type === 'prep') === (parent.type === 'prep')) {
     if (!parent.recurrenceRule.startDate) {
       parent.recurrenceRule.startDate = parent.date;
     }
@@ -731,9 +728,9 @@ function shiftPlannerSelectedEventDay(daysOffset: number): void {
   const prepEvents = (plannerEvents || []).filter(pe => pe && pe.prepForEventId === evt.id);
   prepEvents.forEach(pe => {
     const prevPrepDate = pe.date;
-    pe.date = newDate;
-    if (prevPrepDate !== newDate) {
-      recordPlannerSeriesMoveException(pe, prevPrepDate, newDate);
+    pe.date = shiftPlannerPrepDate(prevPrepDate, prevDate, newDate);
+    if (prevPrepDate !== pe.date) {
+      recordPlannerSeriesMoveException(pe, prevPrepDate, pe.date);
     }
   });
 
@@ -743,23 +740,15 @@ function shiftPlannerSelectedEventDay(daysOffset: number): void {
 
 function deletePlannerEventWithDissolve(eventId: string): void {
   const card = getPlannerEventCardElement(eventId);
+  const isPrepOfDeleted = (e: PlannerEventItem): boolean => e.type === 'prep' && e.prepForEventId === eventId;
   const recordRecurrenceException = () => {
     const target = (plannerEvents || []).find(e => e && e.id === eventId);
     if (!target) return;
     if (target.recurrenceRule) {
-      const otherOcc = (plannerEvents || []).find(e => e && e.id !== target.id && e.recurrenceId === target.recurrenceId && e.type === target.type);
-      if (otherOcc) {
-        otherOcc.recurrenceRule = JSON.parse(JSON.stringify(target.recurrenceRule)) as PlannerRecurrenceRule;
-        if (!otherOcc.recurrenceRule.startDate) otherOcc.recurrenceRule.startDate = target.date;
-        if (otherOcc.recurrenceRule.unit === 'week' && (!Array.isArray(otherOcc.recurrenceRule.weekdays) || otherOcc.recurrenceRule.weekdays.length === 0)) {
-          const td = parseLocalDateValue(target.date);
-          if (td) otherOcc.recurrenceRule.weekdays = [td.getDay()];
-        }
-        otherOcc.recurrenceExceptions = Array.from(new Set([...(target.recurrenceExceptions || []), target.date]));
-      }
+      passOnPlannerSeriesRule(target);
     } else if (target.recurrenceId) {
-      const parent = (plannerEvents || []).find(e => e && e.recurrenceId === target.recurrenceId && e.recurrenceRule);
-      if (parent && target.date) {
+      const parent = findPlannerSeriesRuleEvent(target.recurrenceId, target.date);
+      if (parent && target.date && (target.type === 'prep') === (parent.type === 'prep')) {
         if (!Array.isArray(parent.recurrenceExceptions)) {
           parent.recurrenceExceptions = [];
         }
@@ -776,7 +765,7 @@ function deletePlannerEventWithDissolve(eventId: string): void {
       removeDissolvingPlannerEventId(eventId);
       pushPlannerUndoState('Delete event');
       recordRecurrenceException();
-      plannerEvents = plannerEvents.filter(e => e.id !== eventId);
+      plannerEvents = plannerEvents.filter(e => e.id !== eventId && !isPrepOfDeleted(e));
       if (typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId === eventId) selectedPlannerEventId = null;
       void savePlanner();
       renderPlanner();
@@ -785,7 +774,7 @@ function deletePlannerEventWithDissolve(eventId: string): void {
   } else {
     pushPlannerUndoState('Delete event');
     recordRecurrenceException();
-    plannerEvents = plannerEvents.filter(e => e.id !== eventId);
+    plannerEvents = plannerEvents.filter(e => e.id !== eventId && !isPrepOfDeleted(e));
     if (typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId === eventId) selectedPlannerEventId = null;
     void savePlanner();
     renderPlanner();
@@ -894,7 +883,7 @@ function parseDateTimeInTimezone(dateStr: string, timeStr: string, timeZone: str
     if (res) return res;
   }
   if (!timeZone || typeof timeZone !== 'string') return null;
-  const cleanTz = timeZone.trim();
+  const cleanTz = WINDOWS_TIMEZONES[timeZone.trim()] || timeZone.trim();
   if (!cleanTz || !dateStr || !timeStr) return null;
 
   if (/^(UTC|GMT|Z)$/i.test(cleanTz)) {
@@ -1104,6 +1093,14 @@ function inferPlannerEventType(summary: string | undefined, description: string 
   return 'work';
 }
 
+/** The end of an all-day event is the day after its last one. */
+function lastIcsDay(endDate: string): string {
+  const day = parseLocalDateValue(endDate);
+  if (!day) return endDate;
+  day.setDate(day.getDate() - 1);
+  return formatLocalDateValue(day);
+}
+
 function parseICSContent(icsText: string): PlannerEventItem[] {
   if (!icsText || typeof icsText !== 'string') return [];
   // RFC 5545 line unfolding: replace CRLF or LF followed by space or tab
@@ -1112,11 +1109,21 @@ function parseICSContent(icsText: string): PlannerEventItem[] {
 
   const events: PlannerEventItem[] = [];
   let inEvent = false;
+  let nestedDepth = 0; // inside an alarm, which has a description of its own
   let currentProps: Record<string, string> = {};
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line) continue;
+
+    if (inEvent && /^BEGIN:/i.test(line)) {
+      nestedDepth++;
+      continue;
+    }
+    if (nestedDepth > 0) {
+      if (/^END:/i.test(line)) nestedDepth--;
+      continue;
+    }
 
     if (line.toUpperCase() === 'BEGIN:VEVENT') {
       inEvent = true;
@@ -1144,11 +1151,13 @@ function parseICSContent(icsText: string): PlannerEventItem[] {
 
           if (startParsed.allDay) {
             endTime = '17:00';
+          } else if (endParsed && endParsed.date > startParsed.date) {
+            endTime = '23:59'; // a block belongs to one day
           } else if (endParsed && endParsed.time && endParsed.time !== startTime) {
             endTime = endParsed.time;
           } else {
             const startMins = typeof timeToMinutes === 'function' ? timeToMinutes(startTime) : 540;
-            const endMins = Math.min(1439, startMins + 60);
+            const endMins = Math.min(1439, startMins + (parsePlannerDuration(currentProps['DURATION'], 60) || 60));
             const h = String(Math.floor(endMins / 60)).padStart(2, '0');
             const m = String(endMins % 60).padStart(2, '0');
             endTime = `${h}:${m}`;
@@ -1165,6 +1174,7 @@ function parseICSContent(icsText: string): PlannerEventItem[] {
             description: description,
             location: location,
             allDay: startParsed.allDay || false,
+            ...(startParsed.allDay && endParsed && lastIcsDay(endParsed.date) > startParsed.date ? { endDate: lastIcsDay(endParsed.date) } : {}),
             icsUid: uid,
             ...(startParsed.timezone ? { timezone: startParsed.timezone } : {})
           };
@@ -1266,15 +1276,19 @@ function exportPlannerWeekToICS(): void {
     eventsToExport.forEach(evt => {
       const linkedTodo = (evt.todoId && typeof getTodoById === 'function') ? getTodoById(evt.todoId) : null;
       const qPrefix = (linkedTodo && typeof getTodoQuadrant === 'function') ? `[${getTodoQuadrant(linkedTodo)}] ` : '';
-      const summaryStr = (qPrefix + (evt.title || 'Event')).replace(/\r|\n/g, ' ');
-      const descStr = (evt.description || linkedTodo?.context || '').replace(/\r|\n/g, '\\n');
+      const escapeIcs = (text: string): string => text.replace(/[\\;,]/g, '\\$&');
+      const summaryStr = escapeIcs((qPrefix + (evt.title || 'Event')).replace(/\r|\n/g, ' '));
+      const descStr = escapeIcs(String(evt.description || linkedTodo?.context || '')).replace(/\r\n|\r|\n/g, '\\n');
 
       icsContent += `BEGIN:VEVENT\r\nUID:${evt.id}@secretary\r\nSUMMARY:${summaryStr}\r\n`;
       if (descStr) icsContent += `DESCRIPTION:${descStr}\r\n`;
 
-      if (evt.allDay || evt.type === 'ooo') {
+      if (evt.allDay || !evt.startTime) {
         const dtDate = (evt.date || '').replace(/-/g, '');
-        icsContent += `DTSTART;VALUE=DATE:${dtDate}\r\nDTEND;VALUE=DATE:${dtDate}\r\n`;
+        const dayAfter = parseLocalDateValue(String(evt.endDate || '') > evt.date ? String(evt.endDate) : evt.date);
+        if (dayAfter) dayAfter.setDate(dayAfter.getDate() + 1);
+        const dtEndDate = dayAfter ? formatLocalDateValue(dayAfter).replace(/-/g, '') : dtDate;
+        icsContent += `DTSTART;VALUE=DATE:${dtDate}\r\nDTEND;VALUE=DATE:${dtEndDate}\r\n`;
       } else {
         const dtStart = (evt.date || '').replace(/-/g, '') + 'T' + (evt.startTime || '09:00').replace(':', '') + '00';
         const dtEnd = (evt.date || '').replace(/-/g, '') + 'T' + (evt.endTime || '09:30').replace(':', '') + '00';
@@ -1409,7 +1423,7 @@ function normalizePlannerEventsStrict(events: PlannerEventItem[]): { events: Pla
     const b = parseLocalDateValue(noteDate || '');
     if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return Number.POSITIVE_INFINITY;
     const ms = Math.abs(a.getTime() - b.getTime());
-    return Math.floor(ms / 86400000);
+    return Math.round(ms / 86400000); // the day the clocks go forward has 23 hours
   };
 
   const sortCandidateNoteIds = (ids: string[], eventDate: string, preferredId = ''): string[] => {

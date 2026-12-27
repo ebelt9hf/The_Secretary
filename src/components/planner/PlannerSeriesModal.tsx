@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getContainerRefRegistrar } from '../../store/noteEditorHostStore';
 import { useI18n } from '../../bridge/useI18n';
 import type {
   PlannerSeriesModalPayload,
@@ -1044,19 +1045,19 @@ export function PlannerSeriesModal({
                 <span className="field-label" style={{ fontSize: '0.78rem' }}>
                   {t('planner.groupTags', 'Groups')}
                 </span>
-                <div id="ps-group-tags" className="tag-editor-container" style={{ flex: 1 }} />
+                <div id="ps-group-tags" ref={getContainerRefRegistrar('ps-group-tags')} className="tag-editor-container" style={{ flex: 1 }} />
               </div>
               <div className="field-row" style={{ marginBottom: '0.4rem' }}>
                 <span className="field-label" style={{ fontSize: '0.78rem' }}>
                   {t('planner.majorTopicTags', 'Majors')}
                 </span>
-                <div id="ps-major-tags" className="tag-editor-container" style={{ flex: 1 }} />
+                <div id="ps-major-tags" ref={getContainerRefRegistrar('ps-major-tags')} className="tag-editor-container" style={{ flex: 1 }} />
               </div>
               <div className="field-row" style={{ marginBottom: '0.4rem' }}>
                 <span className="field-label" style={{ fontSize: '0.78rem' }}>
                   {t('planner.topicTags', 'Topics')}
                 </span>
-                <div id="ps-topic-tags" className="tag-editor-container" style={{ flex: 1 }} />
+                <div id="ps-topic-tags" ref={getContainerRefRegistrar('ps-topic-tags')} className="tag-editor-container" style={{ flex: 1 }} />
               </div>
             </div>
 
@@ -1075,7 +1076,7 @@ export function PlannerSeriesModal({
                 <UsersIcon size={15} />
                 <span>{t('planner.collaborators', 'Participants')}</span>
               </div>
-              <div id="ps-collaborators-list" style={{ width: '100%' }} />
+              <div id="ps-collaborators-list" ref={getContainerRefRegistrar('ps-collaborators-list')} style={{ width: '100%' }} />
             </div>
 
             <div

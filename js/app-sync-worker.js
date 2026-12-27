@@ -91,18 +91,26 @@ const SyncWorkerEngine = {
     }
 
     let inVEvent = false;
+    let nestedDepth = 0; // inside an alarm, which has a description of its own
     let cur = {};
 
+    const zoneNames = options?.timezoneNames || {};
+    const toLocalDate = (dateStr, timeStr, zone) => this.parseDateTimeInTimezone(dateStr, timeStr, zoneNames[zone] || zone);
+
+    // "DTSTART;TZID=Europe/Paris:20260916T100000": UTC with a Z, else in the named timezone, else local time
     function parseIcsDate(raw) {
       if (!raw) return null;
-      const clean = raw.replace(/^[^:]*:/, '').trim();
-      const match = clean.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z?)?/);
+      const colon = raw.lastIndexOf(':');
+      const match = raw.slice(colon + 1).trim().match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/i);
       if (!match) return null;
-      const [_, y, m, d, hh, mm, ss] = match;
-      if (hh !== undefined) {
-        return new Date(Date.UTC(+y, +m - 1, +d, +hh, +mm, +ss || 0));
-      }
-      return new Date(+y, +m - 1, +d);
+      const [, y, m, d, hh, mm, , utc] = match;
+      if (hh === undefined) return new Date(+y, +m - 1, +d);
+      const zone = utc ? 'UTC' : (raw.slice(0, colon).match(/TZID=("[^"]*"|[^;:]+)/i)?.[1] || '').replace(/"/g, '');
+      return (zone && toLocalDate(`${y}-${m}-${d}`, `${hh}:${mm}`, zone)) || new Date(+y, +m - 1, +d, +hh, +mm);
+    }
+
+    function unescapeIcs(val) {
+      return val.replace(/\\([,;\\nN])/g, (_, ch) => (ch.toLowerCase() === 'n' ? '\n' : ch));
     }
 
     function inferType(title, desc) {
@@ -146,6 +154,14 @@ const SyncWorkerEngine = {
 
     for (const line of unfolded) {
       const upper = line.trim().toUpperCase();
+      if (inVEvent && upper.startsWith('BEGIN:')) {
+        nestedDepth++;
+        continue;
+      }
+      if (nestedDepth > 0) {
+        if (upper.startsWith('END:')) nestedDepth--;
+        continue;
+      }
       if (upper === 'BEGIN:VEVENT') {
         inVEvent = true;
         cur = {};
@@ -156,7 +172,7 @@ const SyncWorkerEngine = {
           const sDate = parseIcsDate(cur.dtstart);
           const eDate = parseIcsDate(cur.dtend) || (sDate ? new Date(sDate.getTime() + 3600000) : null);
           if (sDate) {
-            const isAllDay = cur.dtstart && cur.dtstart.includes('VALUE=DATE') && !cur.dtstart.includes('T');
+            const isAllDay = /:\d{8}$/.test(cur.dtstart.trim());
             const y = sDate.getFullYear();
             const m = pad(sDate.getMonth() + 1);
             const d = pad(sDate.getDate());
@@ -177,6 +193,7 @@ const SyncWorkerEngine = {
               startTime,
               endTime,
               duration,
+              ...(isAllDay ? { allDay: true } : {}),
               type: inferType(title, desc),
               description: desc.slice(0, 1000),
               source: feedName,
@@ -195,8 +212,8 @@ const SyncWorkerEngine = {
       const keyPart = line.slice(0, colonIdx).toUpperCase();
       const val = line.slice(colonIdx + 1).trim();
 
-      if (keyPart.startsWith('SUMMARY')) cur.summary = val;
-      else if (keyPart.startsWith('DESCRIPTION')) cur.description = val;
+      if (keyPart.startsWith('SUMMARY')) cur.summary = unescapeIcs(val);
+      else if (keyPart.startsWith('DESCRIPTION')) cur.description = unescapeIcs(val);
       else if (keyPart.startsWith('UID')) cur.uid = val;
       else if (keyPart.startsWith('DTSTART')) cur.dtstart = line;
       else if (keyPart.startsWith('DTEND')) cur.dtend = line;
@@ -349,9 +366,9 @@ const SyncWorkerEngine = {
       if (startIso) {
         const isoMatch = startIso.match(/^(\d{4}-\d{2}-\d{2})T(\d{1,2}:\d{2})(?::\d{2})?(?:(\.\d+))?(Z|[+-]\d{2}:?\d{2})?/i);
         if (isoMatch) {
-          if (!rawDate) rawDate = isoMatch[1];
+          if (!rawDate || isoMatch[4]) rawDate = isoMatch[1];
           rawStartTime = isoMatch[2];
-          if (isoMatch[4] && !rawTimezone) rawTimezone = isoMatch[4];
+          if (isoMatch[4]) rawTimezone = isoMatch[4]; // exact, so it counts more than the timezone named beside it
         }
       }
       const endIso = (typeof item.endDateTime === 'string' ? item.endDateTime.trim() : '') || (rawEndTime.includes('T') ? rawEndTime : '');
@@ -366,7 +383,7 @@ const SyncWorkerEngine = {
       const offsetInStart = rawStartTime.match(/^(\d{1,2}:\d{2})(Z|[+-]\d{2}:?\d{2})$/i);
       if (offsetInStart) {
         rawStartTime = offsetInStart[1];
-        if (!rawTimezone) rawTimezone = offsetInStart[2];
+        rawTimezone = offsetInStart[2];
       }
       const offsetInEnd = rawEndTime.match(/^(\d{1,2}:\d{2})(Z|[+-]\d{2}:?\d{2})$/i);
       if (offsetInEnd) {

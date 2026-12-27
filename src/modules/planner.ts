@@ -878,12 +878,22 @@ function togglePlannerTypeFilter(type: string) {
 }
 plWin().togglePlannerTypeFilter = togglePlannerTypeFilter;
 
+/** A copy is an event of its own: with the rule or the id of the series it would repeat the series a second time. */
+function detachPlannerEventCopy(copy: PlannerEventItem): void {
+  delete copy.recurrenceRule;
+  delete copy.recurrenceId;
+  delete copy.recurrenceExceptions;
+  delete (copy as { originalDate?: string }).originalDate;
+  delete (copy as { isRescheduled?: boolean }).isRescheduled;
+}
+
 function duplicatePlannerEventById(id: string) {
   const evt = plannerEvents.find(e => e.id === id);
   if (!evt) return;
   pushPlannerUndoState('Duplicate event');
   const clone = JSON.parse(JSON.stringify(evt)) as PlannerEventItem;
   clone.id = 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  detachPlannerEventCopy(clone);
   const startMins = timeToMinutes(clone.startTime);
   const endMins = timeToMinutes(clone.endTime);
   const dur = (endMins > startMins) ? (endMins - startMins) : 30;
@@ -2229,7 +2239,7 @@ function _findSmartPrepSlot(callDate: string, callStartTime: string, prepDuratio
   }
 
   // Step 3: previous calendar day, working hours, future slots only
-  const prevDate = new Date(callDate);
+  const prevDate = parseLocalDateValue(callDate) || new Date(); // new Date('YYYY-MM-DD') is UTC: a day early in the Americas
   prevDate.setDate(prevDate.getDate() - 1);
   const prevDateStr = formatLocalDateValue(prevDate);
   for (let s = workStartMin; s + prepDurationMins <= workEndMin; s += 15) {
@@ -2282,8 +2292,15 @@ plWin().clearPlannerCurrentTimeLineRefresh = clearPlannerCurrentTimeLineRefresh;
 function schedulePlannerCurrentTimeLineRefresh() {
   clearPlannerCurrentTimeLineRefresh();
 
+  let shownDay = formatLocalDateValue(new Date());
   const tick = () => {
     if (typeof activeTab === 'undefined' || activeTab === 'planner') {
+      const day = formatLocalDateValue(new Date());
+      if (day !== shownDay) {
+        shownDay = day;
+        renderPlanner(); // "today" moved to the next column
+        return;
+      }
       drawCurrentTimeLine();
     }
   };
@@ -2376,6 +2393,10 @@ function _startPlannerEventResize(e: MouseEvent, eventId: string, edge: string) 
   const card = targetEl?.closest?.('.planner-event-card') as PlannerResizeCardEl | null;
   const col = card?.closest?.('.planner-day-col') as HTMLElement | null;
   if (!card || !col) return;
+
+  // The card stays mounted between renders, so a time left over from an earlier drag must not be applied
+  delete card._pendingStartTime;
+  delete card._pendingEndTime;
 
   const colRect = col.getBoundingClientRect();
   const pxPerMin = 80 / 60;
@@ -3347,10 +3368,11 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
     }
   }
   if (event.recurrenceId && !parentEvent) {
-    parentEvent = (plannerEvents || []).find(e => e && e.recurrenceId === event.recurrenceId && e.recurrenceRule);
+    parentEvent = event.recurrenceRule ? event : findPlannerSeriesRuleEvent(event.recurrenceId, event.date);
   }
   const recRule = parentEvent ? parentEvent.recurrenceRule : (event.recurrenceRule || null);
   const evDate = parseLocalDateValue(event.date) || new Date();
+  const ruleStart = (recRule && parseLocalDateValue(recRule.startDate || parentEvent?.date || '')) || evDate;
   const defaultUntil = new Date(evDate);
   defaultUntil.setMonth(defaultUntil.getMonth() + 6);
   const defaultUntilStr = formatLocalDateValue(defaultUntil);
@@ -3524,9 +3546,9 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
       interval: recRule ? (recRule.interval || 1) : 1,
       unit: recUnit,
       workdaysOnly: recRule ? Boolean(recRule.workdaysOnly) : false,
-      weekdays: (recRule && Array.isArray(recRule.weekdays) && recRule.weekdays.length) ? [...recRule.weekdays] : [evDate.getDay()],
+      weekdays: (recRule && Array.isArray(recRule.weekdays) && recRule.weekdays.length) ? [...recRule.weekdays] : [ruleStart.getDay()],
       monthlyType,
-      monthlyDay: recRule ? (recRule.monthlyDay || evDate.getDate()) : evDate.getDate(),
+      monthlyDay: recRule?.monthlyDay || ruleStart.getDate(),
       monthlyWorkdayNth: recRule && recRule.monthlyNth !== undefined ? Number(recRule.monthlyNth) : 1,
       monthlyWeekdayNth: recRule && recRule.monthlyNth !== undefined ? Number(recRule.monthlyNth) : 1,
       monthlyWeekday: recRule && recRule.monthlyWeekday !== undefined ? Number(recRule.monthlyWeekday) : evDate.getDay(),
@@ -3768,9 +3790,11 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
           const unitVal = rec.unit || 'week';
           const untilVal = rec.noEnd ? null : (rec.until || null);
           recurrenceRule = { interval: intervalVal, unit: unitVal, until: untilVal };
+          // A moved first session keeps the start of its series: weeks and days are counted from there
+          if (event.recurrenceRule?.startDate) recurrenceRule.startDate = event.recurrenceRule.startDate;
           if (unitVal === 'day' && rec.workdaysOnly) recurrenceRule.workdaysOnly = true;
           if (unitVal === 'week') {
-            const evD = parseLocalDateValue(date);
+            const evD = parseLocalDateValue(recurrenceRule.startDate || initialEventDate || date);
             const defaultDay = evD ? evD.getDay() : 1;
             if ((rec.weekdays || []).length > 1 || ((rec.weekdays || []).length === 1 && rec.weekdays[0] !== defaultDay)) {
               recurrenceRule.weekdays = [...rec.weekdays];
@@ -3779,7 +3803,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
           if (unitVal === 'month') {
             if (rec.monthlyType !== 'day_of_month') recurrenceRule.monthlyType = rec.monthlyType;
             if (rec.monthlyType === 'day_of_month') {
-              const evD = parseLocalDateValue(date);
+              const evD = parseLocalDateValue(recurrenceRule.startDate || initialEventDate || date);
               const defaultDom = evD ? evD.getDate() : 1;
               if (rec.monthlyDay !== defaultDom) recurrenceRule.monthlyDay = rec.monthlyDay;
             } else if (rec.monthlyType === 'nth_workday') {
@@ -4225,7 +4249,7 @@ function openPlannerSeriesModal(recurrenceId: string, _initialEventId: string | 
   });
 
   // Identify master event (has recurrenceRule or is first event)
-  const masterEvent = seriesEvents.find(e => e.recurrenceRule) || seriesEvents[0];
+  const masterEvent = findPlannerSeriesRuleEvent(recurrenceId, '', seriesEvents) || seriesEvents[0];
   const recRule: PlannerRecurrenceRule = masterEvent.recurrenceRule || { interval: 1, unit: 'week', until: null };
   const baseInterval = recRule.interval || 1;
   const baseUnit = recRule.unit || 'week';
@@ -4312,7 +4336,7 @@ function openPlannerSeriesModal(recurrenceId: string, _initialEventId: string | 
   const isCustomDur = !standardDurOpts.includes(baseDuration);
 
   // Recurrence rule summary text
-  const masterEventDate = parseLocalDateValue(masterEvent.date);
+  const masterEventDate = parseLocalDateValue(recRule.startDate || masterEvent.date);
   const ruleSummaryText = formatPlannerRecurrenceRuleSummary(recRule, masterEvent.date);
 
   // Store baseline snapshot for field modification detection
@@ -4435,6 +4459,36 @@ plWin()._handlePlannerSeriesNoteClick = function(event: Event | null | undefined
 };
 
 // Save series modifications from modal
+/** A rule as text with its defaults filled in, without its start and end dates. */
+function canonicalPlannerRule(rule: PlannerRecurrenceRule, eventDate: string | undefined): string {
+  const start = parseLocalDateValue(rule.startDate || eventDate || '');
+  const unit = rule.unit || 'week';
+  const parts: unknown[] = [Number(rule.interval) || 1, unit];
+  if (unit === 'day') parts.push(Boolean(rule.workdaysOnly));
+  if (unit === 'week') parts.push(rule.weekdays?.length ? [...rule.weekdays].sort((a, b) => a - b) : [start?.getDay()]);
+  if (unit === 'month') {
+    const type = rule.monthlyType || 'day_of_month';
+    parts.push(type);
+    if (type === 'day_of_month') parts.push(Number(rule.monthlyDay ?? start?.getDate()));
+    else parts.push(Number(rule.monthlyNth ?? 1));
+    if (type === 'nth_weekday') parts.push(Number(rule.monthlyWeekday ?? start?.getDay()));
+  }
+  return JSON.stringify(parts);
+}
+
+/** The first date from `fromDate` on which the series takes place (looks two years ahead, or five for yearly ones). */
+function findNextPlannerOccurrence(parent: PlannerEventItem, fromDate: string): string | null {
+  const day = parseLocalDateValue(fromDate);
+  if (!day) return null;
+  const skipped = new Set(parent.recurrenceExceptions || []);
+  for (let i = 0; i < (parent.recurrenceRule?.unit === 'year' ? 1830 : 731); i++) {
+    const dateStr = formatLocalDateValue(day);
+    if (!skipped.has(dateStr) && shouldEventOccurOnDate(parent, dateStr)) return dateStr;
+    day.setDate(day.getDate() + 1);
+  }
+  return null;
+}
+
 async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<PlannerSeriesSaveValues> | null = null): Promise<void> {
   if (!recurrenceId) return;
 
@@ -4452,7 +4506,7 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
     return aTime.localeCompare(bTime);
   });
 
-  const masterEvent = seriesEvents.find(e => e.recurrenceRule) || seriesEvents[0];
+  const masterEvent = findPlannerSeriesRuleEvent(recurrenceId, '', seriesEvents) || seriesEvents[0];
   const originalDuration = _calcDurationMins(masterEvent.startTime, masterEvent.endTime);
   const originalStartTime = masterEvent.startTime || '09:00';
   const originalEndTime = masterEvent.endTime || '10:00';
@@ -4557,19 +4611,6 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
       newMonthlyWeekday = parseInt(String(v.monthlyWeekday ?? 2), 10);
     }
 
-    const oldRule: PlannerRecurrenceRule = masterEvent.recurrenceRule || {};
-    const oldWeekdays = Array.isArray(oldRule.weekdays) ? [...oldRule.weekdays].sort((a, b) => a - b) : [];
-    ruleChanged = (
-      (oldRule.interval || 1) !== newInterval ||
-      (oldRule.unit || 'week') !== newUnit ||
-      Boolean(oldRule.workdaysOnly) !== Boolean(newWorkdaysOnly) ||
-      JSON.stringify(oldWeekdays) !== JSON.stringify(newWeekdays) ||
-      (oldRule.monthlyType || 'day_of_month') !== newMonthlyType ||
-      (newUnit === 'month' && newMonthlyType === 'day_of_month' && (oldRule.monthlyDay || 1) !== newMonthlyDay) ||
-      (newUnit === 'month' && newMonthlyType === 'nth_workday' && (oldRule.monthlyNth || 1) !== newMonthlyNth) ||
-      (newUnit === 'month' && newMonthlyType === 'nth_weekday' && ((oldRule.monthlyNth || 1) !== newMonthlyNth || (oldRule.monthlyWeekday !== undefined ? oldRule.monthlyWeekday : -1) !== newMonthlyWeekday))
-    );
-
     updatedRule = {
       interval: newInterval,
       unit: newUnit,
@@ -4579,7 +4620,7 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
       updatedRule.workdaysOnly = true;
     }
     if (newUnit === 'week' && newWeekdays.length) {
-      const mDate = parseLocalDateValue(masterEvent.date);
+      const mDate = parseLocalDateValue(masterEvent.recurrenceRule?.startDate || masterEvent.date);
       const defaultDay = mDate ? mDate.getDay() : 1;
       if (newWeekdays.length > 1 || (newWeekdays.length === 1 && newWeekdays[0] !== defaultDay)) {
         updatedRule.weekdays = newWeekdays;
@@ -4590,7 +4631,7 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
         updatedRule.monthlyType = newMonthlyType;
       }
       if (newMonthlyType === 'day_of_month') {
-        const mDate = parseLocalDateValue(masterEvent.date);
+        const mDate = parseLocalDateValue(masterEvent.recurrenceRule?.startDate || masterEvent.date);
         const defaultDom = mDate ? mDate.getDate() : 1;
         if (newMonthlyDay !== defaultDom) {
           updatedRule.monthlyDay = newMonthlyDay;
@@ -4602,30 +4643,42 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
         updatedRule.monthlyWeekday = newMonthlyWeekday;
       }
     }
+    if (masterEvent.recurrenceRule?.startDate) updatedRule.startDate = masterEvent.recurrenceRule.startDate;
+    // Compare with the defaults filled in: the dialog always sends the weekday or day, the stored rule often omits it
+    ruleChanged = Boolean(masterEvent.recurrenceRule) &&
+      canonicalPlannerRule(masterEvent.recurrenceRule!, masterEvent.date) !== canonicalPlannerRule(updatedRule, masterEvent.date);
   }
   const isMasterPast = (masterEvent.date || '') < todayStr;
   let activeMasterForRecurrence = masterEvent;
 
-  if (scopeSchedule === 'coming' && isScheduleDirty && isMasterPast) {
-    // 1. Preserve masterEvent in the past. If it held the recurrence rule, cap its until date to yesterday
-    if (masterEvent.recurrenceRule) {
+  const changesOnlyComing = (isScheduleDirty && scopeSchedule === 'coming') || (isTitleDirty && scopeTitle === 'coming') ||
+    (isTagsDirty && scopeTags === 'coming') || (isCollabDirty && scopeCollab === 'coming') || (isTemplateDirty && scopeTemplate === 'coming');
+  const nextOccurrence = isMasterPast && changesOnlyComing && masterEvent.recurrenceRule ? findNextPlannerOccurrence(masterEvent, todayStr) : null;
+
+  if (nextOccurrence && masterEvent.recurrenceRule) {
+    // The past sessions keep the old rule until yesterday; an upcoming one carries the rule from here on
+    let firstUpcoming = seriesEvents.find(e => (e.date || '') >= todayStr);
+    if (!firstUpcoming) {
+      precreateRecurringEventsForWeek([nextOccurrence], { skipSave: true });
+      firstUpcoming = plannerEvents.find(e => e.recurrenceId === recurrenceId && e.type !== 'prep' && e.date === nextOccurrence);
+      if (firstUpcoming) {
+        seriesEvents.push(firstUpcoming);
+        checkedEventIds.add(firstUpcoming.id);
+      }
+    }
+    if (firstUpcoming) {
+      const oldRule = masterEvent.recurrenceRule;
+      const oldStart = parseLocalDateValue(oldRule.startDate || masterEvent.date);
+      const rule: PlannerRecurrenceRule = { ...(updatedRule || oldRule), until: newUntilDate, startDate: nextOccurrence };
+      if (oldStart && rule.unit === 'week' && !rule.weekdays?.length) rule.weekdays = [oldStart.getDay()];
+      if (oldStart && rule.unit === 'month' && !rule.monthlyType && rule.monthlyDay === undefined) rule.monthlyDay = oldStart.getDate();
       const yesterday = parseLocalDateValue(todayStr);
       if (yesterday) {
         yesterday.setDate(yesterday.getDate() - 1);
-        masterEvent.recurrenceRule = {
-          ...masterEvent.recurrenceRule,
-          until: formatLocalDateValue(yesterday)
-        };
+        masterEvent.recurrenceRule = { ...oldRule, until: formatLocalDateValue(yesterday) };
       }
-    }
-    // 2. Establish the upcoming occurrence that becomes the recurrence anchor for future sessions
-    const firstUpcoming = seriesEvents.find(e => (e.date || '') >= todayStr);
-    if (firstUpcoming) {
-      firstUpcoming.recurrenceRule = {
-        ...(updatedRule || masterEvent.recurrenceRule || { interval: 1, unit: 'week' }),
-        until: newUntilDate,
-        startDate: firstUpcoming.date
-      };
+      firstUpcoming.recurrenceRule = rule;
+      firstUpcoming.recurrenceExceptions = [...(masterEvent.recurrenceExceptions || [])];
       activeMasterForRecurrence = firstUpcoming;
     }
   } else if (masterEvent.recurrenceRule && updatedRule) {
@@ -4728,10 +4781,12 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
   if ((ruleChanged || isScheduleDirty) && (scopeSchedule === 'all_history' || scopeSchedule === 'coming')) {
     const anchorId = activeMasterForRecurrence.id;
     const removedOccIds = new Set<string>();
+    // Times were already changed in place, so only sessions that no longer fit a new pattern go. The others keep their notes.
     plannerEvents = plannerEvents.filter(e => {
-      if (e.recurrenceId !== recurrenceId) return true;
+      if (!ruleChanged || e.recurrenceId !== recurrenceId || e.type === 'prep') return true;
       if (e.id === anchorId) return true;
       if ((e.date || '') < todayStr) return true; // preserve past sessions
+      if (shouldEventOccurOnDate(activeMasterForRecurrence, e.date || '')) return true;
       removedOccIds.add(e.id);
       return false;
     });
@@ -4887,24 +4942,16 @@ async function deletePlannerEvent(eventId: string): Promise<void> {
 
     const recurrenceId = event.recurrenceId;
     if (scope === 'only') {
-      plannerEvents = plannerEvents.filter(e => e.id !== eventId && !(shouldRemoveLinkedPrep && e.type === 'prep' && e.prepForEventId === event.id));
-      // Mark deleted date as an exception on the parent so it won't be regenerated
-      let parent = plannerEvents.find(e => e.recurrenceId === recurrenceId && e.recurrenceRule);
-      if (!parent && event.recurrenceRule) {
-        const nextOcc = plannerEvents.find(e => e.recurrenceId === recurrenceId && e.type === event.type);
-        if (nextOcc) {
-          nextOcc.recurrenceRule = JSON.parse(JSON.stringify(event.recurrenceRule)) as PlannerRecurrenceRule;
-          if (!nextOcc.recurrenceRule.startDate) nextOcc.recurrenceRule.startDate = event.date;
-          if (nextOcc.recurrenceRule.unit === 'week' && (!Array.isArray(nextOcc.recurrenceRule.weekdays) || nextOcc.recurrenceRule.weekdays.length === 0)) {
-            const td = parseLocalDateValue(event.date);
-            if (td) nextOcc.recurrenceRule.weekdays = [td.getDay()];
-          }
-          parent = nextOcc;
+      // Keep the deleted date as an exception on the rule in force so it won't be regenerated
+      if (event.recurrenceRule) {
+        passOnPlannerSeriesRule(event);
+      } else {
+        const parent = findPlannerSeriesRuleEvent(recurrenceId, event.date);
+        if (parent && event.date) {
+          parent.recurrenceExceptions = Array.from(new Set([...(parent.recurrenceExceptions || []), event.date]));
         }
       }
-      if (parent && event.date) {
-        parent.recurrenceExceptions = Array.from(new Set([...(parent.recurrenceExceptions || []), event.date]));
-      }
+      plannerEvents = plannerEvents.filter(e => e.id !== eventId && !(shouldRemoveLinkedPrep && e.type === 'prep' && e.prepForEventId === event.id));
     } else if (scope === 'all') {
       plannerEvents = _withoutPlannerSeries(recurrenceId);
     } else if (scope === 'following') {
@@ -4921,7 +4968,7 @@ async function deletePlannerEvent(eventId: string): Promise<void> {
         return true;
       });
       // Limit the parent's recurrence rule to stop before targetDate so it won't regenerate removed occurrences
-      const parent = plannerEvents.find(e => e.recurrenceId === recurrenceId && e.recurrenceRule);
+      const parent = findPlannerSeriesRuleEvent(recurrenceId, targetDate);
       if (parent) {
         const limitDate = parseLocalDateValue(targetDate);
         if (limitDate) {
@@ -5805,6 +5852,7 @@ async function _pastePlannerEvent(dateStr: string, startTime: string): Promise<v
     endTime,
     noteId: ''
   };
+  detachPlannerEventCopy(newEvent);
 
   // For todo events, attach an additional scheduled time reference on the todo
   if (newEvent.type === 'todo' && newEvent.todoId) {
@@ -6010,6 +6058,16 @@ function handlePlannerDayColDragOver(event: DragEvent, dateStr: string | null = 
   }
 }
 
+/** Moves a prep block by as many days as its meeting, so one planned for the day before stays before it. */
+function shiftPlannerPrepDate(prepDate: string, fromDate: string, toDate: string): string {
+  const from = parseLocalDateValue(fromDate);
+  const to = parseLocalDateValue(toDate);
+  const prep = parseLocalDateValue(prepDate);
+  if (!from || !to || !prep) return toDate;
+  prep.setDate(prep.getDate() + Math.round((to.getTime() - from.getTime()) / 86400000));
+  return formatLocalDateValue(prep);
+}
+
 async function handlePlannerDayColDrop(e: DragEvent, dateStr: string): Promise<void> {
   // Guard: avoid processing duplicate drop events for same drag operation
   const lastDrop = plWin()._lastPlannerDropTs;
@@ -6117,11 +6175,11 @@ async function handlePlannerDayColDrop(e: DragEvent, dateStr: string): Promise<v
           const peStartMin = timeToMinutes(pe.startTime) + callDiffMin;
           const peEndMin = timeToMinutes(pe.endTime) + callDiffMin;
           const prevPrepDate = pe.date;
-          pe.date = dateStr;
+          pe.date = shiftPlannerPrepDate(pe.date, prevDate, dateStr);
           pe.startTime = minutesToTime(peStartMin);
           pe.endTime = minutesToTime(peEndMin);
-          if (prevPrepDate !== dateStr) {
-            recordPlannerSeriesMoveException(pe, prevPrepDate, dateStr);
+          if (prevPrepDate !== pe.date) {
+            recordPlannerSeriesMoveException(pe, prevPrepDate, pe.date);
           }
         });
 
@@ -6419,6 +6477,38 @@ function openPlannerRecurrenceOverlay(e?: Event): void {
   }
 }
 
+/**
+ * The event whose recurrence rule governs a series on a date (or its latest rule without a date).
+ * Changing only the coming sessions leaves the expired rule on the past ones, so a series can have several.
+ */
+function findPlannerSeriesRuleEvent(recurrenceId: string | undefined, dateStr = '', events: PlannerEventItem[] = plannerEvents): PlannerEventItem | undefined {
+  if (!recurrenceId) return undefined;
+  const startOf = (e: PlannerEventItem): string => e.recurrenceRule?.startDate || e.date || '';
+  const holders = (events || [])
+    .filter(e => e && e.recurrenceId === recurrenceId && e.recurrenceRule)
+    .sort((a, b) => startOf(a).localeCompare(startOf(b)));
+  if (!dateStr) return holders[holders.length - 1];
+  return holders.filter(e => startOf(e) <= dateStr).pop() || holders[0];
+}
+
+/** Hands the rule of an event that is about to be deleted to another session, with its deleted dates. */
+function passOnPlannerSeriesRule(event: PlannerEventItem): void {
+  if (!event.recurrenceRule) return;
+  const others = (plannerEvents || [])
+    .filter(e => e && e.id !== event.id && e.recurrenceId === event.recurrenceId && (e.type === 'prep') === (event.type === 'prep') && !e.recurrenceRule)
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const next = others.find(e => (e.date || '') >= (event.date || '')) || others[others.length - 1];
+  if (!next) return;
+  const rule = JSON.parse(JSON.stringify(event.recurrenceRule)) as PlannerRecurrenceRule;
+  if (!rule.startDate) rule.startDate = event.date;
+  if (rule.unit === 'week' && !rule.weekdays?.length) {
+    const start = parseLocalDateValue(rule.startDate);
+    if (start) rule.weekdays = [start.getDay()];
+  }
+  next.recurrenceRule = rule;
+  next.recurrenceExceptions = Array.from(new Set([...(event.recurrenceExceptions || []), event.date || ''])).filter(Boolean);
+}
+
 function shouldEventOccurOnDate(parent: PlannerEventItem, dateStr: string): boolean {
   if (!parent.recurrenceRule) return false;
   const { interval, unit, until, weekdays, monthlyType, monthlyDay, monthlyNth, monthlyWeekday, workdaysOnly } = parent.recurrenceRule;
@@ -6528,7 +6618,8 @@ function precreateRecurringEventsForWeek(days: string[], options: { skipSave?: b
       if (exceptions.has(dayStr)) continue; // skip explicitly deleted occurrences
 
       if (shouldEventOccurOnDate(parent, dayStr)) {
-        const exists = events.some(e => e.recurrenceId === parent.recurrenceId && e.date === dayStr && e.type === parent.type);
+        // A session whose own type was changed still fills its day; only its prep block does not count
+        const exists = events.some(e => e.recurrenceId === parent.recurrenceId && e.date === dayStr && (e.type === 'prep') === (parent.type === 'prep'));
         if (!exists) {
           const occEvent: PlannerEventItem = {
             id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-occ',
@@ -7563,6 +7654,9 @@ export function installPlannerModule(): void {
     formatPlannerRecurrenceRuleSummary,
     openPlannerRecurrenceOverlay,
     shouldEventOccurOnDate,
+    findPlannerSeriesRuleEvent,
+    passOnPlannerSeriesRule,
+    shiftPlannerPrepDate,
     precreateRecurringEventsForWeek,
     showScopePromptDialog,
     _saveContinueWorkFollowUp,

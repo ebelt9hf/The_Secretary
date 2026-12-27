@@ -2583,7 +2583,8 @@ function openMainBlockModal(eventId: string, isSeries?: boolean): void {
   if (isSeries && typeof plannerEvents !== 'undefined') {
     const targetEv = plannerEvents.find(ev => ev.id === eventId);
     if (targetEv?.recurrenceId) {
-      const parent = plannerEvents.find(ev => ev.recurrenceId === targetEv.recurrenceId && ev.recurrenceRule) || targetEv;
+      const holders = plannerEvents.filter(ev => ev.recurrenceId === targetEv.recurrenceId && ev.recurrenceRule);
+      const parent = holders.sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).filter(ev => String(ev.date || '') <= String(targetEv.date || '')).pop() || holders[0] || targetEv;
       if (typeof editPlannerEvent === 'function') {
         editPlannerEvent(parent.id);
         return;

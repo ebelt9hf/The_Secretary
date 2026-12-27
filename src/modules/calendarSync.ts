@@ -14,6 +14,7 @@
  */
 
 import { getExternalAgentFilePicker, setCalendarExternalStatusStore } from '../store/prefsStore';
+import { WINDOWS_TIMEZONES } from './utils';
 import type { CalendarExternalStatus } from '../types/secretary';
 
 interface CalendarFeed {
@@ -58,6 +59,7 @@ interface ParsedCalendarEvent {
   source: string;
   status: string;
   allDay: boolean;
+  endDate?: string;
   timezone?: string;
   [key: string]: unknown;
 }
@@ -66,6 +68,7 @@ interface ICSDateResult {
   date: string;
   time: string;
   allDay: boolean;
+  endDate?: string;
   isUtc: boolean;
   timezone?: string;
   timestamp?: number;
@@ -303,6 +306,7 @@ export function installCalendarSyncModule(): void {
 
       const events: ParsedCalendarEvent[] = [];
       let inEvent = false;
+      let nestedDepth = 0; // inside an alarm, which has a description of its own
       let currentProps: Record<string, string> = {};
 
       const unescapeICS = (val: string): string => {
@@ -312,6 +316,12 @@ export function installCalendarSyncModule(): void {
           .replace(/\\,/g, ',')
           .replace(/\\;/g, ';')
           .replace(/\\\\/g, '\\');
+      };
+
+      // The end of an all-day event is the day after its last one
+      const dayBefore = (dateStr: string): string => {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
       };
 
       const parseICSDate = (raw: string | undefined, tzid: string | null = null): ICSDateResult | null => {
@@ -398,6 +408,15 @@ export function installCalendarSyncModule(): void {
         const line = lines[i].trim();
         if (!line) continue;
 
+        if (inEvent && /^BEGIN:/i.test(line)) {
+          nestedDepth++;
+          continue;
+        }
+        if (nestedDepth > 0) {
+          if (/^END:/i.test(line)) nestedDepth--;
+          continue;
+        }
+
         if (line.toUpperCase() === 'BEGIN:VEVENT') {
           inEvent = true;
           currentProps = {};
@@ -444,11 +463,12 @@ export function installCalendarSyncModule(): void {
                 }
               } else {
                 const [sh, sm] = startTime.split(':').map(Number);
-                const endMins = (sh * 60 + sm) + 60;
+                const parseLength = calWinRec().parsePlannerDuration as ((raw: unknown, fallback: number) => number | null) | undefined;
+                duration = parseLength?.(currentProps['DURATION'], 60) || 60;
+                const endMins = (sh * 60 + sm) + duration;
                 const eh = String(Math.floor(endMins / 60) % 24).padStart(2, '0');
                 const em = String(endMins % 60).padStart(2, '0');
                 endTime = `${eh}:${em}`;
-                duration = 60;
               }
 
               // Infer event type using planner helper or keyword heuristic
@@ -471,6 +491,7 @@ export function installCalendarSyncModule(): void {
                 source: feedInfo.name ? `WebCal: ${feedInfo.name}` : 'WebCal Calendar',
                 status: 'pending',
                 allDay: startParsed.allDay || false,
+                ...(startParsed.allDay && endParsed ? { endDate: dayBefore(endParsed.date) } : {}),
                 ...(startParsed.timezone ? { timezone: startParsed.timezone } : {})
               });
             }
@@ -1650,7 +1671,7 @@ Write-Host "✨ Sync complete!"
         : undefined;
       if (syncPipeline && typeof syncPipeline.parseCalendarResults === 'function') {
         try {
-          const workerRes = await syncPipeline.parseCalendarResults(text, fileType, { name: fileName, existingEvents });
+          const workerRes = await syncPipeline.parseCalendarResults(text, fileType, { name: fileName, existingEvents, timezoneNames: WINDOWS_TIMEZONES });
           if (Array.isArray(workerRes)) {
             return workerRes as Array<{ id?: string; [key: string]: unknown }>;
           }
@@ -1662,7 +1683,7 @@ Write-Host "✨ Sync complete!"
       // 2. Direct SyncWorkerEngine fallback (if in Node/worker scope without Worker constructor)
       if (typeof SyncWorkerEngine !== 'undefined' && SyncWorkerEngine && typeof SyncWorkerEngine.parseCalendarResults === 'function') {
         try {
-          const engineRes = await SyncWorkerEngine.parseCalendarResults(text, fileType, { name: fileName, existingEvents });
+          const engineRes = await SyncWorkerEngine.parseCalendarResults(text, fileType, { name: fileName, existingEvents, timezoneNames: WINDOWS_TIMEZONES });
           if (Array.isArray(engineRes)) {
             return engineRes as Array<{ id?: string; [key: string]: unknown }>;
           }

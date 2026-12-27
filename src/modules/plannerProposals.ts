@@ -30,6 +30,7 @@ export interface PlannerProposal {
   major_topic_tags?: string[];
   topic_tags?: string[];
   allDay?: boolean;
+  endDate?: string;
 }
 
 interface PlannerEventLike {
@@ -56,7 +57,7 @@ declare function convertEventToLocalTime(
   endTime: string,
   timezone: string,
   duration: number | null,
-): { date: string; startTime: string; endTime?: string; converted: boolean } | null;
+): { date: string; startTime: string; endTime?: string; duration?: number | null; converted: boolean } | null;
 declare function timeToMinutes(timeStr: string, isEnd?: boolean): number;
 declare function minutesToTime(mins: number): string;
 declare function inferPlannerEventType(title: string, description: string): string;
@@ -261,13 +262,15 @@ function normalizePlannerProposals(rawProposals: unknown, currentPlannerEvents: 
     let rawTimezone = typeof item.timezone === 'string' ? item.timezone.trim() : (typeof item.timeZone === 'string' ? item.timeZone.trim() : '');
 
     // Extract ISO strings with time/date/offset from startDateTime / startTime / endDateTime / endTime
+    // An offset written on the time itself is exact, so it counts more than the timezone named beside it
+    let exactOffset = '';
     const startIso = (typeof item.startDateTime === 'string' ? item.startDateTime.trim() : '') || (rawStartTime.includes('T') ? rawStartTime : '');
     if (startIso) {
       const isoMatch = startIso.match(/^(\d{4}-\d{2}-\d{2})T(\d{1,2}:\d{2})(?::\d{2})?(?:(\.\d+))?(Z|[+-]\d{2}:?\d{2})?/i);
       if (isoMatch) {
-        if (!rawDate) rawDate = isoMatch[1];
+        if (!rawDate || isoMatch[4]) rawDate = isoMatch[1];
         rawStartTime = isoMatch[2];
-        if (isoMatch[4] && !rawTimezone) rawTimezone = isoMatch[4];
+        if (isoMatch[4]) exactOffset = isoMatch[4];
       }
     }
     const endIso = (typeof item.endDateTime === 'string' ? item.endDateTime.trim() : '') || (rawEndTime.includes('T') ? rawEndTime : '');
@@ -282,7 +285,7 @@ function normalizePlannerProposals(rawProposals: unknown, currentPlannerEvents: 
     const offsetInStart = rawStartTime.match(/^(\d{1,2}:\d{2})(Z|[+-]\d{2}:?\d{2})$/i);
     if (offsetInStart) {
       rawStartTime = offsetInStart[1];
-      if (!rawTimezone) rawTimezone = offsetInStart[2];
+      exactOffset = offsetInStart[2];
     }
     const offsetInEnd = rawEndTime.match(/^(\d{1,2}:\d{2})(Z|[+-]\d{2}:?\d{2})$/i);
     if (offsetInEnd) {
@@ -290,8 +293,11 @@ function normalizePlannerProposals(rawProposals: unknown, currentPlannerEvents: 
       if (!rawTimezone) rawTimezone = offsetInEnd[2];
     }
 
+    if (!rawTimezone) rawTimezone = exactOffset;
+    const sourceTimezone = exactOffset || rawTimezone;
+
     const rawDuration = item.duration ?? item.dur ?? item.length ?? item.durationMinutes ?? null;
-    const parsedDuration = parsePlannerDuration(rawDuration, null);
+    let parsedDuration = parsePlannerDuration(rawDuration, null);
 
     const isExplicitAllDay = (
       item.allDay === true ||
@@ -306,12 +312,16 @@ function normalizePlannerProposals(rawProposals: unknown, currentPlannerEvents: 
     const origEndTime = rawEndTime;
     let wasConverted = false;
 
-    if (!isExplicitAllDay && rawTimezone && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && /^\d{1,2}:\d{2}$/.test(rawStartTime)) {
-      const conv = convertEventToLocalTime(rawDate, rawStartTime, rawEndTime, rawTimezone, parsedDuration);
+    // Already in local time: calendar feeds convert on reading, and the import worker notes the original time
+    const isLocalAlready = /^webcal-/.test(id) || (typeof item.originalTimezone === 'string' && typeof item.originalStartTime === 'string');
+
+    if (!isExplicitAllDay && !isLocalAlready && rawTimezone && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && /^\d{1,2}:\d{2}$/.test(rawStartTime)) {
+      const conv = convertEventToLocalTime(rawDate, rawStartTime, rawEndTime, sourceTimezone, parsedDuration);
       if (conv) {
         rawDate = conv.date;
         rawStartTime = conv.startTime;
         if (conv.endTime) rawEndTime = conv.endTime;
+        if (parsedDuration === null && conv.duration) parsedDuration = conv.duration; // may cross midnight here
         wasConverted = conv.converted;
       }
     }
@@ -386,8 +396,8 @@ function normalizePlannerProposals(rawProposals: unknown, currentPlannerEvents: 
     let description = typeof item.description === 'string'
       ? item.description.trim().slice(0, 5000)
       : (typeof item.context === 'string' ? item.context.trim().slice(0, 5000) : '');
-    if (wasConverted && rawTimezone && !description.includes(rawTimezone)) {
-      const tzNotice = `[Timezone: ${rawTimezone} (${origStartTime})]`;
+    if (wasConverted && sourceTimezone && !description.includes(sourceTimezone)) {
+      const tzNotice = `[Timezone: ${sourceTimezone} (${origStartTime})]`;
       description = description ? `${description}\n${tzNotice}` : tzNotice;
     }
 
@@ -421,10 +431,16 @@ function normalizePlannerProposals(rawProposals: unknown, currentPlannerEvents: 
       normalized.timezone = rawTimezone;
     }
     if (wasConverted) {
-      normalized.originalTimezone = rawTimezone;
+      normalized.originalTimezone = sourceTimezone;
       normalized.originalStartTime = origStartTime;
       normalized.originalDate = origDate;
       if (origEndTime) normalized.originalEndTime = origEndTime;
+    }
+
+    if (isLocalAlready) {
+      for (const key of ['originalTimezone', 'originalStartTime', 'originalDate', 'originalEndTime'] as const) {
+        if (typeof item[key] === 'string') normalized[key] = item[key];
+      }
     }
 
     if (item.isDraft || source === 'Draft') {
@@ -441,6 +457,7 @@ function normalizePlannerProposals(rawProposals: unknown, currentPlannerEvents: 
 
     if (isExplicitAllDay) {
       normalized.allDay = true;
+      if (typeof item.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.endDate) && item.endDate > date) normalized.endDate = item.endDate;
     }
 
     // Keep the latest if duplicates exist in file
@@ -592,6 +609,10 @@ async function quickAcceptPlannerProposal(proposalId: string): Promise<void> {
     linkedNoteIds: [],
     linkedTodoIds: []
   };
+  if (proposal.allDay) newEvent.allDay = true;
+  if (proposal.endDate) newEvent.endDate = proposal.endDate;
+  for (const key of ['todoId', 'noteId', 'prepForEventId'] as const) if (proposal[key]) newEvent[key] = proposal[key];
+  for (const key of ['group_tags', 'major_topic_tags', 'topic_tags'] as const) if (proposal[key]?.length) newEvent[key] = [...proposal[key]!];
   if (proposal.timezone) newEvent.timezone = proposal.timezone;
   if (proposal.originalTimezone) newEvent.originalTimezone = proposal.originalTimezone;
   if (proposal.originalStartTime) newEvent.originalStartTime = proposal.originalStartTime;
