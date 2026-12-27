@@ -23,24 +23,49 @@ export function createWorkspaceAccess() {
   };
 }
 
-/** Asks a window to save. Resolves to false if it has changes left or does not answer in time. */
-export function requestWindowSave(win, timeoutMs, options = {}) {
-  if (win.isDestroyed()) return Promise.resolve(true);
+/** Asks a window to save. Resolves to 'saved', to 'unsaved' if it has changes left, or to 'silent'. */
+function askWindowToSave(win, timeoutMs, options) {
+  if (win.isDestroyed()) return Promise.resolve('saved');
   const { webContents } = win;
-  if (webContents.isCrashed() || webContents.isLoadingMainFrame()) return Promise.resolve(true); // nothing to save
+  if (webContents.isCrashed() || webContents.isLoadingMainFrame()) return Promise.resolve('saved'); // nothing to save
   return new Promise((resolve) => {
-    const finish = (isSaved) => {
+    const finish = (result) => {
       clearTimeout(timer);
       webContents.ipc.removeListener('note-save-complete', onAnswer);
       win.removeListener('closed', onClosed);
-      resolve(isSaved);
+      resolve(result);
     };
-    const onAnswer = (_event, isSaved) => finish(isSaved !== false);
-    const onClosed = () => finish(true); // a window saves before it closes itself
-    const timer = setTimeout(() => finish(false), timeoutMs);
+    const onAnswer = (_event, isSaved) => finish(isSaved !== false ? 'saved' : 'unsaved');
+    const onClosed = () => finish('saved'); // a window saves before it closes itself
+    const timer = setTimeout(() => finish('silent'), timeoutMs);
     webContents.ipc.on('note-save-complete', onAnswer);
     win.once('closed', onClosed);
     webContents.send('request-save-window', options);
+  });
+}
+
+/** Asks a window to save. Resolves to false if it has changes left or does not answer in time. */
+export async function requestWindowSave(win, timeoutMs, options = {}) {
+  return (await askWindowToSave(win, timeoutMs, options)) === 'saved';
+}
+
+/**
+ * Keeps a window open until it has saved, as a page that closes cannot wait for its last save.
+ * If it cannot save, it stays open and asks the user itself. If it does not answer, it stays open
+ * once: the next attempt closes it, so that a window that hangs can still be closed.
+ */
+export function saveBeforeClosing(win, timeoutMs, mustCloseNow) {
+  let isSaving = false;
+  let isHanging = false;
+  win.on('close', async (event) => {
+    if (isHanging || mustCloseNow()) return;
+    event.preventDefault();
+    if (isSaving) return;
+    isSaving = true;
+    const result = await askWindowToSave(win, timeoutMs, { isClosedByUser: true });
+    isSaving = false;
+    isHanging = result === 'silent';
+    if (result === 'saved' && !win.isDestroyed()) win.destroy();
   });
 }
 

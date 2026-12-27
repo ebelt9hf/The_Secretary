@@ -537,14 +537,22 @@ export async function saveBeforeWindowCloses({ sendToCloud = false }: { sendToCl
 }
 
 if (getElectronApi()?.onRequestSave) {
-  getElectronApi()!.onRequestSave!(async (options?: unknown) => {
+  let isLossAccepted = false;
+  let isAsking = false;
+  getElectronApi()!.onRequestSave!(async (request?: unknown) => {
+    const { sendToCloud, isClosedByUser } = (request as { sendToCloud?: boolean; isClosedByUser?: boolean } | undefined) || {};
     let isSaved = false;
     try {
-      isSaved = await saveBeforeWindowCloses((options as { sendToCloud?: boolean } | undefined) || {});
+      isSaved = await saveBeforeWindowCloses({ sendToCloud });
     } catch (e) {
       console.warn('Saving before the window closes failed:', e);
     }
-    getElectronApi()?.notifySaveComplete?.(isSaved);
+    getElectronApi()?.notifySaveComplete?.(isSaved || (Boolean(isClosedByUser) && isLossAccepted));
+    if (isSaved || !isClosedByUser || isLossAccepted || isAsking) return;
+    // Only this window closes, but the question is the same as when the app quits
+    isAsking = true;
+    isLossAccepted = await confirmQuitWithoutSaving().finally(() => { isAsking = false; });
+    if (isLossAccepted) closeElectronWindow();
   });
 }
 

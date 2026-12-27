@@ -142,6 +142,55 @@ describe('A window that is asked to save', () => {
   });
 });
 
+describe('A note window that the user closes', () => {
+  let answers;
+  let isSaved;
+  let isLossAccepted;
+  let onRequestSave;
+
+  beforeEach(async () => {
+    answers = [];
+    isLossAccepted = false;
+    window.electronAPI = {
+      onRequestSave: (callback) => { onRequestSave = callback; },
+      notifySaveComplete: (answer) => answers.push(answer),
+      closeWindow: vi.fn(),
+    };
+    vi.resetModules();
+    await import('../../src/modules/appExit'); // it registers itself when it loads
+    vi.spyOn(globalThis, 'hasUnsavedNoteOverlayChanges').mockReturnValue(true);
+    vi.spyOn(globalThis, 'autoSaveNote').mockImplementation(async () => isSaved);
+    window.showConfirmDialog = globalThis.showConfirmDialog = vi.fn(async () => isLossAccepted);
+  });
+
+  it('closes without a question once the text is saved', async () => {
+    isSaved = true;
+    await onRequestSave({ isClosedByUser: true });
+    expect(answers).toEqual([true]);
+    expect(globalThis.showConfirmDialog).not.toHaveBeenCalled();
+  });
+
+  it('asks when the text cannot be saved, and closes only if the user accepts the loss', async () => {
+    isSaved = false;
+    await onRequestSave({ isClosedByUser: true });
+    expect(answers).toEqual([false]);
+    expect(window.electronAPI.closeWindow).not.toHaveBeenCalled();
+
+    isLossAccepted = true;
+    await onRequestSave({ isClosedByUser: true });
+    expect(window.electronAPI.closeWindow).toHaveBeenCalledTimes(1);
+    await onRequestSave({ isClosedByUser: true }); // the main process asks again
+    expect(answers).toEqual([false, false, true]);
+  });
+
+  it('does not ask when another window closes it', async () => {
+    isSaved = false;
+    await onRequestSave({ sendToCloud: true });
+    expect(answers).toEqual([false]);
+    expect(globalThis.showConfirmDialog).not.toHaveBeenCalled();
+  });
+});
+
 describe('Messages between windows and tabs', () => {
   it('are ignored if they come from another workspace', async () => {
     settings.username = 'Me';

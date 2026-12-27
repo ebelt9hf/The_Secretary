@@ -16,7 +16,7 @@ import {
   configureWindowsJumpList,
   parseCommandLineAction
 } from './window-utils.js';
-import { createWorkspaceAccess, saveAndCloseWindows } from './workspace-windows.js';
+import { createWorkspaceAccess, saveAndCloseWindows, saveBeforeClosing } from './workspace-windows.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -891,6 +891,7 @@ function attachNoteWinLifecycle(win) {
   if (!win || win.isDestroyed() || win._hasNoteLifecycle) return;
   win._hasNoteLifecycle = true;
 
+  saveBeforeClosing(win, 10000, () => isQuitting);
   win.on('closed', () => {
     untrackNoteWindow(win);
     noteWindowPool = noteWindowPool.filter(w => w !== win && !w.isDestroyed());

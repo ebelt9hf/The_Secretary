@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createWorkspaceAccess, requestWindowSave, saveAndCloseWindows } from '../../electron/workspace-windows.js';
+import { createWorkspaceAccess, requestWindowSave, saveAndCloseWindows, saveBeforeClosing } from '../../electron/workspace-windows.js';
 
 /** Stands in for a BrowserWindow. `answer` is what it replies when it is asked to save. */
 function createWindow(answer) {
@@ -49,6 +49,51 @@ describe('Closing the other windows before the workspace changes', () => {
     const crashed = createWindow();
     crashed.webContents.isCrashed = () => true;
     expect(await requestWindowSave(crashed, 1000)).toBe(true);
+  });
+});
+
+describe('Closing a note window', () => {
+  /** Closes the window like the user does. Resolves to whether Electron was allowed to close it at once. */
+  const close = async (win) => {
+    const event = { preventDefault: vi.fn() };
+    win.emit('close', event);
+    await vi.advanceTimersByTimeAsync(0);
+    return event.preventDefault.mock.calls.length === 0;
+  };
+
+  it('waits until the window has saved', async () => {
+    const win = createWindow();
+    saveBeforeClosing(win, 1000, () => false);
+    expect(await close(win)).toBe(false);
+    expect(await close(win)).toBe(false); // an impatient second click
+    expect(win.isDestroyed()).toBe(false);
+    expect(win.webContents.send).toHaveBeenCalledTimes(1);
+    win.webContents.ipc.emit('note-save-complete', {}, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(win.isDestroyed()).toBe(true);
+  });
+
+  it('stays open when saving fails, however often the user closes it', async () => {
+    const win = createWindow(false);
+    saveBeforeClosing(win, 1000, () => false);
+    expect(await close(win)).toBe(false);
+    expect(await close(win)).toBe(false);
+    expect(win.isDestroyed()).toBe(false);
+  });
+
+  it('can still be closed when it hangs', async () => {
+    const win = createWindow();
+    saveBeforeClosing(win, 1000, () => false);
+    expect(await close(win)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(win.isDestroyed()).toBe(false);
+    expect(await close(win)).toBe(true);
+  });
+
+  it('does not wait when the app quits', async () => {
+    const win = createWindow();
+    saveBeforeClosing(win, 1000, () => true);
+    expect(await close(win)).toBe(true);
   });
 });
 
