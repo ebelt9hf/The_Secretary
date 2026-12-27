@@ -174,6 +174,9 @@ export async function switchTab(tab: string): Promise<void> {
     }
     lastActiveNoteForTab[activeTab] = currentNote.path;
   } else {
+    if (activeTab === 'daily-review' && tab !== 'daily-review') {
+      await (window.DailyReviewController as { saveOpenNote?: () => Promise<void> } | undefined)?.saveOpenNote?.();
+    }
     lastActiveNoteForTab[activeTab] = null;
   }
 

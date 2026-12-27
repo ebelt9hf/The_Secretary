@@ -416,7 +416,8 @@ declare function resolveNoteImagesSync(html: string): string;
 declare function resolveNoteImages(html: string): Promise<string>;
 declare function setupUncertaintyHoverCards(el: HTMLElement | null): void;
 declare function writeSummaryMetadataHTML(html: string): void;
-declare function autoSaveNote(opts?: { silent?: boolean }): void;
+declare function autoSaveNote(opts?: { silent?: boolean }): void | Promise<unknown>;
+declare function hasUnsavedNoteOverlayChanges(): boolean;
 declare function saveCurrentNote(): void;
 declare function syncPreview(): void;
 declare function markDailyReviewDateReviewed(dateStr: string): void;
@@ -808,6 +809,22 @@ const DailyReviewController = {
     this.syncReviewDateUI();
     this.hookInterceptors();
     await this.loadStep(this.currentStep);
+  },
+
+  /**
+   * Saves what was just typed in the embedded editor. Its overlay counts as closed, so
+   * openNoteOverlay and switchTab do not save it, and they cancel the pending auto-save.
+   * Not a final save: that one renames the file after the note's id, and the review looks up
+   * the daily summary by its path.
+   */
+  async saveOpenNote(): Promise<void> {
+    if (typeof currentNote === 'undefined' || !currentNote) return;
+    if (typeof hasUnsavedNoteOverlayChanges !== 'function' || !hasUnsavedNoteOverlayChanges()) return;
+    try {
+      if (typeof autoSaveNote === 'function') await autoSaveNote({ silent: true });
+    } catch (e) {
+      console.warn('Could not save the open note', e);
+    }
   },
 
   mountStep3NoteEditor(): void {
@@ -1235,6 +1252,7 @@ const DailyReviewController = {
 
   async openStandaloneNoteReader(notePath: string): Promise<void> {
     if (!notePath || typeof openNoteOverlay !== 'function') return;
+    await this.saveOpenNote();
     this.restoreStep3NoteEditor();
     await openNoteOverlay(notePath, null, null, false, null, { viewMode: true, sameWindow: true });
     if (typeof setOverlayViewMode === 'function') setOverlayViewMode(true);
@@ -1994,6 +2012,7 @@ const DailyReviewController = {
    * Load and render a specific step
    */
   async loadStep(stepNum: number): Promise<void> {
+    await this.saveOpenNote();
     if (stepNum === 2) {
       this.stashItems = await StashService.list();
       if (this.stashItems.length === 0) {
@@ -2762,6 +2781,7 @@ const DailyReviewController = {
    * Select a note inside the Step 3 Split Screen View
    */
   async selectNoteForReview(path: string): Promise<void> {
+    if (typeof currentNote !== 'undefined' && currentNote && currentNote.path !== path) await this.saveOpenNote();
     this.activeNotePath = path;
 
     // Update active highlight classes

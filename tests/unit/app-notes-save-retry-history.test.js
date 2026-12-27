@@ -9,6 +9,7 @@ import {
   registerTitleInputElement,
   resetNoteEditorHostStore,
 } from '../../src/store/noteEditorHostStore';
+import { installDailyReviewModule } from '../../src/modules/dailyReview';
 import { noteEditorRepository } from '../../src/store/ui/noteEditorRepository';
 
 // NoteEditorHeader renders this state (see react-note-editor-overlay.test.tsx).
@@ -231,5 +232,19 @@ describe('Note Save Error Retry & Auto-History Snapshot Engine', () => {
     expect(noteEditorRepository.get('title')).toBe('Older title');
     expect(globalThis.currentNote.mainHTML).toContain('Older text');
     expect(readTagEditor('editor-group')).toEqual(['G1']);
+  });
+
+  // Regression: the file was renamed after the note's id, and the review could not open its summary again
+  it('keeps the file of the daily summary when the Daily Review saves it', async () => {
+    installDailyReviewModule();
+    const path = 'notes/daily-summary-2026-10-15.html';
+    Object.assign(globalThis.currentNote, { id: 'summary-2026-10-15', path });
+    globalThis.StorageAPI.writeNoteContent.mockResolvedValue(true);
+    await window.DailyReviewController.saveOpenNote();
+    const writes = globalThis.StorageAPI.writeNoteContent.mock.calls;
+    expect(writes.map(([written]) => written)).toEqual([path]);
+    expect(writes[0][1]).toContain('Unsaved precious thoughts');
+    expect(globalThis.StorageAPI.deleteNoteContent).not.toHaveBeenCalled();
+    expect(globalThis.currentNote.path).toBe(path);
   });
 });
