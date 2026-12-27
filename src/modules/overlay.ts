@@ -289,7 +289,7 @@ interface OverlayFirebaseSyncServiceExtra {
   onStatusChange?: (cb: () => void) => void;
   hasConflict?: (id: string) => boolean;
   getConflict?: (id: string) => OverlaySyncConflictItem | undefined;
-  resolveConflict?: (id: string, choice: string) => Promise<{ resolved?: boolean; error?: string }>;
+  resolveConflict?: (id: string, choice: string) => Promise<{ resolved?: boolean; error?: string; copyNote?: unknown }>;
 }
 
 interface OverlayPwaManagerExtra {
@@ -406,13 +406,13 @@ declare function updateNoteAtPath(path: string, updater: (data: OverlayNoteRecor
 declare function writeFile(path: string, content: string): Promise<void>;
 declare function readAssetAsDataUrl(path: string): Promise<string | null>;
 declare function broadcastSync(msg: Record<string, unknown>): void;
+declare function scheduleSyncRefresh(needs: { manifest?: boolean; filters?: boolean }): void;
 declare function notifyDailyReviewNoteChanged(path?: string | null, opts?: Record<string, unknown>): void;
 declare function isFocusedNoteWindow(): boolean;
 declare function updateUrlHash(params?: Record<string, string | null | undefined>): void;
 declare function switchTab(tab: string): Promise<void> | void;
 declare function renderBoard(): void;
 declare function renderFilterChips(): void;
-declare function renderNotesList(): void;
 declare function renderPlanner(): void;
 declare function renderPlannerInspector(): void;
 declare function renderRetroPanel(): void;
@@ -10200,9 +10200,9 @@ const ConflictResolverController = {
       }
 
       if (choice === 'keep_both') {
-        if (typeof renderNotesList === 'function') {
-          renderNotesList();
-        }
+        const { id, path } = (res.copyNote || {}) as { id?: string; path?: string };
+        scheduleSyncRefresh({ manifest: true, filters: true });
+        broadcastSync({ type: 'NOTE_SAVED', noteId: id, path }); // the board is in the main window
       }
 
       const toastMsg = (typeof t === 'function' ? t('sync.conflictResolvedToast') : null) || 'Conflict resolved! The unselected version has been saved to Note History.';

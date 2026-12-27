@@ -413,6 +413,21 @@ describe('A list that another window stored first', () => {
   });
 });
 
+describe('Keeping both texts of a conflict', () => {
+  it('puts the copy into the list of this window and of the main window', async () => {
+    await edit('a', 'first', 0);
+    await edit('a', 'mine');
+    await saveElsewhere('a', 'theirs', { updatedAt: Date.now() + 10 });
+    await tellListeners();
+    const tell = vi.spyOn(globalThis, 'broadcastSync').mockImplementation(() => {});
+    ConflictResolverController.activeConflict = sync.getConflict('a');
+    await ConflictResolverController.resolve('keep_both');
+    const copy = sync.getManifest().find(({ id }) => id.startsWith('a-conflict-'));
+    expect(tell).toHaveBeenCalledWith({ type: 'NOTE_SAVED', noteId: copy.id, path: copy.path });
+    await vi.waitFor(() => expect(manifest.map(({ id }) => id)).toContain(copy.id));
+  });
+});
+
 describe('A list changed on several devices', () => {
   const task = (id, title = id) => ({ id, title });
   const start = async () => {
