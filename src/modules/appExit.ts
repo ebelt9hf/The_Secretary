@@ -29,6 +29,7 @@ interface FirebaseSyncServiceExitLike {
     syncTimer?: unknown;
   };
   hasPendingCloudWrites?: () => boolean;
+  leaveEditsToMainWindow?: () => void;
   flushQueue?: () => Promise<void>;
   purgeLocalSessionAndQuit?: (confirmed?: boolean) => Promise<void>;
 }
@@ -533,6 +534,7 @@ export async function saveBeforeWindowCloses({ sendToCloud = false }: { sendToCl
     // What is not sent in time stays in this device's journal
     await _withStartupTimeout(sync.flushQueue?.() ?? Promise.resolve(), 8000).catch((e) => console.warn('Sending the last changes failed:', e));
   }
+  sync?.leaveEditsToMainWindow?.();
   return true;
 }
 

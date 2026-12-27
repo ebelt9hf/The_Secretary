@@ -306,6 +306,7 @@ interface FirebaseGlobalScope {
   FirebaseBridge?: FirebaseBridgeApi | null;
   BroadcastChannel?: typeof BroadcastChannel;
   scheduleVaultListsReload?: () => void;
+  isFocusedNoteWindow?: () => boolean;
   handleSyncMessage?: (event: { data: Record<string, unknown> }) => Promise<void>;
   noticeDeletedCloudData?: (msg: string) => void;
   askForChangedPassphrase?: () => void;
@@ -319,7 +320,11 @@ interface FirebaseGlobalScope {
   };
 }
 
+/** An unsent edit in the journal, with the cloud versions that the window it was made in knew. */
+interface LeftEdit { kind: 'note' | 'doc' | 'asset'; id: string; versions?: number[] }
+
 interface BroadcastMessagePayload {
+  edits?: LeftEdit[];
   type?: string;
   sourceTabId?: string;
   database?: string;
@@ -372,6 +377,8 @@ export function _emitFirebaseSyncEvent(eventName: string, payload?: unknown): bo
   }
   return false;
 }
+
+const _isMainWindow = (): boolean => !_getGlobalScope().isFocusedNoteWindow?.();
 
 export const SyncBroadcastBus = {
   _channel: null as BroadcastChannel | null,
@@ -442,9 +449,14 @@ export const SyncBroadcastBus = {
         if (msg.data !== undefined) {
           if (!syncService.state.docsCache) syncService.state.docsCache = new Map();
           syncService.state.docsCache.set(msg.docKey, msg.data);
+          syncService._docVersionsHere.set(msg.docKey, msg.docRecord.updatedAt || 0);
         }
         syncService._notifyStatus('Local tab doc update received');
       }
+    } else if (msg.type === 'EDITS_LEFT') {
+      if (_isMainWindow() && msg.edits) void syncService._takeOverEdits(msg.edits);
+    } else if (msg.type === 'LOCKED_EDIT_KEPT') {
+      if (_isMainWindow()) _getGlobalScope().scheduleVaultListsReload?.(); // sends it first
     } else if (msg.type === 'PASSPHRASE_CHANGED') {
       if (msg.vaultMeta?.canaryCiphertext === syncService.state.vaultMeta?.canaryCiphertext) {
         syncService.state.vaultMeta = msg.vaultMeta ?? null; // same key
@@ -706,10 +718,45 @@ export const FirebaseSyncService = {
     }
   },
 
+  // ── Edits of a window that closes ──
+  /** Call before a window closes. Its unsent edits are in the journal, and the main window sends them from there. */
+  leaveEditsToMainWindow(): void {
+    const edits: LeftEdit[] = [];
+    for (const id of this.state.pendingQueue.keys()) edits.push({ kind: 'note', id, versions: this._cloudVersions.get(id) });
+    for (const id of this.state.pendingDocsQueue?.keys() || []) {
+      edits.push({ kind: 'doc', id, versions: this._cloudVersions.get(`doc:${id}`) });
+    }
+    for (const id of this.state.pendingAssetsQueue?.keys() || []) edits.push({ kind: 'asset', id });
+    if (edits.length > 0) SyncBroadcastBus.broadcast('EDITS_LEFT', { edits });
+  },
+
+  async _takeOverEdits(edits: LeftEdit[]): Promise<void> {
+    await this._activeFlushPromise?.catch(() => {});
+    for (const { kind, id, versions } of edits) {
+      const pending = kind === 'note' ? this.state.pendingQueue : this.state.pendingDocsQueue;
+      if (kind === 'asset' || pending?.has(id)) continue;
+      // What the edit is based on. This window can know a newer version, which would be replaced without a question.
+      const key = kind === 'doc' ? `doc:${id}` : id;
+      if (versions) this._cloudVersions.set(key, versions);
+      else this._cloudVersions.delete(key);
+    }
+    await this._recoverFromWAL(new Set(edits.map(({ kind, id }) => `${kind}:${id}`)));
+  },
+
+  _walKind(type: string | undefined): 'note' | 'doc' | 'asset' {
+    return (/doc|asset/.exec(type || '')?.[0] || 'note') as 'note' | 'doc' | 'asset';
+  },
+
   // ── Write-Ahead Log Recovery ──
-  async _recoverFromWAL(): Promise<number> {
+  /** Queues the journal's edits, or only those of the given 'kind:id'. */
+  async _recoverFromWAL(only: Set<string> | null = null): Promise<number> {
     try {
-      const pendingWal = await VaultIDBStorage.getPendingWAL();
+      const pendingWal = (await VaultIDBStorage.getPendingWAL()).filter(({ type, targetId, timestamp }) => {
+        const kind = this._walKind(type);
+        if (only && !only.has(`${kind}:${targetId}`)) return false;
+        const queue = { note: this.state.pendingQueue, doc: this.state.pendingDocsQueue, asset: this.state.pendingAssetsQueue }[kind];
+        return !((queue?.get(targetId || '')?.updatedAt || 0) > (Number(timestamp) || 0)); // edited again meanwhile
+      });
       if (!Array.isArray(pendingWal) || pendingWal.length === 0) return 0;
       let recoveredCount = 0;
       for (const entry of pendingWal) {
@@ -753,7 +800,10 @@ export const FirebaseSyncService = {
           const docRecord = walPayload.docRecord as FirebaseDocRecord | undefined;
           if (docKey && docRecord) {
             if (!this.state.pendingDocsQueue) this.state.pendingDocsQueue = new Map();
-            this.state.pendingDocsQueue.set(docKey, docRecord);
+            const base = this.state.pendingDocsQueue.get(docKey)?.base ?? docRecord.base;
+            this.state.pendingDocsQueue.set(docKey, base === undefined ? docRecord : { ...docRecord, base });
+            if (docRecord.deleted) this.state.docsCache?.delete(docKey);
+            else if (docRecord.data !== undefined) this.state.docsCache?.set(docKey, docRecord.data);
             recoveredCount++;
           }
         } else if (entry.type === 'asset' || entry.type === 'delete_asset') {
@@ -1667,6 +1717,7 @@ export const FirebaseSyncService = {
 
   async _loadCloudVersions(): Promise<void> {
     this._cloudVersions.clear();
+    this._docVersionsHere.clear();
     try {
       const saved = await VaultIDBStorage.getMeta<Array<[string, number[]]>>('cloud_versions');
       if (Array.isArray(saved)) this._cloudVersions = new Map(saved);
@@ -1687,6 +1738,10 @@ export const FirebaseSyncService = {
     if (!remoteMeta || !version) return 'send';
     const conflict = this.state.conflicts.get(cleanId);
     if (conflict?.remoteVersion === version) return 'wait';
+    if (remoteMeta.deleted && !pending.deleted && version >= pending.updatedAt) {
+      await this._makeNewerThan(cleanId, pending, version); // other devices ignore what is older than the deletion
+      return 'send';
+    }
     const known = this._cloudVersions.get(cleanId);
     if (version === pending.updatedAt || known?.includes(version)) return 'send';
     if (!known && version <= pending.updatedAt) return 'send';
@@ -1737,7 +1792,7 @@ export const FirebaseSyncService = {
       ...(isRemoteNewer ? { title: details.title || mine.title, date: details.date || mine.date } : {}),
       id: cleanId,
       bodyHash: this._hashContent(contentHtml),
-      updatedAt: Math.max(pending.updatedAt, version + 1),
+      updatedAt: Math.max(pending.updatedAt, version) + 1, // another version, as another window can have the same edit
     } as FirebaseNoteRecord;
     const merged: FirebasePendingNoteItem = {
       ...pending, metaPayload: metaPayload as unknown as Record<string, unknown>, contentHtml, bodyChanged: false, updatedAt: metaPayload.updatedAt as number,
@@ -1756,6 +1811,25 @@ export const FirebaseSyncService = {
       await VaultIDBStorage.putNote(docRecord);
     } catch (e) {}
     return 'merged';
+  },
+
+  async _makeNewerThan(cleanId: string, pending: FirebasePendingNoteItem, version: number): Promise<void> {
+    const updatedAt = version + 1;
+    const metaPayload = { ...pending.metaPayload, updatedAt } as FirebaseNoteRecord;
+    const contentHtml = pending.contentHtml || '';
+    const newer = { ...pending, metaPayload: metaPayload as unknown as Record<string, unknown>, updatedAt } as FirebasePendingNoteItem;
+    const docRecord: FirebaseNoteRecord = { ...metaPayload, contentHtml, html: contentHtml, deleted: false };
+    this.state.pendingQueue.set(cleanId, newer);
+    this.state.conflicts.delete(cleanId);
+    this._setLocalCache(cleanId, docRecord);
+    this._updateManifestCache(cleanId, metaPayload);
+    try {
+      await VaultIDBStorage.appendWAL({
+        id: `wal_note_${cleanId}_${updatedAt}`, type: 'note', targetId: cleanId,
+        payload: { cleanId, metaPayload, docRecord, pendingItem: newer }, timestamp: updatedAt,
+      });
+      await VaultIDBStorage.putNote(docRecord);
+    } catch (e) {}
   },
 
   /** The same for a document. Lists are merged by entry; of others, this device's unsent edit is kept. */
@@ -1783,7 +1857,10 @@ export const FirebaseSyncService = {
       }
     }
     const isChanged = JSON.stringify(merged) !== JSON.stringify(pending.data);
-    const record: FirebaseDocRecord = { ...pending, data: merged, updatedAt: Math.max(pending.updatedAt || 0, version + 1) };
+    // Other data needs another version, or another window with the same edit would replace it
+    const ownVersion = (pending.updatedAt || 0) + (isChanged ? 1 : 0);
+    const record: FirebaseDocRecord = { ...pending, data: merged, updatedAt: Math.max(ownVersion, version + 1) };
+    this._docVersionsHere.set(docKey, record.updatedAt!);
     this._cloudVersions.set(versionKey, [version]);
     this.state.pendingDocsQueue.set(docKey, { ...record, ...(base === undefined ? {} : { base }) });
     if (!record.deleted) this.state.docsCache.set(docKey, merged);
@@ -2079,6 +2156,28 @@ export const FirebaseSyncService = {
         }
   },
 
+  SHOWN_LISTS: new Set(['planner__events', 'todos__manifest', 'colleagues__database']),
+  _docVersionsHere: new Map<string, number>(), // the versions this window has in memory
+
+  /**
+   * Another window, which listens to the cloud too, can have stored a document first. Without taking it over, this
+   * window would save its older list over it. Resolves to true if a list must be shown again.
+   */
+  _takeStoredDoc(docKey: string, stored: FirebaseDocRecord): boolean {
+    if (this._docVersionsHere.get(docKey) === stored.updatedAt) return false;
+    this._docVersionsHere.set(docKey, stored.updatedAt || 0);
+    const isShown = this.SHOWN_LISTS.has(docKey);
+    const isCached = this.state.docsCache.has(docKey);
+    if (!isShown && !isCached) return false; // read from the store when needed
+    if (stored.deleted || stored.data === undefined) {
+      this.state.docsCache.delete(docKey);
+      return isShown && isCached;
+    }
+    if (isCached && JSON.stringify(this.state.docsCache.get(docKey)) === JSON.stringify(stored.data)) return false;
+    this.state.docsCache.set(docKey, stored.data);
+    return isShown;
+  },
+
   async _processRemoteDocsMap(remoteDocsMap: Record<string, unknown> | null | undefined): Promise<void> {
           if (!remoteDocsMap || typeof remoteDocsMap !== 'object') return;
           let hasNewLists = false;
@@ -2092,9 +2191,11 @@ export const FirebaseSyncService = {
             const localDoc = await VaultIDBStorage.getRecord<FirebaseDocRecord>('docs', docKey);
             if (localDoc && (localDoc.updatedAt || 0) >= (remoteDoc.updatedAt || 0)) {
               if (localDoc.updatedAt === remoteDoc.updatedAt) this._cloudVersions.set(`doc:${docKey}`, [remoteDoc.updatedAt]);
+              if (this._takeStoredDoc(docKey, localDoc)) hasNewLists = true;
               return;
             }
             this._cloudVersions.set(`doc:${docKey}`, [remoteDoc.updatedAt]);
+            this._docVersionsHere.set(docKey, remoteDoc.updatedAt);
             if (remoteDoc.deleted) {
               if (this.state.docsCache) this.state.docsCache.delete(docKey);
               const delDoc: FirebaseDocRecord = { id: docKey, kind: remoteDoc.kind, docId: remoteDoc.docId, deleted: true, updatedAt: remoteDoc.updatedAt };
@@ -2109,7 +2210,7 @@ export const FirebaseSyncService = {
                   const val = decrypted.data !== undefined ? decrypted.data : decrypted;
                   if (!this.state.docsCache) this.state.docsCache = new Map();
                   this.state.docsCache.set(docKey, val);
-                  if (['planner__events', 'todos__manifest', 'colleagues__database'].includes(docKey)) hasNewLists = true;
+                  if (this.SHOWN_LISTS.has(docKey)) hasNewLists = true;
                   const plainDoc: FirebaseDocRecord = {
                     id: docKey,
                     kind: remoteDoc.kind || (docKey.includes('__') ? docKey.split('__')[0] : 'generic'),
@@ -3318,7 +3419,7 @@ export const FirebaseSyncService = {
 
     SyncBroadcastBus.init(this);
     this.setupLifecycleFlush();
-    await this._recoverFromWAL();
+    if (_isMainWindow()) await this._recoverFromWAL(); // several windows would send the same edits
 
     this.listenRemoteVault();
     await this.waitForDownload();
@@ -4020,6 +4121,7 @@ export const FirebaseSyncService = {
       } catch (e) {}
     }
     const now = this._nextVersion(`doc:${docKey}`);
+    this._docVersionsHere.set(docKey, now);
 
     // 1. Plaintext Local Document Record
     const docRecord: FirebaseDocRecord = {
@@ -4546,6 +4648,7 @@ export const FirebaseSyncService = {
     let lastCloudError: unknown = null;
     const mergedIds: string[] = [];
     let hasMergedLists = false;
+    const sentVersions = new Map<string, number>(); // 'kind:id' -> the version that was sent
 
     try {
       // Persist latest manifest cache to IndexedDB
@@ -4675,6 +4778,7 @@ export const FirebaseSyncService = {
             if (isWaiting) continue;
 
             // Two-Phase Commit: Only delete from pending queue once bridge acknowledges success!
+            sentVersions.set(`note:${id}`, Number(flushedRecord.updatedAt));
             if (flushedRecord.deleted) this._cloudVersions.delete(id);
             else {
               // Another device's version can have been added while this one was sent, so the last one is not enough
@@ -4748,6 +4852,7 @@ export const FirebaseSyncService = {
             });
 
             // Two-Phase Commit: Only delete from pendingDocsQueue on ACK
+            sentVersions.set(`doc:${id}`, Number(flushedRecord.updatedAt));
             if (flushedRecord.deleted) this._cloudVersions.delete(versionKey);
             else this._cloudVersions.set(versionKey, [flushedRecord.updatedAt!]);
             if (this.state.pendingDocsQueue) {
@@ -4841,17 +4946,19 @@ export const FirebaseSyncService = {
       if (hasMergedLists) _getGlobalScope().scheduleVaultListsReload?.();
       if (mergedIds.length > 0) await this._showRemoteNotes(mergedIds);
 
-      // Clear only what was sent: edits made in the meantime are in the WAL too
+      // Clear only what was sent: edits made in the meantime, also in other windows, are in the WAL too
       try {
         const sent: Record<'note' | 'doc' | 'asset', [Map<string, unknown>, Map<string, unknown>]> = {
           note: [inFlightBatch, this.state.pendingQueue],
           doc: [inFlightDocs, this.state.pendingDocsQueue],
           asset: [inFlightAssets, this.state.pendingAssetsQueue]
         };
-        const entries = (await VaultIDBStorage.getPendingWAL()).filter(({ type, targetId }) => {
-          const kindKey = (/doc|asset/.exec(type || '')?.[0] || 'note') as 'note' | 'doc' | 'asset';
-          const [inFlight, pending] = sent[kindKey];
-          return Boolean(targetId && inFlight.has(targetId) && !pending?.has(targetId));
+        const entries = (await VaultIDBStorage.getPendingWAL()).filter(({ type, targetId, timestamp }) => {
+          const kind = this._walKind(type);
+          const [inFlight, pending] = sent[kind];
+          if (!targetId || !inFlight.has(targetId) || pending?.has(targetId)) return false;
+          const version = sentVersions.get(`${kind}:${targetId}`) ?? Number((inFlight.get(targetId) as { updatedAt?: number }).updatedAt);
+          return !(Number(timestamp) > version);
         });
         await VaultIDBStorage.clearWAL(entries.map((entry) => entry.id));
       } catch (e) {}

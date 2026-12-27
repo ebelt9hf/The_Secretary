@@ -130,6 +130,27 @@ describe('A vault that is unlocked after the lists were loaded', () => {
     expect([...vault.notes.keys()]).toEqual(['note-1', 'note-2']);
   });
 
+  it('gets what a note window keeps that stays locked, without a restart', async () => {
+    const broadcast = vi.spyOn(SyncBroadcastBus, 'broadcast');
+    await StorageAPI.writeNoteContent('notes/note-1.html', 'typed in the locked window', { id: 'note-1', title: 'note-1' });
+    expect(broadcast).toHaveBeenCalledWith('LOCKED_EDIT_KEPT');
+    broadcast.mockRestore();
+    await vault.unlockVault('right'); // the main window
+    SyncBroadcastBus.handleMessage({ type: 'LOCKED_EDIT_KEPT' }, vault);
+    await vi.waitFor(() => expect(vault.notes.get('note-1').contentHtml).toBe('typed in the locked window'));
+    await vi.waitFor(async () => expect(await StorageAPI.hasLockedEdits()).toBe(false));
+  });
+
+  it('gets a note deleted in a locked window into its trash', async () => {
+    vault.docs.set('trash:manifest', JSON.stringify([{ filename: 'old.html', title: 'old' }]));
+    await StorageAPI.moveToTrash('notes/note-1.html', { id: 'note-1', title: 'note-1', content: 'its text' });
+    await vault.unlockVault('right');
+    await StorageAPI.sendLockedEdits();
+    expect(vault.notes.has('note-1')).toBe(false);
+    expect((await StorageAPI.listTrash()).map(({ filename }) => filename)).toEqual(['note-1.html', 'old.html']);
+    expect((await vault.getDoc('trash', 'note-1.html')).content).toBe('its text');
+  });
+
   it('cannot send the older lists, even if nobody loads them again', async () => {
     await vault.unlockVault('right');
     await saveAll();

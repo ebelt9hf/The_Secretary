@@ -932,7 +932,11 @@ export const StorageAPI = {
   },
 
   _inLockedEditsOrder<T>(task: () => Promise<T>): Promise<T> {
-    const run = this._lockedEditsQueue.then(task);
+    // Also in order with other windows: the main window sends what a note window keeps
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    const run = this._lockedEditsQueue.then(() => (locks?.request
+      ? locks.request('secretary_locked_edits', task) as Promise<T>
+      : task()));
     this._lockedEditsQueue = run.then(() => undefined, () => undefined);
     return run;
   },
@@ -955,6 +959,7 @@ export const StorageAPI = {
         docKind: kind, docId: id, base, data: JSON.parse(json), updatedAt: Date.now()
       });
     });
+    (storageGlobalRec().SyncBroadcastBus as { broadcast?: (type: string) => void } | undefined)?.broadcast?.('LOCKED_EDIT_KEPT');
   },
 
   /** The todos that the list in memory is based on, if it was loaded before the vault was unlocked. */
@@ -1016,6 +1021,7 @@ export const StorageAPI = {
         await send(edit, async () => {
           const docKind = String(edit.docKind);
           const docId = String(edit.docId);
+          if (docKind === 'trash') return await this._sendLockedTrash(sync, edit.data as TrashEntry & { content: string });
           const stored = await sync.getDoc(docKind, docId);
           const base = edit.base === undefined ? undefined : JSON.parse(String(edit.base));
           const merged = docId === 'proposals' ? mergeProposals(stored, edit.data) : mergeEdits(base, edit.data, stored);
@@ -1032,7 +1038,8 @@ export const StorageAPI = {
     // The vault's text may come from another device, so it stays in the note's history.
     const stored = await sync.getNote(docId);
     const storedHtml = String(stored?.contentHtml || stored?.html || '').trim();
-    if (storedHtml && storedHtml !== String(data.content || '').trim()) {
+    const lastSent = (JSON.parse(this._lockedCopies.get(`note:${docId}`) || '{}') as { content?: string }).content;
+    if (storedHtml && storedHtml !== lastSent?.trim() && storedHtml !== String(data.content || '').trim()) {
       await this.saveSnapshot(String(data.path || `notes/${docId}.html`), storedHtml, 'conflict-declined-remote');
     }
     const inVault = (sync.getManifest() || []).find((entry) => entry.id === docId);
@@ -1042,6 +1049,16 @@ export const StorageAPI = {
       ...details, ...meta, id: docId, path: data.path, contentHtml: data.content,
       title: (meta.title as string | undefined) || listEntry?.title || (details as { title?: string }).title, updatedAt: Date.now()
     });
+  },
+
+  /** Adds a note that was deleted while the vault was locked to the vault's trash. */
+  async _sendLockedTrash(sync: FirebaseSyncApi, { content, ...entry }: TrashEntry & { content: string }): Promise<boolean> {
+    const list = await this.listTrash();
+    const stem = entry.filename.replace(/\.html$/, '');
+    let { filename } = entry;
+    for (let n = 2; list.some((item) => item.filename === filename); n++) filename = `${stem}_${n}.html`;
+    if (await sync.putDoc('trash', filename, { ...entry, filename, content }) === false) return false;
+    return (await sync.putDoc('trash', 'manifest', [{ ...entry, filename }, ...list])) !== false;
   },
 
   _noteDetails(entry: StorageNoteEntry): Record<string, unknown> {
@@ -2327,6 +2344,7 @@ export const StorageAPI = {
         console.warn('[StorageAPI] Firebase trash sync error:', fbErr);
       }
     } else {
+      if (this._isVaultLocked()) await this._keepLockedEdit('trash', trashFilename, { ...trashEntry, content });
       const trashPath = `.trash/${trashFilename}`;
       try {
         await writeFile(trashPath, content);

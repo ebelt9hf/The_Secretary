@@ -304,6 +304,113 @@ describe('A deleted note', () => {
     expect(vault.notes.a.meta.deleted).toBe(false);
     expect((await sync.getNote('a')).contentHtml).toBe('theirs');
   });
+
+  it('is sent as newer than its deletion if it is restored at once', async () => {
+    await edit('a', 'first', 0);
+    const deleteNote = cloud.bridge.deleteNote;
+    cloud.bridge.deleteNote = async (...args) => {
+      await edit('a', 'first'); // restored while the deletion is on its way
+      await deleteNote(...args);
+      vault.notes.a.meta.updatedAt = Date.now() + 1000; // the deletion gets the time it arrives
+      return true;
+    };
+    await sync.deleteNote('a', 0);
+    const deletedAt = vault.notes.a.meta.updatedAt;
+    await sync.flushQueue();
+    expect(vault.notes.a.meta).toMatchObject({ deleted: false });
+    expect(vault.notes.a.meta.updatedAt).toBeGreaterThan(deletedAt); // or other devices ignore it
+    expect(await readCloudText('a')).toBe('first');
+  });
+});
+
+describe('Edits of a note window that closes before they are sent', () => {
+  /** The note window is gone with its memory. The main window has only what it got before. */
+  const closeNoteWindow = async (versionsOfMainWindow) => {
+    const broadcast = vi.spyOn(SyncBroadcastBus, 'broadcast');
+    expect(await saveBeforeWindowCloses()).toBe(true);
+    clearTimeout(sync.state.syncTimer);
+    for (const queue of ['pendingQueue', 'pendingDocsQueue']) sync.state[queue].clear();
+    if (versionsOfMainWindow) sync._cloudVersions = versionsOfMainWindow;
+    for (const [type, payload] of broadcast.mock.calls.filter(([name]) => name === 'EDITS_LEFT')) {
+      SyncBroadcastBus.handleMessage({ type, ...payload }, sync);
+    }
+    await new Promise((resolve) => { setTimeout(resolve, 200); });
+  };
+
+  it('are sent by the main window', async () => {
+    await edit('a', 'first', 0);
+    await edit('b', 'gone soon', 0);
+    await edit('a', 'typed last');
+    await sync.deleteNote('b', LATER);
+    await closeNoteWindow();
+    expect(await readCloudText('a')).toBe('typed last');
+    expect(vault.notes.b.meta.deleted).toBe(true);
+    expect(await VaultIDBStorage.getPendingWAL()).toEqual([]);
+  });
+
+  it('do not replace a text of another device that only the main window knows', async () => {
+    await edit('a', 'first', 0);
+    await edit('a', 'mine');
+    await saveElsewhere('a', 'theirs', { updatedAt: Date.now() + 10 });
+    await closeNoteWindow(new Map([['a', [vault.notes.a.meta.updatedAt]]]));
+    expect(await readCloudText('a')).toBe('theirs');
+    expect(sync.getConflict('a')?.remoteNote.contentHtml).toBe('theirs');
+  });
+
+  it('stay in the journal if the main window is sending an older one', async () => {
+    await edit('a', 'first');
+    const entry = { id: 'wal_note_a_later', type: 'note', targetId: 'a', payload: {}, timestamp: Date.now() + 5000 };
+    await VaultIDBStorage.appendWAL(entry);
+    await sync.flushQueue();
+    expect((await VaultIDBStorage.getPendingWAL()).map(({ id }) => id)).toEqual(['wal_note_a_later']);
+  });
+});
+
+describe('A list that another window stored first', () => {
+  const block = (id) => ({ id, title: id });
+
+  it('is taken over, so that the next save here does not delete the new entries', async () => {
+    const show = vi.spyOn(window, 'scheduleVaultListsReload').mockImplementation(() => {});
+    await sync.putDoc('planner', 'events', { events: [block('one')] }, 0);
+    const events = [block('one'), block('theirs')];
+    const updatedAt = Date.now() + 10;
+    await saveListElsewhere('planner', 'events', { events }, updatedAt);
+    // The prepared note window listens to the cloud too
+    await VaultIDBStorage.putRecord('docs', { id: 'planner__events', kind: 'planner', docId: 'events', data: { events }, updatedAt, deleted: false });
+    show.mockClear();
+    await tellListeners();
+    expect(idsOf((await sync.getDoc('planner', 'events')).events)).toEqual(['one', 'theirs']);
+    expect(show).toHaveBeenCalled();
+    show.mockClear();
+    await tellListeners();
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('gets a new version when it is merged, as another window can send the same edit', async () => {
+    await sync.putDoc('planner', 'events', { events: [block('one')] }, 0);
+    await sync.putDoc('planner', 'events', { events: [block('one'), block('mine')] }, LATER);
+    const own = sync.state.pendingDocsQueue.get('planner__events').updatedAt;
+    await saveListElsewhere('planner', 'events', { events: [block('one'), block('theirs')] }, own - 1);
+    await sync.flushQueue();
+    expect(idsOf((await readCloudList('planner__events')).events)).toEqual(['mine', 'one', 'theirs']);
+    expect(vault.docs.planner__events.updatedAt).toBeGreaterThan(own);
+  });
+
+  it('is sent from the journal by the main window only', async () => {
+    await edit('a', 'unsent');
+    const { vaultMeta } = sync.state;
+    const unlockAgain = async (isNoteWindow) => {
+      sync.lockVault();
+      clearTimeout(sync.state.syncTimer);
+      sync.state.pendingQueue.clear();
+      globalThis.isFocusedNoteWindow = () => isNoteWindow;
+      await sync.unlockVault('a-long-passphrase', vaultMeta);
+      return [...sync.state.pendingQueue.keys()];
+    };
+    expect(await unlockAgain(true)).toEqual([]);
+    expect(await unlockAgain(false)).toEqual(['a']);
+    delete globalThis.isFocusedNoteWindow;
+  });
 });
 
 describe('A list changed on several devices', () => {
