@@ -82,6 +82,20 @@ describe('Other windows of the desktop app', () => {
     expect(folders.get('/new').has('notes/open.html')).toBe(false);
   });
 
+  it.each(['signup', 'guest'])('save and close before the folder moves into a new vault (%s)', async (mode) => {
+    const sync = { state: { isUnlocked: true }, signUpWithEmail: async () => {}, savePassphraseLocally: async () => { calls.push('remember'); return true; } };
+    window.FirebaseSyncService = sync;
+    vi.spyOn(StorageAPI, 'migrateToFirebase').mockImplementation(async () => {
+      calls.push(`move ${folders.get('/old').get('notes/open.html')}`);
+    });
+    nativeFS.setWorkspacePath.mockImplementationOnce(async (path) => { calls.push('open'); return { path }; });
+    await submitCloudSyncSetup({
+      mode, email: 'anna@example.com', accountPassword: 'secret123', passphrase: 'a-long-passphrase', isRemembered: true,
+    });
+    expect(calls.filter((call) => call !== 'question').slice(0, 3)).toEqual(['close windows', 'move typed in the note window', 'remember']);
+    expect(calls.indexOf('open')).toBeGreaterThan(calls.indexOf('remember')); // note windows prepared from then on need it
+  });
+
   it('keep the workspace open if one of them cannot save', async () => {
     noteWindow.canSave = false;
     await expect(mountFolder({ name: 'new', path: '/new' })).rejects.toThrow(t('common.otherWindowNotSaved'));

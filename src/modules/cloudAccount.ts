@@ -853,6 +853,23 @@ export async function getFolderOfVault(): Promise<CloudFolderHandle | string | n
   }
 }
 
+/** Creates the vault from the open workspace. Other windows close first: they would go on saving into the folder. */
+async function moveWorkspaceToNewVault(
+  pass: string, syncCode: string, rememberPass: boolean, onProgress: (step: MigrationProgressStep) => void
+): Promise<void> {
+  const migrate = async (): Promise<void> => {
+    await cloudWin().StorageAPI.migrateToFirebase(pass, { syncCode: syncCode || null }, onProgress);
+    // Before new note windows are prepared, which unlock with it
+    if (rememberPass) await (cloudWin().rememberPassphraseAfterSetup || rememberPassphraseAfterSetup)(pass);
+  };
+  if (hasWorkspaceFolder()) {
+    await changeWorkspaceStorage(migrate);
+    return;
+  }
+  if (typeof rootHandle !== 'undefined' && rootHandle) await StorageAPI.closeOtherWindows();
+  await migrate();
+}
+
 export async function finalizeCloudSyncSessionUI({
   pass = '',
   rememberPass = false,
@@ -1082,7 +1099,7 @@ export async function submitCloudSyncSetup({
 
       try {
         if (cloudWin().StorageAPI) {
-          await cloudWin().StorageAPI.migrateToFirebase(pass, { syncCode: syncCode || null }, (prog) => {
+          await moveWorkspaceToNewVault(pass, syncCode, rememberPass, (prog) => {
             progressDialog.update(prog.message, prog.percent);
           });
         }
@@ -1142,7 +1159,7 @@ export async function submitCloudSyncSetup({
 
       try {
         if (cloudWin().StorageAPI) {
-          await cloudWin().StorageAPI.migrateToFirebase(pass, { syncCode: syncCode || null }, (prog) => {
+          await moveWorkspaceToNewVault(pass, syncCode, rememberPass, (prog) => {
             progressDialog.update(prog.message, prog.percent);
           });
         }
