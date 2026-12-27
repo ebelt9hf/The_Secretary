@@ -4676,7 +4676,12 @@ export const FirebaseSyncService = {
 
             // Two-Phase Commit: Only delete from pending queue once bridge acknowledges success!
             if (flushedRecord.deleted) this._cloudVersions.delete(id);
-            else this._cloudVersions.set(id, (this._cloudVersions.get(id) || []).slice(-1));
+            else {
+              // Another device's version can have been added while this one was sent, so the last one is not enough
+              const known = this._cloudVersions.get(id) || [];
+              const sentAt = known.lastIndexOf(Number(flushedRecord.metaPayload?.updatedAt || flushedRecord.updatedAt));
+              this._cloudVersions.set(id, known.slice(sentAt));
+            }
             const current = this.state.pendingQueue.get(id);
             if (current && current.updatedAt === flushedRecord.updatedAt) {
               this.state.pendingQueue.delete(id);
@@ -5589,6 +5594,11 @@ export const FirebaseSyncService = {
     return null;
   },
 
+  /** The versions known before stay known: one that this device was still sending can arrive after the other one. */
+  _addSeenVersion({ id, remoteVersion }: FirebaseConflict): void {
+    if (remoteVersion) this._cloudVersions.set(id, [...(this._cloudVersions.get(id) || []).slice(-9), remoteVersion]);
+  },
+
   hasConflict(noteId: string): boolean {
     if (!this.state.conflicts) return false;
     return this.state.conflicts.has(this._normalizeId(noteId));
@@ -5607,7 +5617,7 @@ export const FirebaseSyncService = {
   /** Sends this device's text, which can have been edited since the conflict was found. */
   async _sendOwnVersion(conflict: FirebaseConflict): Promise<void> {
     const note = (await this.getNote(conflict.id)) || conflict.localNote;
-    if (conflict.remoteVersion) this._cloudVersions.set(conflict.id, [conflict.remoteVersion]);
+    this._addSeenVersion(conflict);
     this.state.conflicts.delete(conflict.id);
     await this.queueSyncNote({ ...note, updatedAt: Date.now() }, 0);
   },
@@ -5668,7 +5678,7 @@ export const FirebaseSyncService = {
       // 2. Remove pending local edit from queue so it won't overwrite remote
       this.state.pendingQueue.delete(cleanId);
       this.state.conflicts.delete(cleanId);
-      if (conflict.remoteVersion) this._cloudVersions.set(cleanId, [conflict.remoteVersion]);
+      this._addSeenVersion(conflict);
 
       // 3. Write remote note content to storage / local vault
       if (storageApi?.writeNoteContent) {

@@ -230,6 +230,22 @@ describe('A note changed on another device', () => {
     if (copyNote) expect(await readCloudText(copyNote.id)).toBe('theirs');
   });
 
+  it.each(['keep_remote', 'keep_local'])('is not asked about again when an own save arrives late (%s)', async (choice) => {
+    await edit('a', 'first', 0);
+    await settle();
+    const ownSave = vault.notes.a;
+    await edit('a', 'mine');
+    await saveElsewhere('a', 'theirs', { updatedAt: Date.now() + 10 });
+    await tellListeners();
+    await vi.waitFor(() => expect(sync.hasConflict('a')).toBe(true));
+    vault.notes.a = ownSave; // it was on its way while the other device saved
+    await sync.resolveConflict('a', choice);
+    await StorageAPI.flushPendingSaves();
+    await sync.flushQueue();
+    expect(sync.hasConflict('a')).toBe(false);
+    expect(await readCloudText('a')).toBe(choice === 'keep_remote' ? 'theirs' : 'mine');
+  });
+
   it('is handed to the open editor, and its text stays in the history', async () => {
     await edit('a', 'first', 0);
     currentNote = { id: 'a', path: 'notes/a.html', originalHTML: 'first' };
