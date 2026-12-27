@@ -263,7 +263,7 @@ declare const StorageAPI: {
   writeMetadataBuffer: (payload: unknown) => Promise<void>;
   hasNoteContent: (path: string) => Promise<boolean>;
   readNoteContent: (path: string) => Promise<string>;
-  writeNoteContent: (path: string, html: string) => Promise<void>;
+  writeNoteContent: (path: string, html: string, meta?: { title?: string }) => Promise<void>;
   deleteNoteContent: (path: string) => Promise<void>;
   readNotesManifest: () => Promise<NotesRecord[]>;
   writeNotesManifest: (entries: NotesRecord[]) => Promise<void>;
@@ -3139,9 +3139,10 @@ async function addRestoredNote(path: string, html: string, title = ''): Promise<
   const parsed = parseNoteHTML(html);
   let id = parsed.id;
   if (!id || manifest.some(n => n && n.id === id && n.path !== path)) {
-    // Another note took its place meanwhile, so this one needs an id of its own
-    id = generateNoteId();
-    await StorageAPI.writeNoteContent(path, injectNoteIdMeta(html, id));
+    // Another note took its place meanwhile, so this one needs an id of its own. The vault takes it from the path.
+    const pathId = path.replace(/^notes\//, '').replace(/\.html$/, '');
+    id = manifest.some(n => n && n.id === pathId && n.path !== path) ? generateNoteId() : pathId;
+    await StorageAPI.writeNoteContent(path, injectNoteIdMeta(html, id), { title: parsed.title || title });
   }
   upsertManifest({
     ..._buildRecoveredManifestEntry({ ...parsed, id, path, title: parsed.title || title }),

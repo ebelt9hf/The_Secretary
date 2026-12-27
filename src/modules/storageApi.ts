@@ -2356,7 +2356,8 @@ export const StorageAPI = {
     const sync = _getFirebaseSyncService();
     if (this.getStorageEngine() === 'firebase' && sync?.state?.isUnlocked) {
       const trashDoc = await sync.getDoc('trash', trashFilename) as { content?: string } | null;
-      content = trashDoc?.content || '';
+      if (!trashDoc) throw new Error(t('common.couldNotReadNote')); // its text has not arrived from the other device
+      content = trashDoc.content || '';
     } else {
       const trashPath = `.trash/${trashFilename}`;
       content = await readFile(trashPath);

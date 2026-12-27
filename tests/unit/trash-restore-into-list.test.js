@@ -51,6 +51,19 @@ describe('Restoring a note from the trash', () => {
     expect(rebuildAll).not.toHaveBeenCalled(); // it would ask to confirm every unknown file
   });
 
+  it('leaves it in the trash if its text has not arrived from the other device', async () => {
+    const entry = { filename: 'note-1.html', originalPath: 'notes/note-1.html', title: 'Trip' };
+    StorageAPI.setStorageEngine('firebase');
+    window.FirebaseSyncService = {
+      state: { isUnlocked: true }, getDoc: async (_kind, id) => (id === 'manifest' ? [entry] : null), putDoc: vi.fn(), deleteDoc: vi.fn(),
+    };
+    await restoreNoteFromTrashUI('note-1.html');
+    const { putDoc, deleteDoc } = window.FirebaseSyncService;
+    window.FirebaseSyncService = undefined;
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining(t('common.couldNotReadNote')), true);
+    expect([manifest, putDoc.mock.calls, deleteDoc.mock.calls]).toEqual([[], [], []]);
+  });
+
   it('does not replace another note that has its place', async () => {
     await StorageAPI.writeNoteContent('notes/note-1.html', note('note-1', 'Newer', '<p>Other</p>'));
     manifest = [{ id: 'note-1', path: 'notes/note-1.html', title: 'Newer' }];
