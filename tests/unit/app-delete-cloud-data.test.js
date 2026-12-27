@@ -167,7 +167,7 @@ describe('Cloud data deleted on another device', () => {
   });
 
   it('continues an upload that was interrupted', async () => {
-    cloud.failing.add('saveNoteMeta');
+    cloud.failing.add('saveNoteBody').add('saveNoteMeta');
     answer('upload');
     await signInAgain();
     await sync.flushQueue().catch(() => {});

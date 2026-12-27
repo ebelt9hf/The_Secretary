@@ -10106,8 +10106,12 @@ const ConflictResolverController = {
       const currentId = String(currentNote.id || currentNote.path || '').replace(/^notes\//, '').replace(/\.html$/, '');
       if (currentId === typedConflict.id) {
         this.showBanner();
+        return;
       }
     }
+    // Opening the note shows the banner; until then the edit is not sent
+    const { title } = typedConflict.localNote as { title?: string };
+    if (typeof toast === 'function') toast([title, t('sync.conflictDetectedBanner')].filter(Boolean).join(': '), true);
   },
 
   checkActiveNoteConflict(): void {

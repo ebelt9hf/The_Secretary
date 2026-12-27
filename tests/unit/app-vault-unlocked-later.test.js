@@ -343,6 +343,7 @@ describe('The sync service after unlocking', () => {
     remoteDocs = { planner__events: { ...encrypted, kind: 'planner', docId: 'events', updatedAt: Date.now() + 1000 } };
     realService.lockVault();
     realService.state.docsCache?.clear();
+    realService.state.pendingDocsQueue.clear(); // of the previous test
     VaultIDBStorage._memFallback.docs.clear();
     window.FirebaseBridge = globalThis.FirebaseBridge = {
       init: () => true,

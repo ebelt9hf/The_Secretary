@@ -154,6 +154,7 @@ interface FirebasePendingNoteItem {
 
 interface FirebaseDocRecord {
   id: string;
+  base?: string; // of an unsent list: the cloud's, as JSON, before this device changed it
   kind?: string;
   docId?: string;
   data?: unknown;
@@ -183,6 +184,7 @@ interface FirebaseConflict {
   path: string;
   localNote: FirebaseNoteRecord;
   remoteNote: FirebaseNoteRecord;
+  remoteVersion?: number;
   detectedAt: number;
 }
 
@@ -277,9 +279,13 @@ interface FirebaseBridgeApi {
   saveNoteIndex?: (userId: string, noteId: string, entry: unknown) => Promise<void>;
   saveNoteMeta?: (userId: string, noteId: string, meta: unknown) => Promise<void>;
   saveNoteBody?: (userId: string, noteId: string, body: unknown) => Promise<void>;
+  getNoteMeta?: (userId: string, noteId: string) => Promise<FirebaseNoteRecord | null>;
   getNoteBody?: (userId: string, noteId: string) => Promise<FirebaseEncryptedBlock | null>;
   deleteNote: (userId: string, noteId: string) => Promise<void>;
   saveDoc: (userId: string, docId: string, record: unknown) => Promise<void>;
+  saveDocIfKnown?: (
+    userId: string, docId: string, record: unknown, knownVersions: number[],
+  ) => Promise<{ isSaved: boolean; current: FirebaseDocRecord | null }>;
   deleteDoc?: (userId: string, docId: string) => Promise<void>;
   getAsset: (userId: string, assetId: string) => Promise<FirebaseAssetRecord | null>;
   saveAsset?: (userId: string, assetId: string, record: unknown) => Promise<void>;
@@ -300,6 +306,7 @@ interface FirebaseGlobalScope {
   FirebaseBridge?: FirebaseBridgeApi | null;
   BroadcastChannel?: typeof BroadcastChannel;
   scheduleVaultListsReload?: () => void;
+  handleSyncMessage?: (event: { data: Record<string, unknown> }) => Promise<void>;
   noticeDeletedCloudData?: (msg: string) => void;
   askForChangedPassphrase?: () => void;
   StorageAPI?: {
@@ -308,6 +315,7 @@ interface FirebaseGlobalScope {
     setStorageEngine?: (engine: string) => void;
     saveSnapshot?: (path: string, html: string, reason: string) => Promise<void>;
     writeNoteContent?: (path: string, html: string, meta?: unknown) => Promise<unknown>;
+    invalidateNoteCache?: (path: string) => void;
   };
 }
 
@@ -333,6 +341,10 @@ declare const CryptoEngine: typeof import('./cryptoEngine').CryptoEngine;
 declare const settings: FirebaseSettingsShape | undefined;
 declare let manifest: Array<Record<string, unknown>> | undefined;
 declare function t(key: string, params?: Record<string, unknown>): string;
+declare let currentNote: { id?: string; path?: string } | null | undefined;
+declare const noteContentCache: Record<string, unknown> | undefined;
+declare function mergeEdits(base: unknown, mine: unknown, current: unknown): unknown;
+declare function mergeProposals(current: unknown, changes: unknown): unknown;
 declare function saveFolderSettingsDebounced(): void;
 declare function formatLocalDateValue(date: Date): string;
 
@@ -471,6 +483,8 @@ export const FirebaseSyncService = {
   },
 
   SCHEMA_VERSION: 2,
+  // Whole lists in one document: edits of several devices are merged instead of the last one winning
+  MERGED_DOCS: new Set(['todos__manifest', 'planner__events', 'planner__proposals', 'colleagues__database', 'chat__history', 'trash__manifest']),
   DEFAULT_CLOUD_SYNC_DEBOUNCE_MS: 5000,
   KEY_DATA_TIMEOUT_MS: 15000,
 
@@ -482,7 +496,6 @@ export const FirebaseSyncService = {
   _activeFlushPromise: null as Promise<void> | null,
   _flushAgainRequested: false,
   _isDeletionNoticed: false,
-  _notifyListeners: undefined as ((reason: string) => void) | undefined,
 
   _hashContent(str: string | null | undefined): string {
     if (!str) return '0';
@@ -1273,6 +1286,7 @@ export const FirebaseSyncService = {
     for (const name of ['pendingQueue', 'pendingDocsQueue', 'pendingAssetsQueue', 'localCache', 'manifestCache',
       'encryptedDocs', 'docsCache', 'encryptedAssets', 'assetsCache', 'conflicts'] as const) this.state[name]?.clear();
     this._unreadableRecords.clear();
+    this._cloudVersions.clear();
     this._syncCode = null;
     this.state.vaultMeta = null;
     this.state.isPassphraseChanged = false;
@@ -1496,7 +1510,7 @@ export const FirebaseSyncService = {
           }
           if (entries.length === 0) return;
 
-          let hasChanges = false;
+          const changedIds: string[] = [];
           for (const [id, indexEntry] of entries) {
             if (!indexEntry) continue;
             const cleanId = this._normalizeId(id);
@@ -1509,18 +1523,26 @@ export const FirebaseSyncService = {
             const localMetaUpdated = localDoc
               ? (localDoc.meta ? (localDoc.meta.updatedAt || localDoc.updatedAt || 0) : (localDoc.updatedAt || 0))
               : (existingManifest?.updatedAt || 0);
-            const isPendingLocal = this.state.pendingQueue && this.state.pendingQueue.has(cleanId);
 
-            if ((localDoc || existingManifest) && localMetaUpdated >= remoteMetaUpdated && !isPendingLocal) {
+            const outcome = await this._reconcilePendingNote(bridge, cleanId, metaNode);
+            if (outcome !== 'accept') {
+              if (outcome === 'merged') changedIds.push(cleanId);
+              continue;
+            }
+
+            if ((localDoc || existingManifest) && localMetaUpdated >= remoteMetaUpdated) {
+              if (localMetaUpdated === remoteMetaUpdated) this._cloudVersions.set(cleanId, [remoteMetaUpdated]);
               continue;
             }
 
             if (metaNode.deleted || indexEntry.deleted) {
+              if (localDoc?.deleted) continue;
               const delRecord: FirebaseNoteRecord = { id: cleanId, deleted: true, updatedAt: remoteMetaUpdated };
               this._setLocalCache(cleanId, delRecord);
               if (this.state.manifestCache) this.state.manifestCache.delete(cleanId);
               try { await VaultIDBStorage.putNote(delRecord); } catch (e) {}
-              hasChanges = true;
+              this._cloudVersions.set(cleanId, [remoteMetaUpdated]);
+              changedIds.push(cleanId);
               continue;
             }
 
@@ -1531,20 +1553,18 @@ export const FirebaseSyncService = {
                   ciphertext: metaNode.ciphertext
                 });
                 if (!decMeta) continue;
-                let finalMeta: FirebaseNoteRecord = decMeta;
-                if (isPendingLocal && localDoc) {
-                  try {
-                    const localMetaDec = localDoc.contentHtml !== undefined ? localDoc : null;
-                    if (localMetaDec) finalMeta = this._mergeMeta(localMetaDec, decMeta) || decMeta;
-                  } catch (e) {}
-                }
+                const finalMeta: FirebaseNoteRecord = decMeta;
 
                 // Only download body if the note is recent (last few weeks) or already active in localCache
                 const isRecent = this._isRecentNoteTimestamp(
                   (finalMeta.updatedAt || finalMeta.modified || finalMeta.date || remoteMetaUpdated) as number | { updatedAt?: unknown; modified?: unknown; date?: unknown },
                 );
                 const isActiveInRam = Boolean(localDoc && !localDoc.deleted);
-                if (isRecent || isActiveInRam) {
+                let hasStoredCopy = false; // which would be shown instead of the new text
+                if (!isRecent && !isActiveInRam) {
+                  try { hasStoredCopy = Boolean(await VaultIDBStorage.getNote(cleanId)); } catch (e) {}
+                }
+                if (isRecent || isActiveInRam || hasStoredCopy) {
                   let remoteContentHtml = '';
                   let hasRemoteBody = false;
                   let isBodyUnreadable = false;
@@ -1594,7 +1614,8 @@ export const FirebaseSyncService = {
                   try { await VaultIDBStorage.putNote(combined); } catch (e) {}
                 }
                 this._updateManifestCache(cleanId, finalMeta);
-                hasChanges = true;
+                this._cloudVersions.set(cleanId, [remoteMetaUpdated]);
+                changedIds.push(cleanId);
               } catch (err) {
                 this._unreadableRecords.set(`note:${cleanId}`, indexEntry);
                 console.warn(`Failed to decrypt remote note index ${cleanId}:`, err);
@@ -1602,13 +1623,12 @@ export const FirebaseSyncService = {
             }
           }
 
-          if (hasChanges) {
+          await this._saveCloudVersions();
+          if (changedIds.length > 0) {
             try {
               await VaultIDBStorage.saveMeta('manifest_cache', Array.from(this.state.manifestCache.values()));
             } catch (e) {}
-            if (typeof this._notifyListeners === 'function') {
-              this._notifyListeners('remote_sync');
-            }
+            await this._showRemoteNotes(changedIds);
           }
         }),
         (err) => {
@@ -1635,6 +1655,176 @@ export const FirebaseSyncService = {
     );
     this._listenRemoteDocs(bridge);
     return this._remoteUnsubscribe;
+  },
+
+  // ── Edits of the same note on several devices ──
+  // Per note: the version (updatedAt) in the cloud this device knows, followed by those it was sending since.
+  _cloudVersions: new Map<string, number[]>(),
+
+  async _saveCloudVersions(): Promise<void> {
+    try { await VaultIDBStorage.saveMeta('cloud_versions', Array.from(this._cloudVersions.entries())); } catch (e) {}
+  },
+
+  async _loadCloudVersions(): Promise<void> {
+    this._cloudVersions.clear();
+    try {
+      const saved = await VaultIDBStorage.getMeta<Array<[string, number[]]>>('cloud_versions');
+      if (Array.isArray(saved)) this._cloudVersions = new Map(saved);
+    } catch (e) {}
+  },
+
+  /**
+   * Compares an unsent edit with the note in the cloud, which another device can have changed.
+   * 'accept': there is no edit to keep. 'send': the edit can be sent. 'merged': the same, but it now has
+   * the other device's text or details. 'wait': the user must choose between two texts.
+   */
+  async _reconcilePendingNote(
+    bridge: FirebaseBridgeApi, cleanId: string, remoteMeta: FirebaseNoteRecord | FirebaseEncryptedBlock | null | undefined,
+  ): Promise<'accept' | 'send' | 'merged' | 'wait'> {
+    const pending = this.state.pendingQueue.get(cleanId);
+    if (!pending) return 'accept';
+    const version = Number(remoteMeta?.updatedAt) || 0;
+    if (!remoteMeta || !version) return 'send';
+    const conflict = this.state.conflicts.get(cleanId);
+    if (conflict?.remoteVersion === version) return 'wait';
+    const known = this._cloudVersions.get(cleanId);
+    if (version === pending.updatedAt || known?.includes(version)) return 'send';
+    if (!known && version <= pending.updatedAt) return 'send';
+    if (remoteMeta.deleted) { // an edit is worth more than a deletion
+      this.state.conflicts.delete(cleanId);
+      return 'send';
+    }
+    if (pending.deleted) {
+      if (version <= pending.updatedAt) return 'send';
+      this.state.pendingQueue.delete(cleanId);
+      return 'accept';
+    }
+    if (!remoteMeta.ciphertext || !remoteMeta.iv || !this.state.masterKey) return 'send';
+
+    const { masterKey } = this.state;
+    let details: FirebaseNoteRecord;
+    let remoteHtml: string | null = null;
+    const body = typeof bridge.getNoteBody === 'function' ? await bridge.getNoteBody(this.state.userId, cleanId) : null;
+    try {
+      details = await CryptoEngine.decryptData<FirebaseNoteRecord>(masterKey, { iv: remoteMeta.iv, ciphertext: remoteMeta.ciphertext });
+      if (body?.ciphertext) {
+        const text = await CryptoEngine.decryptData<{ contentHtml?: string; html?: string }>(masterKey, { iv: body.iv, ciphertext: body.ciphertext });
+        remoteHtml = text.contentHtml ?? text.html ?? '';
+      }
+    } catch (e) {
+      this._unreadableRecords.set(`note:${cleanId}`, remoteMeta as Record<string, unknown>); // a copy is kept when sending
+      return 'send';
+    }
+    if (this.state.pendingQueue.get(cleanId) !== pending) return this._reconcilePendingNote(bridge, cleanId, remoteMeta);
+
+    const isTextChanged = pending.bodyChanged !== false;
+    if (isTextChanged && remoteHtml !== null && remoteHtml.trim() !== String(pending.contentHtml || '').trim()) {
+      const remoteNote = { ...details, id: cleanId, contentHtml: remoteHtml, html: remoteHtml, updatedAt: version };
+      const found = await this.detectConflict(cleanId, remoteNote);
+      if (found) {
+        found.remoteVersion = version;
+        return 'wait';
+      }
+      return 'send';
+    }
+
+    // The text was changed there at most, so only the details are both
+    const mine = (pending.metaPayload || {}) as FirebaseNoteRecord;
+    const isRemoteNewer = version > pending.updatedAt;
+    const contentHtml = remoteHtml ?? pending.contentHtml ?? '';
+    const metaPayload = {
+      ...this._mergeMeta(mine, { ...details, updatedAt: version }),
+      ...(isRemoteNewer ? { title: details.title || mine.title, date: details.date || mine.date } : {}),
+      id: cleanId,
+      bodyHash: this._hashContent(contentHtml),
+      updatedAt: Math.max(pending.updatedAt, version + 1),
+    } as FirebaseNoteRecord;
+    const merged: FirebasePendingNoteItem = {
+      ...pending, metaPayload: metaPayload as unknown as Record<string, unknown>, contentHtml, bodyChanged: false, updatedAt: metaPayload.updatedAt as number,
+    };
+    const docRecord: FirebaseNoteRecord = { ...metaPayload, contentHtml, html: contentHtml, deleted: false };
+    this.state.pendingQueue.set(cleanId, merged);
+    this.state.conflicts.delete(cleanId);
+    this._cloudVersions.set(cleanId, [version]);
+    this._setLocalCache(cleanId, docRecord);
+    this._updateManifestCache(cleanId, metaPayload);
+    try {
+      await VaultIDBStorage.appendWAL({
+        id: `wal_note_${cleanId}_${merged.updatedAt}`, type: 'note', targetId: cleanId,
+        payload: { cleanId, metaPayload, docRecord, pendingItem: merged }, timestamp: merged.updatedAt,
+      });
+      await VaultIDBStorage.putNote(docRecord);
+    } catch (e) {}
+    return 'merged';
+  },
+
+  /** The same for a document. Lists are merged by entry; of others, this device's unsent edit is kept. */
+  async _reconcilePendingDoc(docKey: string, remoteDoc: FirebaseDocRecord): Promise<'accept' | 'send' | 'merged'> {
+    const pending = this.state.pendingDocsQueue?.get(docKey);
+    if (!pending) return 'accept';
+    const versionKey = `doc:${docKey}`;
+    const version = Number(remoteDoc.updatedAt) || 0;
+    if (!version || version === pending.updatedAt || this._cloudVersions.get(versionKey)?.includes(version)) return 'send';
+
+    let merged = pending.data;
+    let base = pending.base;
+    if (this.MERGED_DOCS.has(docKey) && !pending.deleted && !remoteDoc.deleted && remoteDoc.ciphertext && remoteDoc.iv && this.state.masterKey) {
+      try {
+        const decrypted = await CryptoEngine.decryptData<{ data?: unknown }>(this.state.masterKey, { iv: remoteDoc.iv, ciphertext: remoteDoc.ciphertext });
+        const remote = decrypted.data !== undefined ? decrypted.data : decrypted;
+        if (this.state.pendingDocsQueue.get(docKey) !== pending) return await this._reconcilePendingDoc(docKey, remoteDoc);
+        merged = docKey === 'planner__proposals'
+          ? mergeProposals(remote, pending.data)
+          : mergeEdits(base === undefined ? undefined : JSON.parse(base), pending.data, remote);
+        base = JSON.stringify(remote);
+      } catch (e) {
+        this._unreadableRecords.set(versionKey, remoteDoc as unknown as Record<string, unknown>); // a copy is kept when sending
+        return 'send';
+      }
+    }
+    const isChanged = JSON.stringify(merged) !== JSON.stringify(pending.data);
+    const record: FirebaseDocRecord = { ...pending, data: merged, updatedAt: Math.max(pending.updatedAt || 0, version + 1) };
+    this._cloudVersions.set(versionKey, [version]);
+    this.state.pendingDocsQueue.set(docKey, { ...record, ...(base === undefined ? {} : { base }) });
+    if (!record.deleted) this.state.docsCache.set(docKey, merged);
+    await this._storePendingDoc(docKey, record, base);
+    return isChanged ? 'merged' : 'send';
+  },
+
+  async _storePendingDoc(docKey: string, record: FirebaseDocRecord, base?: string): Promise<void> {
+    const { base: _base, ...docRecord } = record;
+    try {
+      await VaultIDBStorage.appendWAL({
+        id: `wal_doc_${docKey}_${record.updatedAt}`,
+        type: record.deleted ? 'delete_doc_item' : 'doc_item',
+        targetId: docKey,
+        payload: { docKey, docRecord: base === undefined ? docRecord : { ...docRecord, base } },
+        timestamp: record.updatedAt,
+      });
+      await VaultIDBStorage.putRecord('docs', docRecord as unknown as Record<string, unknown>);
+    } catch (e) {}
+  },
+
+  /** Lets the app show what other devices changed, as if another window had saved it. */
+  async _showRemoteNotes(noteIds: string[]): Promise<void> {
+    const scope = _getGlobalScope();
+    const openNote = typeof currentNote !== 'undefined' ? currentNote : null;
+    for (const noteId of noteIds) {
+      const record = this.state.localCache.get(noteId);
+      const isOpen = Boolean(openNote) && this._normalizeId(openNote!.path || openNote!.id) === noteId;
+      const path = (isOpen && openNote!.path) || this.state.manifestCache.get(noteId)?.path || `notes/${noteId}.html`;
+      scope.StorageAPI?.invalidateNoteCache?.(path);
+      if (typeof noteContentCache !== 'undefined' && noteContentCache) delete noteContentCache[path];
+      if (!isOpen) continue;
+      const isDeleted = Boolean(record?.deleted);
+      // The open editor can still save its older text over it
+      const html = record?.contentHtml;
+      if (!isDeleted && html) await scope.StorageAPI?.saveSnapshot?.(path, html, 'conflict-declined-remote')?.catch?.(() => {});
+      await scope.handleSyncMessage?.({ data: { type: isDeleted ? 'NOTE_DELETED' : 'NOTE_SAVED', noteId: openNote!.id, path } });
+    }
+    this._notifyStatus('Remote changes applied');
+    _emitFirebaseSyncEvent('notes:changed', { reason: 'remote-changes-applied', source: 'firebase-sync' });
+    if (!this._downloadListener) scope.scheduleVaultListsReload?.();
   },
 
   _handleVaultListenerError(err: unknown): void {
@@ -1894,10 +2084,17 @@ export const FirebaseSyncService = {
           let hasNewLists = false;
           const processDocEntry = async (docKey: string, remoteDoc: FirebaseDocRecord): Promise<void> => {
             if (!remoteDoc || !remoteDoc.updatedAt) return;
-            const localDoc = await VaultIDBStorage.getRecord<FirebaseDocRecord>('docs', docKey);
-            if (localDoc && (localDoc.updatedAt || 0) >= (remoteDoc.updatedAt || 0)) {
+            const outcome = await this._reconcilePendingDoc(docKey, remoteDoc);
+            if (outcome !== 'accept') {
+              if (outcome === 'merged') hasNewLists = true;
               return;
             }
+            const localDoc = await VaultIDBStorage.getRecord<FirebaseDocRecord>('docs', docKey);
+            if (localDoc && (localDoc.updatedAt || 0) >= (remoteDoc.updatedAt || 0)) {
+              if (localDoc.updatedAt === remoteDoc.updatedAt) this._cloudVersions.set(`doc:${docKey}`, [remoteDoc.updatedAt]);
+              return;
+            }
+            this._cloudVersions.set(`doc:${docKey}`, [remoteDoc.updatedAt]);
             if (remoteDoc.deleted) {
               if (this.state.docsCache) this.state.docsCache.delete(docKey);
               const delDoc: FirebaseDocRecord = { id: docKey, kind: remoteDoc.kind, docId: remoteDoc.docId, deleted: true, updatedAt: remoteDoc.updatedAt };
@@ -1950,6 +2147,7 @@ export const FirebaseSyncService = {
               }
             }
           }
+          await this._saveCloudVersions();
           // Whoever unlocks the vault loads the lists. Later changes must reach them before they are saved again.
           if (hasNewLists && !this._downloadListener) _getGlobalScope().scheduleVaultListsReload?.();
   },
@@ -2947,7 +3145,9 @@ export const FirebaseSyncService = {
       await VaultIDBStorage.clearStore('assets');
       await VaultIDBStorage.clearWAL();
       await VaultIDBStorage.deleteMeta('manifest_cache');
+      await VaultIDBStorage.deleteMeta('cloud_versions');
     } catch (e) {}
+    this._cloudVersions.clear();
 
     await this._keepVaultMeta(vaultMeta);
 
@@ -3083,6 +3283,7 @@ export const FirebaseSyncService = {
     }
 
     // 2. Hydrate manifestCache from IndexedDB without decrypting notes
+    await this._loadCloudVersions();
     try {
       const cachedManifest = await VaultIDBStorage.getMeta<FirebaseManifestEntry[]>('manifest_cache');
       if (Array.isArray(cachedManifest) && cachedManifest.length > 0) {
@@ -3292,6 +3493,11 @@ export const FirebaseSyncService = {
     }, 0);
   },
 
+  /** Other devices ignore a note that seems older than the one they have, such as if this clock is slow. */
+  _nextVersion(cleanId: string, updatedAt = Date.now()): number {
+    return Math.max(updatedAt, ...(this._cloudVersions.get(cleanId) || []).map((version) => version + 1));
+  },
+
   async queueSyncNote(noteData: Partial<FirebaseNoteRecord> | null | undefined, debounceMs = 5000): Promise<void> {
     if (this.state.status === this.STATUS.DECLINED) {
       console.warn('FirebaseSyncService: cannot sync note, app version is declined');
@@ -3306,7 +3512,7 @@ export const FirebaseSyncService = {
     const cleanId = this._normalizeId(noteData.id);
     const contentHtml = noteData.contentHtml !== undefined ? noteData.contentHtml : (noteData.html || '');
     const bodyHash = this._hashContent(contentHtml);
-    const now = noteData.updatedAt || Date.now();
+    const now = this._nextVersion(cleanId, noteData.updatedAt);
     const isDummy = (titleStr: string | undefined, id: string) => !titleStr || titleStr === id || titleStr === 'Untitled' || titleStr === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(titleStr) || /^note[-_]/.test(titleStr);
     let resolvedTitle = noteData.title || 'Untitled';
     if (isDummy(resolvedTitle, cleanId) && contentHtml) {
@@ -3344,6 +3550,8 @@ export const FirebaseSyncService = {
         bodyChanged = false;
       }
     }
+    const unsent = this.state.pendingQueue.get(cleanId);
+    if (unsent && (unsent.deleted || unsent.bodyChanged !== false)) bodyChanged = true; // the cloud has an older text
 
     // 1. Plaintext Local Working Document (0ms local latency, sub-ms indexing)
     const docRecord: FirebaseNoteRecord = {
@@ -3431,7 +3639,8 @@ export const FirebaseSyncService = {
       } catch (e) {}
     }
 
-    const now = Date.now();
+    const now = this._nextVersion(cleanId);
+    const unsent = this.state.pendingQueue.get(cleanId);
     const updatedMetaPayload: FirebaseNoteRecord = {
       ...existingMeta,
       ...metaUpdates,
@@ -3455,7 +3664,7 @@ export const FirebaseSyncService = {
       id: cleanId,
       metaPayload: updatedMetaPayload,
       contentHtml: updatedDocRecord.contentHtml || updatedDocRecord.html || '',
-      bodyChanged: false,
+      bodyChanged: Boolean(unsent && !unsent.deleted && unsent.bodyChanged !== false),
       updatedAt: now,
       deleted: false
     };
@@ -3802,7 +4011,15 @@ export const FirebaseSyncService = {
     if (this.state.status === this.STATUS.DECLINED) return false;
     if (!this.state.isUnlocked || !this.state.masterKey) return false;
     const docKey = this._normalizeDocKey(kind, id);
-    const now = Date.now();
+    if (!this.state.pendingDocsQueue) this.state.pendingDocsQueue = new Map();
+    let base: string | undefined;
+    if (this.MERGED_DOCS.has(docKey) && !this.state.pendingDocsQueue.has(docKey)) {
+      try {
+        const synced = await VaultIDBStorage.getRecord<FirebaseDocRecord>('docs', docKey);
+        if (synced?.data !== undefined && !synced.deleted) base = JSON.stringify(synced.data);
+      } catch (e) {}
+    }
+    const now = this._nextVersion(`doc:${docKey}`);
 
     // 1. Plaintext Local Document Record
     const docRecord: FirebaseDocRecord = {
@@ -3818,9 +4035,10 @@ export const FirebaseSyncService = {
 
     // 2. Cache in memory & IndexedDB
     if (!this.state.docsCache) this.state.docsCache = new Map();
-    if (!this.state.pendingDocsQueue) this.state.pendingDocsQueue = new Map();
     this.state.docsCache.set(docKey, docData);
-    this.state.pendingDocsQueue.set(docKey, docRecord);
+    base = this.state.pendingDocsQueue.get(docKey)?.base ?? base;
+    const pendingRecord: FirebaseDocRecord = base === undefined ? docRecord : { ...docRecord, base };
+    this.state.pendingDocsQueue.set(docKey, pendingRecord);
 
     const walId = `wal_doc_${kind}_${id}_${now}`;
     try {
@@ -3830,7 +4048,7 @@ export const FirebaseSyncService = {
         targetId: docKey,
         payload: {
           docKey,
-          docRecord,
+          docRecord: pendingRecord,
           data: docData
         },
         timestamp: now
@@ -3911,7 +4129,7 @@ export const FirebaseSyncService = {
     if (!this.state.docsCache) this.state.docsCache = new Map();
     if (!this.state.pendingDocsQueue) this.state.pendingDocsQueue = new Map();
     this.state.docsCache.delete(docKey);
-    const now = Date.now();
+    const now = this._nextVersion(`doc:${docKey}`);
     const docRecord: FirebaseDocRecord = {
       id: docKey,
       kind,
@@ -4326,6 +4544,8 @@ export const FirebaseSyncService = {
 
     let hasFailures = false;
     let lastCloudError: unknown = null;
+    const mergedIds: string[] = [];
+    let hasMergedLists = false;
 
     try {
       // Persist latest manifest cache to IndexedDB
@@ -4344,11 +4564,24 @@ export const FirebaseSyncService = {
       if (!hasCloudBackend && VaultIDBStorage.getAccount?.()) return; // signed out: sent once the account is back
       if (hasCloudBackend && bridge) {
         if (await this._checkForChangedPassphrase()) return;
-        for (const [id, flushedRecord] of inFlightBatch.entries()) {
+        for (const id of inFlightBatch.keys()) {
           try {
             let noteTimer: ReturnType<typeof setTimeout> | null = null;
+            let flushedRecord = inFlightBatch.get(id)!;
+            let isWaiting = false;
             await Promise.race([
               (async () => {
+                if (typeof bridge.getNoteMeta === 'function') {
+                  const outcome = await this._reconcilePendingNote(bridge, id, await bridge.getNoteMeta(this.state.userId, id));
+                  isWaiting = outcome === 'wait' || outcome === 'accept';
+                  if (outcome === 'merged') mergedIds.push(id);
+                }
+                if (isWaiting) return;
+                flushedRecord = this.state.pendingQueue.get(id) || flushedRecord;
+                const version = Number(flushedRecord.metaPayload?.updatedAt || flushedRecord.updatedAt);
+                if (!flushedRecord.deleted && version) {
+                  this._cloudVersions.set(id, [...(this._cloudVersions.get(id) || []).slice(-9), version]);
+                }
                 await this._keepUnreadableRecord(bridge, 'note', id);
                 if (flushedRecord.deleted || (flushedRecord.meta && flushedRecord.meta.deleted)) {
                   await bridge.deleteNote(this.state.userId, id);
@@ -4408,11 +4641,12 @@ export const FirebaseSyncService = {
                   }
 
                   if (typeof bridge.saveNoteMeta === 'function' && (encMeta || encBody)) {
-                    if (encMeta) {
-                      await bridge.saveNoteMeta(this.state.userId, id, encMeta);
-                    }
+                    // Other devices load the text once the details arrive, so it must be there before
                     if (encBody && typeof bridge.saveNoteBody === 'function') {
                       await bridge.saveNoteBody(this.state.userId, id, encBody);
+                    }
+                    if (encMeta) {
+                      await bridge.saveNoteMeta(this.state.userId, id, encMeta);
                     }
                   } else {
                     const combinedWireRecord = {
@@ -4438,7 +4672,11 @@ export const FirebaseSyncService = {
               if (noteTimer) clearTimeout(noteTimer);
             });
 
+            if (isWaiting) continue;
+
             // Two-Phase Commit: Only delete from pending queue once bridge acknowledges success!
+            if (flushedRecord.deleted) this._cloudVersions.delete(id);
+            else this._cloudVersions.set(id, (this._cloudVersions.get(id) || []).slice(-1));
             const current = this.state.pendingQueue.get(id);
             if (current && current.updatedAt === flushedRecord.updatedAt) {
               this.state.pendingQueue.delete(id);
@@ -4450,12 +4688,16 @@ export const FirebaseSyncService = {
           }
         }
 
-        for (const [id, flushedRecord] of inFlightDocs.entries()) {
+        for (const id of inFlightDocs.keys()) {
           try {
             let docTimer: ReturnType<typeof setTimeout> | null = null;
-            await Promise.race([
-              (async () => {
+            let flushedRecord = inFlightDocs.get(id)!;
+            const versionKey = `doc:${id}`;
+            const send = async (attempt = 1): Promise<void> => {
+                flushedRecord = this.state.pendingDocsQueue.get(id) || flushedRecord;
                 await this._keepUnreadableRecord(bridge, 'doc', id);
+                const known = this._cloudVersions.get(versionKey) || [];
+                this._cloudVersions.set(versionKey, [...known.slice(-9), flushedRecord.updatedAt!]);
                 if (flushedRecord.deleted) {
                   if (typeof bridge.deleteDoc === 'function') await bridge.deleteDoc(this.state.userId, id);
                 } else {
@@ -4481,9 +4723,18 @@ export const FirebaseSyncService = {
                       appVersion: this.getCurrentVersion()
                     };
                   }
-                  if (typeof bridge.saveDoc === 'function') await bridge.saveDoc(this.state.userId, id, encDoc);
+                  if (this.MERGED_DOCS.has(id) && typeof bridge.saveDocIfKnown === 'function') {
+                    const { isSaved, current } = await bridge.saveDocIfKnown(this.state.userId, id, encDoc, [...known, encDoc.updatedAt!]);
+                    if (!isSaved) {
+                      if (!current || attempt >= 5) throw new Error(`Document ${id} keeps changing in the cloud`);
+                      if (await this._reconcilePendingDoc(id, current) === 'merged') hasMergedLists = true;
+                      await send(attempt + 1);
+                    }
+                  } else if (typeof bridge.saveDoc === 'function') await bridge.saveDoc(this.state.userId, id, encDoc);
                 }
-              })(),
+            };
+            await Promise.race([
+              send(),
               new Promise((_, reject) => {
                 docTimer = setTimeout(() => reject(new Error(`Timeout pushing doc ${id} to cloud`)), 15000);
               })
@@ -4492,10 +4743,14 @@ export const FirebaseSyncService = {
             });
 
             // Two-Phase Commit: Only delete from pendingDocsQueue on ACK
+            if (flushedRecord.deleted) this._cloudVersions.delete(versionKey);
+            else this._cloudVersions.set(versionKey, [flushedRecord.updatedAt!]);
             if (this.state.pendingDocsQueue) {
               const current = this.state.pendingDocsQueue.get(id);
               if (current && current.updatedAt === flushedRecord.updatedAt) {
                 this.state.pendingDocsQueue.delete(id);
+              } else if (current && this.MERGED_DOCS.has(id) && !flushedRecord.deleted) {
+                current.base = JSON.stringify(flushedRecord.data);
               }
             }
           } catch (cloudErr) {
@@ -4577,9 +4832,9 @@ export const FirebaseSyncService = {
         }
       }
 
-      if (hasFailures) {
-        throw (lastCloudError || new Error('One or more items failed to push to cloud'));
-      }
+      if (inFlightBatch.size > 0 || inFlightDocs.size > 0) await this._saveCloudVersions();
+      if (hasMergedLists) _getGlobalScope().scheduleVaultListsReload?.();
+      if (mergedIds.length > 0) await this._showRemoteNotes(mergedIds);
 
       // Clear only what was sent: edits made in the meantime are in the WAL too
       try {
@@ -4595,6 +4850,10 @@ export const FirebaseSyncService = {
         });
         await VaultIDBStorage.clearWAL(entries.map((entry) => entry.id));
       } catch (e) {}
+
+      if (hasFailures) {
+        throw (lastCloudError || new Error('One or more items failed to push to cloud'));
+      }
 
       this.state.lastSyncTimestamp = Date.now();
       this.state.status = this.STATUS.SYNCED;
@@ -5158,6 +5417,8 @@ export const FirebaseSyncService = {
       await VaultIDBStorage.clearStore('assets');
       await VaultIDBStorage.saveMeta('vault_meta', null);
       await VaultIDBStorage.saveMeta('manifest_cache', null);
+      await VaultIDBStorage.deleteMeta('cloud_versions');
+      this._cloudVersions.clear();
     } catch (e) {
       console.warn('Failed to clear the vault copy in IndexedDB', e);
     }
@@ -5343,6 +5604,14 @@ export const FirebaseSyncService = {
     return Array.from(this.state.conflicts.values());
   },
 
+  /** Sends this device's text, which can have been edited since the conflict was found. */
+  async _sendOwnVersion(conflict: FirebaseConflict): Promise<void> {
+    const note = (await this.getNote(conflict.id)) || conflict.localNote;
+    if (conflict.remoteVersion) this._cloudVersions.set(conflict.id, [conflict.remoteVersion]);
+    this.state.conflicts.delete(conflict.id);
+    await this.queueSyncNote({ ...note, updatedAt: Date.now() }, 0);
+  },
+
   async resolveConflict(noteId: string, resolutionChoice: string): Promise<Record<string, unknown>> {
     const cleanId = this._normalizeId(noteId);
     if (resolutionChoice === 'keepA') resolutionChoice = 'keep_local';
@@ -5371,8 +5640,7 @@ export const FirebaseSyncService = {
       }
 
       // 2. Commit local note to Firebase cache and queue sync
-      await this.queueSyncNote(conflict.localNote, 0);
-      this.state.conflicts.delete(cleanId);
+      await this._sendOwnVersion(conflict);
       this._notifyStatus(`Conflict resolved: kept local note ${cleanId}`);
 
       return {
@@ -5399,6 +5667,8 @@ export const FirebaseSyncService = {
 
       // 2. Remove pending local edit from queue so it won't overwrite remote
       this.state.pendingQueue.delete(cleanId);
+      this.state.conflicts.delete(cleanId);
+      if (conflict.remoteVersion) this._cloudVersions.set(cleanId, [conflict.remoteVersion]);
 
       // 3. Write remote note content to storage / local vault
       if (storageApi?.writeNoteContent) {
@@ -5411,7 +5681,6 @@ export const FirebaseSyncService = {
         await this.queueSyncNote(conflict.remoteNote, 0);
       }
 
-      this.state.conflicts.delete(cleanId);
       this._notifyStatus(`Conflict resolved: accepted remote note ${cleanId}`);
 
       return {
@@ -5424,7 +5693,7 @@ export const FirebaseSyncService = {
 
     if (resolutionChoice === 'keep_both') {
       // 1. Local note remains the active note at notePath
-      await this.queueSyncNote(conflict.localNote, 0);
+      await this._sendOwnVersion(conflict);
 
       // 2. Create a separate duplicate note for the remote version
       const timestamp = Date.now();
@@ -5445,7 +5714,6 @@ export const FirebaseSyncService = {
         await this.queueSyncNote(copyNote, 0);
       }
 
-      this.state.conflicts.delete(cleanId);
       this._notifyStatus(`Conflict resolved: kept both as separate notes`);
 
       return {

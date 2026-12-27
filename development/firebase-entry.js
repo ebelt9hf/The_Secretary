@@ -500,6 +500,17 @@ export const FirebaseBridge = {
     return true;
   },
 
+  /** Saves a document unless the cloud has a version (updatedAt) of it that this device does not know. */
+  async saveDocIfKnown(userId, docId, record, knownVersions) {
+    if (!this.db || !userId || !docId) throw new Error('Firebase is not connected');
+    const { committed, snapshot } = await runTransaction(
+      ref(this.db, `users/${userId}/docs/${docId}`),
+      (current) => (current === null || knownVersions.includes(current.updatedAt) ? record : undefined),
+      { applyLocally: false }
+    );
+    return { isSaved: committed, current: snapshot.val() };
+  },
+
   async deleteDoc(userId, docId, appVersion = '4.0.0') {
     if (!this.db || !userId || !docId) return false;
     const docRef = ref(this.db, `users/${userId}/docs/${docId}`);

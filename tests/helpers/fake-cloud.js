@@ -45,12 +45,19 @@ export function createFakeCloud() {
     },
     getAllNotes: async (uid) => Object.entries(own(uid, 'getAllNotes').notes).map(([id, note]) => ({ id, ...copy(note) })),
     getNote: async (uid, id) => copy(own(uid, 'getNote').notes[id] || null),
+    getNoteMeta: async (uid, id) => copy(own(uid, 'getNote').notes[id]?.meta || null),
     getNoteBody: async (uid, id) => copy(own(uid, 'getNoteBody').notes[id]?.body || null),
     saveNoteMeta: async (uid, id, meta) => { const { notes } = own(uid, 'saveNoteMeta'); notes[id] = { ...notes[id], meta: copy(meta) }; return true; },
     saveNoteBody: async (uid, id, body) => { const { notes } = own(uid, 'saveNoteBody'); notes[id] = { ...notes[id], body: copy(body) }; return true; },
     saveNote: async (uid, id, note) => { own(uid, 'saveNote').notes[id] = copy(note); return true; },
     deleteNote: async (uid, id) => { own(uid, 'deleteNote').notes[id] = { meta: { id, deleted: true, updatedAt: Date.now() } }; return true; },
     saveDoc: async (uid, key, doc) => { own(uid, 'saveDoc').docs[key] = copy(doc); return true; },
+    saveDocIfKnown: async (uid, key, doc, knownVersions) => {
+      const { docs } = own(uid, 'saveDoc');
+      if (docs[key] && !knownVersions.includes(docs[key].updatedAt)) return { isSaved: false, current: copy(docs[key]) };
+      docs[key] = copy(doc);
+      return { isSaved: true, current: copy(doc) };
+    },
     deleteDoc: async (uid, key) => { own(uid, 'deleteDoc').docs[key] = { id: key, deleted: true, updatedAt: Date.now() }; return true; },
     saveAsset: async (uid, id, asset) => { own(uid, 'saveAsset').assets[id] = copy(asset); return true; },
     getAsset: async (uid, id) => copy(own(uid, 'getAsset').assets[id] || null),

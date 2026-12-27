@@ -142,7 +142,7 @@ describe('Changing the passphrase', () => {
     });
 
     it('while edits cannot be sent', async () => {
-      cloud.failing.add('saveNoteMeta');
+      cloud.failing.add('saveNoteBody').add('saveNoteMeta');
       await sync.queueSyncNote({ id: 'unsent', title: 'U', contentHtml: 'text' }, 1e6);
       await expectRefusal('vault-unsent');
       await sync.flushQueue();

@@ -273,6 +273,9 @@ export function mergeEdits(base: unknown, mine: unknown, current: unknown): unkn
   return base === undefined ? current : mine;
 }
 
+// Whole lists in one document, which several devices can change at the same time
+const MERGED_LISTS = new Set(['todos:manifest', 'planner:events', 'colleagues:database', 'chat:history']);
+
 export function isProposalsData(data: unknown): data is Record<string, unknown> {
   return data !== null && typeof data === 'object';
 }
@@ -1273,6 +1276,7 @@ export const StorageAPI = {
       try {
         const doc = await sync.getDoc(docKind, docId);
         if (doc !== null && doc !== undefined) {
+          if (MERGED_LISTS.has(`${docKind}:${docId}`)) this._shownLists.set(`${docKind}:${docId}`, JSON.stringify(doc));
           if (idb && typeof idb.putRecord === 'function') {
             idb.putRecord('docs', { id: `${docKind}:${docId}`, kind: docKind, docId, data: doc, workspace, updatedAt: Date.now() }).catch(() => {});
           }
@@ -1689,12 +1693,27 @@ export const StorageAPI = {
     return Boolean(item.vaultLocked) && !this._isVaultLocked();
   },
 
+  // The vault's lists as the app has them in memory. Meanwhile, the vault can have received entries of other devices.
+  _shownLists: new Map<string, string>(),
+
+  async _addEntriesOfOtherDevices(sync: FirebaseSyncApi, { docKind, docId, payload }: SyncQueueItem): Promise<unknown> {
+    const key = `${docKind}:${docId}`;
+    if (!MERGED_LISTS.has(key)) return payload;
+    const shown = this._shownLists.get(key);
+    this._shownLists.set(key, JSON.stringify(payload));
+    if (shown === undefined) return payload;
+    const stored = await sync.getDoc(docKind!, docId!);
+    if (!stored || stored === payload || JSON.stringify(stored) === shown) return payload;
+    return mergeEdits(JSON.parse(shown), payload, stored);
+  },
+
   getSyncQueue(): SyncQueueItem[] {
     return Array.from(this._syncQueue.values());
   },
 
   clearSyncQueue(): void {
     this._syncQueue.clear();
+    this._shownLists.clear();
     this._syncRetryCount = 0;
     if (this._syncRetryTimer) {
       clearTimeout(this._syncRetryTimer);
@@ -1770,7 +1789,7 @@ export const StorageAPI = {
                     } else if (sync?.state?.isUnlocked) {
                       const cloudPayload = (item.docKind === 'settings' && item.docId === 'config')
                         ? this._sanitizeSettingsForCloud(item.payload as Record<string, unknown>)
-                        : item.payload;
+                        : await this._addEntriesOfOtherDevices(sync, item);
                       await sync.putDoc(item.docKind!, item.docId!, cloudPayload);
                     }
                     if (isSettings || isProposals) {
