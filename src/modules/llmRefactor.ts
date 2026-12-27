@@ -1724,7 +1724,7 @@ const RefactorModalController = {
               matchedManifestTodo.urgency = urg;
               matchedManifestTodo.owner = ownerDisplayName || matchedManifestTodo.owner || 'me';
               matchedManifestTodo.ownerId = ownerId || matchedManifestTodo.ownerId || 'me';
-              matchedManifestTodo.modified = new Date().toISOString().split('T')[0];
+              matchedManifestTodo.modified = formatLocalDateValue(new Date());
               if (typeof saveTodosManifest === 'function') {
                 saveTodosManifest();
               }

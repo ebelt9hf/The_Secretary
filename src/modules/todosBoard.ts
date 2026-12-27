@@ -1167,7 +1167,7 @@ async function assignTodoToDirectReport(todoId: string, directReportId: string):
   if (!todo.askedById) todo.askedById = 'me';
   todo.assignmentStatus = 'pending_communication';
   todo.assignmentConfirmed = false;
-  todo.modified = new Date().toISOString().slice(0, 10);
+  todo.modified = formatLocalDateValue(new Date());
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
   if (typeof toast === 'function') toast(`Assigned to ${todo.owner} (${t('todo.pendingCommunication') || 'Pending Comm'})`);
@@ -1542,9 +1542,10 @@ async function setTodoDoneById(todoId: string): Promise<boolean> {
     const restorePri = tObj.originalPriority || previousPriority || (tObj.eisenhowerQuadrant || 'Q2');
     tObj.priority = restorePri;
     tObj.status = previousStatus || '';
-    tObj.modified = new Date().toISOString().slice(0, 10);
+    tObj.modified = formatLocalDateValue(new Date());
+    const deletedIds = TodoRecurrenceEngine.removeNext(tObj);
     await updateTodoLinkedNote(tObj, tObj.title || '', tObj.priority, tObj.originalPriority || '', 'Done');
-    if (typeof saveTodosManifest === 'function') await saveTodosManifest();
+    if (typeof saveTodosManifest === 'function') await saveTodosManifest({ deletedIds });
     if (typeof StateBus !== 'undefined') StateBus.emit(`todo:update:${tObj.id}`, { todo: tObj });
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
     else if (typeof renderTodosBoard === 'function') renderTodosBoard();
@@ -2330,7 +2331,7 @@ async function saveTodoFromOverlay(): Promise<void> {
     const selectedWs = String(ui.workstream || '').trim();
     const contextVal = ui.context || '';
     const recurrence = ui.isRecurrenceEnabled
-      ? { enabled: true, freq: ui.recurrenceFreq || 'weekly', interval: 1 }
+      ? { enabled: true, freq: ui.recurrenceFreq || 'weekly', interval: (_todoOverlayFile && getTodoById(_todoOverlayFile)?.recurrence?.interval) || 1 }
       : null;
     const delegatedDateVal = ui.delegatedDate || '';
     const isDone = _todoModalStatus === 'done' || selectedQuad === 'Done';
@@ -2338,7 +2339,7 @@ async function saveTodoFromOverlay(): Promise<void> {
     const isWip = _todoModalStatus === 'wip' && !isDone && !isWontDo;
 
     const finalPriority = isDone ? 'Done' : (selectedQuad === 'Done' ? 'Q2' : selectedQuad);
-    const finalQuad = isDone ? (selectedQuad !== 'Done' ? selectedQuad : 'Q2') : finalPriority;
+    const finalQuad = isDone ? (selectedQuad !== 'Done' ? selectedQuad : (/^Q[1-4]$/.test(_todoModalQuadrant) ? _todoModalQuadrant : 'Q2')) : finalPriority;
 
     if (_todoOverlayFile) {
       const todo = getTodoById(_todoOverlayFile);
@@ -2384,8 +2385,8 @@ async function saveTodoFromOverlay(): Promise<void> {
             ? getColleagueLabelById(readAskedById, readAskedById)
             : readAskedById;
         } else {
-          delete todo.askedBy;
-          delete todo.askedById;
+          todo.askedBy = '';
+          todo.askedById = '';
         }
       }
 
@@ -2393,7 +2394,7 @@ async function saveTodoFromOverlay(): Promise<void> {
       if (recurrence) {
         todo.recurrence = recurrence;
       } else {
-        delete todo.recurrence;
+        todo.recurrence = null; // saving merges with the file, where a deleted field would come back
       }
 
       // Delegation & Dated Updates
@@ -2406,7 +2407,7 @@ async function saveTodoFromOverlay(): Promise<void> {
       }
       todo.updates = Array.isArray(_todoModalUpdates) ? [..._todoModalUpdates] : [];
 
-      todo.modified = new Date().toISOString().slice(0, 10);
+      todo.modified = formatLocalDateValue(new Date());
       await updateTodoLinkedNote(todo, todo.title, todo.priority, todo.originalPriority || previousPriority, previousStatus);
       await saveTodosManifest();
 
@@ -4991,6 +4992,7 @@ async function setTodoQuickStatus(todoId: string, newStatus: string): Promise<vo
     }
     todo.priority = 'Done';
     todo.status = '';
+    if (prevPriority !== 'Done') TodoRecurrenceEngine.spawnNext(todo);
   } else if (newStatus === 'wont_do') {
     todo.status = 'wont_do';
     if (todo.priority === 'Done') {
@@ -5003,7 +5005,7 @@ async function setTodoQuickStatus(todoId: string, newStatus: string): Promise<vo
     }
   }
 
-  todo.modified = new Date().toISOString().slice(0, 10);
+  todo.modified = formatLocalDateValue(new Date());
   await updateTodoLinkedNote(todo, todo.title || '', todo.priority || 'Medium', todo.originalPriority || prevPriority, prevStatus);
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof StateBus !== 'undefined') StateBus.emit(`todo:update:${todo.id}`, { todo });
@@ -5026,9 +5028,10 @@ async function setTodoQuickStatus(todoId: string, newStatus: string): Promise<vo
       const restorePri = tObj.originalPriority || prevPriority || (tObj.eisenhowerQuadrant || 'Q2');
       tObj.priority = restorePri;
       tObj.status = prevStatus || '';
-      tObj.modified = new Date().toISOString().slice(0, 10);
+      tObj.modified = formatLocalDateValue(new Date());
+      const deletedIds = TodoRecurrenceEngine.removeNext(tObj);
       await updateTodoLinkedNote(tObj, tObj.title || '', tObj.priority, tObj.originalPriority || '', 'Done');
-      if (typeof saveTodosManifest === 'function') await saveTodosManifest();
+      if (typeof saveTodosManifest === 'function') await saveTodosManifest({ deletedIds });
       if (typeof StateBus !== 'undefined') StateBus.emit(`todo:update:${tObj.id}`, { todo: tObj });
       if (typeof refreshTodoViews === 'function') refreshTodoViews();
       else if (typeof renderTodosBoard === 'function') renderTodosBoard();
@@ -5719,12 +5722,60 @@ const TodoRecurrenceEngine = {
     } else if (freq === 'biweekly') {
       next.setDate(next.getDate() + (14 * intv));
     } else if (freq === 'monthly') {
+      const day = next.getDate();
+      next.setDate(1);
       next.setMonth(next.getMonth() + intv);
+      next.setDate(Math.min(day, new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate())); // the 31st, in a shorter month
     } else {
       next.setDate(next.getDate() + (7 * intv));
     }
 
     return formatLocalDateValue(next);
+  },
+
+  /** Adds the next task of a repeating one that was just finished; the caller saves. */
+  spawnNext(todo: BoardTodoRecord | null | undefined): BoardTodoRecord | null {
+    if (!todo?.recurrence?.enabled) return null;
+    if (todo.nextTodoId && todosManifest.some(other => String(other.id) === String(todo.nextTodoId))) return null;
+
+    const rec = todo.recurrence;
+    const today = formatLocalDateValue(new Date());
+    const openPriority = todo.priority === 'Done'
+      ? (todo.originalPriority && todo.originalPriority !== 'Done' ? todo.originalPriority : (todo.eisenhowerQuadrant || 'Q2'))
+      : todo.priority;
+    const spawnedTodo: BoardTodoRecord = {
+      ...todo,
+      id: 'todo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      priority: openPriority,
+      status: 'To Do',
+      dueDate: this.calculateNextDueDate(todo.dueDate, rec.freq, rec.interval),
+      checklist: Array.isArray(todo.checklist)
+        ? todo.checklist.map(c => ({ ...c, id: 'chk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), done: false }))
+        : [],
+      created: today,
+      modified: today,
+      created_at: new Date().toISOString(),
+      recurrence: { ...rec }
+    };
+    // These belong to the finished task: its place in the note, its progress, its successor
+    delete spawnedTodo.originalPriority;
+    delete spawnedTodo.noteTodoMarkerId;
+    delete spawnedTodo.updates;
+    delete spawnedTodo.nextTodoId;
+    if (spawnedTodo.delegatedDate) spawnedTodo.delegatedDate = today;
+
+    todo.nextTodoId = spawnedTodo.id;
+    todosManifest = [...todosManifest, spawnedTodo];
+    return spawnedTodo;
+  },
+
+  /** Takes back the task that finishing this one added; returns the ids to delete on saving. */
+  removeNext(todo: BoardTodoRecord): string[] {
+    const next = todo.nextTodoId ? todosManifest.find(other => String(other.id) === String(todo.nextTodoId)) : null;
+    todo.nextTodoId = '';
+    if (!next || next.priority === 'Done') return [];
+    todosManifest = todosManifest.filter(other => other !== next);
+    return [String(next.id)];
   },
 
   completeAndSpawnNext(todoId: string): BoardTodoRecord | null {
@@ -5733,30 +5784,7 @@ const TodoRecurrenceEngine = {
 
     todo.status = 'Done';
 
-    if (!todo.recurrence || !todo.recurrence.enabled) {
-      if (typeof saveTodosManifest === 'function') void saveTodosManifest();
-      return null;
-    }
-
-    const rec = todo.recurrence;
-    const nextDueDate = this.calculateNextDueDate(todo.dueDate, rec.freq, rec.interval);
-
-    const clonedChecklist = Array.isArray(todo.checklist)
-      ? todo.checklist.map(c => ({ ...c, id: 'chk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), done: false }))
-      : [];
-
-    const newTodoId = 'todo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-    const spawnedTodo: BoardTodoRecord = {
-      ...todo,
-      id: newTodoId,
-      status: 'To Do',
-      dueDate: nextDueDate,
-      checklist: clonedChecklist,
-      created_at: new Date().toISOString(),
-      recurrence: { ...rec }
-    };
-
-    todosManifest = [...todosManifest, spawnedTodo];
+    const spawnedTodo = this.spawnNext(todo);
     if (typeof saveTodosManifest === 'function') void saveTodosManifest();
     return spawnedTodo;
   }

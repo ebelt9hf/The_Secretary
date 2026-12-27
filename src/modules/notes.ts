@@ -293,6 +293,7 @@ declare const turndownService: {
   turndown?: (html: string) => string;
 } | undefined;
 
+declare const TodoRecurrenceEngine: { spawnNext: (todo: NotesTodoRecord) => unknown } | undefined;
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function escH(s: string | null | undefined): string;
 declare function escA(s: string | null | undefined): string;
@@ -633,7 +634,7 @@ notesWin().changeTodoQuadrant = async function(todoId: string, newQuadrant: stri
     todo.eisenhowerY = def.y;
   }
 
-  todo.modified = new Date().toISOString().slice(0, 10);
+  todo.modified = formatLocalDateValue(new Date());
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
 };
@@ -642,7 +643,7 @@ notesWin().toggleTodoHighPriority = async function(todoId: string): Promise<void
   const todo = getTodoById(todoId);
   if (!todo) return;
   todo.isHighPriority = !todo.isHighPriority;
-  todo.modified = new Date().toISOString().slice(0, 10);
+  todo.modified = formatLocalDateValue(new Date());
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
 };
@@ -652,7 +653,7 @@ notesWin().confirmTodoAssignment = async function(todoId: string): Promise<void>
   if (!todo) return;
   todo.assignmentStatus = 'confirmed';
   todo.assignmentConfirmed = true;
-  todo.modified = new Date().toISOString().slice(0, 10);
+  todo.modified = formatLocalDateValue(new Date());
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
   if (typeof toast === 'function') toast(t('todo.finallyAssigned') || 'Assignment confirmed!');
@@ -897,8 +898,12 @@ function changeTodoPriority(id: string, toPriority: string, insertIndex?: number
   if (toPriority !== 'WIP') {
     todo.priority = toPriority;
   }
-  todo.modified = new Date().toISOString().slice(0, 10);
+  todo.modified = formatLocalDateValue(new Date());
   todosManifest = [...otherTodos.slice(0, insertAt), todo, ...otherTodos.slice(insertAt)];
+  // Every way of finishing a task comes through here, so a repeating one gets its successor from all of them
+  if (toPriority === 'Done' && fromPriority !== 'Done' && typeof TodoRecurrenceEngine !== 'undefined') {
+    TodoRecurrenceEngine.spawnNext(todo);
+  }
 }
 
 function changeTodoStatus(id: string, toStatus: string): void {
@@ -911,7 +916,7 @@ function changeTodoStatus(id: string, toStatus: string): void {
     if (!todo.originalPriority || todo.originalPriority === 'WIP') todo.originalPriority = todo.priority;
   }
   todo.status = nextStatus;
-  todo.modified = new Date().toISOString().slice(0, 10);
+  todo.modified = formatLocalDateValue(new Date());
 }
 
 const METADATA_BUFFER_PATH = 'notes/metadata-buffer.json';

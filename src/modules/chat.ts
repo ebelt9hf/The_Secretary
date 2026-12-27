@@ -1903,7 +1903,7 @@ const AIChatController = {
               changeTodoStatus(todoId, props.status);
             }
           }
-          todo.modified = new Date().toISOString().slice(0, 10);
+          todo.modified = formatLocalDateValue(new Date());
           await saveTodosManifest();
           if (typeof refreshTodoViews === 'function') {
             refreshTodoViews();

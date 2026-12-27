@@ -122,9 +122,15 @@ export function removeTodoFromWorkstream(
   }
 }
 
+/** The user's day, not the UTC one: Retro counts a finished task on the day in `modified`. */
+function localToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 /** Builds a normalized Todo entry from an explicit DTO payload (no DOM reads). */
 export function createTodoEntry(dto: CreateTodoDto): TodoDomainEntry {
-  const nowDate = dto.nowDate || new Date().toISOString().slice(0, 10);
+  const nowDate = dto.nowDate || localToday();
   const rawPriority = String(dto.priority || 'Q2').toUpperCase();
   const quadrant = ['Q1', 'Q2', 'Q3', 'Q4'].includes(rawPriority)
     ? rawPriority
@@ -165,7 +171,7 @@ export function applyTodoStatusChange(
   todo: TodoDomainEntry,
   toStatus: string,
   getEffectivePriority: (t: TodoDomainEntry) => string,
-  todayStr = new Date().toISOString().slice(0, 10),
+  todayStr = localToday(),
 ): boolean {
   const nextStatus = toStatus === 'WIP' ? 'WIP' : toStatus === 'wont_do' ? 'wont_do' : '';
   if ((todo.status || '') === nextStatus) return false;
@@ -187,7 +193,7 @@ export function applyTodoPriorityChange(
   insertIndex: number | undefined,
   isUserTask: (t: TodoDomainEntry) => boolean,
   getEffectivePriority: (t: TodoDomainEntry) => string,
-  todayStr = new Date().toISOString().slice(0, 10),
+  todayStr = localToday(),
 ): TodoDomainEntry[] {
   const todo = todos.find((t) => t && t.id === id);
   if (!todo) return todos;

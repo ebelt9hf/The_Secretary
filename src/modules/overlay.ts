@@ -6766,7 +6766,7 @@ window.setTodoUrgencyInline = function(optEl: HTMLElement, priority: string): vo
     const existing = todosManifest.find(item => item.id === todoId);
     if (existing) {
       existing.priority = priority;
-      existing.modified = new Date().toISOString().slice(0, 10);
+      existing.modified = formatLocalDateValue(new Date());
       if (typeof saveTodosManifest === 'function') {
         saveTodosManifest().then(() => {
           if (typeof renderBoard === 'function') renderBoard();
@@ -6840,7 +6840,7 @@ function showInlineCollaboratorSelector(pill: Element): void {
             if (existing) {
               existing.owner = selectedName;
               existing.ownerId = ownerId;
-              existing.modified = new Date().toISOString().slice(0, 10);
+              existing.modified = formatLocalDateValue(new Date());
               if (typeof saveTodosManifest === 'function') {
                 saveTodosManifest().then(() => {
                   if (typeof renderBoard === 'function') renderBoard();
@@ -10617,7 +10617,7 @@ async function updateInspectorLinkedTodoOwner(todoId: string, nextOwnerId: strin
   todo.owner = (typeof getColleagueLabelById === 'function')
     ? getColleagueLabelById(targetOwnerId, targetOwnerId)
     : targetOwnerId;
-  todo.modified = new Date().toISOString().slice(0, 10);
+  todo.modified = formatLocalDateValue(new Date());
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderBoard === 'function') renderBoard();
   toast(t('editor.todoDelegationSaved'));
