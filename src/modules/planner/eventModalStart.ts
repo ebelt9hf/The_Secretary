@@ -14,7 +14,7 @@ import type { PlannerEventItem, PlannerNoteItem, PlannerTodoItem } from './types
 
 declare const plannerEvents: PlannerEventItem[];
 declare let manifest: PlannerNoteItem[];
-declare let todosManifest: PlannerTodoItem[];
+declare const todosManifest: PlannerTodoItem[];
 declare const workEndTime: string;
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function formatLocalDateValue(date: Date): string;
@@ -26,7 +26,7 @@ declare function getCleanTaskTitle(todo: PlannerTodoItem): string;
 declare function cleanTaskTitleText(title: string): string;
 declare function resolveColleagueId(nameOrId: string, opts?: Record<string, unknown>): string;
 declare function normalizePlannerCollaboratorIds(idsOrNames: readonly unknown[], optsOrNames?: Record<string, unknown> | string[]): string[];
-declare function getPlannerCollaboratorLabelsByIds(ids: unknown[], names?: string[]): string[];
+declare function getPlannerCollaboratorLabelsByIds(ids: readonly unknown[], names?: string[]): string[];
 declare function inferPlannerEventType(title?: string, description?: string): string;
 
 export interface EventDialog {

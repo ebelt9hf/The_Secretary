@@ -7,7 +7,7 @@ import { minutesToTime } from './slots';
 import type { PlannerEventItem, PlannerTodoItem } from './types';
 
 declare const plannerEvents: PlannerEventItem[];
-declare let todosManifest: PlannerTodoItem[];
+declare const todosManifest: PlannerTodoItem[];
 declare const workStartTime: string;
 declare const defaultPlannerDuration: number;
 declare function t(key: string, params?: Record<string, unknown>): string;

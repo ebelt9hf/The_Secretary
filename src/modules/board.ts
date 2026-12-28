@@ -61,6 +61,7 @@ import type {
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
+import { changeTodo } from '../store/domain/todosStore';
 
 interface BoardPlannerEvent {
   readonly id: string;
@@ -105,12 +106,12 @@ interface BoardNoteRecord {
 }
 
 interface BoardTodoRecord {
-  id: string;
-  noteId?: string;
-  linkedNoteIds?: string[];
-  workstream?: string;
-  major_topic_tags?: string[];
-  [key: string]: unknown;
+  readonly id: string;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly workstream?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface BoardParsedNote {
@@ -144,7 +145,7 @@ interface BoardTopicMemoryEntry {
 }
 
 declare let manifest: BoardNoteRecord[];
-declare let todosManifest: BoardTodoRecord[];
+declare const todosManifest: BoardTodoRecord[];
 declare const plannerEvents: BoardPlannerEvent[];
 declare let currentNote: BoardNoteRecord | null | undefined;
 declare let activeFilter: { type: string; value: string } | null;
@@ -418,11 +419,11 @@ async function deleteNoteFromCard(path: string): Promise<void> {
       todosManifest.forEach(td => {
         if (!td) return;
         if (String(td.noteId || '').trim() === deletedNoteId) {
-          td.noteId = '';
+          changeTodo(td, { noteId: '' });
           todosChanged = true;
         }
         if (Array.isArray(td.linkedNoteIds) && td.linkedNoteIds.includes(deletedNoteId)) {
-          td.linkedNoteIds = td.linkedNoteIds.filter(id => id !== deletedNoteId);
+          changeTodo(td, { linkedNoteIds: td.linkedNoteIds.filter(id => id !== deletedNoteId) });
           todosChanged = true;
         }
       });

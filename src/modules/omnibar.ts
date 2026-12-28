@@ -33,6 +33,7 @@ import type {
   OmnibarTypeItem,
 } from '../types/secretary';
 import { addPlannerEvents } from '../store/domain/plannerDataStore';
+import { addTodos } from '../store/domain/todosStore';
 
 interface OmniNoteRecord {
   id: string;
@@ -50,18 +51,18 @@ interface OmniNoteRecord {
 }
 
 interface OmniTodoRecord {
-  id: string;
-  title: string;
-  priority?: string;
-  eisenhowerQuadrant?: string;
-  status?: string;
-  owner?: string;
-  dueDate?: string;
-  noteId?: string;
-  noteTodoMarkerId?: string;
-  context?: string;
-  created?: string;
-  modified?: string;
+  readonly id: string;
+  readonly title: string;
+  readonly priority?: string;
+  readonly eisenhowerQuadrant?: string;
+  readonly status?: string;
+  readonly owner?: string;
+  readonly dueDate?: string;
+  readonly noteId?: string;
+  readonly noteTodoMarkerId?: string;
+  readonly context?: string;
+  readonly created?: string;
+  readonly modified?: string;
 }
 
 interface OmniPlannerEvent {
@@ -116,7 +117,7 @@ interface OmniSettingsShape {
 
 declare let rootHandle: unknown;
 declare let manifest: OmniNoteRecord[] | undefined;
-declare let todosManifest: OmniTodoRecord[];
+declare const todosManifest: OmniTodoRecord[];
 declare const plannerEvents: OmniPlannerEvent[];
 declare let settings: OmniSettingsShape | undefined;
 declare let activeTab: string | undefined;
@@ -2602,7 +2603,7 @@ const OmnibarController = {
       modified: date
     };
 
-    todosManifest = [...todosManifest, todo];
+    addTodos(todo);
     if (typeof saveTodosManifest === 'function') await saveTodosManifest();
     if (typeof renderBoard === 'function') renderBoard();
     if (typeof renderTodosBoard === 'function') renderTodosBoard();

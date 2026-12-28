@@ -109,7 +109,7 @@ export interface PlannerEventItem {
   readonly recurrenceExceptions?: readonly string[];
   readonly recurrenceOverrides?: Record<string, Partial<PlannerEventItem>>;
   readonly collaborators?: readonly string[];
-  readonly collaboratorIds?: unknown[];
+  readonly collaboratorIds?: readonly unknown[];
   readonly collaboratorName?: string;
   readonly workstream?: string;
   readonly workstreams?: readonly string[];
@@ -136,30 +136,30 @@ export interface PlannerEventItem {
 }
 
 export interface PlannerTodoItem {
-  id: string;
-  title?: string;
-  priority?: string;
-  originalPriority?: string;
-  status?: string;
-  dueDate?: string;
-  durationMins?: number;
-  eisenhowerQuadrant?: string;
-  isHighPriority?: boolean;
-  owner?: string;
-  ownerId?: string;
-  askedBy?: string;
-  askedById?: string;
-  noteId?: string;
-  linkedNoteIds?: string[];
-  plannerEventId?: string;
-  workstream?: string;
-  major_topic?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  context?: string;
-  collaborators?: string[];
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly priority?: string;
+  readonly originalPriority?: string;
+  readonly status?: string;
+  readonly dueDate?: string;
+  readonly durationMins?: number;
+  readonly eisenhowerQuadrant?: string;
+  readonly isHighPriority?: boolean;
+  readonly owner?: string;
+  readonly ownerId?: string;
+  readonly askedBy?: string;
+  readonly askedById?: string;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly plannerEventId?: string;
+  readonly workstream?: string;
+  readonly major_topic?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly context?: string;
+  readonly collaborators?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 export interface PlannerNoteItem {

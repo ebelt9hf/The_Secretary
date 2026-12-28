@@ -41,6 +41,7 @@ import type {
 import { getLanguageName } from '../services/constants';
 import { iconHtml } from '../services/iconHtml';
 import { addPlannerEvents, changePlannerEvent } from '../store/domain/plannerDataStore';
+import { changeTodo, setTodos } from '../store/domain/todosStore';
 
 interface ChatNoteEntry extends RetroNoteEntry {
   group?: string;
@@ -59,21 +60,21 @@ interface ChatNoteEntry extends RetroNoteEntry {
 }
 
 interface ChatTodoEntry extends RetroTodoEntry {
-  eisenhowerQuadrant?: string;
-  eisenhowerX?: number;
-  eisenhowerY?: number;
-  ownerId?: string;
-  askedBy?: string;
-  askedById?: string;
-  assignmentConfirmed?: boolean;
-  dueDate?: string;
-  noteId?: string;
-  noteTodoMarkerId?: string;
-  workstream?: string;
-  major_topic_tags?: string[];
-  context?: string;
-  status?: string;
-  [key: string]: unknown;
+  readonly eisenhowerQuadrant?: string;
+  readonly eisenhowerX?: number;
+  readonly eisenhowerY?: number;
+  readonly ownerId?: string;
+  readonly askedBy?: string;
+  readonly askedById?: string;
+  readonly assignmentConfirmed?: boolean;
+  readonly dueDate?: string;
+  readonly noteId?: string;
+  readonly noteTodoMarkerId?: string;
+  readonly workstream?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly context?: string;
+  readonly status?: string;
+  readonly [key: string]: unknown;
 }
 
 interface ChatPlannerEvent extends RetroPlannerEvent {
@@ -455,7 +456,7 @@ declare function populateThinkingEffortSelect(select: HTMLSelectElement, scopeKe
 declare let manifest: ChatNoteEntry[];
 declare let currentNote: ChatNoteEntry | null | undefined;
 declare const plannerEvents: ChatPlannerEvent[];
-declare let todosManifest: ChatTodoEntry[];
+declare const todosManifest: ChatTodoEntry[];
 declare let colleaguesDb: ChatColleaguesDb | undefined;
 declare let colleaguesById: Map<string, ChatColleagueRecord> | undefined;
 declare let colleaguesByNormLabel: Map<string, ChatColleagueRecord> | undefined;
@@ -1847,9 +1848,9 @@ const AIChatController = {
         };
 
         const existingIdx = todosManifest.findIndex(t => t.id === todoId);
-        todosManifest = existingIdx !== -1
+        setTodos(existingIdx !== -1
           ? todosManifest.map((item, idx) => (idx === existingIdx ? { ...item, ...todo } : item))
-          : [...todosManifest, todo];
+          : [...todosManifest, todo]);
         await saveTodosManifest();
         if (typeof refreshTodoViews === 'function') {
           refreshTodoViews();
@@ -1867,12 +1868,12 @@ const AIChatController = {
         const todoId = String(props.id || props.todoId || '');
         const todo = getTodoById(todoId);
         if (todo) {
-          if (props.title !== undefined) todo.title = String(props.title).slice(0, 120);
+          if (props.title !== undefined) changeTodo(todo, { title: String(props.title).slice(0, 120) });
           if (props.quadrant !== undefined || props.eisenhowerQuadrant !== undefined) {
-            todo.eisenhowerQuadrant = props.quadrant || props.eisenhowerQuadrant;
+            changeTodo(todo, { eisenhowerQuadrant: props.quadrant || props.eisenhowerQuadrant });
           }
           if (props.isHighPriority !== undefined) {
-            todo.isHighPriority = Boolean(props.isHighPriority);
+            changeTodo(todo, { isHighPriority: Boolean(props.isHighPriority) });
           }
           if (props.priority !== undefined) {
             const newPriority = props.priority;
@@ -1885,31 +1886,31 @@ const AIChatController = {
             const resolvedOwnerId = (typeof resolveColleagueId === 'function')
               ? (resolveColleagueId(ownerId, { allowCreate: true, allowMe: true }) || 'me')
               : ownerId;
-            todo.ownerId = resolvedOwnerId;
-            todo.owner = (typeof getColleagueLabelById === 'function')
-              ? getColleagueLabelById(resolvedOwnerId, resolvedOwnerId)
-              : resolvedOwnerId;
+            changeTodo(todo, {
+              ownerId: resolvedOwnerId,
+              owner: (typeof getColleagueLabelById === 'function')
+                ? getColleagueLabelById(resolvedOwnerId, resolvedOwnerId)
+                : resolvedOwnerId,
+            });
             const isExternal = resolvedOwnerId !== 'me' && resolvedOwnerId !== (typeof settings !== 'undefined' && settings ? settings.username : '');
             if (isExternal) {
-              todo.assignmentStatus = 'pending_communication';
-              todo.assignmentConfirmed = false;
+              changeTodo(todo, { assignmentStatus: 'pending_communication', assignmentConfirmed: false });
             } else {
-              todo.assignmentStatus = 'unassigned';
-              todo.assignmentConfirmed = true;
+              changeTodo(todo, { assignmentStatus: 'unassigned', assignmentConfirmed: true });
             }
           }
           if (props.dueDate !== undefined || props.due_date !== undefined || props.deadline !== undefined) {
-            todo.dueDate = normalizeTodoDueDate(props);
+            changeTodo(todo, { dueDate: normalizeTodoDueDate(props) });
           }
           if (props.context !== undefined || props.description !== undefined) {
-            todo.context = props.context || props.description;
+            changeTodo(todo, { context: props.context || props.description });
           }
           if (props.status !== undefined) {
             if ((todo.status || '') !== props.status) {
               changeTodoStatus(todoId, props.status);
             }
           }
-          todo.modified = formatLocalDateValue(new Date());
+          changeTodo(todo, { modified: formatLocalDateValue(new Date()) });
           await saveTodosManifest();
           if (typeof refreshTodoViews === 'function') {
             refreshTodoViews();
@@ -2288,7 +2289,7 @@ const AIChatController = {
                   ? (resolveColleagueId(todo.ownerId || todo.owner || 'me', { allowCreate: false, allowMe: true }) || 'me')
                   : 'me';
                 if (ownerId === id) {
-                  todo.owner = cleanNewName;
+                  changeTodo(todo, { owner: cleanNewName });
                 }
               });
             }

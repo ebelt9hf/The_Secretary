@@ -53,13 +53,13 @@ interface PlannerEventItem {
 }
 
 interface PlannerTodoItem {
-  id: string;
-  title?: string;
-  priority?: string;
-  durationMins?: number;
-  eisenhowerQuadrant?: string;
-  context?: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly priority?: string;
+  readonly durationMins?: number;
+  readonly eisenhowerQuadrant?: string;
+  readonly context?: string;
+  readonly [key: string]: unknown;
 }
 
 interface PlannerGapItem {

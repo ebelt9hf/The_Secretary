@@ -53,6 +53,8 @@ import type {
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
+import type { Draft } from '../types/draft';
+import { addTodos, changeTodo, setTodos } from '../store/domain/todosStore';
 
 // ─── File-Local Types & Legacy Global Declarations ──────────────────────────
 
@@ -68,52 +70,52 @@ interface BoardTodoUpdate extends TodoEditorUpdate {
 }
 
 interface BoardTodoRecord {
-  id: string;
-  title?: string;
-  priority?: string;
-  originalPriority?: string;
-  status?: string;
-  workflow_state?: string;
-  eisenhowerQuadrant?: string;
-  eisenhowerX?: number;
-  eisenhowerY?: number;
-  isHighPriority?: boolean;
-  isDelegated?: boolean;
-  delegatedTo?: string;
-  delegated_to?: string;
-  delegatedToColleagueId?: string;
-  delegatedDate?: string;
-  startDate?: string;
-  dueDate?: string;
-  created?: string;
-  created_at?: string;
-  createdAt?: string;
-  modified?: string;
-  completedAt?: string;
-  updated_at?: string;
-  ownerId?: string;
-  owner?: string;
-  askedBy?: string;
-  askedById?: string;
-  assignmentStatus?: string;
-  assignmentConfirmed?: boolean;
-  collaborators?: string[];
-  noteId?: string;
-  notePath?: string;
-  noteTodoMarkerId?: string;
-  linkedNoteIds?: string[];
-  workstream?: string;
-  major_topic_tags?: string[];
-  tags?: string[];
-  context?: string;
-  pendingComm?: boolean;
-  depends_on?: string[];
-  checklist?: TodoEditorChecklistItem[];
-  checklists?: Array<{ items?: TodoEditorChecklistItem[] }>;
-  subtasks?: TodoEditorChecklistItem[];
-  updates?: BoardTodoUpdate[];
-  recurrence?: TodoRecurrenceConfig | null;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly priority?: string;
+  readonly originalPriority?: string;
+  readonly status?: string;
+  readonly workflow_state?: string;
+  readonly eisenhowerQuadrant?: string;
+  readonly eisenhowerX?: number;
+  readonly eisenhowerY?: number;
+  readonly isHighPriority?: boolean;
+  readonly isDelegated?: boolean;
+  readonly delegatedTo?: string;
+  readonly delegated_to?: string;
+  readonly delegatedToColleagueId?: string;
+  readonly delegatedDate?: string;
+  readonly startDate?: string;
+  readonly dueDate?: string;
+  readonly created?: string;
+  readonly created_at?: string;
+  readonly createdAt?: string;
+  readonly modified?: string;
+  readonly completedAt?: string;
+  readonly updated_at?: string;
+  readonly ownerId?: string;
+  readonly owner?: string;
+  readonly askedBy?: string;
+  readonly askedById?: string;
+  readonly assignmentStatus?: string;
+  readonly assignmentConfirmed?: boolean;
+  readonly collaborators?: readonly string[];
+  readonly noteId?: string;
+  readonly notePath?: string;
+  readonly noteTodoMarkerId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly workstream?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly tags?: readonly string[];
+  readonly context?: string;
+  readonly pendingComm?: boolean;
+  readonly depends_on?: readonly string[];
+  readonly checklist?: readonly TodoEditorChecklistItem[];
+  readonly checklists?: ReadonlyArray<{ readonly items?: readonly TodoEditorChecklistItem[] }>;
+  readonly subtasks?: readonly TodoEditorChecklistItem[];
+  readonly updates?: readonly BoardTodoUpdate[];
+  readonly recurrence?: TodoRecurrenceConfig | null;
+  readonly [key: string]: unknown;
 }
 
 interface NewTodoDialogOptions {
@@ -259,7 +261,7 @@ declare let showDelegatedTodos: boolean;
 declare let eisenhowerViewMode: string;
 declare let showEisenhowerCriticalPath: boolean;
 declare let showDoneTodos: boolean;
-declare let todosManifest: BoardTodoRecord[];
+declare const todosManifest: BoardTodoRecord[];
 declare let _todoOverlayFile: string | null;
 declare let _todoModalDependsOn: string[];
 declare let _todoModalDelegatedDate: string;
@@ -1111,15 +1113,16 @@ function handleScatterDotKeyDown(event: KeyboardEvent, todoId: string): void {
     const todo = getTodoById(todoId);
     if (!todo) return;
     const q = 'Q' + event.key;
-    todo.eisenhowerQuadrant = q;
-    todo.priority = (typeof EisenhowerUtils !== 'undefined')
-      ? EisenhowerUtils.getPriorityForQuadrant(q)
-      : (q === 'Q1' ? 'High' : q === 'Q2' ? 'Medium' : 'Low');
+    changeTodo(todo, {
+      eisenhowerQuadrant: q,
+      priority: (typeof EisenhowerUtils !== 'undefined')
+        ? EisenhowerUtils.getPriorityForQuadrant(q)
+        : (q === 'Q1' ? 'High' : q === 'Q2' ? 'Medium' : 'Low'),
+    });
     const def = (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getDefaultCoordsForQuadrant)
       ? EisenhowerUtils.getDefaultCoordsForQuadrant(q, todo.id)
       : { x: 50, y: 50 };
-    todo.eisenhowerX = def.x;
-    todo.eisenhowerY = def.y;
+    changeTodo(todo, { eisenhowerX: def.x, eisenhowerY: def.y });
     if (typeof saveTodosManifest === 'function') saveTodosManifest();
     renderTodosBoard();
     return;
@@ -1136,17 +1139,18 @@ function handleScatterDotKeyDown(event: KeyboardEvent, todoId: string): void {
     if (event.key === 'ArrowUp') y = Math.max(8, y - step);
     if (event.key === 'ArrowDown') y = Math.min(92, y + step);
 
-    todo.eisenhowerX = Math.round(x * 10) / 10;
-    todo.eisenhowerY = Math.round(y * 10) / 10;
+    changeTodo(todo, { eisenhowerX: Math.round(x * 10) / 10, eisenhowerY: Math.round(y * 10) / 10 });
     
     const newQuad = (typeof EisenhowerUtils !== 'undefined')
       ? EisenhowerUtils.getQuadrantFromCoords(x, y)
       : (x < 50 ? (y < 50 ? 'Q1' : 'Q3') : (y < 50 ? 'Q2' : 'Q4'));
     
-    todo.eisenhowerQuadrant = newQuad;
-    todo.priority = (typeof EisenhowerUtils !== 'undefined')
-      ? EisenhowerUtils.getPriorityForQuadrant(newQuad)
-      : (newQuad === 'Q1' ? 'High' : newQuad === 'Q2' ? 'Medium' : 'Low');
+    changeTodo(todo, {
+      eisenhowerQuadrant: newQuad,
+      priority: (typeof EisenhowerUtils !== 'undefined')
+        ? EisenhowerUtils.getPriorityForQuadrant(newQuad)
+        : (newQuad === 'Q1' ? 'High' : newQuad === 'Q2' ? 'Medium' : 'Low'),
+    });
 
     if (typeof saveTodosManifest === 'function') saveTodosManifest();
     renderTodosBoard();
@@ -1165,12 +1169,16 @@ async function assignTodoToDirectReport(todoId: string, directReportId: string):
   if (!directReportId) return;
   const todo = getTodoById(todoId);
   if (!todo) return;
-  todo.ownerId = directReportId;
-  todo.owner = (typeof getColleagueLabelById === 'function') ? getColleagueLabelById(directReportId) : directReportId;
-  if (!todo.askedById) todo.askedById = 'me';
-  todo.assignmentStatus = 'pending_communication';
-  todo.assignmentConfirmed = false;
-  todo.modified = formatLocalDateValue(new Date());
+  changeTodo(todo, {
+    ownerId: directReportId,
+    owner: (typeof getColleagueLabelById === 'function') ? getColleagueLabelById(directReportId) : directReportId,
+  });
+  if (!todo.askedById) changeTodo(todo, { askedById: 'me' });
+  changeTodo(todo, {
+    assignmentStatus: 'pending_communication',
+    assignmentConfirmed: false,
+    modified: formatLocalDateValue(new Date()),
+  });
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
   if (typeof toast === 'function') toast(`${t('todo.assignedTo', { name: todo.owner })} (${t('todo.pendingCommunication')})`);
@@ -1477,7 +1485,7 @@ async function deleteTodoById(todoId: string, { confirmDelete = true }: { confir
   
   // 1. Instantaneous UI dismissal & memory updates
   if (_todoOverlayFile === todoId) closeTodoOverlay();
-  todosManifest = (todosManifest || []).filter(t => t && String(t.id) !== String(todoId));
+  setTodos((todosManifest || []).filter(t => t && String(t.id) !== String(todoId)));
 
   // 2. Prune from planner events
   let plannerChanged = false;
@@ -1543,11 +1551,13 @@ async function setTodoDoneById(todoId: string): Promise<boolean> {
     const tObj = getTodoById(todoId);
     if (!tObj) return;
     const restorePri = tObj.originalPriority || previousPriority || (tObj.eisenhowerQuadrant || 'Q2');
-    tObj.priority = restorePri;
-    tObj.status = previousStatus || '';
-    tObj.modified = formatLocalDateValue(new Date());
+    changeTodo(tObj, {
+      priority: restorePri,
+      status: previousStatus || '',
+      modified: formatLocalDateValue(new Date()),
+    });
     const deletedIds = TodoRecurrenceEngine.removeNext(tObj);
-    await updateTodoLinkedNote(tObj, tObj.title || '', tObj.priority, tObj.originalPriority || '', 'Done');
+    await updateTodoLinkedNote(tObj, tObj.title || '', restorePri, tObj.originalPriority || '', 'Done');
     if (typeof saveTodosManifest === 'function') await saveTodosManifest({ deletedIds });
     if (typeof StateBus !== 'undefined') StateBus.emit(`todo:update:${tObj.id}`, { todo: tObj });
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -1577,7 +1587,7 @@ async function reopenTodoById(todoId: string, newPriority = 'Medium'): Promise<b
   await changeTodoPriority(todoId, newPriority);
   
   const targetQuad = (typeof EisenhowerUtils !== 'undefined') ? EisenhowerUtils.getQuadrant(todo) : 'Q2';
-  todo.eisenhowerQuadrant = targetQuad;
+  changeTodo(todo, { eisenhowerQuadrant: targetQuad });
   
   await updateTodoLinkedNote(todo, todo.title || '', newPriority, '', todo.status || '');
   await saveTodosManifest();
@@ -1970,7 +1980,7 @@ tbWin().openTodoAssocNote = openTodoAssocNote;
 async function removeTodoAssocNote(noteId: string): Promise<void> {
   const tdo = _todoAssocNotesTodo();
   if (!tdo || !Array.isArray(tdo.linkedNoteIds)) return;
-  tdo.linkedNoteIds = tdo.linkedNoteIds.filter(x => x !== noteId);
+  changeTodo(tdo, { linkedNoteIds: tdo.linkedNoteIds.filter(x => x !== noteId) });
   await saveTodosManifest();
   renderTodoAssocNotes(getTodoEditorUi().assocNotesQuery || '');
 }
@@ -1979,8 +1989,8 @@ tbWin().removeTodoAssocNote = removeTodoAssocNote;
 async function addTodoAssocNote(noteId: string): Promise<void> {
   const tdo = _todoAssocNotesTodo();
   if (!tdo) return;
-  if (!Array.isArray(tdo.linkedNoteIds)) tdo.linkedNoteIds = [];
-  if (!tdo.linkedNoteIds.includes(noteId)) tdo.linkedNoteIds.push(noteId);
+  const linkedNoteIds = Array.isArray(tdo.linkedNoteIds) ? tdo.linkedNoteIds : [];
+  if (!linkedNoteIds.includes(noteId)) changeTodo(tdo, { linkedNoteIds: [...linkedNoteIds, noteId] });
   await saveTodosManifest();
   setTodoEditorUi({ assocNotesQuery: '', isAssocNotesListOpen: false });
   renderTodoAssocNotes('');
@@ -2350,22 +2360,22 @@ async function saveTodoFromOverlay(): Promise<void> {
       const previousPriority = todo.priority;
       const previousStatus = todo.status || '';
 
-      todo.title = titleVal;
-      todo.priority = finalPriority;
-      todo.eisenhowerQuadrant = finalQuad;
-      if (typeof _todoModalEisenhowerX === 'number') todo.eisenhowerX = _todoModalEisenhowerX;
-      if (typeof _todoModalEisenhowerY === 'number') todo.eisenhowerY = _todoModalEisenhowerY;
-      todo.dueDate = _todoModalDueDate;
-      todo.status = isWontDo ? 'wont_do' : (isWip ? 'WIP' : '');
-      todo.context = contextVal;
-      todo.depends_on = Array.from(new Set(_todoModalDependsOn));
+      changeTodo(todo, { title: titleVal, priority: finalPriority, eisenhowerQuadrant: finalQuad });
+      if (typeof _todoModalEisenhowerX === 'number') changeTodo(todo, { eisenhowerX: _todoModalEisenhowerX });
+      if (typeof _todoModalEisenhowerY === 'number') changeTodo(todo, { eisenhowerY: _todoModalEisenhowerY });
+      changeTodo(todo, {
+        dueDate: _todoModalDueDate,
+        status: isWontDo ? 'wont_do' : (isWip ? 'WIP' : ''),
+        context: contextVal,
+        depends_on: Array.from(new Set(_todoModalDependsOn)),
+      });
 
       const initialWs = _todoModalInitialWorkstream || '';
       if (selectedWs !== initialWs) removeTodoFromWorkstream(todo, initialWs);
-      todo.workstream = selectedWs;
+      changeTodo(todo, { workstream: selectedWs });
       if (selectedWs) {
-        if (!Array.isArray(todo.major_topic_tags)) todo.major_topic_tags = [];
-        if (!todo.major_topic_tags.includes(selectedWs)) todo.major_topic_tags.push(selectedWs);
+        const majorTags = Array.isArray(todo.major_topic_tags) ? todo.major_topic_tags : [];
+        if (!majorTags.includes(selectedWs)) changeTodo(todo, { major_topic_tags: [...majorTags, selectedWs] });
       }
 
       const getPickerVal = (typeof readCollaboratorPicker === 'function')
@@ -2375,43 +2385,47 @@ async function saveTodoFromOverlay(): Promise<void> {
       const readOwnerId = getPickerVal ? getPickerVal('todo-edit-owner-picker') : '';
       if (ownerPicker || readOwnerId) {
         const nextOwnerId = readOwnerId || 'me';
-        todo.ownerId = nextOwnerId;
-        todo.owner = (typeof getColleagueLabelById === 'function')
-          ? getColleagueLabelById(nextOwnerId, nextOwnerId === 'me' ? (typeof getDefaultMeLabel === 'function' ? getDefaultMeLabel() : 'me') : nextOwnerId)
-          : nextOwnerId;
+        changeTodo(todo, {
+          ownerId: nextOwnerId,
+          owner: (typeof getColleagueLabelById === 'function')
+            ? getColleagueLabelById(nextOwnerId, nextOwnerId === 'me' ? (typeof getDefaultMeLabel === 'function' ? getDefaultMeLabel() : 'me') : nextOwnerId)
+            : nextOwnerId,
+        });
       }
       const readAskedById = getPickerVal ? getPickerVal('todo-edit-asked-by-picker') : '';
       if (askedByPicker || readAskedById) {
         if (readAskedById) {
-          todo.askedById = readAskedById;
-          todo.askedBy = (typeof getColleagueLabelById === 'function')
-            ? getColleagueLabelById(readAskedById, readAskedById)
-            : readAskedById;
+          changeTodo(todo, {
+            askedById: readAskedById,
+            askedBy: (typeof getColleagueLabelById === 'function')
+              ? getColleagueLabelById(readAskedById, readAskedById)
+              : readAskedById,
+          });
         } else {
-          todo.askedBy = '';
-          todo.askedById = '';
+          changeTodo(todo, { askedBy: '', askedById: '' });
         }
       }
 
       // Recurrence settings
       if (recurrence) {
-        todo.recurrence = recurrence;
+        changeTodo(todo, { recurrence });
       } else {
-        todo.recurrence = null; // saving merges with the file, where a deleted field would come back
+        changeTodo(todo, { recurrence: null }); // saving merges with the file, where a deleted field would come back
       }
 
       // Delegation & Dated Updates
       if (delegatedDateVal) {
-        todo.delegatedDate = delegatedDateVal;
+        changeTodo(todo, { delegatedDate: delegatedDateVal });
       } else if (_todoModalDelegatedDate) {
-        todo.delegatedDate = _todoModalDelegatedDate;
+        changeTodo(todo, { delegatedDate: _todoModalDelegatedDate });
       } else if (isTodoDelegated(todo) && !todo.delegatedDate) {
-        todo.delegatedDate = todo.created || formatLocalDateValue(new Date());
+        changeTodo(todo, { delegatedDate: todo.created || formatLocalDateValue(new Date()) });
       }
-      todo.updates = Array.isArray(_todoModalUpdates) ? [..._todoModalUpdates] : [];
-
-      todo.modified = formatLocalDateValue(new Date());
-      await updateTodoLinkedNote(todo, todo.title, todo.priority, todo.originalPriority || previousPriority, previousStatus);
+      changeTodo(todo, {
+        updates: Array.isArray(_todoModalUpdates) ? [..._todoModalUpdates] : [],
+        modified: formatLocalDateValue(new Date()),
+      });
+      await updateTodoLinkedNote(todo, titleVal, finalPriority, todo.originalPriority || previousPriority, previousStatus);
       await saveTodosManifest();
 
       // If marked as done and recurrence is enabled, spawn the next recurring task!
@@ -2439,7 +2453,7 @@ async function saveTodoFromOverlay(): Promise<void> {
         ? getColleagueLabelById(askedByPickerId, askedByPickerId)
         : askedByPickerId;
 
-      const newTodo: BoardTodoRecord = {
+      const newTodo: Draft<BoardTodoRecord> = {
         id: newId,
         title: titleVal,
         priority: finalPriority,
@@ -2475,7 +2489,7 @@ async function saveTodoFromOverlay(): Promise<void> {
         newTodo.recurrence = recurrence;
       }
 
-      todosManifest = [...todosManifest, newTodo];
+      addTodos(newTodo);
       await saveTodosManifest();
       if (typeof StateBus !== 'undefined') StateBus.emit('todo:created', { todo: newTodo });
       _todoModalOnCreated?.(newTodo);
@@ -2612,24 +2626,23 @@ async function confirmExecuteTodoMerge(): Promise<void> {
   try {
     // 1. Merge checklists
     if (Array.isArray(secondaryTodo.checklist) && secondaryTodo.checklist.length > 0) {
-      if (!Array.isArray(primaryTodo.checklist)) primaryTodo.checklist = [];
-      const existingTexts = new Set(primaryTodo.checklist.map(c => (c.text || '').trim().toLowerCase()));
-      secondaryTodo.checklist.forEach(item => {
-        if (item && item.text && !existingTexts.has(item.text.trim().toLowerCase())) {
-          primaryTodo.checklist!.push({
-            id: 'chk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-            text: item.text,
-            done: !!item.done
-          });
-        }
-      });
+      const ownItems = Array.isArray(primaryTodo.checklist) ? primaryTodo.checklist : [];
+      const existingTexts = new Set(ownItems.map(c => (c.text || '').trim().toLowerCase()));
+      const newItems = secondaryTodo.checklist
+        .filter(item => item && item.text && !existingTexts.has(item.text.trim().toLowerCase()))
+        .map(item => ({
+          id: 'chk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          text: item.text,
+          done: !!item.done
+        }));
+      changeTodo(primaryTodo, { checklist: [...ownItems, ...newItems] });
     }
 
     // 2. Merge context / description
     if (secondaryTodo.context && secondaryTodo.context.trim()) {
-      if (!primaryTodo.context) primaryTodo.context = secondaryTodo.context;
+      if (!primaryTodo.context) changeTodo(primaryTodo, { context: secondaryTodo.context });
       else if (!primaryTodo.context.includes(secondaryTodo.context)) {
-        primaryTodo.context = `${primaryTodo.context}\n\n---\nMerged from [${getCleanTaskTitle(secondaryTodo)}]:\n${secondaryTodo.context}`;
+        changeTodo(primaryTodo, { context: `${primaryTodo.context}\n\n---\nMerged from [${getCleanTaskTitle(secondaryTodo)}]:\n${secondaryTodo.context}` });
       }
       setTodoEditorUi({ context: primaryTodo.context });
     }
@@ -2648,10 +2661,9 @@ async function confirmExecuteTodoMerge(): Promise<void> {
 
     // 4. Merge tags & dependencies
     if (Array.isArray(secondaryTodo.major_topic_tags)) {
-      if (!Array.isArray(primaryTodo.major_topic_tags)) primaryTodo.major_topic_tags = [];
-      secondaryTodo.major_topic_tags.forEach(tag => {
-        if (!primaryTodo.major_topic_tags!.includes(tag)) primaryTodo.major_topic_tags!.push(tag);
-      });
+      const ownTags = Array.isArray(primaryTodo.major_topic_tags) ? primaryTodo.major_topic_tags : [];
+      const newTags = new Set(secondaryTodo.major_topic_tags.filter(tag => !ownTags.includes(tag)));
+      changeTodo(primaryTodo, { major_topic_tags: [...ownTags, ...newTags] });
     }
     if (Array.isArray(secondaryTodo.depends_on)) {
       secondaryTodo.depends_on.forEach(depId => {
@@ -2705,12 +2717,12 @@ async function confirmExecuteTodoMerge(): Promise<void> {
     // 7. Rewrite depends_on in other tasks
     (todosManifest || []).forEach(t => {
       if (t && Array.isArray(t.depends_on) && t.depends_on.includes(secondaryId)) {
-        t.depends_on = t.depends_on.map(id => id === secondaryId ? primaryId : id).filter(id => id !== t.id);
+        changeTodo(t, { depends_on: t.depends_on.map(id => id === secondaryId ? primaryId : id).filter(id => id !== t.id) });
       }
     });
 
     // 8. Remove secondary todo from manifest
-    todosManifest = todosManifest.filter(t => t?.id !== secondaryId);
+    setTodos(todosManifest.filter(t => t?.id !== secondaryId));
 
     // 9. Save and refresh modal (saving adds back stored todos that are missing from the list, unless they are named)
     await saveTodosManifest({ deletedIds: [secondaryId] });
@@ -3598,8 +3610,8 @@ function initGanttDragAndResize(): void {
         if (feedbackBadge) feedbackBadge.style.display = 'none';
 
         if (lastDeltaDays !== 0) {
-          todo.delegatedDate = finalStartStr;
-          if (finalDueStr) todo.dueDate = finalDueStr;
+          changeTodo(todo, { delegatedDate: finalStartStr });
+          if (finalDueStr) changeTodo(todo, { dueDate: finalDueStr });
           if (typeof saveTodosManifest === 'function') await saveTodosManifest();
           if (isResize) {
             const finalStartTs = new Date(finalStartStr).getTime();
@@ -3625,7 +3637,7 @@ tbWin().initGanttDragAndResize = initGanttDragAndResize;
 async function scheduleTodoAtDateFromGantt(todoId: string, dateStr: string): Promise<void> {
   const todo = typeof getTodoById === 'function' ? getTodoById(todoId) : (todosManifest || []).find(x => x && x.id === todoId);
   if (!todo) return;
-  todo.dueDate = dateStr;
+  changeTodo(todo, { dueDate: dateStr });
   if (typeof (tbWin().saveTodosManifest || saveTodosManifest) === 'function') await (tbWin().saveTodosManifest || saveTodosManifest)();
   if (typeof toast === 'function') toast(t('todo.ganttDurationUpdated', { duration: 7 }) || 'Due date scheduled');
   (tbWin().renderTodosBoard || renderTodosBoard)();
@@ -3974,7 +3986,7 @@ async function toggleTodoDoneFromGantt(todoId: string): Promise<void> {
   if (!todo) return;
   const doneFn = tbWin().setTodoDoneById || setTodoDoneById;
   if (typeof doneFn === 'function') await (doneFn as (id: string) => Promise<boolean>)(todoId);
-  else todo.priority = 'Done';
+  else changeTodo(todo, { priority: 'Done' });
   (tbWin().renderTodosBoard || renderTodosBoard)();
 }
 tbWin().toggleTodoDoneFromGantt = toggleTodoDoneFromGantt;
@@ -3984,7 +3996,7 @@ async function setDelegatedReturnDateInline(todoId: string): Promise<void> {
   if (!todo) return;
   const newDate = prompt(t('todo.promptReturnDate') || 'Enter expected return date (YYYY-MM-DD):', formatLocalDateValue(new Date(Date.now() + 7 * 86400000)));
   if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
-    todo.dueDate = newDate.trim();
+    changeTodo(todo, { dueDate: newDate.trim() });
     if (typeof saveTodosManifest === 'function') await saveTodosManifest();
     renderTodosBoard();
   }
@@ -4039,14 +4051,14 @@ async function saveQuickUpdateFromPopover(todoId: string): Promise<void> {
     return;
   }
 
-  if (!Array.isArray(todo.updates)) todo.updates = [];
-  todo.updates.push({
+  const update: BoardTodoUpdate = {
     id: 'upd-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
     date: uDate || formatLocalDateValue(new Date()),
     type: uType,
     text: uText,
     created: new Date().toISOString()
-  });
+  };
+  changeTodo(todo, { updates: [...(Array.isArray(todo.updates) ? todo.updates : []), update] });
 
   await saveTodosManifest();
   closeQuickUpdatePopover();
@@ -4731,15 +4743,16 @@ function initScatterplotDragAndDrop(): void {
 
         const todo = (todosManifest || []).find(t => t.id === activeTodoId);
         if (todo) {
-          todo.eisenhowerX = Math.round(pctX * 10) / 10;
-          todo.eisenhowerY = Math.round(pctY * 10) / 10;
+          changeTodo(todo, { eisenhowerX: Math.round(pctX * 10) / 10, eisenhowerY: Math.round(pctY * 10) / 10 });
           const newQuad = (typeof EisenhowerUtils !== 'undefined')
             ? EisenhowerUtils.getQuadrantFromCoords(pctX, pctY)
             : (pctX < 50 ? (pctY < 50 ? 'Q1' : 'Q3') : (pctY < 50 ? 'Q2' : 'Q4'));
-          todo.eisenhowerQuadrant = newQuad;
-          todo.priority = (typeof EisenhowerUtils !== 'undefined')
-            ? EisenhowerUtils.getPriorityForQuadrant(newQuad)
-            : (newQuad === 'Q1' ? 'High' : newQuad === 'Q2' ? 'Medium' : 'Low');
+          changeTodo(todo, {
+            eisenhowerQuadrant: newQuad,
+            priority: (typeof EisenhowerUtils !== 'undefined')
+              ? EisenhowerUtils.getPriorityForQuadrant(newQuad)
+              : (newQuad === 'Q1' ? 'High' : newQuad === 'Q2' ? 'Medium' : 'Low'),
+          });
           const persistTodos = typeof saveTodosManifest === 'function'
             ? saveTodosManifest()
             : (typeof StorageAPI !== 'undefined' && StorageAPI.writeTodosManifest ? StorageAPI.writeTodosManifest(todosManifest) : Promise.resolve());
@@ -4762,15 +4775,16 @@ function initScatterplotDragAndDrop(): void {
         for (const snap of clusterInitialTodos) {
           const newX = Math.max(minPct, Math.min(maxPct, snap.origX + deltaPctX));
           const newY = Math.max(minPct, Math.min(maxPct, snap.origY + deltaPctY));
-          snap.todo.eisenhowerX = Math.round(newX * 10) / 10;
-          snap.todo.eisenhowerY = Math.round(newY * 10) / 10;
+          changeTodo(snap.todo, { eisenhowerX: Math.round(newX * 10) / 10, eisenhowerY: Math.round(newY * 10) / 10 });
           const newQuad = (typeof EisenhowerUtils !== 'undefined')
             ? EisenhowerUtils.getQuadrantFromCoords(newX, newY)
             : (newX < 50 ? (newY < 50 ? 'Q1' : 'Q3') : (newY < 50 ? 'Q2' : 'Q4'));
-          snap.todo.eisenhowerQuadrant = newQuad;
-          snap.todo.priority = (typeof EisenhowerUtils !== 'undefined')
-            ? EisenhowerUtils.getPriorityForQuadrant(newQuad)
-            : (newQuad === 'Q1' ? 'High' : newQuad === 'Q2' ? 'Medium' : 'Low');
+          changeTodo(snap.todo, {
+            eisenhowerQuadrant: newQuad,
+            priority: (typeof EisenhowerUtils !== 'undefined')
+              ? EisenhowerUtils.getPriorityForQuadrant(newQuad)
+              : (newQuad === 'Q1' ? 'High' : newQuad === 'Q2' ? 'Medium' : 'Low'),
+          });
         }
         const persistTodos = typeof saveTodosManifest === 'function'
           ? saveTodosManifest()
@@ -4792,15 +4806,16 @@ function initScatterplotDragAndDrop(): void {
 
         const todo = (todosManifest || []).find(t => t.id === activeTodoId);
         if (todo) {
-          todo.eisenhowerX = Math.round(pctX * 10) / 10;
-          todo.eisenhowerY = Math.round(pctY * 10) / 10;
+          changeTodo(todo, { eisenhowerX: Math.round(pctX * 10) / 10, eisenhowerY: Math.round(pctY * 10) / 10 });
           const newQuad = (typeof EisenhowerUtils !== 'undefined')
             ? EisenhowerUtils.getQuadrantFromCoords(pctX, pctY)
             : (pctX < 50 ? (pctY < 50 ? 'Q1' : 'Q3') : (pctY < 50 ? 'Q2' : 'Q4'));
-          todo.eisenhowerQuadrant = newQuad;
-          todo.priority = (typeof EisenhowerUtils !== 'undefined')
-            ? EisenhowerUtils.getPriorityForQuadrant(newQuad)
-            : (newQuad === 'Q1' ? 'High' : newQuad === 'Q2' ? 'Medium' : 'Low');
+          changeTodo(todo, {
+            eisenhowerQuadrant: newQuad,
+            priority: (typeof EisenhowerUtils !== 'undefined')
+              ? EisenhowerUtils.getPriorityForQuadrant(newQuad)
+              : (newQuad === 'Q1' ? 'High' : newQuad === 'Q2' ? 'Medium' : 'Low'),
+          });
           const persistTodos = typeof saveTodosManifest === 'function'
             ? saveTodosManifest()
             : (typeof StorageAPI !== 'undefined' && StorageAPI.writeTodosManifest ? StorageAPI.writeTodosManifest(todosManifest) : Promise.resolve());
@@ -4984,30 +4999,29 @@ async function setTodoQuickStatus(todoId: string, newStatus: string): Promise<vo
   const prevStatus = todo.status || '';
 
   if (newStatus === 'wip') {
-    todo.status = 'WIP';
+    changeTodo(todo, { status: 'WIP' });
     if (todo.priority === 'Done') {
-      todo.priority = todo.originalPriority || (todo.eisenhowerQuadrant || 'Q2');
+      changeTodo(todo, { priority: todo.originalPriority || (todo.eisenhowerQuadrant || 'Q2') });
     }
   } else if (newStatus === 'done') {
     if (todo.priority !== 'Done') {
-      todo.originalPriority = todo.priority;
+      changeTodo(todo, { originalPriority: todo.priority });
     }
-    todo.priority = 'Done';
-    todo.status = '';
+    changeTodo(todo, { priority: 'Done', status: '' });
     if (prevPriority !== 'Done') TodoRecurrenceEngine.spawnNext(todo);
   } else if (newStatus === 'wont_do') {
-    todo.status = 'wont_do';
+    changeTodo(todo, { status: 'wont_do' });
     if (todo.priority === 'Done') {
-      todo.priority = todo.originalPriority || (todo.eisenhowerQuadrant || 'Q2');
+      changeTodo(todo, { priority: todo.originalPriority || (todo.eisenhowerQuadrant || 'Q2') });
     }
   } else if (newStatus === 'pending') {
-    todo.status = '';
+    changeTodo(todo, { status: '' });
     if (todo.priority === 'Done') {
-      todo.priority = todo.originalPriority || (todo.eisenhowerQuadrant || 'Q2');
+      changeTodo(todo, { priority: todo.originalPriority || (todo.eisenhowerQuadrant || 'Q2') });
     }
   }
 
-  todo.modified = formatLocalDateValue(new Date());
+  changeTodo(todo, { modified: formatLocalDateValue(new Date()) });
   await updateTodoLinkedNote(todo, todo.title || '', todo.priority || 'Medium', todo.originalPriority || prevPriority, prevStatus);
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof StateBus !== 'undefined') StateBus.emit(`todo:update:${todo.id}`, { todo });
@@ -5028,11 +5042,9 @@ async function setTodoQuickStatus(todoId: string, newStatus: string): Promise<vo
       const tObj = getTodoById(todoId);
       if (!tObj) return;
       const restorePri = tObj.originalPriority || prevPriority || (tObj.eisenhowerQuadrant || 'Q2');
-      tObj.priority = restorePri;
-      tObj.status = prevStatus || '';
-      tObj.modified = formatLocalDateValue(new Date());
+      changeTodo(tObj, { priority: restorePri, status: prevStatus || '', modified: formatLocalDateValue(new Date()) });
       const deletedIds = TodoRecurrenceEngine.removeNext(tObj);
-      await updateTodoLinkedNote(tObj, tObj.title || '', tObj.priority, tObj.originalPriority || '', 'Done');
+      await updateTodoLinkedNote(tObj, tObj.title || '', restorePri, tObj.originalPriority || '', 'Done');
       if (typeof saveTodosManifest === 'function') await saveTodosManifest({ deletedIds });
       if (typeof StateBus !== 'undefined') StateBus.emit(`todo:update:${tObj.id}`, { todo: tObj });
       if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -5673,13 +5685,12 @@ const TodoChecklistEngine = {
     const manifestList = tbGlobal().todosManifest || (typeof todosManifest !== 'undefined' ? todosManifest : []);
     const todo = manifestList.find(t => String(t.id) === String(todoId));
     if (!todo) return null;
-    if (!Array.isArray(todo.checklist)) todo.checklist = [];
     const newItem: TodoEditorChecklistItem = {
       id: 'chk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       text: text.trim(),
       done: false
     };
-    todo.checklist.push(newItem);
+    changeTodo(todo, { checklist: [...(Array.isArray(todo.checklist) ? todo.checklist : []), newItem] });
     if (typeof saveTodosManifest === 'function') void saveTodosManifest();
     return newItem;
   },
@@ -5690,7 +5701,7 @@ const TodoChecklistEngine = {
     if (!todo || !Array.isArray(todo.checklist)) return false;
     const item = todo.checklist.find(i => String(i.id) === String(itemId));
     if (!item) return false;
-    item.done = done !== undefined ? Boolean(done) : !item.done;
+    changeTodo(todo, () => { item.done = done !== undefined ? Boolean(done) : !item.done; });
     if (typeof saveTodosManifest === 'function') void saveTodosManifest();
     return true;
   },
@@ -5699,9 +5710,9 @@ const TodoChecklistEngine = {
     const manifestList = tbGlobal().todosManifest || (typeof todosManifest !== 'undefined' ? todosManifest : []);
     const todo = manifestList.find(t => String(t.id) === String(todoId));
     if (!todo || !Array.isArray(todo.checklist)) return false;
-    const idx = todo.checklist.findIndex(i => String(i.id) === String(itemId));
-    if (idx === -1) return false;
-    todo.checklist.splice(idx, 1);
+    const item = todo.checklist.find(i => String(i.id) === String(itemId));
+    if (!item) return false;
+    changeTodo(todo, { checklist: todo.checklist.filter(i => i !== item) });
     if (typeof saveTodosManifest === 'function') void saveTodosManifest();
     return true;
   }
@@ -5745,7 +5756,7 @@ const TodoRecurrenceEngine = {
     const openPriority = todo.priority === 'Done'
       ? (todo.originalPriority && todo.originalPriority !== 'Done' ? todo.originalPriority : (todo.eisenhowerQuadrant || 'Q2'))
       : todo.priority;
-    const spawnedTodo: BoardTodoRecord = {
+    const spawnedTodo: Draft<BoardTodoRecord> = {
       ...todo,
       id: 'todo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       priority: openPriority,
@@ -5766,17 +5777,17 @@ const TodoRecurrenceEngine = {
     delete spawnedTodo.nextTodoId;
     if (spawnedTodo.delegatedDate) spawnedTodo.delegatedDate = today;
 
-    todo.nextTodoId = spawnedTodo.id;
-    todosManifest = [...todosManifest, spawnedTodo];
+    changeTodo(todo, { nextTodoId: spawnedTodo.id });
+    addTodos(spawnedTodo);
     return spawnedTodo;
   },
 
   /** Takes back the task that finishing this one added; returns the ids to delete on saving. */
   removeNext(todo: BoardTodoRecord): string[] {
     const next = todo.nextTodoId ? todosManifest.find(other => String(other.id) === String(todo.nextTodoId)) : null;
-    todo.nextTodoId = '';
+    changeTodo(todo, { nextTodoId: '' });
     if (!next || next.priority === 'Done') return [];
-    todosManifest = todosManifest.filter(other => other !== next);
+    setTodos(todosManifest.filter(other => other !== next));
     return [String(next.id)];
   },
 
@@ -5784,7 +5795,7 @@ const TodoRecurrenceEngine = {
     const todo = todosManifest.find(t => String(t.id) === String(todoId));
     if (!todo) return null;
 
-    todo.status = 'Done';
+    changeTodo(todo, { status: 'Done' });
 
     const spawnedTodo = this.spawnNext(todo);
     if (typeof saveTodosManifest === 'function') void saveTodosManifest();

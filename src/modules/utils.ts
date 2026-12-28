@@ -47,26 +47,26 @@ export interface UtilsNoteRecord {
 }
 
 export interface UtilsTodoRecord {
-  id?: string;
-  title?: string;
-  priority?: string;
-  originalPriority?: string;
-  status?: string;
-  workflow_state?: string;
-  owner?: string;
-  ownerId?: string;
-  askedBy?: string;
-  askedById?: string;
-  dueDate?: string;
-  modified?: string;
-  created?: string;
-  date?: string;
-  eisenhowerQuadrant?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  major_topic?: string;
-  topic_tags?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly title?: string;
+  readonly priority?: string;
+  readonly originalPriority?: string;
+  readonly status?: string;
+  readonly workflow_state?: string;
+  readonly owner?: string;
+  readonly ownerId?: string;
+  readonly askedBy?: string;
+  readonly askedById?: string;
+  readonly dueDate?: string;
+  readonly modified?: string;
+  readonly created?: string;
+  readonly date?: string;
+  readonly eisenhowerQuadrant?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly major_topic?: string;
+  readonly topic_tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 export interface UtilsPlannerEventRecord {
@@ -236,7 +236,7 @@ declare let settings: UtilsSettingsShape | undefined;
 declare function switchTab(tab: string): Promise<void>;
 declare const syncMetadataIndexes: (() => void) | undefined;
 declare function t(key: string, params?: Record<string, unknown>): string;
-declare let todosManifest: UtilsTodoRecord[];
+declare const todosManifest: UtilsTodoRecord[];
 declare const upsertManifest: ((note: UtilsNoteRecord) => void) | undefined;
 
 const utilsWinRec = (): Record<string, unknown> => window as unknown as Record<string, unknown>;

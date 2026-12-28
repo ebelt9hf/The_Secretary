@@ -15,7 +15,7 @@ declare let plannerRightPaneWidth: number;
 declare let plannerActivePaneTab: string;
 declare let _plannerSideSearchQuery: string;
 declare let _plannerSidePriorityFilter: string;
-declare let todosManifest: PlannerTodoItem[];
+declare const todosManifest: PlannerTodoItem[];
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function escH(s: string): string;
 declare function escA(s: string): string;

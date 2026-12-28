@@ -68,6 +68,7 @@ import type {
   WorkstreamTagType,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
+import { addTodos, changeTodo } from '../store/domain/todosStore';
 
 // ─── File-Local Types & Legacy Global Declarations ──────────────────────────
 
@@ -170,31 +171,31 @@ interface CollabNoteRecord {
 }
 
 interface CollabTodoRecord {
-  id: string;
-  title?: string;
-  text?: string;
-  priority?: string;
-  originalPriority?: string;
-  status?: string;
-  completed?: boolean;
-  done?: boolean;
-  dueDate?: string;
-  owner?: string;
-  ownerId?: string;
-  askedBy?: string;
-  askedById?: string;
-  delegatedTo?: string;
-  delegatedToColleagueId?: string;
-  workstream?: string;
-  workstreams?: string[];
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  noteId?: string;
-  linkedNoteIds?: string[];
-  collaborators?: string[];
-  updates?: Array<{ type?: string; text?: string }>;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly text?: string;
+  readonly priority?: string;
+  readonly originalPriority?: string;
+  readonly status?: string;
+  readonly completed?: boolean;
+  readonly done?: boolean;
+  readonly dueDate?: string;
+  readonly owner?: string;
+  readonly ownerId?: string;
+  readonly askedBy?: string;
+  readonly askedById?: string;
+  readonly delegatedTo?: string;
+  readonly delegatedToColleagueId?: string;
+  readonly workstream?: string;
+  readonly workstreams?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly collaborators?: readonly string[];
+  readonly updates?: ReadonlyArray<{ type?: string; text?: string }>;
+  readonly [key: string]: unknown;
 }
 
 interface CollabPlannerEventRecord {
@@ -432,7 +433,7 @@ declare let pendingDecisionsList: CollabDecisionRecord[];
 declare let decisionsByMajor: Record<string, CollabDecisionRecord[]>;
 declare let manifest: CollabNoteRecord[];
 declare let notesManifest: CollabNoteRecord[];
-declare let todosManifest: CollabTodoRecord[];
+declare const todosManifest: CollabTodoRecord[];
 declare let todosList: CollabTodoRecord[];
 declare let todosLoadState: string;
 declare const plannerEvents: CollabPlannerEventRecord[];
@@ -1236,11 +1237,11 @@ async function dedupeColleaguesWorkspaceData(options: { persist?: boolean } = {}
       const mappedOwnerId = idRemap.get(currentOwnerId) || currentOwnerId || 'me';
       const ownerLabel = getColleagueLabelById(mappedOwnerId, mappedOwnerId === 'me' ? getDefaultMeLabel() : String(todo.owner || '').trim());
       if (todo.ownerId !== mappedOwnerId) {
-        todo.ownerId = mappedOwnerId;
+        changeTodo(todo, { ownerId: mappedOwnerId });
         todosChanged = true;
       }
       if (todo.owner !== ownerLabel) {
-        todo.owner = ownerLabel;
+        changeTodo(todo, { owner: ownerLabel });
         todosChanged = true;
       }
     });
@@ -1369,11 +1370,11 @@ async function migrateCollaboratorReferencesToIds(): Promise<void> {
       const nextOwnerId = resolveColleagueId(todo.ownerId || todo.owner || 'me', { allowCreate: false, allowMe: true }) || 'me';
       const nextOwner = getColleagueLabelById(nextOwnerId, nextOwnerId === 'me' ? getDefaultMeLabel() : (todo.owner || ''));
       if (todo.ownerId !== nextOwnerId) {
-        todo.ownerId = nextOwnerId;
+        changeTodo(todo, { ownerId: nextOwnerId });
         todosChanged = true;
       }
       if (todo.owner !== nextOwner) {
-        todo.owner = nextOwner;
+        changeTodo(todo, { owner: nextOwner });
         todosChanged = true;
       }
     });
@@ -5078,7 +5079,7 @@ function openAssignTagModal(topicName: string, memory: TopicMemoryRecord | null 
     const isAllEmpty = !groupVal && !majorVal && !topicVal;
     const isWildcardAll = (!groupVal || groupVal === '*') && (!majorVal || majorVal === '*') && (!topicVal || topicVal === '*');
 
-    const matchEntity = (item: { group_tags?: string[]; group?: string; major_topic_tags?: string[]; major?: string; workstream?: string; topic_tags?: string[]; topic?: string } | null | undefined) => {
+    const matchEntity = (item: { group_tags?: readonly string[]; group?: string; major_topic_tags?: readonly string[]; major?: string; workstream?: string; topic_tags?: readonly string[]; topic?: string } | null | undefined) => {
       if (!item) return false;
       if (isAllEmpty || isWildcardAll) return true;
       const itemGs = (item.group_tags || (item.group ? [item.group] : [])).map(v => String(v || '').trim().toLowerCase());
@@ -5098,7 +5099,7 @@ function openAssignTagModal(topicName: string, memory: TopicMemoryRecord | null 
     const allDecisions = [...pendingListSource, ...decListSource];
     const matchingDecisions = isAllEmpty ? allDecisions : allDecisions.filter(matchEntity);
 
-    let allTasks: CollabTodoRecord[] = [];
+    let allTasks: readonly CollabTodoRecord[] = [];
     if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest) && todosManifest.length > 0) allTasks = todosManifest;
     else if (typeof todosList !== 'undefined' && Array.isArray(todosList) && todosList.length > 0) allTasks = todosList;
     else if (typeof window !== 'undefined' && Array.isArray(cbWin().todosManifest)) allTasks = cbWin().todosManifest || [];
@@ -6831,7 +6832,7 @@ async function openPostMeetingSyncModal(meetingEvent: CollabPlannerEventRecord |
             dueDate: typeof taskObj === 'string' ? '' : (taskObj.dueDate || '')
           };
         });
-        todosManifest = [...todosManifest, ...addedTodos];
+        addTodos(...addedTodos);
         await saveTodosManifest();
       }
 

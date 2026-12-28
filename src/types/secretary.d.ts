@@ -199,15 +199,15 @@ export interface RetroNoteEntry {
 }
 
 export interface RetroTodoEntry {
-  id: string;
-  title: string;
-  priority: string;
-  modified?: string;
-  created?: string;
-  owner?: string;
-  quadrant?: string;
-  isHighPriority?: boolean;
-  assignmentStatus?: string;
+  readonly id: string;
+  readonly title: string;
+  readonly priority: string;
+  readonly modified?: string;
+  readonly created?: string;
+  readonly owner?: string;
+  readonly quadrant?: string;
+  readonly isHighPriority?: boolean;
+  readonly assignmentStatus?: string;
 }
 
 export interface RetroPlannerEvent {

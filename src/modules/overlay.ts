@@ -59,6 +59,7 @@ import type {
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
+import { addTodos, changeTodo } from '../store/domain/todosStore';
 
 // ── Secretary: Note Overlay / Editor ──
 
@@ -90,32 +91,32 @@ interface OverlayNoteRecord {
 }
 
 interface OverlayTodoRecord {
-  id: string;
-  title?: string;
-  priority?: string;
-  originalPriority?: string;
-  status?: string;
-  eisenhowerQuadrant?: string;
-  eisenhowerX?: number;
-  eisenhowerY?: number;
-  isHighPriority?: boolean;
-  owner?: string;
-  ownerId?: string;
-  noteId?: string;
-  notePath?: string;
-  linkedNoteIds?: string[];
-  noteTodoMarkerId?: string;
-  workstream?: string;
-  workstreamClearedForNote?: string;
-  major_topic?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  context?: string;
-  created?: string;
-  modified?: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly priority?: string;
+  readonly originalPriority?: string;
+  readonly status?: string;
+  readonly eisenhowerQuadrant?: string;
+  readonly eisenhowerX?: number;
+  readonly eisenhowerY?: number;
+  readonly isHighPriority?: boolean;
+  readonly owner?: string;
+  readonly ownerId?: string;
+  readonly noteId?: string;
+  readonly notePath?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly noteTodoMarkerId?: string;
+  readonly workstream?: string;
+  readonly workstreamClearedForNote?: string;
+  readonly major_topic?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly context?: string;
+  readonly created?: string;
+  readonly modified?: string;
+  readonly [key: string]: unknown;
 }
 
 interface OverlayPlannerEvent {
@@ -315,7 +316,7 @@ interface OverlayDailyReviewControllerExtra {
 
 declare let currentNote: OverlayNoteRecord | null | undefined;
 declare let manifest: OverlayNoteRecord[];
-declare let todosManifest: OverlayTodoRecord[];
+declare const todosManifest: OverlayTodoRecord[];
 declare const plannerEvents: OverlayPlannerEvent[];
 declare let plannerLoadState: string;
 declare let activeTab: string;
@@ -917,11 +918,11 @@ async function deleteCurrentNote(): Promise<void> {
     todosManifest.forEach(td => {
       if (!td) return;
       if (deletedId && String(td.noteId || '').trim() === deletedId) {
-        td.noteId = '';
+        changeTodo(td, { noteId: '' });
         todosChanged = true;
       }
       if (deletedId && Array.isArray(td.linkedNoteIds) && td.linkedNoteIds.includes(deletedId)) {
-        td.linkedNoteIds = td.linkedNoteIds.filter(id => id !== deletedId);
+        changeTodo(td, { linkedNoteIds: td.linkedNoteIds.filter(id => id !== deletedId) });
         todosChanged = true;
       }
     });
@@ -3478,7 +3479,7 @@ async function insertLinkedTodo(todo: OverlayTodoRecord): Promise<void> {
   }
 
   if (currentNote?.id && todo && !todo.noteId) {
-    todo.noteId = currentNote.id;
+    changeTodo(todo, { noteId: currentNote.id });
     if (typeof saveTodosManifest === 'function') {
       try { await saveTodosManifest(); } catch (e) {}
     }
@@ -6797,8 +6798,7 @@ window.setTodoUrgencyInline = function(optEl: HTMLElement, priority: string): vo
   if (todoId && !todoId.startsWith('temp-')) {
     const existing = todosManifest.find(item => item.id === todoId);
     if (existing) {
-      existing.priority = priority;
-      existing.modified = formatLocalDateValue(new Date());
+      changeTodo(existing, { priority, modified: formatLocalDateValue(new Date()) });
       if (typeof saveTodosManifest === 'function') {
         saveTodosManifest().then(() => {
           if (typeof renderBoard === 'function') renderBoard();
@@ -6870,9 +6870,7 @@ function showInlineCollaboratorSelector(pill: Element): void {
           if (todoId && typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
             const existing = todosManifest.find(item => item.id === todoId);
             if (existing) {
-              existing.owner = selectedName;
-              existing.ownerId = ownerId;
-              existing.modified = formatLocalDateValue(new Date());
+              changeTodo(existing, { owner: selectedName, ownerId, modified: formatLocalDateValue(new Date()) });
               if (typeof saveTodosManifest === 'function') {
                 saveTodosManifest().then(() => {
                   if (typeof renderBoard === 'function') renderBoard();
@@ -9431,7 +9429,7 @@ async function wrapSelectionWithTodo(level: string): Promise<boolean> {
   };
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
     if (!todosManifest.some(td => td.id === id)) {
-      todosManifest = [...todosManifest, todo];
+      addTodos(todo);
       if (typeof saveTodosManifest === 'function') {
         await saveTodosManifest();
       }
@@ -9551,7 +9549,7 @@ async function createTodoFromMarker(todoId: string): Promise<void> {
       created:          date,
       modified:         date,
     };
-    todosManifest = [...todosManifest, todo];
+    addTodos(todo);
     await saveTodosManifest();
     renderBoard();
     // Add extra-tags meta in note HTML
@@ -9673,19 +9671,19 @@ async function createMissingTodosForCurrentNote(): Promise<void> {
       if (existing) {
         let modified = false;
         if (title && existing.title !== title) {
-          existing.title = title;
+          changeTodo(existing, { title });
           modified = true;
         }
         if (markerState.priority && existing.priority !== markerState.priority) {
-          existing.priority = markerState.priority;
+          changeTodo(existing, { priority: markerState.priority });
           modified = true;
         }
         if (existing.status !== (markerState.status || undefined)) {
-          existing.status = markerState.status || undefined;
+          changeTodo(existing, { status: markerState.status || undefined });
           modified = true;
         }
         if (modified) {
-          existing.modified = date;
+          changeTodo(existing, { modified: date });
           created++;
         }
         continue;
@@ -9711,7 +9709,7 @@ async function createMissingTodosForCurrentNote(): Promise<void> {
       newTodos.push(todo);
       created++;
     }
-    if (newTodos.length) todosManifest = [...todosManifest, ...newTodos];
+    if (newTodos.length) addTodos(...newTodos);
     if (created) {
       await saveTodosManifest();
       renderBoard();
@@ -9911,7 +9909,7 @@ async function createTodoFromMarkerEditMode(todoId: string): Promise<void> {
     modified:         date,
   };
   if (!getTodoById(todoId)) {
-    todosManifest = [...todosManifest, todo];
+    addTodos(todo);
     await saveTodosManifest();
   }
   renderBoard();
@@ -10652,11 +10650,13 @@ async function updateInspectorLinkedTodoOwner(todoId: string, nextOwnerId: strin
   if (!todo) return;
   const targetOwnerId = String(nextOwnerId || '').trim() || 'me';
   if ((todo.ownerId || todo.owner || 'me') === targetOwnerId) return;
-  todo.ownerId = targetOwnerId;
-  todo.owner = (typeof getColleagueLabelById === 'function')
-    ? getColleagueLabelById(targetOwnerId, targetOwnerId)
-    : targetOwnerId;
-  todo.modified = formatLocalDateValue(new Date());
+  changeTodo(todo, {
+    ownerId: targetOwnerId,
+    owner: (typeof getColleagueLabelById === 'function')
+      ? getColleagueLabelById(targetOwnerId, targetOwnerId)
+      : targetOwnerId,
+    modified: formatLocalDateValue(new Date()),
+  });
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderBoard === 'function') renderBoard();
   toast(t('editor.todoDelegationSaved'));

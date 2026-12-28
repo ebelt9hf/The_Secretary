@@ -7,6 +7,7 @@ import { generateEventNoteMarkdown } from './noteContent';
 import { renderPlanner } from './render';
 import { plWin } from './shared';
 import type { PlannerEventItem, PlannerNoteItem, PlannerTodoItem } from './types';
+import { changeTodo } from '../../store/domain/todosStore';
 
 declare const plannerEvents: PlannerEventItem[];
 declare let selectedPlannerEventId: string | null;
@@ -84,7 +85,7 @@ export async function createNoteForPlannerTodo(todoId: string): Promise<void> {
     upsertManifest(note);
 
     // Link todo to note
-    todo.noteId = noteId;
+    changeTodo(todo, { noteId });
 
     // Link event to note too if the planner event was selected and matches
     let linkedPlannerEvent = false;
@@ -138,7 +139,7 @@ export async function associateNoteWithPlannerTodo(todoId: string, noteId: strin
   const todo = getTodoById(todoId);
   if (!todo) return;
 
-  todo.noteId = noteId;
+  changeTodo(todo, { noteId });
 
   try {
     await saveTodosManifest();
@@ -291,10 +292,10 @@ export async function openNoteForEvent(event: PlannerEventItem | null | undefine
         // Task: keep the origin note as its primary; add the new note as an associated note.
         // (If the task had no origin note, the new note becomes its primary — prior behaviour.)
         if (!originNoteId) {
-          todo.noteId = noteId;
+          changeTodo(todo, { noteId });
         } else {
-          if (!Array.isArray(todo.linkedNoteIds)) todo.linkedNoteIds = [];
-          if (!todo.linkedNoteIds.includes(noteId)) todo.linkedNoteIds.push(noteId);
+          const linkedNoteIds = Array.isArray(todo.linkedNoteIds) ? todo.linkedNoteIds : [];
+          if (!linkedNoteIds.includes(noteId)) changeTodo(todo, { linkedNoteIds: [...linkedNoteIds, noteId] });
         }
 
         (plWin().renderPlanner || renderPlanner)();

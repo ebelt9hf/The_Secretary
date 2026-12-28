@@ -47,24 +47,24 @@ export interface DailyReviewPlannerEvent {
 }
 
 export interface DailyReviewTodoItem {
-  id: string;
-  title: string;
-  priority?: string;
-  eisenhowerQuadrant?: string;
-  eisenhowerX?: number;
-  eisenhowerY?: number;
-  ownerId?: string;
-  owner?: string;
-  askedById?: string;
-  askedBy?: string;
-  dueDate?: string;
-  noteId?: string;
-  noteTodoMarkerId?: string;
-  depends_on?: string[];
-  context?: string;
-  created?: string;
-  modified?: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title: string;
+  readonly priority?: string;
+  readonly eisenhowerQuadrant?: string;
+  readonly eisenhowerX?: number;
+  readonly eisenhowerY?: number;
+  readonly ownerId?: string;
+  readonly owner?: string;
+  readonly askedById?: string;
+  readonly askedBy?: string;
+  readonly dueDate?: string;
+  readonly noteId?: string;
+  readonly noteTodoMarkerId?: string;
+  readonly depends_on?: readonly string[];
+  readonly context?: string;
+  readonly created?: string;
+  readonly modified?: string;
+  readonly [key: string]: unknown;
 }
 
 export interface DailyReviewStashEntry {

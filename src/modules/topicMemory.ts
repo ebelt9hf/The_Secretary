@@ -142,13 +142,13 @@ interface TopicDecisionEntry {
 }
 
 interface TopicTodoEntry {
-  id?: string;
-  title?: string;
-  text?: string;
-  completed?: boolean;
-  dueDate?: string;
-  major_topic_tags?: string[];
-  group_tags?: string[];
+  readonly id?: string;
+  readonly title?: string;
+  readonly text?: string;
+  readonly completed?: boolean;
+  readonly dueDate?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly group_tags?: readonly string[];
 }
 
 interface TopicMeetingEvent {

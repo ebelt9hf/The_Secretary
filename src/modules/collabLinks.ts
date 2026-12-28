@@ -2,6 +2,7 @@ import { collabOverlaysStoreBridge, isEditorAutocompleteOpen } from '../store/co
 import { closeAppModal, openAppModal } from '../store/modalStore';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
+import { changeTodo } from '../store/domain/todosStore';
 
 // Extracted companion module from js/app-collab.js (lines 11882-13913)
 // ─── Legacy Global Types & Declarations ──────────────────────────────────────
@@ -25,15 +26,15 @@ interface NoteContentCacheEntry {
 }
 
 interface TodoRecord {
-  id?: string;
-  title?: string;
-  priority?: string;
-  owner?: string;
-  ownerId?: string;
-  askedBy?: string;
-  collaborators?: string[];
-  noteId?: string;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly title?: string;
+  readonly priority?: string;
+  readonly owner?: string;
+  readonly ownerId?: string;
+  readonly askedBy?: string;
+  readonly collaborators?: readonly string[];
+  readonly noteId?: string;
+  readonly [key: string]: unknown;
 }
 
 interface PlannerEventRecord {
@@ -111,7 +112,7 @@ declare function rebuildNoteGraphIndex(): Promise<void>;
 declare let manifest: NoteRecord[];
 declare let noteContentCache: Record<string, NoteContentCacheEntry>;
 declare let currentNote: NoteRecord | null;
-declare let todosManifest: TodoRecord[];
+declare const todosManifest: TodoRecord[];
 declare let decisionsList: DecisionEntry[];
 declare const plannerEvents: PlannerEventRecord[];
 declare let collaboratorsMap: Record<string, CollaboratorMapEntry>;
@@ -1447,18 +1448,17 @@ async function renameCollaboratorGlobal(oldName: string): Promise<void> {
       if (!todo || typeof todo !== 'object') return;
       const ownerId = resolveColleagueId(todo.ownerId || todo.owner || 'me', { allowCreate: false, allowMe: true }) || 'me';
       if (ownerId === targetId || normalizeCollaboratorKey(todo.owner || '') === oldKey) {
-        todo.owner = cleanNewName;
-        todo.ownerId = targetId;
+        changeTodo(todo, { owner: cleanNewName, ownerId: targetId });
         todosChanged = true;
       }
       if (todo.askedBy && (normalizeCollaboratorKey(todo.askedBy) === oldKey || resolveColleagueId(todo.askedBy, { allowCreate: false, allowMe: false }) === targetId)) {
-        todo.askedBy = cleanNewName;
+        changeTodo(todo, { askedBy: cleanNewName });
         todosChanged = true;
       }
       if (Array.isArray(todo.collaborators)) {
         const idx = todo.collaborators.findIndex(c => normalizeCollaboratorKey(c) === oldKey || c === targetId);
         if (idx !== -1) {
-          todo.collaborators[idx] = cleanNewName;
+          changeTodo(todo, { collaborators: todo.collaborators.map((c, i) => (i === idx ? cleanNewName : c)) });
           todosChanged = true;
         }
       }
@@ -1531,17 +1531,16 @@ async function deleteCollaboratorGlobal(oldName: string): Promise<void> {
       if (!todo || typeof todo !== 'object') return;
       const ownerId = resolveColleagueId(todo.ownerId || todo.owner || 'me', { allowCreate: false, allowMe: true }) || 'me';
       if ((targetId && ownerId === targetId) || normalizeCollaboratorKey(todo.owner || '') === oldKey) {
-        todo.owner = 'me';
-        todo.ownerId = 'me';
+        changeTodo(todo, { owner: 'me', ownerId: 'me' });
         todosChanged = true;
       }
       if (todo.askedBy && (normalizeCollaboratorKey(todo.askedBy) === oldKey || (targetId && resolveColleagueId(todo.askedBy, { allowCreate: false, allowMe: false }) === targetId))) {
-        todo.askedBy = '';
+        changeTodo(todo, { askedBy: '' });
         todosChanged = true;
       }
       if (Array.isArray(todo.collaborators)) {
         const beforeLen = todo.collaborators.length;
-        todo.collaborators = todo.collaborators.filter(c => normalizeCollaboratorKey(c) !== oldKey && (!targetId || c !== targetId));
+        changeTodo(todo, { collaborators: todo.collaborators.filter(c => normalizeCollaboratorKey(c) !== oldKey && (!targetId || c !== targetId)) });
         if (todo.collaborators.length !== beforeLen) todosChanged = true;
       }
     });
@@ -1645,17 +1644,16 @@ async function deleteColleagueEntirelyGlobal(oldName: string): Promise<void> {
       if (!todo || typeof todo !== 'object') return;
       const ownerId = resolveColleagueId(todo.ownerId || todo.owner || 'me', { allowCreate: false, allowMe: true }) || 'me';
       if (ownerId === targetId || normalizeCollaboratorKey(todo.owner || '') === oldKey) {
-        todo.owner = 'me';
-        todo.ownerId = 'me';
+        changeTodo(todo, { owner: 'me', ownerId: 'me' });
         todosChanged = true;
       }
       if (todo.askedBy && (normalizeCollaboratorKey(todo.askedBy) === oldKey || resolveColleagueId(todo.askedBy, { allowCreate: false, allowMe: false }) === targetId)) {
-        todo.askedBy = '';
+        changeTodo(todo, { askedBy: '' });
         todosChanged = true;
       }
       if (Array.isArray(todo.collaborators)) {
         const beforeLen = todo.collaborators.length;
-        todo.collaborators = todo.collaborators.filter(c => normalizeCollaboratorKey(c) !== oldKey && c !== targetId);
+        changeTodo(todo, { collaborators: todo.collaborators.filter(c => normalizeCollaboratorKey(c) !== oldKey && c !== targetId) });
         if (todo.collaborators.length !== beforeLen) todosChanged = true;
       }
     });
@@ -1763,8 +1761,7 @@ async function _executeCollabMerge(
         if (!todo || typeof todo !== 'object') return;
         const ownerId = resolveColleagueId(todo.ownerId || todo.owner || 'me', { allowCreate: false, allowMe: true }) || 'me';
         if (ownerId === sourceId) {
-          todo.ownerId = primaryId;
-          todo.owner = primaryId === 'me' ? getDefaultMeLabel() : primaryName;
+          changeTodo(todo, { ownerId: primaryId, owner: primaryId === 'me' ? getDefaultMeLabel() : primaryName });
           todosChanged = true;
         }
       });

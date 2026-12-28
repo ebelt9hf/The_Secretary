@@ -19,6 +19,7 @@ import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import { refactorRepository } from '../store/ui/refactorRepository';
 import type { RefactorTabKey, UiValues } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
+import { addTodos, changeTodo } from '../store/domain/todosStore';
 
 interface RefactorNoteItem {
   id?: string;
@@ -85,17 +86,17 @@ interface RefactorScratchpadLogEntry {
 }
 
 interface RefactorTodoManifestItem {
-  id: string;
-  title?: string;
-  priority?: string;
-  importance?: string;
-  urgency?: string;
-  owner?: string;
-  ownerId?: string;
-  status?: string;
-  date?: string;
-  modified?: string;
-  noteId?: string;
+  readonly id: string;
+  readonly title?: string;
+  readonly priority?: string;
+  readonly importance?: string;
+  readonly urgency?: string;
+  readonly owner?: string;
+  readonly ownerId?: string;
+  readonly status?: string;
+  readonly date?: string;
+  readonly modified?: string;
+  readonly noteId?: string;
 }
 
 interface RefactorAgentLoopResult {
@@ -141,7 +142,7 @@ const lrWin = (): RefactorWindow => window as unknown as RefactorWindow;
 
 declare let currentNote: RefactorNoteItem | null | undefined;
 declare let metadataCollapsed: boolean;
-declare let todosManifest: RefactorTodoManifestItem[];
+declare const todosManifest: RefactorTodoManifestItem[];
 
 declare const settings: { username?: string; [key: string]: unknown } | undefined;
 declare const DailyReviewController: {
@@ -1723,17 +1724,19 @@ const RefactorModalController = {
 
           if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
             if (matchedManifestTodo) {
-              matchedManifestTodo.importance = imp;
-              matchedManifestTodo.priority = imp;
-              matchedManifestTodo.urgency = urg;
-              matchedManifestTodo.owner = ownerDisplayName || matchedManifestTodo.owner || 'me';
-              matchedManifestTodo.ownerId = ownerId || matchedManifestTodo.ownerId || 'me';
-              matchedManifestTodo.modified = formatLocalDateValue(new Date());
+              changeTodo(matchedManifestTodo, {
+                importance: imp,
+                priority: imp,
+                urgency: urg,
+                owner: ownerDisplayName || matchedManifestTodo.owner || 'me',
+                ownerId: ownerId || matchedManifestTodo.ownerId || 'me',
+                modified: formatLocalDateValue(new Date()),
+              });
               if (typeof saveTodosManifest === 'function') {
                 saveTodosManifest();
               }
             } else if (!todosManifest.some(td => td.id === todoId)) {
-              todosManifest = [...todosManifest, {
+              addTodos({
                 id: todoId,
                 title: title,
                 owner: ownerDisplayName || 'me',
@@ -1744,7 +1747,7 @@ const RefactorModalController = {
                 status: 'Pending',
                 date: formatLocalDateValue(new Date()),
                 noteId: this.activeNote?.id || ''
-              }];
+              });
               if (typeof saveTodosManifest === 'function') {
                 saveTodosManifest();
               }

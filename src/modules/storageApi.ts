@@ -1,5 +1,6 @@
 import { getElectronApi } from '../services/platformGateway';
 import { setPlannerEvents } from '../store/domain/plannerDataStore';
+import { setTodos } from '../store/domain/todosStore';
 
 export interface ProposalEntry {
   id?: string;
@@ -3321,7 +3322,7 @@ export const StorageAPI = {
   _emptyLists(): void {
     const gt = storageGlobalRec();
     gt.manifest = [];
-    gt.todosManifest = [];
+    setTodos([]);
     setPlannerEvents([]);
     gt.colleaguesDb = null;
   },

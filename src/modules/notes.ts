@@ -15,39 +15,40 @@ import {
   openAppModal,
 } from '../store/modalStore';
 import { touchNotes } from '../store/domain/notesStore';
-import { touchTodos } from '../store/domain/todosStore';
+import type { Draft } from '../types/draft';
+import { addTodos, changeTodo, setTodos, touchTodos } from '../store/domain/todosStore';
 import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
 import { addPlannerEvents, changePlannerEvent } from '../store/domain/plannerDataStore';
 
 interface NotesTodoRecord {
-  id: string;
-  title?: string;
-  priority?: string;
-  originalPriority?: string;
-  status?: string;
-  eisenhowerQuadrant?: string;
-  eisenhowerX?: number;
-  eisenhowerY?: number;
-  isHighPriority?: boolean;
-  assignmentStatus?: string;
-  assignmentConfirmed?: boolean;
-  ownerId?: string;
-  owner?: string;
-  askedById?: string;
-  dueDate?: string;
-  noteId?: string;
-  noteTodoMarkerId?: string;
-  context?: string;
-  workstream?: string;
-  workstreamClearedForNote?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  depends_on?: string[];
-  created?: string;
-  modified?: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly priority?: string;
+  readonly originalPriority?: string;
+  readonly status?: string;
+  readonly eisenhowerQuadrant?: string;
+  readonly eisenhowerX?: number;
+  readonly eisenhowerY?: number;
+  readonly isHighPriority?: boolean;
+  readonly assignmentStatus?: string;
+  readonly assignmentConfirmed?: boolean;
+  readonly ownerId?: string;
+  readonly owner?: string;
+  readonly askedById?: string;
+  readonly dueDate?: string;
+  readonly noteId?: string;
+  readonly noteTodoMarkerId?: string;
+  readonly context?: string;
+  readonly workstream?: string;
+  readonly workstreamClearedForNote?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly depends_on?: readonly string[];
+  readonly created?: string;
+  readonly modified?: string;
+  readonly [key: string]: unknown;
 }
 
 interface NotesDecisionEntry {
@@ -204,7 +205,7 @@ interface NoteGraphIndexState {
 }
 
 declare let manifest: NotesRecord[];
-declare let todosManifest: NotesTodoRecord[];
+declare const todosManifest: NotesTodoRecord[];
 declare let todosLoadState: string;
 declare let metadataBuffer: NotesRecord[];
 declare let metadataById: Map<string, NotesRecord>;
@@ -373,7 +374,7 @@ function mergeTodoEntries(
 
 function normalizeTodoEntry(entry: Partial<NotesTodoRecord> | null | undefined): NotesTodoRecord | null {
   if (!entry || !entry.id) return null;
-  const todo: NotesTodoRecord = { ...entry, id: String(entry.id) };
+  const todo: Draft<NotesTodoRecord> = { ...entry, id: String(entry.id) };
   if (todo.title && typeof todo.title === 'string') {
     todo.title = (typeof cleanTaskTitleText === 'function')
       ? cleanTaskTitleText(todo.title)
@@ -429,7 +430,7 @@ function normalizeTodoEntry(entry: Partial<NotesTodoRecord> | null | undefined):
     if (!Array.isArray(todo.major_topic_tags)) {
       todo.major_topic_tags = [todo.workstream];
     } else if (!todo.major_topic_tags.includes(todo.workstream)) {
-      todo.major_topic_tags.push(todo.workstream);
+      todo.major_topic_tags = [...todo.major_topic_tags, todo.workstream];
     }
   }
   // Normalize task dependencies (array of prerequisite todo IDs)
@@ -453,7 +454,7 @@ function isTodoInWorkstream(todo: NotesTodoRecord | null | undefined, workstream
 function renameTodoWorkstream(todo: NotesTodoRecord, from: string, to: string): void {
   const source = String(from || '').trim().toLowerCase();
   const names = _workstreamNamesIn(todo.workstream).map(name => name.toLowerCase() === source ? to : name);
-  todo.workstream = [...new Set(names)].join(', ');
+  changeTodo(todo, { workstream: [...new Set(names)].join(', ') });
 }
 
 /** Takes a task out of a workstream (or of several, separated by commas) so that it stays out. */
@@ -461,11 +462,13 @@ function removeTodoFromWorkstream(todo: NotesTodoRecord, workstream: string): vo
   const namesIn = _workstreamNamesIn;
   const removed = new Set(namesIn(workstream).map(name => name.toLowerCase()));
   const isRemoved = (name: string): boolean => removed.has(name.toLowerCase());
-  todo.workstream = namesIn(todo.workstream).filter(name => !isRemoved(name)).join(', ');
-  todo.major_topic_tags = (todo.major_topic_tags || []).filter(tag => !namesIn(tag).some(isRemoved));
-  todo.topic_tags = (todo.topic_tags || []).filter(tag => !isRemoved(tag));
+  changeTodo(todo, {
+    workstream: namesIn(todo.workstream).filter(name => !isRemoved(name)).join(', '),
+    major_topic_tags: (todo.major_topic_tags || []).filter(tag => !namesIn(tag).some(isRemoved)),
+    topic_tags: (todo.topic_tags || []).filter(tag => !isRemoved(tag)),
+  });
   // Otherwise the next save would give the task the workstream of its note again.
-  if (!todo.workstream) todo.workstreamClearedForNote = todo.noteId || '';
+  if (!todo.workstream) changeTodo(todo, { workstreamClearedForNote: todo.noteId || '' });
 }
 
 // ═══ Task Dependency & DAG Graph Engine ═══
@@ -627,16 +630,17 @@ if (typeof window !== 'undefined') {
 notesWin().changeTodoQuadrant = async function(todoId: string, newQuadrant: string): Promise<void> {
   const todo = getTodoById(todoId);
   if (!todo) return;
-  todo.eisenhowerQuadrant = newQuadrant;
-  todo.priority = (typeof EisenhowerUtils !== 'undefined') ? EisenhowerUtils.getPriorityForQuadrant(newQuadrant) : (newQuadrant === 'Q1' ? 'High' : 'Medium');
+  changeTodo(todo, {
+    eisenhowerQuadrant: newQuadrant,
+    priority: (typeof EisenhowerUtils !== 'undefined') ? EisenhowerUtils.getPriorityForQuadrant(newQuadrant) : (newQuadrant === 'Q1' ? 'High' : 'Medium'),
+  });
   
   if (typeof EisenhowerUtils !== 'undefined' && EisenhowerUtils.getDefaultCoordsForQuadrant) {
     const def = EisenhowerUtils.getDefaultCoordsForQuadrant(newQuadrant, todo.id);
-    todo.eisenhowerX = def.x;
-    todo.eisenhowerY = def.y;
+    changeTodo(todo, { eisenhowerX: def.x, eisenhowerY: def.y });
   }
 
-  todo.modified = formatLocalDateValue(new Date());
+  changeTodo(todo, { modified: formatLocalDateValue(new Date()) });
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
 };
@@ -644,8 +648,7 @@ notesWin().changeTodoQuadrant = async function(todoId: string, newQuadrant: stri
 notesWin().toggleTodoHighPriority = async function(todoId: string): Promise<void> {
   const todo = getTodoById(todoId);
   if (!todo) return;
-  todo.isHighPriority = !todo.isHighPriority;
-  todo.modified = formatLocalDateValue(new Date());
+  changeTodo(todo, { isHighPriority: !todo.isHighPriority, modified: formatLocalDateValue(new Date()) });
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
 };
@@ -653,9 +656,11 @@ notesWin().toggleTodoHighPriority = async function(todoId: string): Promise<void
 notesWin().confirmTodoAssignment = async function(todoId: string): Promise<void> {
   const todo = getTodoById(todoId);
   if (!todo) return;
-  todo.assignmentStatus = 'confirmed';
-  todo.assignmentConfirmed = true;
-  todo.modified = formatLocalDateValue(new Date());
+  changeTodo(todo, {
+    assignmentStatus: 'confirmed',
+    assignmentConfirmed: true,
+    modified: formatLocalDateValue(new Date()),
+  });
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
   if (typeof toast === 'function') toast(t('todo.finallyAssigned') || 'Assignment confirmed!');
@@ -716,7 +721,7 @@ async function ensureTodosManifestFullyLoaded(): Promise<void> {
       const allTodos = await _readTodosManifestFromDisk();
       if (StorageAPI.isLoadOutdated?.(load)) return;
       StorageAPI.allowListSaves?.('todos', load, allTodos);
-      todosManifest = allTodos;
+      setTodos(allTodos);
       todosLoadState = 'ready';
 
       if (typeof rebuildCollaborativeAggregates === 'function') rebuildCollaborativeAggregates();
@@ -776,7 +781,7 @@ async function _doSaveTodosManifest(options: { deletedIds?: Array<string | numbe
     for (const diskTodo of diskArr) {
       if (!ourIds.has(diskTodo.id) && !deletedTodoIds.has(String(diskTodo.id))) merged.push({ ...diskTodo });
     }
-    todosManifest = normalizeTodoManifestEntries(merged).filter(todo => !deletedTodoIds.has(String(todo.id)));
+    setTodos(normalizeTodoManifestEntries(merged).filter(todo => !deletedTodoIds.has(String(todo.id))));
     todosLoadState = 'ready';
     await StorageAPI.writeTodosManifest(todosManifest);
     broadcastSync({ type: 'WRITE_DONE', file: 'todos/manifest.json' });
@@ -893,15 +898,17 @@ function changeTodoPriority(id: string, toPriority: string, insertIndex?: number
   }
 
   if (toPriority === 'Done' && fromPriority !== 'Done') {
-    todo.originalPriority = effectiveFromPriority;
+    changeTodo(todo, { originalPriority: effectiveFromPriority });
   } else if (fromPriority === 'Done' && toPriority !== 'Done') {
-    delete todo.originalPriority;
+    changeTodo(todo, (draft) => {
+      delete draft.originalPriority;
+    });
   }
   if (toPriority !== 'WIP') {
-    todo.priority = toPriority;
+    changeTodo(todo, { priority: toPriority });
   }
-  todo.modified = formatLocalDateValue(new Date());
-  todosManifest = [...otherTodos.slice(0, insertAt), todo, ...otherTodos.slice(insertAt)];
+  changeTodo(todo, { modified: formatLocalDateValue(new Date()) });
+  setTodos([...otherTodos.slice(0, insertAt), todo, ...otherTodos.slice(insertAt)]);
   // Every way of finishing a task comes through here, so a repeating one gets its successor from all of them
   if (toPriority === 'Done' && fromPriority !== 'Done' && typeof TodoRecurrenceEngine !== 'undefined') {
     TodoRecurrenceEngine.spawnNext(todo);
@@ -914,11 +921,10 @@ function changeTodoStatus(id: string, toStatus: string): void {
   const nextStatus = toStatus === 'WIP' ? 'WIP' : (toStatus === 'wont_do' ? 'wont_do' : '');
   if ((todo.status || '') === nextStatus) return;
   if (todo.priority === 'WIP') {
-    todo.priority = getTodoEffectivePriority(todo);
-    if (!todo.originalPriority || todo.originalPriority === 'WIP') todo.originalPriority = todo.priority;
+    changeTodo(todo, { priority: getTodoEffectivePriority(todo) });
+    if (!todo.originalPriority || todo.originalPriority === 'WIP') changeTodo(todo, { originalPriority: todo.priority });
   }
-  todo.status = nextStatus;
-  todo.modified = formatLocalDateValue(new Date());
+  changeTodo(todo, { status: nextStatus, modified: formatLocalDateValue(new Date()) });
 }
 
 const METADATA_BUFFER_PATH = 'notes/metadata-buffer.json';
@@ -2008,7 +2014,7 @@ async function syncLabelRenameAcrossEntities(type: string, fromLabel: string, to
       if (!td) return;
       const tdField = td[field];
       if (Array.isArray(tdField) && tdField.includes(source)) {
-        td[field] = normalizeLabelList(tdField.map(tag => tag === source ? target : tag));
+        changeTodo(td, { [field]: normalizeLabelList(tdField.map(tag => tag === source ? target : tag)) });
         todosChanged = true;
       }
       if (type === 'major' || field === 'major_topic_tags') {
@@ -2052,7 +2058,7 @@ async function syncLabelRemovalAcrossEntities(type: string, label: string): Prom
       if (!td) return;
       const tdField = td[field];
       if (Array.isArray(tdField) && tdField.includes(source)) {
-        td[field] = normalizeLabelList(tdField.filter(tag => tag !== source));
+        changeTodo(td, { [field]: normalizeLabelList(tdField.filter(tag => tag !== source)) });
         todosChanged = true;
       }
       if ((type === 'major' || field === 'major_topic_tags') && isTodoInWorkstream(td, source)) {
@@ -2103,15 +2109,15 @@ async function syncLabelPromotionAcrossEntities(sourceType: string, label: strin
         todosChanged = true;
       }
       if (hasSource) {
-        td[sourceField] = normalizeLabelList(tdSourceField.filter(tag => tag !== source));
-        td[targetField] = normalizeLabelList([...((td[targetField] as string[] | undefined) || []), target]);
+        changeTodo(td, { [sourceField]: normalizeLabelList(tdSourceField.filter(tag => tag !== source)) });
+        changeTodo(td, { [targetField]: normalizeLabelList([...((td[targetField] as string[] | undefined) || []), target]) });
         todosChanged = true;
       }
       if (sourceType === 'major' && targetType === 'major' && isTodoInWorkstream(td, source)) {
         renameTodoWorkstream(td, source, target);
         todosChanged = true;
       } else if (targetType === 'major' && Array.isArray(td.major_topic_tags) && td.major_topic_tags.includes(target) && !td.workstream) {
-        td.workstream = target;
+        changeTodo(td, { workstream: target });
         todosChanged = true;
       }
     });
@@ -2151,7 +2157,7 @@ async function syncLabelSplitAcrossEntities(sourceType: string, sourceLabel: str
       if (!td) return;
       const tdField = td[field];
       if (Array.isArray(tdField) && tdField.includes(source)) {
-        td[field] = normalizeLabelList(tdField.map(tag => tag === source ? target : tag));
+        changeTodo(td, { [field]: normalizeLabelList(tdField.map(tag => tag === source ? target : tag)) });
         todosChanged = true;
       }
       if (sourceType === 'major' && isTodoInWorkstream(td, source)) {
@@ -3357,7 +3363,7 @@ async function renameTodoFile(_oldFilename: string, _priority: string, _newTitle
 // Clear all done todos
 async function clearDone(): Promise<void> {
   const deletedIds = todosManifest.filter(item => item.priority === 'Done').map(item => item.id);
-  todosManifest = todosManifest.filter(item => item.priority !== 'Done');
+  setTodos(todosManifest.filter(item => item.priority !== 'Done'));
   await saveTodosManifest({ deletedIds });
   if (typeof refreshTodoViews === 'function') refreshTodoViews();
   toast(t('common.clearedDoneTasks'));
@@ -3371,13 +3377,13 @@ async function loadTodosManifest(options: { nonDoneOnly?: boolean } = {}): Promi
     const allTodos = await _readTodosManifestFromDisk();
     if (StorageAPI.isLoadOutdated?.(load)) return;
     StorageAPI.allowListSaves?.('todos', load, allTodos);
-    todosManifest = nonDoneOnly
+    setTodos(nonDoneOnly
       ? allTodos.filter(todo => todo.priority !== 'Done')
-      : allTodos;
+      : allTodos);
     todosLoadState = nonDoneOnly ? 'partial' : 'ready';
   } catch (e) {
     if (StorageAPI.isLoadOutdated?.(load)) return;
-    todosManifest = [];
+    setTodos([]);
     todosLoadState = 'error';
   }
 }
@@ -3437,7 +3443,7 @@ async function migrateToManifest(): Promise<void> {
       } catch (e) { console.warn('Migration: could not parse', filename, e); }
     }
   }
-  todosManifest = todosArr;
+  setTodos(todosArr);
   await saveTodosManifest();
 
   // Step 3: Delete old .md files
@@ -3551,7 +3557,7 @@ async function createNewTodo(): Promise<void> {
     modified: date,
   };
   try {
-    todosManifest = [...todosManifest, todo];
+    addTodos(todo);
     const saveFn = (typeof window !== 'undefined' && notesWin().saveTodosManifest) || saveTodosManifest;
     await saveFn();
     if (typeof refreshTodoViews === 'function') refreshTodoViews();

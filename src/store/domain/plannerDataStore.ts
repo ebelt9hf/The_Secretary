@@ -1,4 +1,5 @@
 // The planner's events. `src/store/plannerStore.ts` holds the planner's view state.
+import type { Draft } from '../../types/draft';
 import type { LoadState, RetroPlannerEvent } from '../../types/secretary';
 import { createStateRepository } from '../createStateRepository';
 
@@ -37,8 +38,7 @@ export function changePlannerEvent<T extends object>(event: T, change: Partial<E
   touchPlannerEvents();
 }
 
-/** An event that is not in the calendar yet, or a copy of one: it may be changed freely. */
-export type EventDraft<T> = { -readonly [K in keyof T]: T[K] };
+export type EventDraft<T> = Draft<T>;
 
 export const touchPlannerEvents = plannerDataRepository.touch;
 export const subscribeToPlannerEvents = plannerDataRepository.subscribe;

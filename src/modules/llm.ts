@@ -33,6 +33,7 @@ import type {
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
 import { addPlannerEvents, setPlannerEvents, type EventDraft } from '../store/domain/plannerDataStore';
+import { addTodos } from '../store/domain/todosStore';
 
 interface LLMNoteRecord {
   id?: string;
@@ -58,31 +59,31 @@ interface LLMNoteRecord {
 }
 
 interface LLMTodoRecord {
-  id: string;
-  title?: string;
-  priority?: string;
-  originalPriority?: string;
-  status?: string;
-  eisenhowerQuadrant?: string;
-  eisenhowerX?: number;
-  eisenhowerY?: number;
-  isHighPriority?: boolean;
-  isDelegated?: boolean;
-  delegatedTo?: string;
-  owner?: string;
-  ownerId?: string;
-  noteId?: string;
-  noteTodoMarkerId?: string;
-  workstream?: string;
-  major_topic_tags?: string[];
-  context?: string;
-  date?: string;
-  dueDate?: string;
-  done?: boolean;
-  depends_on?: string[];
-  created?: string;
-  modified?: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly priority?: string;
+  readonly originalPriority?: string;
+  readonly status?: string;
+  readonly eisenhowerQuadrant?: string;
+  readonly eisenhowerX?: number;
+  readonly eisenhowerY?: number;
+  readonly isHighPriority?: boolean;
+  readonly isDelegated?: boolean;
+  readonly delegatedTo?: string;
+  readonly owner?: string;
+  readonly ownerId?: string;
+  readonly noteId?: string;
+  readonly noteTodoMarkerId?: string;
+  readonly workstream?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly context?: string;
+  readonly date?: string;
+  readonly dueDate?: string;
+  readonly done?: boolean;
+  readonly depends_on?: readonly string[];
+  readonly created?: string;
+  readonly modified?: string;
+  readonly [key: string]: unknown;
 }
 
 interface LLMPlannerEventRecord {
@@ -304,7 +305,7 @@ interface LLMDummyWeekOptions {
 
 declare let currentNote: LLMNoteRecord | null | undefined;
 declare let manifest: LLMNoteRecord[];
-declare let todosManifest: LLMTodoRecord[];
+declare const todosManifest: LLMTodoRecord[];
 declare const plannerEvents: LLMPlannerEventRecord[];
 declare let activeInspectorTab: string;
 
@@ -5871,7 +5872,7 @@ function applyAiSuggestion(index: number, note: LLMNoteRecord | null | undefined
         };
 
         if (!todosManifest.some(t => t.id === todoId)) {
-          todosManifest = [...todosManifest, newTodo];
+          addTodos(newTodo);
           if (typeof saveTodosManifest === 'function') {
             saveTodosManifest().then(() => {
               if (typeof renderBoard === 'function') renderBoard();
@@ -6614,7 +6615,7 @@ window.applyInlineProposal = function (index, note = currentNote) {
         modified: date,
       };
       if (!todosManifest.some(t => t.id === todoId)) {
-        todosManifest = [...todosManifest, newTodo];
+        addTodos(newTodo);
         if (typeof saveTodosManifest === 'function') {
           saveTodosManifest().then(() => {
             if (typeof renderBoard === 'function') renderBoard();
@@ -7466,7 +7467,7 @@ Return ONLY the raw markdown content. Do not wrap the response in markdown block
 
   if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
     const existingIds = new Set(todosManifest.map(t => t.id));
-    todosManifest = [...todosManifest, ...synthesizedTodos.filter(todo => !existingIds.has(todo.id))];
+    addTodos(...synthesizedTodos.filter(todo => !existingIds.has(todo.id)));
   }
 
   // Step 6: Persist state and trigger UI refreshes
@@ -7808,7 +7809,7 @@ window.acceptInlineProposal = function(target: Element | number | string, note: 
         };
 
         if (!todosManifest.some(t => t.id === todoId)) {
-          todosManifest = [...todosManifest, newTodo];
+          addTodos(newTodo);
           if (typeof saveTodosManifest === 'function') {
             saveTodosManifest().then(() => {
               if (typeof renderBoard === 'function') renderBoard();

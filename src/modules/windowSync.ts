@@ -6,6 +6,7 @@ import {
 } from '../store/noteEditorHostStore';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
+import { changeTodo, setTodos } from '../store/domain/todosStore';
 
 /**
  * Cross-window sync broadcast and refresh.
@@ -46,10 +47,10 @@ interface SyncPlannerEvent {
 }
 
 interface SyncTodoItem {
-  id?: string | number;
-  noteId?: string;
-  linkedNoteIds?: string[];
-  [key: string]: unknown;
+  readonly id?: string | number;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 export interface SyncMessagePayload {
@@ -97,7 +98,7 @@ declare const previewLRUCache: Map<string, unknown> | undefined;
 declare const collabLRUCache: Map<string, unknown> | undefined;
 declare const _isFocusedMode: boolean;
 declare const plannerEvents: SyncPlannerEvent[] | undefined;
-declare let todosManifest: SyncTodoItem[] | undefined;
+declare const todosManifest: SyncTodoItem[] | undefined;
 declare const _todoOverlayFile: string | undefined;
 declare const settings: Record<string, unknown>;
 declare let plannerWorkingDays: number[];
@@ -434,11 +435,11 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
         todosManifest.forEach(td => {
           if (!td) return;
           if (String(td.noteId || '').trim() === noteId) {
-            td.noteId = '';
+            changeTodo(td, { noteId: '' });
             todosChanged = true;
           }
           if (Array.isArray(td.linkedNoteIds) && td.linkedNoteIds.includes(noteId)) {
-            td.linkedNoteIds = td.linkedNoteIds.filter(id => id !== noteId);
+            changeTodo(td, { linkedNoteIds: td.linkedNoteIds.filter(id => id !== noteId) });
             todosChanged = true;
           }
         });
@@ -469,7 +470,7 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
       }
 
       if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
-        todosManifest = todosManifest.filter(t => t && String(t.id) !== String(todoId));
+        setTodos(todosManifest.filter(t => t && String(t.id) !== String(todoId)));
       }
 
       let plannerChanged = false;

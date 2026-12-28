@@ -32,6 +32,10 @@ function recordChanges(section, name) {
 
 const ids = (list) => list.map((entry) => entry.id);
 
+/** The lists with entries added, removed or moved. An entry that is changed itself is announced too. */
+const listSteps = (seen, before) =>
+  seen.map(ids).filter((list, i, all) => String(list) !== String(i ? all[i - 1] : before));
+
 beforeAll(() => {
   globalThis.escH = (s) => String(s || '');
   globalThis.escA = (s) => String(s || '');
@@ -326,11 +330,13 @@ describe('todos', () => {
       { id: 'h2', priority: 'Medium', owner: 'me' },
       { id: 'h3', priority: 'High', owner: 'me' },
     ];
+    const before = ids(todosManifest);
     const seen = recordChanges('todos', 'todosManifest');
 
     changeTodoPriority('h2', 'High', position);
 
-    expect(seen.map(ids)).toEqual([expected]);
+    expect(listSteps(seen, before)).toEqual(String(expected) === String(before) ? [] : [expected]);
+    expect(ids(todosManifest)).toEqual(expected);
     expect(todosManifest.find((todo) => todo.id === 'h2').priority).toBe('High');
   });
 
@@ -349,7 +355,7 @@ describe('todos', () => {
 
       await confirmExecuteTodoMerge();
 
-      expect(ids(seen[0])).toEqual(['keep', 'last']);
+      expect(listSteps(seen, ['keep', 'gone', 'last'])).toEqual([['keep', 'last']]);
       expect(ids(todosManifest)).toEqual(['keep', 'last']);
       expect(ids(stored)).toEqual(['keep', 'last']);
       expect(stored[1].depends_on).toEqual(['keep']);
@@ -370,7 +376,7 @@ describe('todos', () => {
     await createMissingTodosForCurrentNote();
     window.currentNote = null;
 
-    expect(ids(seen[0])).toEqual(['old', 't1', 't2']);
+    expect(listSteps(seen, ['old'])).toEqual([['old', 't1', 't2']]);
     expect(stored.map((todo) => todo.title)).toEqual(['Old', 'First again', 'Second']);
   });
 
@@ -383,7 +389,7 @@ describe('todos', () => {
 
     const next = TodoRecurrenceEngine.completeAndSpawnNext('weekly');
 
-    expect(ids(seen[0])).toEqual(['weekly', 'other', next.id]);
+    expect(listSteps(seen, ['weekly', 'other'])).toEqual([['weekly', 'other', next.id]]);
     expect(next.dueDate).toBe('2026-09-21');
   });
 });

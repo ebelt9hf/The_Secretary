@@ -23,7 +23,7 @@ import type {
 declare const plannerEvents: PlannerEventItem[];
 declare let showPlannerProposals: boolean;
 declare let manifest: PlannerNoteItem[];
-declare let todosManifest: PlannerTodoItem[];
+declare const todosManifest: PlannerTodoItem[];
 declare const AIChatController: {
   activeSuggestionRoute?: { proposalId?: string; eventId?: string; msgIdx?: number; actIdx?: number; [key: string]: unknown } | null;
   messages?: Array<{ parsed?: { suggested_actions?: Array<{ accepted?: boolean; createdId?: string }> }; [key: string]: unknown }>;
