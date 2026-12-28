@@ -65,7 +65,7 @@ test.describe('Security', () => {
       switchTab('notes');
       setNotesViewMode('map');
     });
-    const card = page.locator(`.sl-card[data-path="${path}"]`, { hasText: 'Harmless' });
+    const card = page.locator(`.sl-card[data-path="${path}"]`, { hasText: 'Agenda' }); // replaces the summary once loaded
     await expect(card.first()).toBeVisible();
 
     await page.evaluate(() => setNotesViewMode('reader'));
@@ -76,6 +76,18 @@ test.describe('Security', () => {
     await expect(editor).toContainText('Agenda');
     await expect(editor.locator('[onerror], [onload], a[href*="script"]')).toHaveCount(0);
     await expect(page.locator('#edit-summary [onerror], .sl-card [onerror], .reader-note-body [onerror]')).toHaveCount(0);
+    expect(attacks).toEqual([]);
+  });
+
+  test('the summary of a note without text cannot run code on the board', async ({ page }) => {
+    const { attacks } = await openDemo(page);
+    const path = await plantNote(page, { summary: `Harmless ${attack('summary')}`, body: '' });
+    await page.evaluate(() => {
+      switchTab('notes');
+      setNotesViewMode('map');
+    });
+    await expect(page.locator(`.sl-card[data-path="${path}"]`, { hasText: 'Harmless' }).first()).toBeVisible();
+    await expect(page.locator('.sl-card [onerror], .sl-card [onload]')).toHaveCount(0);
     expect(attacks).toEqual([]);
   });
 
