@@ -1,17 +1,23 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { act } from 'react';
 import fs from 'fs';
 import path from 'path';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 
 describe('PlannerScheduler Future Slot and Auto-Balance', () => {
   let PlannerScheduler;
   let timeToMinutes;
   let minutesToTime;
   let formatLocalDateValue;
+  let unmountPlannerDialogs;
 
   beforeEach(() => {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    unmountPlannerDialogs = mountPlannerDialogsForTest();
 
-    const fn = new Function(`
+    new Function(`
       window.plannerEvents = [];
       window.todosManifest = [];
       window.workStartTime = '09:00';
@@ -48,26 +54,15 @@ describe('PlannerScheduler Future Slot and Auto-Balance', () => {
       };
       window.isUserTask = function(t) { return true; };
       window.getCleanTaskTitle = function(t) { return t.title || 'Task'; };
+    `)();
 
-      ${plannerCode}
-
-      return {
-        PlannerScheduler,
-        timeToMinutes,
-        minutesToTime,
-        formatLocalDateValue: window.formatLocalDateValue,
-        openPlannerAutoBalanceModal,
-        triggerPlannerAutoBalance
-      };
-    `);
-
-    const exports = fn();
-    PlannerScheduler = exports.PlannerScheduler;
-    timeToMinutes = exports.timeToMinutes;
-    minutesToTime = exports.minutesToTime;
-    formatLocalDateValue = exports.formatLocalDateValue;
-    window.openPlannerAutoBalanceModal = exports.openPlannerAutoBalanceModal;
-    window.triggerPlannerAutoBalance = exports.triggerPlannerAutoBalance;
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    PlannerScheduler = window.PlannerScheduler;
+    timeToMinutes = window.timeToMinutes;
+    minutesToTime = window.minutesToTime;
+    formatLocalDateValue = window.formatLocalDateValue;
   });
 
   it('never returns gaps for a date in the past when futureOnly is true', () => {
@@ -243,7 +238,9 @@ describe('PlannerScheduler Future Slot and Auto-Balance', () => {
 
     // Close modal via close button
     const closeBtn = modal.querySelector('#autobalance-modal-close');
-    closeBtn.click();
+    act(() => {
+      closeBtn.click();
+    });
     expect(document.getElementById('planner-autobalance-modal')).toBeNull();
   });
 
@@ -266,5 +263,12 @@ describe('PlannerScheduler Future Slot and Auto-Balance', () => {
     expect(items[0].textContent).toContain('Draft roadmap');
 
     modal.querySelector('#autobalance-modal-close').click();
+  });
+
+  afterEach(() => {
+    if (typeof unmountPlannerDialogs === 'function') {
+      unmountPlannerDialogs();
+      unmountPlannerDialogs = null;
+    }
   });
 });

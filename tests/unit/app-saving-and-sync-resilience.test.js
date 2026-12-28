@@ -1,5 +1,8 @@
+import { act } from 'react';
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { mountNoteEditorOverlaysForTest } from '../helpers/mount-note-editor-overlays.tsx';
 
 describe('Saving, Synchronization & Progress Resilience Architecture (Track A)', () => {
   beforeAll(() => {
@@ -368,17 +371,25 @@ describe('Saving, Synchronization & Progress Resilience Architecture (Track A)',
      * 4. Production Code Footprint: Tests authentic showNoteDeletionProgress contract.
      */
     it('auto-dismisses showNoteDeletionProgress when watchdog timer fires', () => {
+      const unmountOverlays = mountNoteEditorOverlaysForTest();
       vi.useFakeTimers();
       try {
-        const closeFn = showNoteDeletionProgress('Test Note');
+        let closeFn;
+        act(() => {
+          closeFn = showNoteDeletionProgress('Test Note');
+        });
         expect(document.querySelector('.note-deletion-progress-overlay')).not.toBeNull();
 
         // Advance timers past watchdog threshold (8 seconds)
-        vi.advanceTimersByTime(8500);
+        act(() => {
+          vi.advanceTimersByTime(8500);
+        });
 
         expect(document.querySelector('.note-deletion-progress-overlay')).toBeNull();
+        expect(typeof closeFn).toBe('function');
       } finally {
         vi.useRealTimers();
+        unmountOverlays();
       }
     });
 
@@ -389,17 +400,25 @@ describe('Saving, Synchronization & Progress Resilience Architecture (Track A)',
      * 4. Production Code Footprint: Tests authentic showPlannerBlocCreationProgress contract.
      */
     it('auto-dismisses showPlannerBlocCreationProgress when watchdog timer fires', () => {
+      const unmountDialogs = mountPlannerDialogsForTest();
       vi.useFakeTimers();
       try {
-        const closeFn = showPlannerBlocCreationProgress('Scheduling...');
+        let closeFn;
+        act(() => {
+          closeFn = showPlannerBlocCreationProgress('Scheduling...');
+        });
         expect(document.querySelector('.planner-progress-overlay')).not.toBeNull();
 
         // Advance timers past watchdog threshold (10 seconds)
-        vi.advanceTimersByTime(10500);
+        act(() => {
+          vi.advanceTimersByTime(10500);
+        });
 
         expect(document.querySelector('.planner-progress-overlay')).toBeNull();
+        expect(typeof closeFn).toBe('function');
       } finally {
         vi.useRealTimers();
+        unmountDialogs();
       }
     });
 
@@ -410,45 +429,98 @@ describe('Saving, Synchronization & Progress Resilience Architecture (Track A)',
      * 4. Production Code Footprint: Tests authentic progress dialog contracts.
      */
     it('supports polymorphic controller closure via both direct invocation and .close() across dialogs', () => {
-      // 1. showNoteDeletionProgress
-      const del1 = showNoteDeletionProgress('Note 1');
-      expect(typeof del1.close).toBe('function');
-      del1.close();
-      expect(document.querySelector('.note-deletion-progress-overlay')).toBeNull();
+      const unmountOverlays = mountNoteEditorOverlaysForTest();
+      const unmountDialogs = mountPlannerDialogsForTest();
+      try {
+        // 1. showNoteDeletionProgress
+        let del1;
+        act(() => {
+          del1 = showNoteDeletionProgress('Note 1');
+        });
+        expect(typeof del1.close).toBe('function');
+        expect(document.querySelector('.note-deletion-progress-overlay')).not.toBeNull();
+        act(() => {
+          del1.close();
+        });
+        expect(document.querySelector('.note-deletion-progress-overlay')).toBeNull();
 
-      const del2 = showNoteDeletionProgress('Note 2');
-      del2(); // direct callable invocation
-      expect(document.querySelector('.note-deletion-progress-overlay')).toBeNull();
+        let del2;
+        act(() => {
+          del2 = showNoteDeletionProgress('Note 2');
+        });
+        expect(document.querySelector('.note-deletion-progress-overlay')).not.toBeNull();
+        act(() => {
+          del2(); // direct callable invocation
+        });
+        expect(document.querySelector('.note-deletion-progress-overlay')).toBeNull();
 
-      // 2. showPlannerNoteGenerationProgress
-      const pGen1 = showPlannerNoteGenerationProgress('Gen 1');
-      expect(typeof pGen1.close).toBe('function');
-      pGen1.close();
-      expect(document.querySelector('.planner-progress-overlay')).toBeNull();
+        // 2. showPlannerNoteGenerationProgress
+        let pGen1;
+        act(() => {
+          pGen1 = showPlannerNoteGenerationProgress('Gen 1');
+        });
+        expect(typeof pGen1.close).toBe('function');
+        act(() => {
+          pGen1.close();
+        });
+        expect(document.querySelector('.planner-progress-overlay')).toBeNull();
 
-      const pGen2 = showPlannerNoteGenerationProgress('Gen 2');
-      pGen2();
-      expect(document.querySelector('.planner-progress-overlay')).toBeNull();
+        let pGen2;
+        act(() => {
+          pGen2 = showPlannerNoteGenerationProgress('Gen 2');
+        });
+        act(() => {
+          pGen2();
+        });
+        expect(document.querySelector('.planner-progress-overlay')).toBeNull();
 
-      // 3. showPlannerBlocCreationProgress
-      const pBloc1 = showPlannerBlocCreationProgress('Bloc 1');
-      expect(typeof pBloc1.close).toBe('function');
-      pBloc1.close();
-      expect(document.querySelector('.planner-progress-overlay')).toBeNull();
+        // 3. showPlannerBlocCreationProgress
+        let pBloc1;
+        act(() => {
+          pBloc1 = showPlannerBlocCreationProgress('Bloc 1');
+        });
+        expect(typeof pBloc1.close).toBe('function');
+        expect(document.querySelector('.planner-progress-overlay')).not.toBeNull();
+        act(() => {
+          pBloc1.close();
+        });
+        expect(document.querySelector('.planner-progress-overlay')).toBeNull();
 
-      const pBloc2 = showPlannerBlocCreationProgress('Bloc 2');
-      pBloc2();
-      expect(document.querySelector('.planner-progress-overlay')).toBeNull();
+        let pBloc2;
+        act(() => {
+          pBloc2 = showPlannerBlocCreationProgress('Bloc 2');
+        });
+        expect(document.querySelector('.planner-progress-overlay')).not.toBeNull();
+        act(() => {
+          pBloc2();
+        });
+        expect(document.querySelector('.planner-progress-overlay')).toBeNull();
 
-      // 4. showNoteCloseProgressDialog
-      const nClose1 = showNoteCloseProgressDialog('Closing 1');
-      expect(typeof nClose1).toBe('function');
-      nClose1();
-      expect(document.querySelector('.dialog-overlay')).toBeNull();
+        // 4. showNoteCloseProgressDialog
+        let nClose1;
+        act(() => {
+          nClose1 = showNoteCloseProgressDialog('Closing 1');
+        });
+        expect(typeof nClose1).toBe('function');
+        expect(document.querySelector('#note-close-progress-overlay')).not.toBeNull();
+        act(() => {
+          nClose1();
+        });
+        expect(document.querySelector('.dialog-overlay')).toBeNull();
 
-      const nClose2 = showNoteCloseProgressDialog('Closing 2');
-      nClose2.close();
-      expect(document.querySelector('.dialog-overlay')).toBeNull();
+        let nClose2;
+        act(() => {
+          nClose2 = showNoteCloseProgressDialog('Closing 2');
+        });
+        expect(document.querySelector('#note-close-progress-overlay')).not.toBeNull();
+        act(() => {
+          nClose2.close();
+        });
+        expect(document.querySelector('.dialog-overlay')).toBeNull();
+      } finally {
+        unmountDialogs();
+        unmountOverlays();
+      }
     });
 
     /**

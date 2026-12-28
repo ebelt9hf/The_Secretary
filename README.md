@@ -10,8 +10,8 @@ With **Secretary v4.0.0**, you get the best of both worlds: complete **local dis
 
 | Platform | Architecture | Download |
 |---|---|---|
-| 🍎 **macOS** | Apple Silicon (M1/M2/M3/M4) | [**Secretary-4.0.105-arm64.dmg**](https://github.com/ebelt9hf/The_Secretary/releases/download/v4.0.105/Secretary-4.0.105-arm64.dmg) · [.zip](https://github.com/ebelt9hf/The_Secretary/releases/download/v4.0.105/Secretary-4.0.105-arm64-mac.zip) |
-| 🪟 **Windows** | Portable Package (x64 / ARM64) | [**Secretary-4.0.105-win.zip**](https://github.com/ebelt9hf/The_Secretary/releases/download/v4.0.105/Secretary-4.0.105-win.zip) |
+| 🍎 **macOS** | Apple Silicon (M1/M2/M3/M4) | [**Secretary-5.0.0-arm64.dmg**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.0/Secretary-5.0.0-arm64.dmg) · [.zip](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.0/Secretary-5.0.0-arm64-mac.zip) |
+| 🪟 **Windows** | Portable Package (x64 / ARM64) | [**Secretary-5.0.0-win.zip**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.0/Secretary-5.0.0-win.zip) |
 
 > **macOS**: Open the `.dmg`, drag **Secretary.app** to Applications. On first launch, right-click → **Open** to bypass Gatekeeper (app is unsigned).  
 > **Windows**: Extract the `.zip` and run `Secretary.exe`. No installation needed.
@@ -97,7 +97,7 @@ Secretary's cloud sync is built from the ground up on the principle of **Zero-Kn
    - **Sensitive AI API keys (`ai.apiKey`), local LLM tokens, vault passphrase tokens, and hardware window coordinates are strictly excluded from cloud synchronization** and remain stored purely on your local machine.
 
 8. **Passphrase Rotation & Re-Encryption**:
-   - Easily rotate your master passphrase at any time with one click. Secretary re-encrypts all local and cloud vault records in the background without data loss.
+   - Easily rotate your master passphrase at any time with one click. Only the key data is replaced, so nothing has to be encrypted again and an interrupted change loses no data.
 
 9. **No Vendor Lock-In**:
    - You can export your entire encrypted cloud vault back to standard `.html` files and JSON manifests on your local disk at any time.

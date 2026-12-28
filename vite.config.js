@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 import fs from 'fs';
 
@@ -49,6 +50,7 @@ function preservePwaAssetsPlugin() {
 function cleanDistAssets() {
   return {
     name: 'clean-dist-assets',
+    apply: 'build',
     buildStart() {
       const assetsDir = resolve(__dirname, 'dist/assets');
       if (fs.existsSync(assetsDir)) {
@@ -111,50 +113,29 @@ function devAppHtmlRewrite() {
   };
 }
 
-function htmlPartialsPlugin() {
-  const includeRegex = /<include\s+src=["']([^"']+)["']\s*(?:\/>|><\/include>)/g;
-
-  function processHtml(html, basePath, depth = 0) {
-    if (depth > 10) return html;
-    return html.replace(includeRegex, (match, src) => {
-      const filePath = resolve(basePath, src);
-      if (fs.existsSync(filePath)) {
-        const partialContent = fs.readFileSync(filePath, 'utf-8');
-        return processHtml(partialContent, basePath, depth + 1);
-      }
-      console.warn(`[html-partials-plugin] Partial not found: ${src}`);
-      return match;
-    });
-  }
-
-  return {
-    name: 'html-partials-plugin',
-    transformIndexHtml: {
-      order: 'pre',
-      handler(html) {
-        return processHtml(html, __dirname);
-      }
-    },
-    handleHotUpdate({ file, server }) {
-      if (file.includes('/templates/')) {
-        server.ws.send({ type: 'full-reload' });
-      }
-    }
-  };
-}
-
 export default defineConfig({
   root: '.',
   base: './',
-  plugins: [cleanDistAssets(), ...preservePwaAssetsPlugin(), htmlPartialsPlugin(), copyStaticAssets(), devAppHtmlRewrite()],
+  plugins: [react(), cleanDistAssets(), ...preservePwaAssetsPlugin(), copyStaticAssets(), devAppHtmlRewrite()],
   build: {
     outDir: 'dist',
     emptyOutDir: false,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         main: resolve(__dirname, 'app.html'),
         noteWindow: resolve(__dirname, 'note-window.html'),
         secretaryWindow: resolve(__dirname, 'secretary-window.html')
+      },
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+            { name: 'react-modals', test: /src[\\/]components[\\/]modals[\\/]/, priority: 20 },
+            { name: 'react-editors', test: /src[\\/]components[\\/](note-editor|todo-editor|daily-review)[\\/]/, priority: 20 },
+            { name: 'react-prefs', test: /src[\\/]components[\\/]prefs[\\/]/, priority: 20 },
+            { name: 'react-ui', test: /src[\\/]components[\\/]ui[\\/]/, priority: 15 },
+          ]
+        }
       }
     }
   },

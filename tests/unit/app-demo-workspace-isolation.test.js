@@ -43,6 +43,21 @@ describe('Demo workspace isolation & Unlock modal cancel workflow', () => {
     expect(content.storageEngine).toBe('filesystem');
   });
 
+  it('puts the sample tasks where the app reads them, in the form it stores them', async () => {
+    const root = window.createDemoVirtualDirectoryHandle();
+    const folder = await root.getDirectoryHandle('todos');
+    const file = await (await folder.getFileHandle('manifest.json')).getFile();
+    const todos = JSON.parse(await file.text());
+
+    expect(todos).toHaveLength(6);
+    for (const todo of todos) {
+      expect(todo.title).toBeTruthy();
+      expect(['High', 'Medium', 'Low', 'Done']).toContain(todo.priority);
+      expect(new Date(todo.completedAt || todo.created).getTime()).toBeLessThanOrEqual(Date.now());
+    }
+    expect(todos.filter(todo => todo.priority === 'Done')).toHaveLength(2);
+  });
+
   it('launching demo workspace when previous state was firebase resets storageEngine to filesystem without opening unlock modal', async () => {
     globalThis.settings = {
       storageEngine: 'firebase',
@@ -59,8 +74,9 @@ describe('Demo workspace isolation & Unlock modal cancel workflow', () => {
     };
 
     let mountedHandle = null;
-    globalThis.mountFolder = vi.fn(async (h) => {
+    globalThis.mountFolder = vi.fn(async (h, { usesFolderStorage }) => {
       mountedHandle = h;
+      if (usesFolderStorage) useFolderStorage();
     });
 
     await window.startDemoWorkspaceFromLanding();

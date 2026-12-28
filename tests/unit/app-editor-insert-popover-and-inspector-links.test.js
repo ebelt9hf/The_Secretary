@@ -1,15 +1,12 @@
-import fs from 'fs';
-import path from 'path';
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import React from 'react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
+import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
-  let templateHtml;
-
   beforeAll(() => {
-    const templatePath = path.resolve(process.cwd(), 'templates/note-editor-overlay.html');
-    templateHtml = fs.readFileSync(templatePath, 'utf-8');
-
     globalThis.t = (k) => k;
     globalThis.escH = (s) => String(s || '');
     globalThis.escA = (s) => String(s || '');
@@ -18,6 +15,7 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
     loadScriptsIntoGlobal([
       'js/app-state.js',
       'js/app-utils.js',
+      'js/app-notes.js',
       'js/app-collab.js',
       'js/app-overlay.js',
       'js/app-llm.js',
@@ -30,11 +28,11 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
     delete globalThis.window.electronAPI;
 
     document.body.innerHTML = `
-      <div id="screen-main">
-        ${templateHtml}
-      </div>
+      <div id="screen-main"></div>
       <div id="inspector-panel-container"></div>
     `;
+
+    render(React.createElement(NoteEditorOverlay));
 
     globalThis.currentNote = {
       id: 'note-101',
@@ -47,6 +45,30 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       { id: 'todo-1', title: 'Review pull request', priority: 'High', noteId: 'note-101' },
       { id: 'todo-2', title: 'Prepare slide deck', priority: 'Medium', noteId: '' }
     ];
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('shows the overlay again after js/app-dailyreview.js hid it', async () => {
+    globalThis.StorageAPI = {
+      getNoteFromCache: () => null,
+      readNoteContent: async () => '<!DOCTYPE html><html><body><main><p>Hi</p></main></body></html>',
+    };
+    globalThis.currentNote = null;
+    window.open = vi.fn().mockReturnValue(null);
+    const open = (path) => act(async () => { await openNoteOverlay(path, null, null, false, null, { sameWindow: true }); });
+    const overlay = document.getElementById('note-edit-overlay');
+    await open('notes/a.html');
+    expect(overlay.style.display).toBe('flex');
+    act(() => overlaysRepository.set('noteEdit', false));
+    expect(overlay.style.display).toBe('none');
+    expect(isNoteEditOverlayOpen()).toBe(false);
+    await open('notes/a.html');
+    expect(overlay.style.display).toBe('flex');
+    expect(overlay.style.zIndex).toBe('1000');
+    globalThis.currentNote = null;
   });
 
   describe('Insert Items Popover & Progressive Disclosure', () => {
@@ -84,21 +106,21 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       const popover = document.getElementById('insert-items-popover');
 
       // 1. Open popover
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       expect(insertBtn.classList.contains('active')).toBe(true);
       expect(insertBtn.getAttribute('aria-expanded')).toBe('true');
 
       // 2. Close popover via toggle
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('none');
       expect(insertBtn.classList.contains('active')).toBe(false);
       expect(insertBtn.getAttribute('aria-expanded')).toBe('false');
 
       // 3. Close popover via closeInsertItemsPopover()
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
-      closeInsertItemsPopover();
+      act(() => { closeInsertItemsPopover(); });
       expect(popover.style.display).toBe('none');
       expect(insertBtn.classList.contains('active')).toBe(false);
     });
@@ -108,47 +130,47 @@ describe('Note Editor Toolbar Layout, Insert Popover & Key Idea Block', () => {
       const popover = document.getElementById('insert-items-popover');
 
       // Add Todo
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       globalThis.toggleTodoPriority = vi.fn();
       const todoBtn = document.getElementById('todo-btn-add');
-      new Function('event', todoBtn.getAttribute('onclick')).call(todoBtn, new MouseEvent('click'));
+      fireEvent.click(todoBtn);
       expect(globalThis.toggleTodoPriority).toHaveBeenCalledWith('Medium');
       expect(popover.style.display).toBe('none');
 
       // Add Decision
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       globalThis.toggleDecision = vi.fn();
       const decisionBtn = document.getElementById('decision-btn-add');
-      new Function('event', decisionBtn.getAttribute('onclick')).call(decisionBtn, new MouseEvent('click'));
+      fireEvent.click(decisionBtn);
       expect(globalThis.toggleDecision).toHaveBeenCalledTimes(1);
       expect(popover.style.display).toBe('none');
 
       // Add Horizontal Rule / Line
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       globalThis.insertMd = vi.fn();
       const hrBtn = document.getElementById('hr-btn-add');
-      new Function('event', hrBtn.getAttribute('onclick')).call(hrBtn, new MouseEvent('click'));
+      fireEvent.click(hrBtn);
       expect(globalThis.insertMd).toHaveBeenCalledWith('hr');
       expect(popover.style.display).toBe('none');
 
       // Link Todo
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       globalThis.showLinkTodoPicker = vi.fn();
       const linkBtn = document.getElementById('todo-link-btn');
-      new Function('event', linkBtn.getAttribute('onclick')).call(linkBtn, new MouseEvent('click'));
+      fireEvent.click(linkBtn);
       expect(globalThis.showLinkTodoPicker).toHaveBeenCalled();
       expect(popover.style.display).toBe('none');
 
       // Apply Template
-      toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+      act(() => { toggleInsertItemsPopover({ currentTarget: insertBtn, preventDefault: vi.fn(), stopPropagation: vi.fn() }); });
       expect(popover.style.display).toBe('flex');
       globalThis.openNoteTemplatePicker = vi.fn();
       const templateBtn = document.getElementById('btn-apply-template');
-      new Function('event', templateBtn.getAttribute('onclick')).call(templateBtn, new MouseEvent('click'));
+      fireEvent.click(templateBtn);
       expect(globalThis.openNoteTemplatePicker).toHaveBeenCalledTimes(1);
       expect(popover.style.display).toBe('none');
     });

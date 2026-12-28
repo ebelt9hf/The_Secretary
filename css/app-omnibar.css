@@ -27,16 +27,14 @@
 .omnibar-container {
   width: 100%;
   max-width: 680px;
-  background: var(--card-bg);
+  background: var(--surface-raised);
   border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   box-shadow: 
     0 24px 64px rgba(0, 0, 0, 0.28),
     0 4px 16px rgba(0, 0, 0, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     var(--shadow-glow);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   padding: 16px;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", var(--font-sans);
   transition: max-width 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
@@ -59,7 +57,6 @@
 }
 
 [data-theme="dark"] .omnibar-container {
-  background: color-mix(in srgb, var(--card-bg) 88%, #0f172a 12%);
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--card-border));
   box-shadow: 
     0 24px 64px rgba(0, 0, 0, 0.65),
@@ -93,7 +90,7 @@
 }
 
 .omnibar-icon {
-  font-size: 1.25rem;
+  font-size: var(--font-size-xl);
   margin-right: 10px;
   color: var(--text-muted);
   user-select: none;
@@ -119,12 +116,12 @@
   gap: 6px;
   height: 32px;
   padding: 0 10px;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--card-bg-alt) 92%, transparent);
   border: 1px solid color-mix(in srgb, var(--card-border) 80%, transparent);
   color: var(--field-text);
   font-family: inherit;
-  font-size: 0.84rem;
+  font-size: var(--font-size-small);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.16s ease;
@@ -135,7 +132,7 @@
 .omnibar-type-btn:hover {
   background: color-mix(in srgb, var(--accent) 12%, var(--card-bg-alt));
   border-color: color-mix(in srgb, var(--accent) 45%, var(--card-border));
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .omnibar-type-btn:focus-visible {
@@ -144,7 +141,7 @@
 }
 
 .omnibar-type-btn-icon {
-  font-size: 0.95rem;
+  font-size: var(--font-size-body);
   line-height: 1;
 }
 
@@ -153,7 +150,8 @@
 }
 
 .omnibar-type-btn-arrow {
-  font-size: 0.65rem;
+  display: inline-flex;
+  font-size: var(--font-size-micro);
   opacity: 0.65;
   transition: transform 0.18s ease;
 }
@@ -171,7 +169,7 @@
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid color-mix(in srgb, var(--card-border) 85%, transparent);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.1);
   padding: 6px;
   z-index: 1000;
@@ -187,8 +185,8 @@
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 6px;
-  font-size: 0.84rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-small);
   color: var(--field-text);
   cursor: pointer;
   transition: all 0.12s ease;
@@ -198,12 +196,12 @@
 .omnibar-type-item:hover,
 .omnibar-type-item.selected {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
 .omnibar-type-item-icon {
-  font-size: 1rem;
+  font-size: var(--font-size-body);
   width: 20px;
   text-align: center;
 }
@@ -213,7 +211,7 @@
 }
 
 .omnibar-type-item-shortcut {
-  font-size: 0.72rem;
+  font-size: var(--font-size-caption);
   color: var(--text-muted);
   font-family: var(--font-mono, monospace);
   opacity: 0.8;
@@ -256,7 +254,7 @@
   visibility: hidden;
   white-space: pre;
   font-family: inherit;
-  font-size: 1.15rem;
+  font-size: var(--font-size-lg);
   top: -9999px;
   left: -9999px;
 }
@@ -269,11 +267,11 @@
   justify-content: center;
   gap: 6px;
   font-family: var(--font-sans);
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
   font-weight: 500;
   line-height: 1.3;
   padding: 7px 12px;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   letter-spacing: 0.01em;
   background: color-mix(in srgb, var(--card-bg-alt) 85%, transparent);
   color: var(--text-muted);
@@ -307,7 +305,7 @@
 
 .omnibar-param-badge.is-active {
   background: color-mix(in srgb, var(--accent) 18%, var(--card-bg-alt));
-  color: var(--accent);
+  color: var(--accent-text);
   border: 1.5px solid color-mix(in srgb, var(--accent) 75%, transparent);
   box-shadow: 
     0 0 14px color-mix(in srgb, var(--accent) 28%, transparent),
@@ -337,9 +335,9 @@
 .omnibar-param-badge.is-filled::before {
   content: '✓';
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: var(--font-size-caption);
   font-weight: 800;
-  color: var(--accent);
+  color: var(--accent-text);
   flex-shrink: 0;
   margin-right: 2px;
 }
@@ -369,7 +367,7 @@
   display: flex;
   align-items: center;
   font-family: inherit;
-  font-size: 1.15rem;
+  font-size: var(--font-size-lg);
   padding: 8px 0;
   pointer-events: none;
   white-space: pre;
@@ -398,11 +396,11 @@
   display: inline-flex;
   align-items: center;
   background: var(--card-bg-alt);
-  color: var(--accent);
+  color: var(--accent-text);
   border: 1px solid var(--card-border);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   padding: 1px 6px;
-  font-size: 0.68rem;
+  font-size: var(--font-size-micro);
   margin-left: 8px;
   font-style: normal;
   font-family: var(--font-mono);
@@ -421,7 +419,7 @@
   background: transparent;
   outline: none;
   font-family: inherit;
-  font-size: 1.15rem;
+  font-size: var(--font-size-lg);
   color: var(--field-text);
   padding: 8px 0;
   line-height: normal;
@@ -437,14 +435,14 @@
   background: transparent;
   border: none;
   cursor: pointer;
-  font-size: 1.15rem;
+  font-size: var(--font-size-lg);
   padding: 4px 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin-right: 6px;
   color: var(--text);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   transition: all 0.2s ease;
 }
 
@@ -455,12 +453,12 @@
 
 .omnibar-esc-tip {
   margin-left: auto;
-  font-size: 0.76rem;
+  font-size: var(--font-size-caption);
   color: var(--text-muted);
   align-self: center;
   background: color-mix(in srgb, var(--card-bg-alt) 90%, var(--text) 5%);
   padding: 2px 7px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   font-weight: 600;
   border: 1px solid color-mix(in srgb, var(--card-border) 85%, transparent);
@@ -492,11 +490,11 @@
 }
 .omnibar-results-container::-webkit-scrollbar-thumb {
   background: var(--card-border);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .omnibar-section-header {
-  font-size: 0.72rem;
+  font-size: var(--font-size-caption);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -536,13 +534,13 @@
 }
 
 .omnibar-result-icon {
-  font-size: 1.15rem;
+  font-size: var(--font-size-lg);
   width: 28px;
   height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--card-bg-alt) 80%, transparent);
   flex-shrink: 0;
 }
@@ -561,7 +559,7 @@
 }
 
 .omnibar-result-title {
-  font-size: 0.92rem;
+  font-size: var(--font-size-ui);
   font-weight: 500;
   color: var(--field-text);
   white-space: nowrap;
@@ -571,14 +569,14 @@
 
 .omnibar-result-title mark {
   background: color-mix(in srgb, var(--accent) 25%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
   padding: 0 2px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .omnibar-result-meta {
-  font-size: 0.75rem;
+  font-size: var(--font-size-caption);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -589,16 +587,16 @@
 }
 
 .omnibar-result-badge {
-  font-size: 0.68rem;
+  font-size: var(--font-size-micro);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--card-bg-alt);
   border: 1px solid var(--card-border);
   font-weight: 600;
 }
 
 .omnibar-result-action {
-  font-size: 0.72rem;
+  font-size: var(--font-size-caption);
   color: var(--text-muted);
   display: flex;
   align-items: center;
@@ -609,14 +607,14 @@
 
 .omnibar-result-item.selected .omnibar-result-action {
   opacity: 1;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .omnibar-result-kbd {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.72rem;
+  font-size: var(--font-size-caption);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--card-bg-alt) 90%, var(--text) 5%);
   border: 1px solid color-mix(in srgb, var(--card-border) 80%, transparent);
   color: var(--text);
@@ -637,7 +635,7 @@
   text-align: center;
   padding: 24px 12px;
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: var(--font-size-ui);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -645,7 +643,7 @@
 }
 
 .omnibar-empty-state-icon {
-  font-size: 1.8rem;
+  font-size: var(--font-size-3xl);
   opacity: 0.6;
 }
 
@@ -656,7 +654,7 @@
   justify-content: space-between;
   padding-top: 10px;
   border-top: 1px solid var(--card-border);
-  font-size: 0.75rem;
+  font-size: var(--font-size-caption);
   color: var(--text-muted);
 }
 
@@ -675,9 +673,9 @@
 
 .omnibar-footer-item kbd {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.72rem;
+  font-size: var(--font-size-caption);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--card-bg-alt) 90%, var(--text) 5%);
   border: 1px solid color-mix(in srgb, var(--card-border) 80%, transparent);
   color: var(--text);
@@ -699,7 +697,7 @@
   border: none;
   cursor: pointer;
   padding: 3px 8px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   font-family: inherit;
   font-size: inherit;
   color: inherit;
@@ -711,7 +709,7 @@
 
 .omnibar-footer-close-btn:hover {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
   transform: translateY(-1px);
 }
 
@@ -727,11 +725,11 @@
 }
 
 .omnibar-hint-pill {
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
   color: var(--text-muted);
   background: var(--card-bg-alt);
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   user-select: none;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -748,7 +746,7 @@
 
 .omnibar-hint-pill:hover {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: color-mix(in srgb, var(--accent) 25%, transparent);
   transform: translateY(-1px);
 }
@@ -761,7 +759,7 @@
   font-family: var(--font-mono);
   font-weight: 600;
   margin-right: 4px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* ── Animations ── */
@@ -812,10 +810,10 @@
   align-items: center;
   height: 34px;
   padding: 0 10px;
-  border-radius: var(--radius-sm, 6px);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--card-bg-alt) 80%, transparent);
   border: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent);
-  font-size: 0.88rem;
+  font-size: var(--font-size-ui);
   color: var(--field-text);
   cursor: pointer;
   transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
@@ -835,8 +833,14 @@
   background: color-mix(in srgb, var(--accent) 12%, var(--card-bg-alt));
 }
 
+.omnibar-section.omnibar-section-freetext.active {
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
+}
+
 .omnibar-section-label {
-  font-size: 0.76rem;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
@@ -851,7 +855,8 @@
 }
 
 .omnibar-section-arrow {
-  font-size: 0.65rem;
+  display: inline-flex;
+  font-size: var(--font-size-micro);
   opacity: 0.6;
   margin-left: 2px;
 }
@@ -861,7 +866,7 @@
   outline: none;
   background: transparent;
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: var(--font-size-ui);
   color: var(--field-text);
   padding: 0;
   margin: 0;
@@ -898,7 +903,7 @@
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid color-mix(in srgb, var(--card-border) 80%, transparent);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.26), 0 2px 6px rgba(0, 0, 0, 0.1);
   z-index: 100;
   max-height: 240px;
@@ -913,8 +918,8 @@
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 5px;
-  font-size: 0.84rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-small);
   color: var(--field-text);
   cursor: pointer;
   transition: all 0.12s ease;
@@ -924,13 +929,13 @@
 .omnibar-combo-item:hover,
 .omnibar-combo-item.selected {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 500;
   transform: translateX(2px);
 }
 
 .omnibar-combo-item-meta {
-  font-size: 0.72rem;
+  font-size: var(--font-size-caption);
   color: var(--text-muted);
   margin-left: auto;
 }
@@ -985,8 +990,8 @@
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  border-radius: 4px;
-  font-size: 0.78rem;
+  border-radius: var(--radius-xs);
+  font-size: var(--font-size-small);
   font-weight: 600;
 }
 .badge-urgency.badge-now {
@@ -1013,7 +1018,7 @@
 /* ── Live Preview Card ── */
 .omnibar-preview-card {
   padding: 16px 20px;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--card-bg-alt) 88%, transparent);
   border: 1px solid color-mix(in srgb, var(--card-border) 75%, transparent);
   display: flex;
@@ -1031,7 +1036,7 @@
 }
 
 .omnibar-preview-type {
-  font-size: 0.75rem;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1042,7 +1047,7 @@
 }
 
 .omnibar-preview-title {
-  font-size: 1.05rem;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--field-text);
   line-height: 1.35;
@@ -1054,7 +1059,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 0.8rem;
+  font-size: var(--font-size-small);
   color: var(--text-muted);
 }
 
@@ -1063,14 +1068,14 @@
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--card-bg) 75%, transparent);
   border: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent);
 }
 
 .omnibar-preview-kbd {
   margin-left: auto;
-  font-size: 0.74rem;
+  font-size: var(--font-size-caption);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1087,7 +1092,7 @@
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid color-mix(in srgb, var(--card-border) 80%, transparent);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.1);
   z-index: 101;
   padding: 10px;
@@ -1101,7 +1106,7 @@
   justify-content: space-between;
   margin-bottom: 8px;
   font-weight: 600;
-  font-size: 0.86rem;
+  font-size: var(--font-size-ui);
   color: var(--field-text);
 }
 
@@ -1109,15 +1114,15 @@
   background: transparent;
   border: none;
   cursor: pointer;
-  font-size: 0.95rem;
+  font-size: var(--font-size-body);
   color: var(--text-muted);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   transition: all 0.12s ease;
 }
 .omnibar-cal-btn:hover {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .omnibar-cal-grid {
@@ -1125,7 +1130,7 @@
   grid-template-columns: repeat(7, 1fr);
   gap: 3px;
   text-align: center;
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
 }
 
 .omnibar-cal-day-label {
@@ -1136,7 +1141,7 @@
 
 .omnibar-cal-day {
   padding: 5px 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   color: var(--field-text);
   transition: all 0.12s ease;
@@ -1144,7 +1149,7 @@
 
 .omnibar-cal-day:hover {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .omnibar-cal-day.today {
@@ -1168,7 +1173,7 @@
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid color-mix(in srgb, var(--card-border) 80%, transparent);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.32), 0 2px 8px rgba(0, 0, 0, 0.1);
   z-index: 1000;
   padding: 12px;
@@ -1187,11 +1192,11 @@
 .omnibar-dt-chip {
   flex: 1;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in srgb, var(--card-border) 70%, transparent);
   background: color-mix(in srgb, var(--card-bg-alt) 85%, transparent);
   color: var(--field-text);
-  font-size: 0.82rem;
+  font-size: var(--font-size-small);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.14s ease;
@@ -1203,7 +1208,7 @@
 .omnibar-dt-chip.active {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -1217,7 +1222,7 @@
 }
 
 .omnibar-dt-time-label {
-  font-size: 0.8rem;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
@@ -1228,8 +1233,8 @@
   background: var(--field-bg);
   color: var(--field-text);
   font-family: inherit;
-  font-size: 0.88rem;
-  border-radius: 6px;
+  font-size: var(--font-size-ui);
+  border-radius: var(--radius-sm);
   padding: 4px 8px;
   outline: none;
 }
@@ -1246,8 +1251,8 @@
 
 .omnibar-dt-time-pill {
   padding: 3px 6px;
-  font-size: 0.74rem;
-  border-radius: 4px;
+  font-size: var(--font-size-caption);
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--card-bg-alt) 90%, transparent);
   border: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent);
   color: var(--field-text);

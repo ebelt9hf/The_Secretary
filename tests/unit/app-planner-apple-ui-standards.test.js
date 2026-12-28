@@ -1,17 +1,20 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { installPlannerModule } from '../../src/modules/planner';
 
 describe('Planner and Block Modal Apple UI Standards', () => {
   let plannerScope;
+  let unmountDialogs;
 
   beforeEach(() => {
     global.document = document;
     global.window = window;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
-
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    unmountDialogs = mountPlannerDialogsForTest();
 
     const setupCode = `
       window.plannerEvents = [];
@@ -103,21 +106,21 @@ describe('Planner and Block Modal Apple UI Standards', () => {
       window.normalizePlannerLinkedTodoIds = vi.fn(ids => ids || []);
       window.getPlannerEventLinkedTodoIds = vi.fn(() => []);
       window.getPlannerEventLinkedNoteIds = vi.fn(() => []);
-
-      ${plannerCode}
-
-      return {
-        openPlannerModal,
-        openPlanEventModal,
-        togglePlannerModalFields,
-        _selectPlannerSegmentType,
-        _renderPlannerSvgIcon,
-        renderPlannerEventsForDayHTML
-      };
     `;
 
-    const runner = new Function('vi', setupCode);
-    plannerScope = runner(vi);
+    new Function('vi', setupCode)(vi);
+    installPlannerModule();
+    plannerScope = {
+      openPlanEventModal: window.openPlanEventModal,
+      togglePlannerModalFields: window.togglePlannerModalFields,
+      _selectPlannerSegmentType: window._selectPlannerSegmentType,
+      _renderPlannerSvgIcon: window._renderPlannerSvgIcon,
+      renderPlannerEventsForDayHTML: window.renderPlannerEventsForDayHTML
+    };
+  });
+
+  afterEach(() => {
+    unmountDialogs?.();
   });
 
   it('renders an Apple Segmented Control for block types with vector icons and labels', () => {
@@ -166,7 +169,7 @@ describe('Planner and Block Modal Apple UI Standards', () => {
     // Click on 'call' segment
     const callSegmentBtn = modal.querySelector('.pe-type-segment-btn[data-type="call"]');
     expect(callSegmentBtn).not.toBeNull();
-    callSegmentBtn.click();
+    fireEvent.click(callSegmentBtn);
 
     // Check that select value is now 'call'
     expect(select.value).toBe('call');
@@ -190,7 +193,8 @@ describe('Planner and Block Modal Apple UI Standards', () => {
     expect(closeBtn.querySelector('svg')).not.toBeNull();
 
     // Click close button and await handler
-    await closeBtn.onclick();
+    await fireEvent.click(closeBtn);
+    await Promise.resolve();
     expect(document.getElementById('planner-dynamic-modal')).toBeNull();
   });
 

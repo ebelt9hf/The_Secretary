@@ -1,7 +1,14 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { appChromeStoreBridge } from '../../src/store/appChromeStore';
+import { ConnectScreen } from '../../src/components/ConnectScreen';
+import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+import { TopbarNav } from '../../src/components/TopbarNav';
+import '../helpers/load-app-state.js';
 
 describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)', () => {
   beforeAll(() => {
@@ -10,7 +17,7 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
     globalThis.showToast = vi.fn();
 
     loadScriptsIntoGlobal([
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-pwa.js'
     ]);
   });
@@ -62,10 +69,24 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
     expect(appHtml).toContain('<link rel="manifest" href="manifest.webmanifest">');
     expect(appHtml).toContain('<meta name="theme-color" content="#1e1b4b">');
     expect(appHtml).toContain('<link rel="apple-touch-icon" href="icon-192.png">');
-    expect(appHtml).toContain('id="btn-install-app"');
-    expect(appHtml).toContain('id="btn-landing-install"');
-    expect(appHtml).toContain('id="btn-prefs-pwa-install"');
-    expect(appHtml).toContain('js/app-pwa.js');
+    expect(appHtml).toContain('/src/main.tsx');
+
+    document.body.innerHTML = '';
+    const topbarMount = render(React.createElement(TopbarNav));
+    const connectMount = render(React.createElement(ConnectScreen));
+    const prefsMount = render(React.createElement(PrefsPanel));
+    try {
+      expect(document.getElementById('btn-install-app')).not.toBeNull();
+      expect(document.getElementById('btn-landing-install')).not.toBeNull();
+      expect(document.getElementById('btn-prefs-pwa-install')).not.toBeNull();
+      expect(document.getElementById('prefs-pwa-installed-status')).not.toBeNull();
+    } finally {
+      prefsMount.unmount();
+      connectMount.unmount();
+      topbarMount.unmount();
+      cleanup();
+      document.body.innerHTML = '';
+    }
   });
 
   it('verifies sw.js exists and defines install and fetch event listeners', () => {
@@ -96,6 +117,7 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
 
   it('shows install buttons when a beforeinstallprompt event is captured in browser', () => {
     window.AppBridge.isElectron = false;
+    const setPwaState = vi.spyOn(appChromeStoreBridge, 'setPwaState').mockImplementation(() => {});
 
     const mockPrompt = {
       preventDefault: vi.fn(),
@@ -107,14 +129,7 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
 
     expect(window.PwaManager.isInstallable()).toBe(true);
     expect(window.PwaManager.canPrompt).toBe(true);
-
-    const topbarBtn = document.getElementById('btn-install-app');
-    const landingBtn = document.getElementById('btn-landing-install');
-    const prefsBtn = document.getElementById('btn-prefs-pwa-install');
-
-    expect(topbarBtn.style.display).toBe('inline-flex');
-    expect(landingBtn.style.display).toBe('inline-flex');
-    expect(prefsBtn.style.display).toBe('inline-flex');
+    expect(setPwaState).toHaveBeenLastCalledWith({ installable: true, standalone: false });
   });
 
   it('invokes deferredPrompt.prompt() and hides buttons on successful installation', async () => {
@@ -140,16 +155,17 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
 
   it('handles appinstalled event by resetting prompt and hiding buttons', () => {
     window.AppBridge.isElectron = false;
+    const setPwaState = vi.spyOn(appChromeStoreBridge, 'setPwaState').mockImplementation(() => {});
     const mockPrompt = { prompt: vi.fn(), userChoice: Promise.resolve({}) };
     window.PwaManager.setDeferredPrompt(mockPrompt);
 
-    expect(document.getElementById('btn-install-app').style.display).toBe('inline-flex');
+    expect(setPwaState).toHaveBeenLastCalledWith({ installable: true, standalone: false });
 
     // Trigger appinstalled window event
     window.dispatchEvent(new Event('appinstalled'));
 
     expect(window.PwaManager.canPrompt).toBe(false);
-    expect(document.getElementById('btn-install-app').style.display).toBe('none');
+    expect(setPwaState).toHaveBeenLastCalledWith({ installable: false, standalone: false });
   });
 
   it('ensures dist/app.html references root manifest.webmanifest to prevent Chrome start_url 404 in assets directory', () => {

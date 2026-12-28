@@ -1,11 +1,20 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
+import { act } from 'react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { installCollabModule } from '../../src/modules/collab';
+import { installDailyReviewModule } from '../../src/modules/dailyReview';
+import { mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+import {
+  mountWorkstreamChatForTest,
+  mountWorkstreamMeetingsForTest,
+  mountWorkstreamOverviewForTest,
+} from '../helpers/mount-workstream-views.tsx';
 
 // ═══════════════════════════════════════════════════
 // Sourced from: app-workstream-tags.test.js
@@ -14,7 +23,7 @@ describe('Workstream Tag Editor Selection', () => {
   let setupWorkstreamSelectionTagEditor;
   let createTagPill;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 
@@ -22,19 +31,12 @@ describe('Workstream Tag Editor Selection', () => {
     window.escA = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     window.escapeHtml = window.escH;
 
-    // Load app-utils
-    const utilsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-utils.js'), 'utf8');
-    const loadUtils = new Function('window', 'document', `
-      ${utilsCode}
-      return { createTagPill, makeTagChip };
-    `);
-    const utils = loadUtils(window, document);
+    // Load utils module
+    const utils = await import('../../src/modules/utils');
     window.createTagPill = utils.createTagPill;
     window.makeTagChip = utils.makeTagChip;
 
     // Load app-collab helper functions
-    const collabCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-collab.js'), 'utf8');
-    
     const mockT = (key, params) => {
       if (key === 'common.clickToRemoveTag') return `Remove ${params?.tag || ''}`;
       if (key === 'common.clickToAddTag') return `Add ${params?.tag || ''}`;
@@ -42,13 +44,8 @@ describe('Workstream Tag Editor Selection', () => {
     };
     window.t = mockT;
 
-    const loadCollab = new Function('window', 'document', 't', 'escH', 'escA', `
-      ${collabCode}
-      return { setupWorkstreamSelectionTagEditor, getWsIcon };
-    `);
-
-    const collab = loadCollab(window, document, mockT, window.escH, window.escA);
-    setupWorkstreamSelectionTagEditor = collab.setupWorkstreamSelectionTagEditor;
+    installCollabModule();
+    setupWorkstreamSelectionTagEditor = window.setupWorkstreamSelectionTagEditor;
   });
 
   it('renders selected tag text only once without duplicate text in the pill', () => {
@@ -83,6 +80,8 @@ describe('Workstream Tag Editor Selection', () => {
 
     const textWithoutRm = pill.textContent.replace('✕', '').replace(/\s+/g, ' ').trim();
     expect(textWithoutRm).toBe('Calls');
+    delete window.doesItemMatchWorkstream;
+    delete globalThis.doesItemMatchWorkstream;
   });
 });
 
@@ -185,16 +184,12 @@ describe('Strict Separation between major_topic_tags and Workstreams', () => {
         topics: [{ topicName: 'Core Engine', status: 'active', key: 'core_engine' }]
       };
 
-      const code = fs.readFileSync(path.resolve(__dirname, '../../js/app-dailyreview.js'), 'utf8');
-      const fn = new Function('window', 'document', 'StorageAPI', 'StashService', 'LLMService', 'WorkstreamMemoryEngine', code + '\nreturn DailyReviewController;');
-      DailyReviewController = fn(
-        global,
-        document,
-        { readNotesManifest: async () => [], readNoteContent: async () => '' },
-        { list: async () => [] },
-        { isEnabled: () => true, chat: async () => ({ parsed: {} }), extractJsonPayloadFromText: () => ({ parsed: {} }) },
-        mockEngine
-      );
+      global.StorageAPI = { readNotesManifest: async () => [], readNoteContent: async () => '' };
+      global.StashService = { list: async () => [] };
+      global.LLMService = { isEnabled: () => true, chat: async () => ({ parsed: {} }), extractJsonPayloadFromText: () => ({ parsed: {} }) };
+      global.WorkstreamMemoryEngine = mockEngine;
+      installDailyReviewModule();
+      DailyReviewController = window.DailyReviewController;
     });
 
     it('commitFinal only updates topic memory for notes with workstream, not for major_topic_tags', async () => {
@@ -279,12 +274,23 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
   });
 
   describe('Workstream + Tab Rendering', () => {
-    it('renders + tab after the last workstream tab with workstream-tab class', () => {
-      const container = document.createElement('div');
-      container.id = 'team-panel';
-      document.body.appendChild(container);
+    let unmountTeamPanel;
 
-      renderRegisterView(container);
+    afterEach(() => {
+      unmountTeamPanel?.();
+      unmountTeamPanel = null;
+      document.getElementById('team-panel')?.remove();
+    });
+
+    it('renders + tab after the last workstream tab with workstream-tab class', () => {
+      unmountTeamPanel = mountTeamPanelForTest();
+      const container = document.getElementById('team-panel');
+      container.style.display = 'flex';
+      const host = document.getElementById('collab-team-layout-host');
+
+      act(() => {
+        renderRegisterView(host);
+      });
 
       const addBtn = container.querySelector('.workstream-tab-add');
       expect(addBtn).not.toBeNull();
@@ -294,17 +300,12 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
       // Check position: addBtn should be the last child in workstream-tabs-strip
       const strip = container.querySelector('.workstream-tabs-strip');
       expect(strip.lastElementChild).toBe(addBtn);
-
-      container.remove();
     });
   });
 
   describe('Other Workstream Copilot Header & System Prompt', () => {
     it('uses localized label Other instead of raw __OTHER_WORKSTREAM__ in chat UI header', async () => {
-      const container = document.createElement('div');
-      document.body.appendChild(container);
-
-      await renderWorkstreamChatTab('__OTHER_WORKSTREAM__', container, null);
+      const container = await mountWorkstreamChatForTest(_buildWorkstreamChatState('__OTHER_WORKSTREAM__', []));
 
       const header = container.querySelector('.workstream-chat-header');
       expect(header).not.toBeNull();
@@ -314,8 +315,6 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
       // Check empty state welcome message header if history is empty
       const welcomeHeader = container.querySelector('.workstream-chat-history');
       expect(welcomeHeader.textContent).not.toContain('__OTHER_WORKSTREAM__');
-
-      container.remove();
     });
 
     it('generates cross-workstream portfolio review system prompt for __OTHER_WORKSTREAM__', () => {
@@ -341,10 +340,7 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
         isSetup: () => false
       };
 
-      const container = document.createElement('div');
-      document.body.appendChild(container);
-
-      await renderWorkstreamChatTab('Core Engine', container, null);
+      const container = await mountWorkstreamChatForTest(_buildWorkstreamChatState('Core Engine', []));
 
       expect(container.querySelector('.workstream-chat-header')).toBeNull();
       const onboarding = container.querySelector('.chat-onboarding');
@@ -355,8 +351,6 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
       const prefsBtn = onboarding.querySelector('button');
       expect(prefsBtn).not.toBeNull();
       expect(prefsBtn.textContent).toContain('Go to Preferences');
-
-      container.remove();
     });
 
     it('renders normal copilot chat layout when AI is properly setup', async () => {
@@ -365,15 +359,10 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
         isSetup: () => true
       };
 
-      const container = document.createElement('div');
-      document.body.appendChild(container);
-
-      await renderWorkstreamChatTab('Core Engine', container, null);
+      const container = await mountWorkstreamChatForTest(_buildWorkstreamChatState('Core Engine', []));
 
       expect(container.querySelector('.workstream-chat-header')).not.toBeNull();
       expect(container.querySelector('.chat-onboarding')).toBeNull();
-
-      container.remove();
     });
   });
 
@@ -395,13 +384,9 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
           }
         ];
 
-        const container = document.createElement('div');
-        document.body.appendChild(container);
-
-        await renderWorkstreamMeetingsTab('Core Engine', container, null, {
-          all: window.plannerEvents,
-          suggestions: []
-        });
+        const container = mountWorkstreamMeetingsForTest(
+          _buildWorkstreamMeetingsState('Core Engine', {}, { all: window.plannerEvents, suggestions: [] }),
+        );
 
         const card = container.querySelector('.workstream-meeting-card');
         expect(card).not.toBeNull();
@@ -420,8 +405,6 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
         const plannerBtn = actions.querySelector('.btn-jump-planner');
         expect(plannerBtn).not.toBeNull();
         expect(plannerBtn.title).toBeTruthy();
-
-        container.remove();
       } finally {
         vi.useRealTimers();
       }
@@ -515,9 +498,6 @@ describe('Workstream Scope Loading & NativeFS Error Prevention', () => {
 
   describe('Workstream Sentence Scope UI rendering', () => {
     it('populates oneSentenceSummary when summary is empty', async () => {
-      const parent = document.createElement('div');
-      document.body.appendChild(parent);
-
       const mem = {
         topicName: 'Test Topic',
         summary: '',
@@ -528,13 +508,19 @@ describe('Workstream Scope Loading & NativeFS Error Prevention', () => {
         scratchpad: ''
       };
 
-      await renderWorkstreamOverviewTab('Test Topic', parent, mem);
+      const parent = mountWorkstreamOverviewForTest(_buildWorkstreamOverviewState('Test Topic', mem));
 
       const summaryEl = parent.querySelector('#ws-dossier-summary');
       expect(summaryEl).not.toBeNull();
       expect(summaryEl.innerHTML).toBe('Primary 1-sentence workstream scope fallback');
+    });
 
-      parent.remove();
+    it('reopens with the autosaved scope instead of the memory captured at the last refresh', async () => {
+      const captured = { topicName: 'Autosaved', summary: 'Old scope', keyFacts: [] };
+      await saveMajorTopicMemory('Autosaved', { ...captured, summary: 'New scope' });
+
+      const shown = _withWorkstreamMemory('Autosaved', captured, (memory) => memory.summary);
+      expect(shown).toBe('New scope');
     });
   });
 });

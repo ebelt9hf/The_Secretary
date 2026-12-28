@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { readExpandedHtml } from '../helpers/load-html.js';
 
 describe('Enterprise Security Hardening Audit', () => {
   const rootDir = path.resolve(__dirname, '../../');
@@ -11,7 +12,7 @@ describe('Enterprise Security Hardening Audit', () => {
     for (const file of htmlFiles) {
       const fullPath = path.join(rootDir, file);
       expect(fs.existsSync(fullPath)).toBe(true);
-      const content = fs.readFileSync(fullPath, 'utf8');
+      const content = readExpandedHtml(file);
 
       // Zero external CDN scripts / stylesheets in <script> and <link>
       expect(content).not.toMatch(/<script[^>]*src=["']https?:\/\//i);
@@ -34,14 +35,8 @@ describe('Enterprise Security Hardening Audit', () => {
     }
   });
 
-  it('Finding 2: sanitizeHTML strips XSS payloads while preserving safe markdown and math', () => {
-    // Load app-utils.js content to test sanitizeHTML in unit environment
-    const appUtilsCode = fs.readFileSync(path.join(rootDir, 'js/app-utils.js'), 'utf8');
-    const fnMatch = appUtilsCode.match(/function sanitizeHTML\(dirty[\s\S]*?\n\}/);
-    expect(fnMatch).not.toBeNull();
-
-    // Evaluate sanitizeHTML in isolated scope
-    const sanitizeHTML = new Function(`${fnMatch[0]}; return sanitizeHTML;`)();
+  it('Finding 2: sanitizeHTML strips XSS payloads while preserving safe markdown and math', async () => {
+    const { sanitizeHTML } = await import('../../src/modules/utils');
 
     // 1. Script injection
     const dirtyScript = '<p>Normal text</p><script>alert("XSS")</script>';

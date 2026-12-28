@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { installPlannerModule } from '../../src/modules/planner';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 describe('Planner two-finger trackpad swipe navigation', () => {
@@ -9,13 +10,11 @@ describe('Planner two-finger trackpad swipe navigation', () => {
 
   beforeEach(() => {
     document.body.innerHTML = '';
-    plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    plannerCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/planner.ts'), 'utf8');
     plannerCss = fs.readFileSync(path.resolve(__dirname, '../../css/app-planner.css'), 'utf8');
-    compute = new Function(`
-      window.t = function(k) { return k; };
-      ${plannerCode}
-      return computePlannerWheelSwipe;
-    `)();
+    window.t = (k) => k;
+    installPlannerModule();
+    compute = window.computePlannerWheelSwipe;
   });
 
   const fresh = () => ({ accum: 0, lastEventAt: 0, locked: false });
@@ -81,8 +80,9 @@ describe('Planner two-finger trackpad swipe navigation', () => {
     expect(z).toEqual({ direction: 0, handled: false });
   });
 
-  it('binds a non-passive wheel listener in renderPlanner and contains overscroll in CSS', () => {
-    expect(plannerCode).toMatch(/addEventListener\('wheel', _onPlannerWheelSwipe, \{ passive: false \}\)/);
+  it('binds a non-passive wheel listener in PlannerPanel and contains overscroll in CSS', () => {
+    const panelCode = fs.readFileSync(path.resolve(__dirname, '../../src/components/PlannerPanel.tsx'), 'utf8');
+    expect(panelCode).toMatch(/addEventListener\('wheel',\s*handleWheel,\s*\{\s*passive:\s*false\s*\}\)/);
     expect(plannerCss).toMatch(/\.planner-calendar-scroll\s*\{[^}]*overscroll-behavior-x:\s*contain/);
   });
 });

@@ -1,37 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountOmnibarForTest } from '../helpers/mount-omnibar.tsx';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 
 describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
+  let unmountOmnibar = null;
+
   beforeAll(() => {
-    // Setup minimal DOM elements required by OmnibarController
-    document.body.innerHTML = `
-      <div id="omnibar-overlay" class="omnibar-overlay">
-        <div id="omnibar-container" class="omnibar-container">
-          <div class="omnibar-input-wrapper">
-            <div id="omnibar-type-selector-wrapper" class="omnibar-type-selector-wrapper">
-              <button type="button" id="omnibar-type-btn" class="omnibar-type-btn" aria-haspopup="listbox" aria-expanded="false">
-                <span id="omnibar-type-btn-icon" class="omnibar-type-btn-icon">📥</span>
-                <span id="omnibar-type-btn-label" class="omnibar-type-btn-label">Stash</span>
-                <span class="omnibar-type-btn-arrow">▾</span>
-              </button>
-              <div id="omnibar-type-menu" class="omnibar-type-menu" role="listbox" style="display: none;"></div>
-            </div>
-            <div id="omnibar-input-area" class="omnibar-input-area">
-              <div id="omnibar-ghost-layer" class="omnibar-ghost-layer"></div>
-              <input id="omnibar-input" class="omnibar-input" type="text" />
-              <div id="omnibar-segmented-bar" class="omnibar-segmented-bar" style="display: none;"></div>
-            </div>
-          </div>
-          <div id="omnibar-param-indicator" class="omnibar-param-indicator"></div>
-          <div id="omnibar-results" class="omnibar-results-container"></div>
-          <div class="omnibar-footer">
-            <button type="button" id="omnibar-footer-close-btn" class="omnibar-footer-close-btn" onclick="OmnibarController.close()"></button>
-          </div>
-        </div>
-      </div>
-    `;
+    document.body.innerHTML = '';
 
     // Global helper mocks
     globalThis.t = (key) => {
@@ -112,23 +90,34 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
     globalThis.toast = () => {};
     globalThis.rootHandle = {};
 
+    unmountOmnibar = mountOmnibarForTest();
+
     loadScriptsIntoGlobal([
+      'js/app-utils.js',
       'js/app-omnibar.js'
     ]);
   });
 
+  afterAll(() => {
+    if (typeof unmountOmnibar === 'function') {
+      unmountOmnibar();
+      unmountOmnibar = null;
+    }
+    document.body.innerHTML = '';
+  });
+
   beforeEach(() => {
     const input = document.getElementById('omnibar-input');
-    const indicator = document.getElementById('omnibar-param-indicator');
     if (input) {
       input.value = '';
       input.selectionStart = 0;
       input.selectionEnd = 0;
     }
-    if (indicator) {
-      indicator.innerHTML = '';
-      indicator.classList.remove('active');
+    if (OmnibarController._closeTimer) {
+      clearTimeout(OmnibarController._closeTimer);
+      OmnibarController._closeTimer = null;
     }
+    OmnibarController._isClosing = false;
     OmnibarController.isOpen = false;
     OmnibarController.history = [];
     OmnibarController.results = [];
@@ -139,6 +128,17 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
       options: [],
       index: 0
     };
+    OmnibarController.clearParamIndicator();
+    OmnibarController.clearGhostSuggestion();
+    OmnibarController._getBridge()?.hideResults?.();
+    OmnibarController._getBridge()?.syncShell?.({
+      isOpen: false,
+      isClosing: false,
+      segmentedMode: false,
+      wide: false,
+      theme: '',
+      urgency: null
+    });
     globalThis.rootHandle = {};
     OmnibarController.init();
   });
@@ -470,20 +470,24 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
       modalOverlay.id = 'note-edit-overlay';
       modalOverlay.style.display = 'flex';
       document.body.appendChild(modalOverlay);
+      overlaysRepository.set('noteEdit', true);
 
-      const event = new KeyboardEvent('keydown', {
-        ctrlKey: true,
-        shiftKey: true,
-        code: 'Space',
-        key: ' ',
-        bubbles: true,
-        cancelable: true
-      });
-      document.dispatchEvent(event);
-      expect(OmnibarController.isOpen).toBe(true);
-
-      modalOverlay.remove();
-      textarea.remove();
+      try {
+        const event = new KeyboardEvent('keydown', {
+          ctrlKey: true,
+          shiftKey: true,
+          code: 'Space',
+          key: ' ',
+          bubbles: true,
+          cancelable: true
+        });
+        document.dispatchEvent(event);
+        expect(OmnibarController.isOpen).toBe(true);
+      } finally {
+        overlaysRepository.set('noteEdit', false);
+        modalOverlay.remove();
+        textarea.remove();
+      }
     });
 
     it('prevents Cmd+K from opening Omnibar when actively typing inside note editor overlay', () => {
@@ -497,19 +501,23 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
       modalOverlay.id = 'note-edit-overlay';
       modalOverlay.style.display = 'flex';
       document.body.appendChild(modalOverlay);
+      overlaysRepository.set('noteEdit', true);
 
-      const event = new KeyboardEvent('keydown', {
-        metaKey: true,
-        key: 'k',
-        code: 'KeyK',
-        bubbles: true,
-        cancelable: true
-      });
-      document.dispatchEvent(event);
-      expect(OmnibarController.isOpen).toBe(false);
-
-      modalOverlay.remove();
-      textarea.remove();
+      try {
+        const event = new KeyboardEvent('keydown', {
+          metaKey: true,
+          key: 'k',
+          code: 'KeyK',
+          bubbles: true,
+          cancelable: true
+        });
+        document.dispatchEvent(event);
+        expect(OmnibarController.isOpen).toBe(false);
+      } finally {
+        overlaysRepository.set('noteEdit', false);
+        modalOverlay.remove();
+        textarea.remove();
+      }
     });
 
     it('closes on Escape key press', () => {
@@ -587,6 +595,23 @@ describe('Omnibar Engine & Parameter Indicator (app-omnibar.js)', () => {
 
       const cmdResult = OmnibarController.results.find(r => r.type === 'cmd');
       expect(cmdResult).toBeDefined();
+    });
+
+    it.each([
+      ['a found todo', 'Refactor', (r) => r.id === 'todo-1'],
+      ['the todos entry', 'todos', (r) => r.id === 'nav-todos'],
+    ])('opens the todos board from %s', async (_, query, matches) => {
+      const originalSwitchTab = globalThis.switchTab;
+      globalThis.switchTab = vi.fn();
+      document.getElementById('omnibar-input').value = query;
+      OmnibarController.performLiveSearch();
+      OmnibarController.selectedIndex = OmnibarController.results.findIndex(matches);
+      expect(OmnibarController.selectedIndex).not.toBe(-1);
+
+      await OmnibarController.executeSelected();
+
+      expect(globalThis.switchTab).toHaveBeenCalledExactlyOnceWith('todos');
+      globalThis.switchTab = originalSwitchTab;
     });
 
     it('includes stash capture fallback item for arbitrary queries', () => {

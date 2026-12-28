@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeEach, beforeAll, afterEach, vi } from 'vitest';
+import { act, fireEvent } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountCloudDialogsForTest } from '../helpers/mount-cloud-dialogs.tsx';
 
 describe('Etienne Firebase Invite Code Limit & Verification', () => {
   let originalSyncService;
+  let unmountDialogs;
 
   beforeAll(() => {
     globalThis.window = globalThis.window || {};
@@ -28,56 +31,12 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
     localStorage.clear();
     globalThis.settings = {};
 
-    document.body.innerHTML = `
-      <div class="modal-overlay" id="modal-cloud-sync-setup" style="display:none;">
-        <button id="btn-sync-step-back" style="display:none;"></button>
-        <h2 id="sync-setup-modal-title"></h2>
-        <p id="sync-setup-modal-desc"></p>
-
-        <div id="sync-active-backend-bar" style="display:none;">
-          <strong id="sync-active-backend-name"></strong>
-          <span id="sync-invite-verified-badge" style="display:none;"></span>
-          <span id="sync-invite-required-badge" style="display:none;"></span>
-          <button id="btn-sync-change-backend" style="display:none;"></button>
-        </div>
-
-        <!-- Step Invite -->
-        <div id="sync-step-invite" class="sync-step-view" style="display:none;">
-          <div id="sync-invite-error-alert" style="display:none;">
-            <span id="sync-invite-error-text"></span>
-          </div>
-          <input type="text" id="sync-invite-code-input" value="">
-          <button id="btn-submit-invite-code"></button>
-          <button id="btn-invite-use-custom-firebase"></button>
-        </div>
-
-        <!-- Step 1: Config -->
-        <div id="sync-step-config" class="sync-step-view" style="display:none;">
-          <div id="sync-custom-firebase-body">
-            <textarea id="sync-custom-firebase-json"></textarea>
-          </div>
-        </div>
-
-        <!-- Step 2: Intent -->
-        <div id="sync-step-intent" class="sync-step-view" style="display:none;">
-          <div id="card-intent-existing"></div>
-          <div id="card-intent-new"></div>
-        </div>
-
-        <!-- Step 3: Auth -->
-        <div id="sync-step-auth" class="sync-step-view" style="display:none;">
-          <form id="form-cloud-sync-setup">
-            <input type="email" id="sync-setup-email" value="test@example.com">
-            <input type="password" id="sync-setup-auth-password" value="password123">
-            <input type="password" id="sync-setup-passphrase" value="a-very-long-master-passphrase">
-            <button id="btn-submit-cloud-sync" data-mode="signin">Sign In</button>
-          </form>
-        </div>
-      </div>
-    `;
+    document.body.innerHTML = '';
+    unmountDialogs = mountCloudDialogsForTest();
   });
 
   afterEach(() => {
+    unmountDialogs();
     window.FirebaseSyncService?.clearCustomFirebaseConfig?.();
     window.FirebaseSyncService?.clearInviteCode?.();
     localStorage.clear();
@@ -152,26 +111,26 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
 
   describe('UI Flow & Gating for Etienne Firebase', () => {
     it('openManagedFirebaseSetupFromLanding routes to invite step when no invite code is present', () => {
-      window.openManagedFirebaseSetupFromLanding();
+      act(() => window.openManagedFirebaseSetupFromLanding());
       expect(document.getElementById('sync-step-invite').style.display).toBe('block');
       expect(document.getElementById('sync-step-intent').style.display).toBe('none');
     });
 
     it('openManagedFirebaseSetupFromLanding routes to intent step when valid invite code is present', () => {
       window.FirebaseSyncService.setInviteCode('ETIENNE-BETA');
-      window.openManagedFirebaseSetupFromLanding();
+      act(() => window.openManagedFirebaseSetupFromLanding());
       expect(document.getElementById('sync-step-intent').style.display).toBe('block');
       expect(document.getElementById('sync-step-invite').style.display).toBe('none');
     });
 
     it('verifyAndApplyInviteCodeUI shows error alert and toast for invalid code', async () => {
-      window.setCloudSyncStep('invite');
+      act(() => window.setCloudSyncStep('invite'));
       const input = document.getElementById('sync-invite-code-input');
-      input.value = 'invalid-code-xyz';
+      fireEvent.change(input, { target: { value: 'invalid-code-xyz' } });
       const toastMock = vi.fn();
       globalThis.showToast = toastMock;
 
-      await window.verifyAndApplyInviteCodeUI();
+      await act(async () => fireEvent.click(document.getElementById('btn-submit-invite-code')));
 
       const alertEl = document.getElementById('sync-invite-error-alert');
       expect(alertEl.style.display).toBe('block');
@@ -180,13 +139,13 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
     });
 
     it('verifyAndApplyInviteCodeUI unlocks vault and transitions to intent step for valid code', async () => {
-      window.setCloudSyncStep('invite');
+      act(() => window.setCloudSyncStep('invite'));
       const input = document.getElementById('sync-invite-code-input');
-      input.value = 'ETIENNE-BETA';
+      fireEvent.change(input, { target: { value: 'ETIENNE-BETA' } });
       const toastMock = vi.fn();
       globalThis.showToast = toastMock;
 
-      await window.verifyAndApplyInviteCodeUI();
+      await act(async () => fireEvent.click(document.getElementById('btn-submit-invite-code')));
 
       expect(window.FirebaseSyncService.hasValidInviteCode()).toBe(true);
       expect(toastMock).toHaveBeenCalledWith('sync.inviteCodeAccepted');
@@ -199,7 +158,7 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
       globalThis.showToast = toastMock;
 
       // User somehow triggers submit without invite code on Etienne Firebase
-      await window.submitCloudSyncSetup();
+      await act(() => window.submitCloudSyncSetup({ mode: 'signin', email: 'test@example.com', accountPassword: 'password123', passphrase: 'a-very-long-master-passphrase' }));
 
       expect(toastMock).toHaveBeenCalledWith('sync.inviteCodeRequired', true);
       expect(document.getElementById('sync-step-invite').style.display).toBe('block');

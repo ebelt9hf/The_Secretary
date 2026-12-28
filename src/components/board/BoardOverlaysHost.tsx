@@ -1,0 +1,222 @@
+import React, { useEffect, useMemo, useRef } from 'react';
+import type {
+  BoardContextMenuIcon,
+  BoardContextMenuState,
+  BreadcrumbDropdownIcon,
+  BreadcrumbDropdownState,
+} from '../../types/secretary';
+import {
+  clearBreadcrumbTriggerAttrs,
+  closeBoardContextMenuStore,
+  closeBreadcrumbDropdownStore,
+  useBoardOverlaysState,
+} from '../../store/boardOverlaysStore';
+import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu';
+import {
+  CalendarIcon,
+  CopyIcon,
+  DocIcon,
+  EditIcon,
+  ExternalLinkIcon,
+  FolderIcon,
+  MapPinIcon,
+  PlusIcon,
+  TagIcon,
+  TrashIcon,
+} from '../ui/Icons';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+
+function renderContextIcon(icon: BoardContextMenuIcon): React.ReactElement {
+  switch (icon) {
+    case 'edit':
+      return <EditIcon size={13} />;
+    case 'doc':
+      return <DocIcon size={13} />;
+    case 'newWindow':
+      return <ExternalLinkIcon size={13} />;
+    case 'plus':
+      return <PlusIcon size={13} />;
+    case 'copy':
+      return <CopyIcon size={13} />;
+    case 'trash':
+      return <TrashIcon size={13} />;
+  }
+}
+
+function renderBreadcrumbIcon(icon: BreadcrumbDropdownIcon): React.ReactElement {
+  switch (icon) {
+    case 'folder':
+      return <FolderIcon size={13} />;
+    case 'tag':
+      return <TagIcon size={13} />;
+    case 'calendar':
+      return <CalendarIcon size={13} />;
+    case 'pin':
+      return <MapPinIcon size={13} />;
+    case 'hash':
+      return (
+        <span style={{ fontWeight: 700, width: '13px', textAlign: 'center' }} aria-hidden="true">
+          #
+        </span>
+      );
+  }
+}
+
+function BoardContextMenuPopup({
+  menu,
+}: {
+  menu: BoardContextMenuState;
+}): React.ReactElement {
+  const items = useMemo<ContextMenuItem[]>(
+    () =>
+      menu.items.map((item) => ({
+        kind: 'action',
+        id: item.id,
+        label: <span>{item.label}</span>,
+        tooltip: item.title,
+        icon: renderContextIcon(item.icon),
+        variant: item.danger ? 'danger' : 'default',
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          color: item.danger ? 'var(--color-danger, #ef4444)' : undefined,
+        },
+        onSelect: item.onClick,
+      })),
+    [menu.items],
+  );
+
+  return (
+    <ContextMenu
+      isOpen
+      onClose={closeBoardContextMenuStore}
+      anchorX={menu.pageX}
+      anchorY={menu.pageY}
+      positioning="absolute"
+      portal={false}
+      margin={12}
+      zIndex={menu.zIndex ?? 4000}
+      id={menu.id}
+      className={menu.className}
+      dataAttrs={{ 'data-react-board-context-menu': 'true' }}
+      items={items}
+    />
+  );
+}
+
+function BreadcrumbDropdownPopover({
+  dropdown,
+}: {
+  dropdown: BreadcrumbDropdownState;
+}): React.ReactElement {
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  const closeAll = () => {
+    clearBreadcrumbTriggerAttrs();
+    closeBreadcrumbDropdownStore();
+  };
+  useEscapeToClose(closeAll);
+
+  useEffect(() => {
+    let clickHandler: ((e: MouseEvent) => void) | null = null;
+    const timer = window.setTimeout(() => {
+      clickHandler = (e: MouseEvent) => {
+        const target = e.target as HTMLElement | null;
+        if (popoverRef.current && popoverRef.current.contains(target)) return;
+        if (target?.closest('[data-dropdown-open="true"]')) return;
+        closeAll();
+      };
+      window.addEventListener('click', clickHandler);
+    }, 5);
+
+    return () => {
+      window.clearTimeout(timer);
+      if (clickHandler) window.removeEventListener('click', clickHandler);
+    };
+  }, [dropdown]);
+
+  return (
+    <div
+      ref={popoverRef}
+      id="breadcrumb-dropdown-popover"
+      className="breadcrumb-dropdown-popover"
+      data-react-breadcrumb-dropdown="true"
+      style={{
+        position: 'fixed',
+        top: `${Math.round(dropdown.top)}px`,
+        left: `${Math.round(dropdown.left)}px`,
+        zIndex: 9999,
+        minWidth: '180px',
+        maxWidth: '260px',
+        maxHeight: '280px',
+        overflowY: 'auto',
+        background: 'var(--card-bg)',
+        border: '1px solid var(--card-border)',
+        borderRadius: 'var(--radius-md)',
+        boxShadow: 'var(--shadow-lg, 0 10px 25px rgba(0,0,0,0.2))',
+        padding: '6px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '2px',
+      }}
+    >
+      {dropdown.options.map((opt) => (
+        <button
+          key={`${opt.value}-${opt.label}`}
+          type="button"
+          className="breadcrumb-dropdown-item"
+          title={opt.label}
+          style={{
+            padding: '6px 10px',
+            fontSize: 'var(--font-size-small)',
+            fontWeight: 600,
+            color: 'var(--text)',
+            borderRadius: 'var(--radius-xs)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            transition: 'background 0.15s ease',
+            background: 'transparent',
+            border: 'none',
+            width: '100%',
+            textAlign: 'left',
+            fontFamily: 'inherit',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = 'var(--card-bg-alt)';
+            e.currentTarget.style.color = 'var(--accent)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = 'transparent';
+            e.currentTarget.style.color = 'var(--text)';
+          }}
+          onClick={() => {
+            clearBreadcrumbTriggerAttrs();
+            closeBreadcrumbDropdownStore();
+            dropdown.onSelect(dropdown.levelType, opt.value);
+          }}
+        >
+          {renderBreadcrumbIcon(opt.icon)}
+          <span>{opt.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Global host for Notes Board overlays (card context menu, nav label context menu,
+ * breadcrumb filter dropdown) and bridge registration for Label Manager state.
+ */
+export function BoardOverlaysHost(): React.ReactElement {
+  const { contextMenu, breadcrumbDropdown } = useBoardOverlaysState();
+
+  return (
+    <>
+      {contextMenu ? <BoardContextMenuPopup menu={contextMenu} /> : null}
+      {breadcrumbDropdown ? <BreadcrumbDropdownPopover dropdown={breadcrumbDropdown} /> : null}
+    </>
+  );
+}

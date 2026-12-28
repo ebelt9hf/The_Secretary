@@ -44,32 +44,44 @@ echo "⚡ Running via native macOS AppleScript/JXA (zero dependencies required).
 function run(argv) {
   var wsDir = (argv && argv[0]) ? argv[0] : '.';
   var targetPath = wsDir + '/planner-proposals.json';
-  
-  var app = Application.currentApplication();
-  app.includeStandardAdditions = true;
 
-  var existing = {
-    "_notice": "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id'.",
-    "version": 1,
-    "proposals": []
-  };
+  ObjC.import('Foundation');
 
-  try {
-    var rawExisting = app.read(Path(targetPath));
-    if (rawExisting) {
-      existing = JSON.parse(rawExisting);
-      if (!Array.isArray(existing.proposals)) existing.proposals = [];
+  // The proposals of other agents must not get lost, so a file that cannot be read is never replaced.
+  function readProposals() {
+    if (!$.NSFileManager.defaultManager.fileExistsAtPath(targetPath)) {
+      return {
+        "_notice": "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id'.",
+        "version": 1,
+        "proposals": []
+      };
     }
-  } catch (e) {
-    // File does not exist yet, will be created
+    var data = null;
+    try {
+      var text = $.NSString.stringWithContentsOfFileEncodingError(targetPath, $.NSUTF8StringEncoding, null);
+      data = JSON.parse(ObjC.unwrap(text).replace(/^\uFEFF/, ''));
+    } catch (e) {}
+    if (data && !Array.isArray(data) && data.proposals === undefined) data.proposals = [];
+    if (!data || !Array.isArray(data.proposals)) {
+      throw new Error('planner-proposals.json exists but could not be read, so nothing was changed. Wait a moment and try again, or repair the file.');
+    }
+    return data;
   }
 
-  var existingIds = {};
-  for (var i = 0; i < existing.proposals.length; i++) {
-    if (existing.proposals[i] && existing.proposals[i].id) {
-      existingIds[existing.proposals[i].id] = true;
+  function writeProposals(data) {
+    // "Atomically" writes a temporary file and then renames it
+    if (!$(JSON.stringify(data, null, 2)).writeToFileAtomicallyEncodingError(targetPath, true, $.NSUTF8StringEncoding, null)) {
+      throw new Error('planner-proposals.json could not be written, so nothing was changed.');
     }
   }
+
+  function listIds(proposals) {
+    var ids = {};
+    proposals.forEach(function (p) { if (p && p.id) ids[p.id] = true; });
+    return ids;
+  }
+
+  var existingIds = listIds(readProposals().proposals);
 
   var now = new Date();
   var lookahead = new Date();
@@ -192,16 +204,14 @@ function run(argv) {
     }
   } catch(e) {}
 
+  // Read again, because other agents can have added proposals in the meantime
+  var current = readProposals();
+  var currentIds = listIds(current.proposals);
+  newEvents = newEvents.filter(function (p) { return !currentIds[p.id]; });
+
   if (newEvents.length > 0) {
-    existing.proposals = existing.proposals.concat(newEvents);
-    var updatedJson = JSON.stringify(existing, null, 2);
-    
-    // Write file back to disk
-    var fileHandle = app.openForAccess(Path(targetPath), { writePermission: true });
-    app.setEof(fileHandle, { to: 0 });
-    app.write(updatedJson, { to: fileHandle, as: 'utf8' });
-    app.closeAccess(fileHandle);
-    
+    current.proposals = current.proposals.concat(newEvents);
+    writeProposals(current);
     console.log('✓ Successfully synchronized ' + newEvents.length + ' new calendar events into planner-proposals.json');
   } else {
     console.log('✓ Calendar is up to date. No new proposals found.');

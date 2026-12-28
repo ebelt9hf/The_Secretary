@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
+import { registerMainEditorElement } from '../../src/store/noteEditorHostStore';
 
 describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
+  let unmountCollabOverlays;
+
   beforeAll(() => {
     // Provide necessary globals for editor environment
     globalThis.t = (key) => key;
@@ -52,6 +56,14 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       return true;
     });
     document.queryCommandState = vi.fn(() => false);
+    unmountCollabOverlays = mountCollabOverlaysForTest();
+  });
+
+  afterAll(() => {
+    if (typeof unmountCollabOverlays === 'function') {
+      unmountCollabOverlays();
+      unmountCollabOverlays = null;
+    }
   });
 
   describe('Interactive Link Hover Action Menu', () => {
@@ -164,6 +176,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       editor.id = 'edit-textarea';
       editor.contentEditable = 'true';
       document.body.appendChild(editor);
+      registerMainEditorElement(editor);
 
       insertLinkedNoteWikiLink({
         id: 'note_target_2',
@@ -177,6 +190,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       expect(link.getAttribute('data-note-path')).toBe('notes/target.md');
       expect(link.textContent).toContain('Project Roadmap');
 
+      registerMainEditorElement(null);
       editor.remove();
     });
   });
@@ -244,6 +258,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       editor.id = 'edit-textarea';
       editor.innerHTML = '<p>We need to align with the roadmap discussion.</p>';
       document.body.appendChild(editor);
+      registerMainEditorElement(editor);
 
       renderAiSuggestions({
         general_comment: 'Link the relevant note',
@@ -278,6 +293,32 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       expect(link.getAttribute('data-note-path')).toBe('notes/target.md');
       expect(link.textContent).toContain('Project Roadmap');
 
+      registerMainEditorElement(null);
+      editor.remove();
+    });
+
+    it('labels the buttons of a proposal in the language of the app', () => {
+      const editor = document.createElement('div');
+      editor.id = 'edit-textarea';
+      editor.innerHTML = '<p>We need to align with the roadmap discussion.</p>';
+      document.body.appendChild(editor);
+      registerMainEditorElement(editor);
+      setAppLanguage('de');
+
+      renderAiSuggestions({
+        suggested_actions: [
+          { action: 'create_todo', properties: { target_string: 'roadmap', title: 'Plan', priority: 'High' } }
+        ]
+      }, globalThis.currentNote);
+      setAppLanguage('en');
+
+      const proposal = editor.querySelector('.inline-proposal-wrapper');
+      expect(proposal.querySelector('.btn-accept').textContent).toContain('Akzeptieren');
+      expect(proposal.querySelector('.btn-reject').textContent).toContain('Ablehnen');
+      expect(proposal.textContent).toContain('Vorgeschlagene Aufgabe:');
+      expect(proposal.textContent).toContain('(Hoch)');
+
+      registerMainEditorElement(null);
       editor.remove();
     });
 
@@ -287,6 +328,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       editor.contentEditable = 'true';
       editor.innerHTML = '<p>Existing notes content.</p>';
       document.body.appendChild(editor);
+      registerMainEditorElement(editor);
 
       if (typeof AIChatController !== 'undefined' && AIChatController.executeSuggestion) {
         AIChatController.saveCurrentConversation = vi.fn();
@@ -308,6 +350,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
         expect(link.textContent).toContain('UI Architecture');
       }
 
+      registerMainEditorElement(null);
       editor.remove();
     });
 
@@ -317,6 +360,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       editor.contentEditable = 'true';
       editor.innerHTML = '<p>Refer to project info.</p>';
       document.body.appendChild(editor);
+      registerMainEditorElement(editor);
 
       if (typeof AIChatController !== 'undefined' && AIChatController.executeSuggestion) {
         AIChatController.saveCurrentConversation = vi.fn();
@@ -336,6 +380,7 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
         expect(link.textContent).toContain('Project Roadmap');
       }
 
+      registerMainEditorElement(null);
       editor.remove();
     });
   });

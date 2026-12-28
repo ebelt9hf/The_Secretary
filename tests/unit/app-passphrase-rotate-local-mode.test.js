@@ -1,5 +1,10 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import React from 'react';
+import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import '../../src/store/cloudSyncDialogsStore.ts';
+import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
+import { mountCloudSyncChromeForTest } from '../helpers/mount-app-chrome.tsx';
 
 /**
  * Regression: in local filesystem mode (e.g. after reverting from Firebase),
@@ -7,6 +12,12 @@ import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
  * its "Change Passphrase" button failed with "Vault must be unlocked to rotate passphrase".
  */
 describe('Master passphrase UI in local filesystem mode', () => {
+  let unmountChrome;
+
+  afterEach(() => {
+    unmountChrome?.();
+    unmountChrome = null;
+  });
   beforeAll(() => {
     globalThis.window = globalThis.window || {};
     globalThis.normalizeLanguageCode = (c) => c || 'en';
@@ -21,21 +32,13 @@ describe('Master passphrase UI in local filesystem mode', () => {
 
   beforeEach(() => {
     document.body.innerHTML = `
-      <div id="prefs-sec-user-info">
-        <div id="auth-method-row-passphrase">
-          <span id="auth-method-passphrase-badge">Active</span>
-        </div>
-      </div>
-      <div id="prefs-sync-pass-row" style="display:flex;"><input id="prefs-sync-pass-input"></div>
-      <div id="sync-rotate-error" style="display:none;"></div>
-      <input id="sync-rotate-current-pass" value="old-passphrase-123">
-      <input id="sync-rotate-new-pass" value="new-passphrase-456">
-      <input id="sync-rotate-confirm-pass" value="new-passphrase-456">
+      <div id="prefs-panel"></div>
     `;
     globalThis.activePrefsTab = 'general';
     globalThis.openModal = vi.fn();
     globalThis.closeModal = vi.fn();
     globalThis.showToast = vi.fn();
+    unmountChrome = mountCloudSyncChromeForTest();
   });
 
   it('hides the master passphrase rows when the local filesystem engine is active', () => {
@@ -46,7 +49,9 @@ describe('Master passphrase UI in local filesystem mode', () => {
       getSyncCode: () => null,
       getActivePassphrase: () => Promise.resolve(null)
     };
-    updateCloudSyncUI();
+    act(() => {
+      updateCloudSyncUI();
+    });
     expect(document.getElementById('auth-method-row-passphrase').style.display).toBe('none');
     expect(document.getElementById('prefs-sync-pass-row').style.display).toBe('none');
   });
@@ -59,7 +64,9 @@ describe('Master passphrase UI in local filesystem mode', () => {
       getSyncCode: () => 'SEC-1234',
       getActivePassphrase: () => Promise.resolve(null)
     };
-    updateCloudSyncUI();
+    act(() => {
+      updateCloudSyncUI();
+    });
     expect(document.getElementById('auth-method-row-passphrase').style.display).not.toBe('none');
     expect(document.getElementById('auth-method-passphrase-badge').textContent).toBe(t('sync.statusLocked'));
   });
@@ -87,19 +94,34 @@ describe('Master passphrase UI in local filesystem mode', () => {
   it('submitCloudSyncPasswordRotate shows a localized message instead of calling rotate in local mode', async () => {
     const rotate = vi.fn();
     window.FirebaseSyncService = { state: { engine: 'filesystem', isUnlocked: false }, rotatePassphrase: rotate };
-    await submitCloudSyncPasswordRotate();
+    await submitCloudSyncPasswordRotate({ currentPassphrase: 'old-passphrase-123', newPassphrase: 'new-passphrase-456', confirmedPassphrase: 'new-passphrase-456' });
     expect(rotate).not.toHaveBeenCalled();
-    const errEl = document.getElementById('sync-rotate-error');
-    expect(errEl.style.display).toBe('block');
-    expect(errEl.textContent).toBe(t('sync.rotateRequiresCloudVault'));
+    expect(window.__secretaryCloudSyncDialogs.get('rotate').error).toBe(t('sync.rotateRequiresCloudVault'));
   });
 
-  it('wires every Change Passphrase button in app.html through openPassphraseRotateUI', async () => {
-    const fs = await import('fs');
-    const path = await import('path');
-    const html = fs.readFileSync(path.resolve(__dirname, '../../app.html'), 'utf8');
-    expect(html).not.toContain(`onclick="openModal('modal-cloud-sync-password-rotate')"`);
-    expect(html).toContain('id="auth-method-row-passphrase"');
-    expect(html).toContain('id="auth-method-passphrase-badge"');
+  it('wires every Change Passphrase button in PrefsPanel through openPassphraseRotateUI', () => {
+    const appFs = globalThis;
+    const prevOpenModal = appFs.openModal;
+    const prevShowToast = appFs.showToast;
+    document.body.innerHTML = '<div id="prefs-panel"></div>';
+    const mount = render(React.createElement(PrefsPanel));
+    try {
+      expect(document.getElementById('auth-method-row-passphrase')).not.toBeNull();
+      expect(document.getElementById('auth-method-passphrase-badge')).not.toBeNull();
+      window.FirebaseSyncService = { state: { engine: 'firebase', isUnlocked: true } };
+      for (const id of ['btn-auth-change-pass', 'btn-change-sync-pass', 'btn-prefs-rotate-pass']) {
+        const btn = document.getElementById(id);
+        expect(btn).not.toBeNull();
+        fireEvent.click(btn);
+      }
+      expect(globalThis.openModal).toHaveBeenCalledTimes(3);
+      expect(globalThis.openModal).toHaveBeenCalledWith('modal-cloud-sync-password-rotate');
+    } finally {
+      mount.unmount();
+      cleanup();
+      document.body.innerHTML = '';
+      appFs.openModal = prevOpenModal;
+      appFs.showToast = prevShowToast;
+    }
   });
 });

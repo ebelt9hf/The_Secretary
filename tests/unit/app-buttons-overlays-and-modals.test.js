@@ -1,6 +1,23 @@
+import '../helpers/load-app-state.js';
 import fs from 'fs';
 import path from 'path';
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import React from 'react';
+import { describe, it, expect, beforeAll, afterEach, beforeEach, vi } from 'vitest';
+import { render, fireEvent, cleanup, act } from '@testing-library/react';
+import { NoteEditorOverlay } from '../../src/components/note-editor/NoteEditorOverlay';
+import { TodoEditOverlay } from '../../src/components/todo-editor/TodoEditOverlay';
+import { TodoMatrixPickerModal } from '../../src/components/todo-editor/TodoMatrixPickerModal';
+import { TrashBinModal } from '../../src/components/TrashBinModal';
+import { KnowledgeGraphModal } from '../../src/components/KnowledgeGraphModal';
+import { QuickStashModal } from '../../src/components/QuickStashModal';
+import { WorkspaceModals } from '../../src/components/modals/WorkspaceModals';
+import { RefactorModals } from '../../src/components/modals/RefactorModals';
+import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
+import { AccountModals } from '../../src/components/modals/AccountModals';
+import { openTrashBin, closeTrashBin } from '../../src/store/trashBinStore';
+import { openKnowledgeGraph, resetKnowledgeGraphStore } from '../../src/store/knowledgeGraphStore';
+import { openQuickStash, resetQuickStashStore } from '../../src/store/quickStashStore';
+import { collabDialogsStoreBridge } from '../../src/store/collabOverlaysStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 function triggerClick(el, eventObj = new MouseEvent('click')) {
@@ -8,11 +25,14 @@ function triggerClick(el, eventObj = new MouseEvent('click')) {
   const onclickAttr = el.getAttribute('onclick');
   if (onclickAttr) {
     return new Function('event', onclickAttr).call(el, eventObj);
-  } else if (typeof el.onclick === 'function') {
-    return el.onclick(eventObj);
-  } else {
-    return el.click();
   }
+  if (el.closest('[data-react-note-editor="true"], [data-react-todo-overlay="true"], [data-react-todo-matrix-picker="true"], [data-react-modal="true"]')) {
+    return fireEvent.click(el);
+  }
+  if (typeof el.onclick === 'function') {
+    return el.onclick(eventObj);
+  }
+  return fireEvent.click(el);
 }
 
 // ═══════════════════════════════════════════════════
@@ -20,15 +40,7 @@ function triggerClick(el, eventObj = new MouseEvent('click')) {
 // ═══════════════════════════════════════════════════
 describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
   beforeAll(() => {
-    // Read actual templates/note-editor-overlay.html content
-    const templatePath = path.resolve(process.cwd(), 'templates/note-editor-overlay.html');
-    const templateHtml = fs.readFileSync(templatePath, 'utf-8');
-
-    document.body.innerHTML = `
-      <div id="screen-main">
-        ${templateHtml}
-      </div>
-    `;
+    document.body.innerHTML = '<div id="screen-main"></div>';
 
     globalThis.t = (k) => k;
     globalThis.escH = (s) => String(s || '');
@@ -51,6 +63,12 @@ describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    document.body.innerHTML = '<div id="screen-main"></div>';
+    render(React.createElement(NoteEditorOverlay));
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   describe('Overlay Header Control Buttons', () => {
@@ -172,9 +190,8 @@ describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
       const linkTodoBtn = document.getElementById('todo-link-btn');
       globalThis.showLinkTodoPicker = vi.fn();
 
-      const ev = { stopPropagation: vi.fn() };
-      triggerClick(linkTodoBtn, ev);
-      expect(globalThis.showLinkTodoPicker).toHaveBeenCalledWith(ev);
+      fireEvent.click(linkTodoBtn);
+      expect(globalThis.showLinkTodoPicker).toHaveBeenCalledTimes(1);
     });
 
     it('handles add decision button toggle', () => {
@@ -310,14 +327,7 @@ describe('UI Buttons - Note Editor Overlay & Formatting Toolbar', () => {
 // ═══════════════════════════════════════════════════
 describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
   beforeAll(() => {
-    const templatePath = path.resolve(process.cwd(), 'templates/todo-edit-overlay.html');
-    const templateHtml = fs.readFileSync(templatePath, 'utf-8');
-
-    document.body.innerHTML = `
-      <div id="screen-main">
-        ${templateHtml}
-      </div>
-    `;
+    document.body.innerHTML = '<div id="screen-main"></div>';
 
     globalThis.t = (k) => k;
     globalThis.escH = (s) => String(s || '');
@@ -334,6 +344,7 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
     loadScriptsIntoGlobal([
       'js/translations.js',
       'js/app-i18n.js',
+      'js/app-state.js',
       'js/app-utils.js',
       'js/app-todos-board.js'
     ]);
@@ -341,6 +352,13 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    document.body.innerHTML = '<div id="screen-main"></div>';
+    render(React.createElement(TodoEditOverlay));
+    render(React.createElement(TodoMatrixPickerModal));
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   describe('Todo Overlay Navigation and Control Buttons', () => {
@@ -363,11 +381,11 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
     it('handles clear due date button', () => {
       const clearDueBtn = document.getElementById('todo-due-clear-btn');
       globalThis.clearTodoDueDate = vi.fn();
+      globalThis.triggerTodoDatePicker = vi.fn();
 
-      const ev = { stopPropagation: vi.fn() };
-      triggerClick(clearDueBtn, ev);
-      expect(ev.stopPropagation).toHaveBeenCalled();
+      triggerClick(clearDueBtn);
       expect(globalThis.clearTodoDueDate).toHaveBeenCalledTimes(1);
+      expect(globalThis.triggerTodoDatePicker).not.toHaveBeenCalled();
     });
 
     it('handles execution status dropdown select (pending, wip, done, wont_do) and title edit button', () => {
@@ -378,12 +396,10 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
 
       globalThis.setTodoModalStatus = vi.fn();
 
-      statusSelect.value = 'wip';
-      new Function('event', statusSelect.getAttribute('onchange')).call(statusSelect, new Event('change'));
+      fireEvent.change(statusSelect, { target: { value: 'wip' } });
       expect(globalThis.setTodoModalStatus).toHaveBeenCalledWith('wip');
 
-      statusSelect.value = 'wont_do';
-      new Function('event', statusSelect.getAttribute('onchange')).call(statusSelect, new Event('change'));
+      fireEvent.change(statusSelect, { target: { value: 'wont_do' } });
       expect(globalThis.setTodoModalStatus).toHaveBeenCalledWith('wont_do');
 
       const editTitleBtn = document.getElementById('todo-edit-title-btn');
@@ -500,15 +516,10 @@ describe('UI Buttons - Todo Edit Overlay & Interactive Matrix Picker', () => {
 // ═══════════════════════════════════════════════════
 // Sourced from: app-buttons-modals-and-dialogs.test.js
 // ═══════════════════════════════════════════════════
-describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
+describe('UI Buttons - Modals & Dialogs (React Modals)', () => {
   beforeAll(() => {
-    const modalsHtml = fs.readFileSync(path.resolve(process.cwd(), 'templates/modals.html'), 'utf-8');
-
-    document.body.innerHTML = `
-      <div id="screen-main">
-        ${modalsHtml}
-      </div>
-    `;
+    loadScriptsIntoGlobal(['js/app-state.js']);
+    document.body.innerHTML = '<div id="screen-main"></div>';
 
     globalThis.t = (k) => k;
     globalThis.escH = (s) => String(s || '');
@@ -526,6 +537,15 @@ describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    document.body.innerHTML = '<div id="screen-main"></div>';
+    render(React.createElement(WorkspaceModals));
+    render(React.createElement(RefactorModals));
+    render(React.createElement(CloudSyncModals));
+    render(React.createElement(AccountModals));
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   describe('New Note Modal Buttons', () => {
@@ -716,21 +736,35 @@ describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
 
   describe('Trash Bin Modal Buttons', () => {
     it('handles close and empty trash buttons', () => {
-      const modal = document.getElementById('modal-trash-bin');
-      const closeIcon = modal.querySelector('.modal-close-icon-btn');
-      const emptyBtn = document.getElementById('btn-empty-trash');
-      const closeBtn = modal.querySelector('.modal-actions button:nth-child(2)');
-
       globalThis.emptyTrashFromUI = vi.fn();
+      act(() => {
+        openTrashBin();
+      });
+      const rendered = render(React.createElement(TrashBinModal));
+      try {
+        const modal = document.getElementById('modal-trash-bin');
+        const closeIcon = modal.querySelector('.modal-close-icon-btn');
+        const emptyBtn = document.getElementById('btn-empty-trash');
+        const closeBtn = modal.querySelector('.modal-actions button:nth-child(2)');
 
-      triggerClick(closeIcon);
-      expect(globalThis.closeModal).toHaveBeenCalledWith('modal-trash-bin');
+        fireEvent.click(emptyBtn);
+        expect(globalThis.emptyTrashFromUI).toHaveBeenCalledTimes(1);
 
-      triggerClick(emptyBtn);
-      expect(globalThis.emptyTrashFromUI).toHaveBeenCalledTimes(1);
+        fireEvent.click(closeIcon);
+        expect(modal.classList.contains('active')).toBe(false);
 
-      triggerClick(closeBtn);
-      expect(globalThis.closeModal).toHaveBeenCalledWith('modal-trash-bin');
+        act(() => {
+          openTrashBin();
+        });
+        expect(modal.classList.contains('active')).toBe(true);
+        fireEvent.click(closeBtn);
+        expect(modal.classList.contains('active')).toBe(false);
+      } finally {
+        act(() => {
+          closeTrashBin();
+        });
+        rendered.unmount();
+      }
     });
   });
 
@@ -792,32 +826,87 @@ describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
     });
 
     it('handles knowledge graph close button', () => {
-      const closeBtn = document.querySelector('#modal-knowledge-graph .modal-close-icon-btn');
-      globalThis.KnowledgeGraphViewer = { closeGraphModal: vi.fn() };
+      globalThis.KnowledgeGraphViewer = {
+        buildGraphData: () => ({ nodes: [], links: [], workstreams: [] }),
+        filterGraph: () => ({ nodes: [], links: [] }),
+        stepSimulation: vi.fn(),
+        getNodeColor: () => '#6366f1',
+        _getWorldBounds: () => ({ worldWidth: 400, worldHeight: 300 }),
+        openGraphModal: vi.fn(),
+        closeGraphModal: vi.fn(),
+        workstreamColors: ['#6366f1'],
+      };
+      act(() => {
+        openKnowledgeGraph();
+      });
+      const rendered = render(React.createElement(KnowledgeGraphModal));
+      try {
+        const modal = document.getElementById('modal-knowledge-graph');
+        const closeBtn = modal.querySelector('.modal-close-icon-btn');
+        expect(modal.classList.contains('active')).toBe(true);
 
-      triggerClick(closeBtn);
-      expect(globalThis.KnowledgeGraphViewer.closeGraphModal).toHaveBeenCalledTimes(1);
+        fireEvent.click(closeBtn);
+        expect(modal.classList.contains('active')).toBe(false);
+      } finally {
+        act(() => {
+          resetKnowledgeGraphStore();
+        });
+        rendered.unmount();
+      }
     });
 
-    it('handles quick stash close and save buttons', () => {
-      const modal = document.getElementById('modal-quick-stash');
-      const closeIcon = modal.querySelector('.modal-close-icon-btn');
-      const cancelBtn = modal.querySelector('.modal-actions button:nth-child(1)');
-      const stashBtn = modal.querySelector('.modal-actions button:nth-child(2)');
-
+    it('handles quick stash close and save buttons', async () => {
+      const addSpy = vi.fn().mockResolvedValue({ id: 's1', filename: 's1.txt', text: 'Buy milk', created: '' });
+      globalThis.StashService = {
+        list: vi.fn().mockResolvedValue([]),
+        add: addSpy,
+        delete: vi.fn(),
+        clear: vi.fn(),
+      };
       globalThis.QuickStashController = {
+        processRawInput: (raw) => ({ text: raw, tags: [] }),
+        isQuickStashShortcut: () => false,
+        openModal: vi.fn(),
         closeModal: vi.fn(),
-        saveFromUI: vi.fn()
+        saveFromUI: vi.fn(),
+        init: vi.fn(),
       };
 
-      triggerClick(closeIcon);
-      expect(globalThis.QuickStashController.closeModal).toHaveBeenCalledTimes(1);
+      act(() => {
+        openQuickStash();
+      });
+      const rendered = render(React.createElement(QuickStashModal));
+      try {
+        const modal = document.getElementById('modal-quick-stash');
+        const closeIcon = modal.querySelector('.modal-close-icon-btn');
+        const cancelBtn = modal.querySelector('.modal-actions button:nth-child(1)');
+        const stashBtn = modal.querySelector('.modal-actions button:nth-child(2)');
+        const textarea = document.getElementById('quick-stash-textarea');
 
-      triggerClick(cancelBtn);
-      expect(globalThis.QuickStashController.closeModal).toHaveBeenCalledTimes(2);
+        fireEvent.click(closeIcon);
+        expect(modal.classList.contains('active')).toBe(false);
 
-      triggerClick(stashBtn);
-      expect(globalThis.QuickStashController.saveFromUI).toHaveBeenCalledTimes(1);
+        act(() => {
+          openQuickStash();
+        });
+        expect(modal.classList.contains('active')).toBe(true);
+        fireEvent.click(cancelBtn);
+        expect(modal.classList.contains('active')).toBe(false);
+
+        act(() => {
+          openQuickStash();
+        });
+        fireEvent.change(textarea, { target: { value: 'Buy milk' } });
+        await act(async () => {
+          fireEvent.click(stashBtn);
+        });
+        expect(addSpy).toHaveBeenCalledWith('Buy milk');
+      } finally {
+        act(() => {
+          resetQuickStashStore();
+        });
+        rendered.unmount();
+      }
     });
 
     it('handles workstream delete confirm and cancel buttons', () => {
@@ -833,7 +922,9 @@ describe('UI Buttons - Modals & Dialogs (templates/modals.html)', () => {
       expect(globalThis.closeModal).toHaveBeenCalledWith('modal-delete-workstream');
 
       const confirmSpy = vi.fn();
-      confirmBtn.onclick = confirmSpy;
+      act(() => {
+        collabDialogsStoreBridge.openDeleteWorkstreamModal({ topicName: 'Apollo', onConfirm: confirmSpy });
+      });
       triggerClick(confirmBtn);
       expect(confirmSpy).toHaveBeenCalledTimes(1);
     });

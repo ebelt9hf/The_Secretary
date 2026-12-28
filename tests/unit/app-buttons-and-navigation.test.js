@@ -1,7 +1,12 @@
 import fs from 'fs';
 import path from 'path';
+import React, { act } from 'react';
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { render, fireEvent } from '@testing-library/react';
+import { FloatingChatWindow } from '../../src/components/FloatingChatWindow';
+import { OmnibarUI } from '../../src/components/OmnibarUI';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountNotesToolbarForTest } from '../helpers/mount-notes-toolbar.tsx';
 
 function triggerClick(el, eventObj = new MouseEvent('click')) {
   if (!el) return;
@@ -78,6 +83,9 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
     globalThis.currentNote = null;
     globalThis.notesViewMode = 'map';
     globalThis.laneAxis = 'group';
+    globalThis.weekSubGrouping = 'day';
+    globalThis.activeFilter = null;
+    globalThis.activeGroup = 'All';
     globalThis.searchInContent = true;
     globalThis.searchCaseSensitive = false;
     globalThis.searchRegex = false;
@@ -170,7 +178,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(plannerTab);
       expect(globalThis.activeTab).toBe('planner');
-      expect(plannerTab.classList.contains('active')).toBe(true);
     });
 
     it('switches to todos tab on tab-todos-mode click', async () => {
@@ -179,7 +186,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(todosTab);
       expect(globalThis.activeTab).toBe('todos');
-      expect(todosTab.classList.contains('active')).toBe(true);
     });
 
     it('switches to retro tab on tab-retro click', async () => {
@@ -188,7 +194,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(retroTab);
       expect(globalThis.activeTab).toBe('retro');
-      expect(retroTab.classList.contains('active')).toBe(true);
     });
 
     it('switches to notes tab on tab-notes click', async () => {
@@ -198,7 +203,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(notesTab);
       expect(globalThis.activeTab).toBe('notes');
-      expect(notesTab.classList.contains('active')).toBe(true);
     });
 
     it('switches to decisions / workstreams tab on tab-decisions click', async () => {
@@ -207,7 +211,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(decTab);
       expect(globalThis.activeTab).toBe('decisions');
-      expect(decTab.classList.contains('active')).toBe(true);
     });
 
     it('switches to team tab on tab-team click', async () => {
@@ -216,7 +219,6 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       await triggerClick(teamTab);
       expect(globalThis.activeTab).toBe('team');
-      expect(teamTab.classList.contains('active')).toBe(true);
     });
 
     it('handles daily review start button click', () => {
@@ -291,15 +293,12 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
 
       triggerClick(pillMajor);
       expect(globalThis.laneAxis).toBe('major');
-      expect(pillMajor.classList.contains('active')).toBe(true);
 
       triggerClick(pillWeek);
       expect(globalThis.laneAxis).toBe('week');
-      expect(pillWeek.classList.contains('active')).toBe(true);
 
       triggerClick(pillGroup);
       expect(globalThis.laneAxis).toBe('group');
-      expect(pillGroup.classList.contains('active')).toBe(true);
     });
 
     it('handles search option toggle buttons (content, case, regex)', () => {
@@ -320,14 +319,31 @@ describe('UI Buttons - Topbar, Navigation & Window Controls', () => {
     });
 
     it('handles filter bar toggle button click', () => {
-      const filterBarBtn = document.getElementById('btn-filter-bar');
-      const filterBar = document.getElementById('filter-bar');
+      const prevFilterBar = document.getElementById('filter-bar');
+      const prevParent = prevFilterBar?.parentElement;
+      prevFilterBar?.remove();
+      document.getElementById('topbar-sub-row')?.remove();
 
-      triggerClick(filterBarBtn);
-      expect(filterBar.style.display).toBe('block');
+      const unmountToolbar = mountNotesToolbarForTest();
+      try {
+        const filterBar = document.getElementById('filter-bar');
+        const filterBarBtn = document.querySelector('#notes-controls #btn-filter-bar');
 
-      triggerClick(filterBarBtn);
-      expect(filterBar.style.display).toBe('none');
+        act(() => {
+          triggerClick(filterBarBtn);
+        });
+        expect(filterBar.style.display).toBe('block');
+
+        act(() => {
+          triggerClick(filterBarBtn);
+        });
+        expect(filterBar.style.display).toBe('none');
+      } finally {
+        unmountToolbar();
+        if (prevFilterBar && prevParent) {
+          prevParent.appendChild(prevFilterBar);
+        }
+      }
     });
 
     it('handles trash bin button click', () => {
@@ -635,33 +651,13 @@ describe('UI Buttons - Preferences & Settings Panel', () => {
   });
 
   describe('Preferences Tabs Switching', () => {
-    it('switches between all 5 preferences tabs', () => {
-      const generalBtn = document.getElementById('prefs-tab-general-btn');
-      const appearanceBtn = document.getElementById('prefs-tab-appearance-btn');
-      const scheduleBtn = document.getElementById('prefs-tab-schedule-btn');
-      const aiBtn = document.getElementById('prefs-tab-ai-btn');
-      const systemBtn = document.getElementById('prefs-tab-system-btn');
-
-      triggerClick(appearanceBtn);
-      expect(document.getElementById('prefs-sec-appearance').style.display).toBe('block');
-      expect(document.getElementById('prefs-sec-language').style.display).toBe('none');
-      expect(appearanceBtn.classList.contains('active')).toBe(true);
-
-      triggerClick(scheduleBtn);
-      expect(document.getElementById('prefs-sec-schedule').style.display).toBe('block');
-      expect(scheduleBtn.classList.contains('active')).toBe(true);
-
-      triggerClick(aiBtn);
-      expect(document.getElementById('prefs-sec-ai').style.display).toBe('block');
-      expect(aiBtn.classList.contains('active')).toBe(true);
-
-      triggerClick(systemBtn);
-      expect(document.getElementById('prefs-sec-maintenance').style.display).toBe('block');
-      expect(systemBtn.classList.contains('active')).toBe(true);
-
-      triggerClick(generalBtn);
-      expect(document.getElementById('prefs-sec-language').style.display).toBe('block');
-      expect(generalBtn.classList.contains('active')).toBe(true);
+    it('tells the preferences panel which of the 5 tabs to show', () => {
+      const spy = vi.spyOn(globalThis, 'switchPrefsTab');
+      for (const tab of ['appearance', 'schedule', 'ai', 'system', 'general']) {
+        const btn = document.getElementById(`prefs-tab-${tab}-btn`);
+        triggerClick(btn);
+        expect(spy).toHaveBeenLastCalledWith(tab);
+      }
     });
   });
 
@@ -775,9 +771,6 @@ describe('UI Buttons - Preferences & Settings Panel', () => {
 // ═══════════════════════════════════════════════════
 describe('UI Buttons - Daily Review, Companion Chat & Omnibar', () => {
   beforeAll(() => {
-    const floatingChatHtml = fs.readFileSync(path.resolve(process.cwd(), 'templates/floating-chat.html'), 'utf-8');
-    const omnibarHtml = fs.readFileSync(path.resolve(process.cwd(), 'templates/omnibar.html'), 'utf-8');
-
     document.body.innerHTML = `
       <div id="screen-main">
         <!-- Daily Review Section -->
@@ -828,12 +821,6 @@ describe('UI Buttons - Daily Review, Companion Chat & Omnibar', () => {
         <!-- Focus PIP Overlay Buttons -->
         <button id="btn-pip-toggle-timer" onclick="toggleFocusPipTimer()">Timer</button>
         <button id="btn-pip-close" onclick="closeFocusPipWindow()">Close PIP</button>
-
-        <!-- Floating Chat Companion -->
-        ${floatingChatHtml}
-
-        <!-- Omnibar Template -->
-        ${omnibarHtml}
       </div>
     `;
 
@@ -1022,41 +1009,51 @@ describe('UI Buttons - Daily Review, Companion Chat & Omnibar', () => {
 
   describe('Floating Chat Companion & Omnibar AI Buttons', () => {
     it('handles floating chat header buttons (guide, popout, minimize, toggle)', () => {
-      const guideBtn = document.getElementById('btn-agent-guide');
-      const popoutBtn = document.getElementById('btn-floating-chat-popout');
-      const chatHeader = document.querySelector('.floating-chat-header');
-      const minBtn = chatHeader.querySelector('button:nth-last-child(2)');
-      const toggleBtn = chatHeader.querySelector('button:nth-last-child(1)');
+      const rendered = render(React.createElement(FloatingChatWindow));
+      try {
+        const guideBtn = document.getElementById('btn-agent-guide');
+        const popoutBtn = document.getElementById('btn-floating-chat-popout');
+        const chatHeader = document.querySelector('.floating-chat-header');
+        const minBtn = chatHeader.querySelector('button:nth-last-child(2)');
+        const toggleBtn = chatHeader.querySelector('button:nth-last-child(1)');
 
-      globalThis.AIChatController = {
-        showAgentGuide: vi.fn(),
-        popoutToWindow: vi.fn()
-      };
-      globalThis.minimizeFloatingChat = vi.fn();
-      globalThis.toggleFloatingChat = vi.fn();
+        globalThis.AIChatController = {
+          showAgentGuide: vi.fn(),
+          popoutToWindow: vi.fn()
+        };
+        globalThis.minimizeFloatingChat = vi.fn();
+        globalThis.toggleFloatingChat = vi.fn();
 
-      triggerClick(guideBtn);
-      expect(globalThis.AIChatController.showAgentGuide).toHaveBeenCalledTimes(1);
+        fireEvent.click(guideBtn);
+        expect(globalThis.AIChatController.showAgentGuide).toHaveBeenCalledTimes(1);
 
-      triggerClick(popoutBtn);
-      expect(globalThis.AIChatController.popoutToWindow).toHaveBeenCalledTimes(1);
+        fireEvent.click(popoutBtn);
+        expect(globalThis.AIChatController.popoutToWindow).toHaveBeenCalledTimes(1);
 
-      triggerClick(minBtn);
-      expect(globalThis.minimizeFloatingChat).toHaveBeenCalledTimes(1);
+        fireEvent.click(minBtn);
+        expect(globalThis.minimizeFloatingChat).toHaveBeenCalledTimes(1);
 
-      triggerClick(toggleBtn);
-      expect(globalThis.toggleFloatingChat).toHaveBeenCalledTimes(1);
+        fireEvent.click(toggleBtn);
+        expect(globalThis.toggleFloatingChat).toHaveBeenCalledTimes(1);
+      } finally {
+        rendered.unmount();
+      }
     });
 
     it('handles omnibar close button trigger', () => {
-      const closeBtn = document.getElementById('omnibar-footer-close-btn');
-      expect(closeBtn).not.toBeNull();
-      globalThis.OmnibarController = {
-        close: vi.fn()
-      };
+      const rendered = render(React.createElement(OmnibarUI));
+      try {
+        const closeBtn = document.getElementById('omnibar-footer-close-btn');
+        expect(closeBtn).not.toBeNull();
+        globalThis.OmnibarController = {
+          close: vi.fn()
+        };
 
-      triggerClick(closeBtn);
-      expect(globalThis.OmnibarController.close).toHaveBeenCalledTimes(1);
+        fireEvent.click(closeBtn);
+        expect(globalThis.OmnibarController.close).toHaveBeenCalledTimes(1);
+      } finally {
+        rendered.unmount();
+      }
     });
   });
 });

@@ -1,13 +1,20 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import React from 'react';
+import { render, cleanup, act } from '@testing-library/react';
+import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountCloudSyncChromeForTest } from '../helpers/mount-app-chrome.tsx';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { mountPlannerUIForTest } from '../helpers/mount-planner-ui.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 describe('Cloud Sync, Planner Note Resolution, and UI Fixes', () => {
+  let unmountChrome;
   beforeAll(() => {
     globalThis.window = globalThis.window || {};
     globalThis.t = (key) => key;
@@ -24,30 +31,23 @@ describe('Cloud Sync, Planner Note Resolution, and UI Fixes', () => {
     ]);
   });
 
+  afterEach(() => {
+    globalThis.activeTab = 'notes';
+    unmountChrome?.();
+    unmountChrome = null;
+  });
+
   beforeEach(() => {
     document.body.innerHTML = `
       <div id="screen-connect"></div>
       <div id="screen-main"></div>
       <div id="swimlane-board" style="display:none"></div>
-      <div id="prefs-panel" style="display:none"></div>
       <div id="planner-panel" style="display:none"></div>
       <div id="team-panel" style="display:none"></div>
       <div id="retro-panel" style="display:none"></div>
       <div id="group-nav"></div>
-      <div id="cloud-sync-icon-wrap"></div>
-      <button id="btn-cloud-sync-status"></button>
-      <div id="prefs-sync-status-text"></div>
-      <div id="prefs-sync-count-text"></div>
-      <select id="prefs-storage-engine-select">
-        <option value="filesystem">Filesystem</option>
-        <option value="firebase">Firebase</option>
-      </select>
-      <button id="btn-prefs-migrate-firebase"></button>
-      <button id="btn-prefs-revert-fs" style="display:none"></button>
-      <button id="btn-prefs-rotate-pass" style="display:none"></button>
-      <div id="prefs-sync-code-row" style="display:none"></div>
-      <input id="prefs-sync-code-input" value="">
     `;
+    unmountChrome = mountCloudSyncChromeForTest();
 
     globalThis.manifest = [
       { id: 'note-101', path: 'notes/note-101.html', title: 'Session Note 101' },
@@ -105,18 +105,20 @@ describe('Cloud Sync, Planner Note Resolution, and UI Fixes', () => {
 
   it('Bug 2 & Bug 5: updateCloudSyncUI sets green color for synced status and toggles migration buttons', () => {
     // When in synced Firebase mode:
-    globalThis.updateCloudSyncUI({
-      status: 'synced',
-      engine: 'firebase',
-      notesCount: 2
+    act(() => {
+      globalThis.updateCloudSyncUI({
+        status: 'synced',
+        engine: 'firebase',
+        notesCount: 2
+      });
     });
 
     const statusEl = document.getElementById('prefs-sync-status-text');
-    expect(statusEl.innerHTML).toContain('color:var(--color-low, #10b981)');
+    expect(statusEl.querySelector('span')?.style.color).toBe('var(--color-low, #10b981)');
 
     const countEl = document.getElementById('prefs-sync-count-text');
-    expect(countEl.textContent).toContain('2 sync.notesCached');
-    expect(countEl.textContent).toContain('1 sync.todosCached');
+    expect(countEl.textContent).toContain('2 notes cached');
+    expect(countEl.textContent).toContain('1 tasks');
 
     // Migrate button hidden, Revert/Rotate buttons visible
     const btnMigrate = document.getElementById('btn-prefs-migrate-firebase');
@@ -128,10 +130,12 @@ describe('Cloud Sync, Planner Note Resolution, and UI Fixes', () => {
     expect(btnRotate.style.display).toBe('');
 
     // When in Filesystem mode:
-    globalThis.updateCloudSyncUI({
-      status: 'disconnected',
-      engine: 'filesystem',
-      notesCount: 2
+    act(() => {
+      globalThis.updateCloudSyncUI({
+        status: 'disconnected',
+        engine: 'filesystem',
+        notesCount: 2
+      });
     });
 
     expect(btnMigrate.style.display).toBe('');
@@ -140,13 +144,26 @@ describe('Cloud Sync, Planner Note Resolution, and UI Fixes', () => {
   });
 
   it('Bug 3: Checkboxes in cloud sync setup modal have proper inline-flex alignment styling', () => {
-    const modalsHtml = fs.readFileSync(path.resolve(__dirname, '../../templates/modals.html'), 'utf-8');
-    expect(modalsHtml).toContain('id="sync-setup-remember-pass"');
-    expect(modalsHtml).toContain('id="sync-setup-dont-show-again"');
-    
-    const setupSection = modalsHtml.slice(modalsHtml.indexOf('id="modal-cloud-sync-setup"'), modalsHtml.indexOf('id="modal-cloud-sync-unlock"'));
-    expect(setupSection).not.toContain('<div class="form-field" style="margin-bottom:8px;">\n        <label style="display:flex;');
-    expect(setupSection).toContain('display:inline-flex; align-items:center; gap:8px;');
+    document.body.innerHTML = '';
+    const { unmount } = render(React.createElement(CloudSyncModals));
+    try {
+      const remPass = document.getElementById('sync-setup-remember-pass');
+      const dontShow = document.getElementById('sync-setup-dont-show-again');
+      expect(remPass).not.toBeNull();
+      expect(dontShow).not.toBeNull();
+
+      const remLabel = remPass.closest('label');
+      const dontLabel = dontShow.closest('label');
+      expect(remLabel?.style.display).toBe('inline-flex');
+      expect(remLabel?.style.alignItems).toBe('center');
+      expect(remLabel?.style.gap).toBe('8px');
+      expect(dontLabel?.style.display).toBe('inline-flex');
+      expect(dontLabel?.style.alignItems).toBe('center');
+      expect(dontLabel?.style.gap).toBe('8px');
+    } finally {
+      unmount();
+      cleanup();
+    }
   });
 
   it('Bug 6: _readTodosManifestFromDisk does not wipe todos in Firebase mode when doc does not exist', async () => {
@@ -166,60 +183,73 @@ describe('Cloud Sync, Planner Note Resolution, and UI Fixes', () => {
   });
 
   it('drawCurrentTimeLine renders time indicator line and time badges on today column and time column', () => {
-    const todayStr = globalThis.formatLocalDateValue(new Date());
-    document.body.innerHTML += `
-      <div id="planner-panel">
-        <div id="planner-grid-body">
-          <div class="planner-time-col"></div>
-          <div class="planner-day-col today" data-date="${todayStr}"></div>
-        </div>
-      </div>
-    `;
+    const unmountPlanner = mountPlannerUIForTest();
+    try {
+      const todayStr = globalThis.formatLocalDateValue(new Date());
+      globalThis.plannerEvents = [];
+      globalThis.plannerDisplayDateOverride = [todayStr];
+      globalThis.renderCalendarGrid();
 
-    globalThis.drawCurrentTimeLine();
+      const indicator = document.querySelector('.planner-current-time-indicator');
+      expect(indicator).toBeTruthy();
+      expect(indicator.querySelector('.planner-current-time-badge')).toBeTruthy();
 
-    const indicator = document.querySelector('.planner-current-time-indicator');
-    expect(indicator).toBeTruthy();
-    expect(indicator.querySelector('.planner-current-time-badge')).toBeTruthy();
-
-    const gutterBadge = document.querySelector('.planner-current-time-gutter-badge');
-    expect(gutterBadge).toBeTruthy();
+      const gutterBadge = document.querySelector('.planner-current-time-gutter-badge');
+      expect(gutterBadge).toBeTruthy();
+    } finally {
+      delete globalThis.plannerDisplayDateOverride;
+      unmountPlanner();
+    }
   });
 
   it('showPlannerNoteGenerationProgress creates spinner modal and supports real-time updateStage and progress bar', () => {
-    const closeProgress = globalThis.showPlannerNoteGenerationProgress('Initial message');
-    const overlay = document.querySelector('.planner-progress-overlay');
-    expect(overlay).toBeTruthy();
+    const unmountDialogs = mountPlannerDialogsForTest();
+    try {
+      let closeProgress;
+      act(() => {
+        closeProgress = globalThis.showPlannerNoteGenerationProgress('Initial message');
+      });
+      const overlay = document.querySelector('.planner-progress-overlay');
+      expect(overlay).toBeTruthy();
 
-    const spinner = overlay.querySelector('.planner-progress-spinner');
-    expect(spinner).toBeTruthy();
+      const spinner = overlay.querySelector('.planner-progress-spinner');
+      expect(spinner).toBeTruthy();
 
-    const message = overlay.querySelector('.planner-progress-message');
-    expect(message.textContent).toBe('Initial message');
+      const message = overlay.querySelector('.planner-progress-message');
+      expect(message.textContent).toBe('Initial message');
 
-    const barContainer = overlay.querySelector('.planner-progress-bar-container');
-    expect(barContainer).toBeTruthy();
+      const barContainer = overlay.querySelector('.planner-progress-bar-container');
+      expect(barContainer).toBeTruthy();
 
-    const barFill = overlay.querySelector('.planner-progress-bar-fill');
-    expect(barFill).toBeTruthy();
-    expect(barFill.style.width).toBe('0%');
+      const barFill = overlay.querySelector('.planner-progress-bar-fill');
+      expect(barFill).toBeTruthy();
+      expect(barFill.style.width).toBe('0%');
 
-    const detail = overlay.querySelector('.planner-progress-detail');
-    expect(detail).toBeTruthy();
+      const detail = overlay.querySelector('.planner-progress-detail');
+      expect(detail).toBeTruthy();
 
-    expect(typeof closeProgress.updateStage).toBe('function');
-    closeProgress.updateStage('Step 2: Encrypting and saving note content...', 'Writing data...', 45);
+      expect(typeof closeProgress.updateStage).toBe('function');
+      act(() => {
+        closeProgress.updateStage('Step 2: Encrypting and saving note content...', 'Writing data...', 45);
+      });
 
-    expect(message.textContent).toBe('Step 2: Encrypting and saving note content...');
-    expect(detail.textContent).toBe('Writing data...');
-    expect(barFill.style.width).toBe('45%');
+      expect(message.textContent).toBe('Step 2: Encrypting and saving note content...');
+      expect(detail.textContent).toBe('Writing data...');
+      expect(barFill.style.width).toBe('45%');
 
-    closeProgress.update('Opening note editor...', 95);
-    expect(message.textContent).toBe('Opening note editor...');
-    expect(barFill.style.width).toBe('95%');
+      act(() => {
+        closeProgress.update('Opening note editor...', 95);
+      });
+      expect(message.textContent).toBe('Opening note editor...');
+      expect(barFill.style.width).toBe('95%');
 
-    closeProgress();
-    expect(document.querySelector('.planner-progress-overlay')).toBeNull();
+      act(() => {
+        closeProgress();
+      });
+      expect(document.querySelector('.planner-progress-overlay')).toBeNull();
+    } finally {
+      unmountDialogs();
+    }
   });
 
   it('Bug 1: checkPlannerRefresh checks updates when rootHandle is null in Firebase mode', async () => {

@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import {
+  registerMainEditorElement,
+  registerNoteEditOverlayElement,
+  registerTitleInputElement,
+  resetNoteEditorHostStore,
+} from '../../src/store/noteEditorHostStore';
+import { overlaysRepository } from '../../src/store/ui/overlaysRepository';
 import fs from 'fs';
 import path from 'path';
 
@@ -22,7 +29,7 @@ describe('Note Window in Browser Environment', () => {
       'js/app-fs.js',
       'js/app-state.js',
       'js/app-notes.js',
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-overlay.js',
       'js/app-collab.js',
       'js/app-init.js'
@@ -44,9 +51,13 @@ describe('Note Window in Browser Environment', () => {
         </div>
       </div>
     `;
+    registerNoteEditOverlayElement(document.getElementById('note-edit-overlay'));
+    registerTitleInputElement(document.getElementById('edit-title'));
+    registerMainEditorElement(document.getElementById('edit-textarea'));
   });
 
   afterEach(() => {
+    resetNoteEditorHostStore();
     vi.restoreAllMocks();
   });
 
@@ -158,6 +169,33 @@ describe('Note Window in Browser Environment', () => {
     }
   });
 
+  it('copies the opener\'s notes only when no other workspace is mounted', async () => {
+    const origOpenNoteOverlay = globalThis.openNoteOverlay;
+    const origLoadManifest = globalThis.loadManifest;
+    globalThis.openNoteOverlay = vi.fn();
+    globalThis.loadManifest = vi.fn();
+    const openerNote = { id: 'note-7', path: 'notes/note-7.html', title: 'Note 7' };
+    window.opener = { closed: false, manifest: [openerNote] };
+    window.location.hash = '#note=note-7';
+
+    try {
+      globalThis.manifest = [];
+      globalThis.rootHandle = { name: 'Other workspace' };
+      await window.applyHashState();
+      expect(globalThis.manifest).toEqual([]);
+
+      globalThis.rootHandle = null;
+      await window.applyHashState();
+      expect(globalThis.manifest).toEqual([openerNote]);
+      expect(globalThis.manifest[0]).not.toBe(openerNote);
+    } finally {
+      globalThis.openNoteOverlay = origOpenNoteOverlay;
+      globalThis.loadManifest = origLoadManifest;
+      globalThis.manifest = [];
+      window.opener = null;
+    }
+  });
+
   it('note-window.html template does not hardcode is-electron on body', () => {
     const htmlPath = path.resolve(process.cwd(), 'note-window.html');
     const html = fs.readFileSync(htmlPath, 'utf8');
@@ -236,6 +274,7 @@ describe('Note Window in Browser Environment', () => {
     };
     globalThis.manifest = [{ id: 'note-close-1', path: 'notes/note-close-1.html', title: 'Original Title' }];
     globalThis.hasUnsavedNoteOverlayChanges = vi.fn().mockReturnValue(true);
+    overlaysRepository.set('noteEdit', true);
 
     const origRenderInspectorPanel = globalThis.renderInspectorPanel;
     const inspectorSpy = vi.fn().mockImplementation(async () => {
@@ -264,7 +303,7 @@ describe('Note Window in Browser Environment', () => {
 
       expect(inspectorSpy).not.toHaveBeenCalled();
       expect(document.getElementById('note-close-progress-overlay')).toBeNull();
-      expect(document.getElementById('note-edit-overlay').style.display).toBe('none');
+      expect(overlaysRepository.get('noteEdit')).toBe(false);
       expect(globalThis._noteCloseInProgress).toBe(false);
     } finally {
       globalThis.renderInspectorPanel = origRenderInspectorPanel;
@@ -350,7 +389,7 @@ describe('Note Window in Browser Environment', () => {
       expect(bridgeOpenSpy).toHaveBeenCalledWith('note-web-1', 'notes/note-web-1.html');
       expect(openSpy).toHaveBeenCalledTimes(1);
       expect(openSpy.mock.calls[0][0]).toContain('#note=note-web-1');
-      expect(document.getElementById('note-edit-overlay').style.display).toBe('none');
+      expect(overlaysRepository.get('noteEdit')).toBe(false);
     } finally {
       window.matchMedia = origMatchMedia;
     }
@@ -427,7 +466,7 @@ describe('Note Window in Browser Environment', () => {
     try {
       await globalThis.openNoteOverlay('notes/note-fallback-1.html');
       expect(globalThis.StorageAPI.readNoteContent).toHaveBeenCalledWith('notes/note-fallback-1.html');
-      expect(document.getElementById('note-edit-overlay').style.display).toBe('flex');
+      expect(overlaysRepository.get('noteEdit')).toBe(true);
     } finally {
       window.matchMedia = origMatchMedia;
     }

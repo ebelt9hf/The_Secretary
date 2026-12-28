@@ -80,17 +80,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('main-window-close-request', handler);
   },
   closeAppConfirmed: () => ipcRenderer.send('app-close-confirmed'),
-  requestSaveAllWindows: () => ipcRenderer.invoke('request-save-all-windows'),
+  closeOtherWindowsToQuit: (texts) => ipcRenderer.invoke('close-other-windows-to-quit', texts),
   onRequestSave: (callback) => {
-    const handler = () => callback();
+    const handler = (event, options) => callback(options);
     ipcRenderer.on('request-save-window', handler);
     return () => ipcRenderer.removeListener('request-save-window', handler);
   },
-  notifySaveComplete: () => ipcRenderer.send('note-save-complete'),
+  notifySaveComplete: (isSaved) => ipcRenderer.send('note-save-complete', isSaved),
+  closeOtherWindows: () => ipcRenderer.invoke('close-other-windows'),
   // Native File System & Workspace IPC
   selectFolder: () => ipcRenderer.invoke('select-folder'),
   getWorkspacePath: () => ipcRenderer.invoke('get-workspace-path'),
-  setWorkspacePath: (folderPath) => ipcRenderer.invoke('set-workspace-path', folderPath),
+  setWorkspacePath: (folderPath, options) => ipcRenderer.invoke('set-workspace-path', folderPath, options),
   readFile: (relativePath) => ipcRenderer.invoke('fs-read-file', relativePath),
   readAsset: (relativePath) => ipcRenderer.invoke('fs-read-asset', relativePath),
   writeFile: (relativePath, content) => ipcRenderer.invoke('fs-write-file', relativePath, content),

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { registerContainerElement } from '../../src/store/noteEditorHostStore';
 import fs from 'fs';
 import path from 'path';
 
@@ -11,34 +12,28 @@ describe('Bloc Editor Tag Scoring and Default Tag System', () => {
 
   let setManifest;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 
-    const utilsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-utils.js'), 'utf8');
-    const overlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
+    const { installUtilsModule, tokenizeTitle: tt, calculateTitleSimilarity: cts, computeTagScores: ctsc } = await import('../../src/modules/utils');
+    installUtilsModule();
+    const { installOverlayModule } = await import('../../src/modules/overlay');
+    globalThis.window = globalThis;
+    globalThis.t = (k, params) => k;
+    globalThis.manifest = [];
+    globalThis.todosManifest = [];
+    installOverlayModule();
 
-    const env = new Function(`
-      var window = globalThis;
-      globalThis.window = globalThis;
-      var t = (k, params) => k;
-      var manifest = [];
-      var todosManifest = [];
-      ${utilsCode}
-      ${overlayCode}
-      return {
-        tokenizeTitle: typeof tokenizeTitle !== 'undefined' ? tokenizeTitle : globalThis.tokenizeTitle,
-        calculateTitleSimilarity: typeof calculateTitleSimilarity !== 'undefined' ? calculateTitleSimilarity : globalThis.calculateTitleSimilarity,
-        computeTagScores: typeof computeTagScores !== 'undefined' ? computeTagScores : globalThis.computeTagScores,
-        populateTagEditor: typeof populateTagEditor !== 'undefined' ? populateTagEditor : globalThis.populateTagEditor,
-        readTagEditor: typeof readTagEditor !== 'undefined' ? readTagEditor : globalThis.readTagEditor,
-        setManifest: (m) => { manifest = m; globalThis.manifest = m; }
-      };
-    `)();
+    const env = {
+      populateTagEditor: globalThis.populateTagEditor,
+      readTagEditor: globalThis.readTagEditor,
+      setManifest: (m) => { globalThis.manifest = m; }
+    };
 
-    tokenizeTitle = env.tokenizeTitle;
-    calculateTitleSimilarity = env.calculateTitleSimilarity;
-    computeTagScores = env.computeTagScores;
+    tokenizeTitle = tt;
+    calculateTitleSimilarity = cts;
+    computeTagScores = ctsc;
     populateTagEditor = env.populateTagEditor;
     readTagEditor = env.readTagEditor;
     setManifest = env.setManifest;
@@ -114,7 +109,7 @@ describe('Bloc Editor Tag Scoring and Default Tag System', () => {
   });
 
   it('defaults to empty group tags for call blocks in openPlannerEventModal', () => {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/planner.ts'), 'utf8');
 
     // Extract the initialGroupTags logic from app-planner.js
     const match = plannerCode.match(/let initialGroupTags = event\.group_tags && event\.group_tags\.length[\s\S]*?;/);
@@ -130,10 +125,12 @@ describe('Bloc Editor Tag Scoring and Default Tag System', () => {
     titleInput.id = 'pe-title';
     titleInput.value = 'Front-End Architecture Review';
     document.body.appendChild(titleInput);
+    registerContainerElement('pe-title', titleInput);
 
     const majorContainer = document.createElement('div');
     majorContainer.id = 'pe-major-tags';
     document.body.appendChild(majorContainer);
+    registerContainerElement('pe-major-tags', majorContainer);
 
     const mockManifest = [
       {

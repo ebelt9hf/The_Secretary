@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
 
 describe('Planner Bloc Creation Progress and Resilient Staged Completion', () => {
   beforeAll(() => {
@@ -29,6 +31,8 @@ describe('Planner Bloc Creation Progress and Resilient Staged Completion', () =>
     ]);
   });
 
+  let unmountDialogs;
+
   beforeEach(() => {
     vi.restoreAllMocks();
     StorageAPI.clearSyncQueue();
@@ -36,9 +40,11 @@ describe('Planner Bloc Creation Progress and Resilient Staged Completion', () =>
     if (typeof window !== 'undefined') window.plannerEvents = [];
     globalThis.manifest = [];
     document.body.innerHTML = '';
+    unmountDialogs = mountPlannerDialogsForTest();
   });
 
   afterEach(() => {
+    unmountDialogs?.();
     vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
@@ -114,7 +120,10 @@ describe('Planner Bloc Creation Progress and Resilient Staged Completion', () =>
     const saveBtn = modalOverlay.querySelector('.modal-actions .btn-save');
     expect(saveBtn).not.toBeNull();
 
-    await saveBtn.onclick();
+    await fireEvent.click(saveBtn);
+    await vi.waitFor(() => {
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+    });
 
     // Verify showPlannerBlocCreationProgress was called
     expect(globalThis.showPlannerBlocCreationProgress).toHaveBeenCalledTimes(1);
@@ -159,8 +168,9 @@ describe('Planner Bloc Creation Progress and Resilient Staged Completion', () =>
     expect(saveBtn).not.toBeNull();
 
     setTimeout(() => unblockWrite(), 30);
-    await saveBtn.onclick();
-
-    expect(document.querySelector('.planner-progress-overlay')).toBeNull();
+    await fireEvent.click(saveBtn);
+    await vi.waitFor(() => {
+      expect(document.querySelector('.planner-progress-overlay')).toBeNull();
+    });
   });
 });

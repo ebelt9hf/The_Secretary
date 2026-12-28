@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { getTodoEditorState } from '../../src/store/todosOverlaysStore';
 
 describe('Workstream Canonical Deduplication & Multi-Hop Vault Migration Survival', () => {
   let virtualFS = new Map();
@@ -127,13 +128,9 @@ describe('Workstream Canonical Deduplication & Multi-Hop Vault Migration Surviva
         ]
       };
 
-      document.body.innerHTML = '<select id="todo-edit-workstream"></select>';
       await populateTodoWorkstreamDropdown('engineering');
 
-      const select = document.getElementById('todo-edit-workstream');
-      expect(select.options.length).toBe(2); // placeholder + Engineering
-      expect(select.value).toBe('Engineering');
-      expect(select.options[1].textContent).toBe('Engineering');
+      expect(getTodoEditorState()).toMatchObject({ workstreamOptions: ['Engineering'], workstream: 'Engineering' });
     });
   });
 

@@ -1,5 +1,15 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import {
+  registerScreenMainElement,
+  registerTopbarMainRowElement,
+  registerWindowControlsRefs,
+  resetAppChromeStore,
+} from '../../src/store/appChromeStore';
+import {
+  registerNoteEditOverlayElement,
+  resetNoteEditorHostStore,
+} from '../../src/store/noteEditorHostStore';
 import fs from 'fs';
 import path from 'path';
 
@@ -22,7 +32,7 @@ describe('Unified Window Manager and Topbar Across All Windows', () => {
     loadScriptsIntoGlobal([
       'js/translations.js',
       'js/app-i18n.js',
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-init.js'
     ]);
   });
@@ -49,6 +59,20 @@ describe('Unified Window Manager and Topbar Across All Windows', () => {
         </div>
       </div>
     `;
+    registerWindowControlsRefs({
+      controlsEl: document.getElementById('win-controls'),
+      minBtn: document.getElementById('win-min'),
+      maxBtn: document.getElementById('win-max'),
+      closeBtn: document.getElementById('win-close'),
+    });
+    registerScreenMainElement(document.getElementById('screen-main'));
+    registerTopbarMainRowElement(document.getElementById('topbar-main-row'));
+    registerNoteEditOverlayElement(document.getElementById('note-edit-overlay'));
+  });
+
+  afterEach(() => {
+    resetAppChromeStore();
+    resetNoteEditorHostStore();
   });
 
   it('exposes AppBridge.windowManager and window.AppWindowManager', () => {
@@ -167,15 +191,26 @@ describe('Unified Window Manager and Topbar Across All Windows', () => {
     expect(css).toContain('color: var(--text) !important;');
   });
 
-  it('verifies all 3 HTML files include early OS detection scripts in head', () => {
+  it('verifies all 3 HTML files load prepaint-boot.js in head, set data-app-mode, and contain zero inline scripts or on* handlers', () => {
     const appHtml = fs.readFileSync(path.resolve(__dirname, '../../app.html'), 'utf8');
     const noteHtml = fs.readFileSync(path.resolve(__dirname, '../../note-window.html'), 'utf8');
     const secretaryHtml = fs.readFileSync(path.resolve(__dirname, '../../secretary-window.html'), 'utf8');
+    const prepaintJs = fs.readFileSync(path.resolve(__dirname, '../../js/prepaint-boot.js'), 'utf8');
+
+    expect(appHtml).toContain('data-app-mode="main"');
+    expect(noteHtml).toContain('data-app-mode="note-window"');
+    expect(secretaryHtml).toContain('data-app-mode="secretary-window"');
 
     for (const [name, content] of [['app.html', appHtml], ['note-window.html', noteHtml], ['secretary-window.html', secretaryHtml]]) {
-      expect(content).toContain('is-electron-mac');
-      expect(content).toContain('is-electron-win');
-      expect(content).toContain('is-electron-linux');
+      const headEnd = content.indexOf('</head>');
+      const headHtml = content.slice(0, headEnd);
+      expect(headHtml, `${name} should load prepaint-boot.js in <head>`).toMatch(/<script\s+src="js\/prepaint-boot\.js\?v=[^"]+"><\/script>/);
+      expect(content, `${name} must have zero inline <script> blocks`).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+      expect(content, `${name} must have zero inline on*= attributes`).not.toMatch(/\son[a-z]+\s*=/i);
     }
+
+    expect(prepaintJs).toContain('is-electron-mac');
+    expect(prepaintJs).toContain('is-electron-win');
+    expect(prepaintJs).toContain('is-electron-linux');
   });
 });

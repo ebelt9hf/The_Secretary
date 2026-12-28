@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { registerContainerElement } from '../../src/store/noteEditorHostStore';
 
 describe('Firebase E2EE Conflict Management & Note History Archival', () => {
   let virtualFS = new Map();
@@ -268,19 +269,10 @@ describe('Firebase E2EE Conflict Management & Note History Archival', () => {
   });
 
   it('sanitizes malicious script and iframe tags in conflict preview modal to prevent XSS/RCE', () => {
-    // Setup mock DOM elements for modal preview
-    const localPrev = { innerHTML: '' };
-    const remotePrev = { innerHTML: '' };
-    const modalEl = { style: {} };
-
-    const originalGetElementById = globalThis.document?.getElementById;
-    globalThis.document = globalThis.document || {};
-    globalThis.document.getElementById = (id) => {
-      if (id === 'conflict-local-preview') return localPrev;
-      if (id === 'conflict-remote-preview') return remotePrev;
-      if (id === 'modal-sync-conflict') return modalEl;
-      return null;
-    };
+    const localPrev = document.createElement('div');
+    const remotePrev = document.createElement('div');
+    registerContainerElement('conflict-local-preview', localPrev);
+    registerContainerElement('conflict-remote-preview', remotePrev);
 
     const maliciousConflict = {
       id: 'xss-note',
@@ -288,15 +280,16 @@ describe('Firebase E2EE Conflict Management & Note History Archival', () => {
       remoteNote: { contentHtml: '<script>alert("hacked")</script><iframe src="evil.com"></iframe><p>Remote payload</p>' }
     };
 
-    if (window.ConflictResolverController) {
-      window.ConflictResolverController.openModal(maliciousConflict);
-      expect(remotePrev.innerHTML).not.toContain('<script>');
-      expect(remotePrev.innerHTML).not.toContain('<iframe');
-      expect(remotePrev.innerHTML).toContain('Remote payload');
-    }
-
-    if (originalGetElementById) {
-      globalThis.document.getElementById = originalGetElementById;
+    try {
+      if (window.ConflictResolverController) {
+        window.ConflictResolverController.openModal(maliciousConflict);
+        expect(remotePrev.innerHTML).not.toContain('<script>');
+        expect(remotePrev.innerHTML).not.toContain('<iframe');
+        expect(remotePrev.innerHTML).toContain('Remote payload');
+      }
+    } finally {
+      registerContainerElement('conflict-local-preview', null);
+      registerContainerElement('conflict-remote-preview', null);
     }
   });
 });

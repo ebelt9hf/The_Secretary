@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { createPwaManager } from '../../src/modules/pwaManager';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { transformSync } from 'esbuild';
 
 /**
  * Unit Tests: PWA & Startup Resilience
@@ -18,7 +20,7 @@ import vm from 'node:vm';
  * 3. Coverage Overlap & Redundancy:
  *    - Distinct from app-pwa.test.js (install prompt/WCO) and app-startup-screen-ui.test.js (CSS centering/FOUC).
  * 4. Production Code Footprint:
- *    - Zero test-only code; exercises authentic functions in js/app-fs.js, js/app-init.js, js/app-pwa.js, and sw.js.
+ *    - Zero test-only code; exercises authentic functions in js/app-fs.js, js/app-workspace.js, js/app-pwa.js, and sw.js.
  */
 describe('PWA & Startup Resilience', () => {
   const rootDir = path.resolve(process.cwd());
@@ -30,59 +32,50 @@ describe('PWA & Startup Resilience', () => {
 
   it('rejects openIDB on blocked event and resolves loadHandleIDB to null without hanging', async () => {
     vi.useFakeTimers();
-    const appFsCode = fs.readFileSync(path.join(rootDir, 'js/app-fs.js'), 'utf8');
+    const { loadHandleIDB } = await import('../../src/modules/fs');
     const mockReq = { onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null };
-    const sandbox = {
-      console,
-      setTimeout,
-      clearTimeout,
-      Promise,
-      Error,
-      indexedDB: {
-        open: vi.fn(() => mockReq)
-      }
+    const origIndexedDB = globalThis.indexedDB;
+    globalThis.indexedDB = {
+      open: vi.fn(() => mockReq)
     };
-    vm.createContext(sandbox);
-    vm.runInContext(appFsCode, sandbox);
+    try {
+      const loadPromise = loadHandleIDB();
+      expect(globalThis.indexedDB.open).toHaveBeenCalledWith('secretary-app', 1);
+      expect(typeof mockReq.onblocked).toBe('function');
 
-    const loadPromise = sandbox.loadHandleIDB();
-    expect(sandbox.indexedDB.open).toHaveBeenCalledWith('secretary-app', 1);
-    expect(typeof mockReq.onblocked).toBe('function');
-
-    mockReq.onblocked();
-    const result = await loadPromise;
-    expect(result).toBeNull();
+      mockReq.onblocked();
+      const result = await loadPromise;
+      expect(result).toBeNull();
+    } finally {
+      globalThis.indexedDB = origIndexedDB;
+    }
   });
 
   it('times out openIDB when IndexedDB neither succeeds nor errors', async () => {
     vi.useFakeTimers();
-    const appFsCode = fs.readFileSync(path.join(rootDir, 'js/app-fs.js'), 'utf8');
+    const { openIDB } = await import('../../src/modules/fs');
     const mockReq = { onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null };
-    const sandbox = {
-      console,
-      setTimeout,
-      clearTimeout,
-      Promise,
-      Error,
-      indexedDB: {
-        open: vi.fn(() => mockReq)
-      }
+    const origIndexedDB = globalThis.indexedDB;
+    globalThis.indexedDB = {
+      open: vi.fn(() => mockReq)
     };
-    vm.createContext(sandbox);
-    vm.runInContext(appFsCode, sandbox);
-
-    const openPromise = sandbox.openIDB();
-    const assertion = expect(openPromise).rejects.toThrow('Timed out opening IndexedDB');
-    await vi.advanceTimersByTimeAsync(4100);
-    await assertion;
+    try {
+      const openPromise = openIDB();
+      const assertion = expect(openPromise).rejects.toThrow('Timed out opening IndexedDB');
+      await vi.advanceTimersByTimeAsync(4100);
+      await assertion;
+    } finally {
+      globalThis.indexedDB = origIndexedDB;
+    }
   });
 
   it('recovers landing screen from loading state when mountFolder throws during checkSavedFolder', async () => {
-    const appInitCode = fs.readFileSync(path.join(rootDir, 'js/app-init.js'), 'utf8');
-    const startIdx = appInitCode.indexOf('function _withStartupTimeout(');
-    const endIdx = appInitCode.indexOf('document.addEventListener(\'click\', async e => {');
+    const appInitCode = fs.readFileSync(path.join(rootDir, 'src/modules/workspace.ts'), 'utf8').replace(/^export /gm, '');
+    const startIdx = appInitCode.indexOf('function _withStartupTimeout');
+    const endIdx = appInitCode.indexOf('/** Reopens the folder of the resume button.');
     expect(startIdx).toBeGreaterThan(-1);
     expect(endIdx).toBeGreaterThan(startIdx);
+    const compiledSnippet = transformSync('function win() { return window; }\n' + appInitCode.slice(startIdx, endIdx), { loader: 'ts' }).code;
 
     const setLandingBusy = vi.fn();
     const sandbox = {
@@ -100,6 +93,7 @@ describe('PWA & Startup Resilience', () => {
         body: { classList: { contains: () => false } },
         getElementById: () => null
       },
+      navigationRepository: { get: vi.fn(() => 'connect'), set: vi.fn() },
       location: { hash: '' },
       settings: { storageEngine: 'firebase', folder: {} },
       applyLocalizedUI: vi.fn(),
@@ -114,7 +108,7 @@ describe('PWA & Startup Resilience', () => {
       t: (k) => k
     };
     vm.createContext(sandbox);
-    vm.runInContext(appInitCode.slice(startIdx, endIdx), sandbox);
+    vm.runInContext(compiledSnippet, sandbox);
 
     await sandbox.checkSavedFolder();
     expect(sandbox.mountFolder).toHaveBeenCalledWith({ name: 'Firebase Cloud Vault' });
@@ -123,22 +117,13 @@ describe('PWA & Startup Resilience', () => {
 
   it('falls back to resume button when handle.queryPermission stalls past startup timeout', async () => {
     vi.useFakeTimers();
-    const appInitCode = fs.readFileSync(path.join(rootDir, 'js/app-init.js'), 'utf8');
-    const startIdx = appInitCode.indexOf('function _withStartupTimeout(');
-    const endIdx = appInitCode.indexOf('document.addEventListener(\'click\', async e => {');
+    const appInitCode = fs.readFileSync(path.join(rootDir, 'src/modules/workspace.ts'), 'utf8').replace(/^export /gm, '');
+    const startIdx = appInitCode.indexOf('function _withStartupTimeout');
+    const endIdx = appInitCode.indexOf('/** Reopens the folder of the resume button.');
+    const compiledSnippet = transformSync('function win() { return window; }\n' + appInitCode.slice(startIdx, endIdx), { loader: 'ts' }).code;
 
     const setLandingBusy = vi.fn();
-    const resumeWrap = { style: { display: 'none' } };
-    const btn = { title: '', onclick: null };
-    const elements = {
-      'landing-resume-wrap': resumeWrap,
-      'btn-resume-folder': btn,
-      'btn-resume-folder-label': { textContent: '' },
-      'btn-resume-folder-name': { textContent: '' },
-      'landing-divider': { style: { display: 'none' } },
-      'btn-open-folder': { classList: { remove: vi.fn() } },
-      'btn-open-folder-text': { textContent: '' }
-    };
+    const startScreen = { set: vi.fn() };
 
     const sandbox = {
       console,
@@ -153,8 +138,10 @@ describe('PWA & Startup Resilience', () => {
       },
       document: {
         body: { classList: { contains: () => false } },
-        getElementById: (id) => elements[id] || null
+        getElementById: () => null
       },
+      navigationRepository: { get: vi.fn(() => 'connect'), set: vi.fn() },
+      startScreenRepository: startScreen,
       location: { hash: '' },
       settings: { storageEngine: 'filesystem', folder: {} },
       applyLocalizedUI: vi.fn(),
@@ -172,7 +159,7 @@ describe('PWA & Startup Resilience', () => {
       t: (k) => k
     };
     vm.createContext(sandbox);
-    vm.runInContext(appInitCode.slice(startIdx, endIdx), sandbox);
+    vm.runInContext(compiledSnippet, sandbox);
 
     const runPromise = sandbox.checkSavedFolder();
     await vi.advanceTimersByTimeAsync(3100);
@@ -180,41 +167,38 @@ describe('PWA & Startup Resilience', () => {
 
     expect(sandbox.mountFolder).not.toHaveBeenCalled();
     expect(setLandingBusy).toHaveBeenCalledWith(false);
-    expect(resumeWrap.style.display).toBe('');
-    expect(elements['btn-resume-folder-name'].textContent).toBe('MyNotes');
+    expect(startScreen.set).toHaveBeenCalledWith('resumeFolderName', 'MyNotes');
   });
 
   it('registers service worker in PwaManager.init even when running in standalone mode', () => {
-    const pwaCode = fs.readFileSync(path.join(rootDir, 'js/app-pwa.js'), 'utf8');
     const registerSpy = vi.fn().mockResolvedValue({ addEventListener: vi.fn() });
-    const sandbox = {
-      console,
-      CustomEvent: class {},
-      document: {
-        readyState: 'complete',
-        documentElement: { classList: { toggle: vi.fn() }, getAttribute: () => 'light' },
-        body: { classList: { toggle: vi.fn() } },
-        querySelector: () => null,
-        getElementById: () => null
-      },
-      navigator: {
-        userAgent: 'Mozilla/5.0 Chrome/130.0.0.0',
-        serviceWorker: { register: registerSpy }
-      },
-      window: {
-        location: { protocol: 'https:', hostname: 'example.github.io' },
-        matchMedia: () => ({ matches: true }),
-        addEventListener: vi.fn(),
-        dispatchEvent: vi.fn()
-      }
-    };
-    sandbox.window.navigator = sandbox.navigator;
-    sandbox.window.document = sandbox.document;
-    vm.createContext(sandbox);
-    vm.runInContext(pwaCode, sandbox);
+    const origMatchMedia = window.matchMedia;
+    const origSw = navigator.serviceWorker;
+    const origLoc = window.location;
 
-    expect(sandbox.window.PwaManager.isStandalone).toBe(true);
-    expect(registerSpy).toHaveBeenCalledWith('./sw.js', { scope: './' });
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: () => ({ matches: true }),
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register: registerSpy },
+    });
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { protocol: 'https:', hostname: 'example.github.io' },
+    });
+
+    try {
+      const pwa = createPwaManager();
+      pwa.init();
+      expect(pwa.isStandalone).toBe(true);
+      expect(registerSpy).toHaveBeenCalledWith('./sw.js', { scope: './' });
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, value: origMatchMedia });
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: origSw });
+      Object.defineProperty(window, 'location', { configurable: true, value: origLoc });
+    }
   });
 
   it('ensures sw.js offline fallback uses ignoreSearch and returns Response.error() instead of undefined', () => {

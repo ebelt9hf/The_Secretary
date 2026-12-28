@@ -1,19 +1,18 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { act } from 'react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
+import { installCollabModule } from '../../src/modules/collab';
+import { collabStoreBridge } from '../../src/store/collabStore';
 
 describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
   let renderRegisterView;
   let renderTeamPanel;
+  let unmountTeamPanel;
 
   beforeEach(() => {
     document.body.innerHTML = `
-      <div id="team-panel" style="display:flex;"></div>
+      <div id="team-panel" style="display:none;"></div>
     `;
     vi.restoreAllMocks();
 
@@ -40,38 +39,41 @@ describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
     };
 
     // Load app-collab
-    const collabCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-collab.js'), 'utf8');
-    const fn = new Function('window', 'document', 't', 'escH', 'escA', `
-      ${collabCode}
-      return {
-        renderRegisterView,
-        renderTeamPanel,
-        setActiveCollabView: (v) => { activeCollabView = v; }
-      };
-    `);
-    const exports = fn(window, document, window.t, window.escH, window.escA);
-    renderRegisterView = exports.renderRegisterView;
-    renderTeamPanel = exports.renderTeamPanel;
-    exports.setActiveCollabView('registry');
-    window.renderRegisterView = renderRegisterView;
-    window.renderTeamPanel = renderTeamPanel;
+    installCollabModule();
+    renderRegisterView = window.renderRegisterView;
+    renderTeamPanel = window.renderTeamPanel;
+    window.activeCollabView = 'registry';
+    unmountTeamPanel = mountTeamPanelForTest();
+    const panel = document.getElementById('team-panel');
+    if (panel) panel.style.display = 'flex';
+  });
+
+  afterEach(() => {
+    unmountTeamPanel?.();
+    unmountTeamPanel = null;
+    delete window.settings;
+    delete window.renderRegisterView;
+    delete window.renderTeamPanel;
+    document.body.innerHTML = '';
   });
 
   it('does NOT trigger infinite recursive loop when registered workstreams is 0', async () => {
-    const container = document.getElementById('team-panel');
+    const host = document.getElementById('collab-team-layout-host');
     let renderCount = 0;
 
-    // Spy on renderRegisterView to detect runaway recursion
-    const originalRenderRegisterView = window.renderRegisterView;
-    vi.spyOn(window, 'renderRegisterView').mockImplementation((...args) => {
+    // Spy on syncRegisterView to detect runaway recursion
+    const originalSyncRegisterView = collabStoreBridge.syncRegisterView;
+    vi.spyOn(collabStoreBridge, 'syncRegisterView').mockImplementation((...args) => {
       renderCount++;
       if (renderCount > 10) {
         throw new Error('Infinite loop detected in renderRegisterView! renderCount exceeded 10');
       }
-      return originalRenderRegisterView(...args);
+      return originalSyncRegisterView(...args);
     });
 
-    renderRegisterView(container);
+    act(() => {
+      renderRegisterView(host);
+    });
 
     // Wait for any microtasks / promises to settle
     await new Promise(r => setTimeout(r, 50));
@@ -88,10 +90,12 @@ describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
         { id: 'ws-2', name: 'Architecture & Security', status: 'active' }
       ]
     };
-    const container = document.getElementById('team-panel');
-    renderRegisterView(container);
+    const host = document.getElementById('collab-team-layout-host');
+    act(() => {
+      renderRegisterView(host);
+    });
 
-    const tabs = Array.from(container.querySelectorAll('.workstream-tab-label')).map(el => el.textContent.trim());
+    const tabs = Array.from(host.querySelectorAll('.workstream-tab-label')).map(el => el.textContent.trim());
     expect(tabs).toContain('Product Launch');
     expect(tabs).toContain('Architecture & Security');
   });
@@ -104,7 +108,7 @@ describe('Workstream / Decisions Tab Freeze & Demo Mode', () => {
         'js/app-utils.js',
         'js/translations.js',
         'js/app-i18n.js',
-        'js/app-bridge.js',
+        'js/app-platform.js',
         'js/app-fs.js',
         'js/app-storage.js',
         'js/app-init.js'

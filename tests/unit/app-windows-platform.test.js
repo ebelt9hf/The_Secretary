@@ -10,6 +10,7 @@ import {
   parseCommandLineAction
 } from '../../electron/window-utils.js';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { registerWindowControlsRefs, resetAppChromeStore } from '../../src/store/appChromeStore';
 
 describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-utils.js & AppBridge)', () => {
   describe('Window Frame Options & Custom Controls', () => {
@@ -144,7 +145,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
       document.documentElement.style.cssText = '';
 
       loadScriptsIntoGlobal([
-        'js/app-bridge.js'
+        'js/app-platform.js'
       ]);
     });
 
@@ -193,6 +194,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
         })
       };
 
+      delete window.handleMainWindowCloseRequest;
       window.AppBridge.platform = 'win32';
       window.AppBridge.isElectron = true;
       window.AppBridge.windowManager.setupSystemAccentSync();
@@ -209,6 +211,12 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
           <button class="win-ctrl-btn win-ctrl-close" id="win-close" title="Close window">Close</button>
         </div>
       `;
+      registerWindowControlsRefs({
+        controlsEl: document.getElementById('win-controls'),
+        minBtn: document.getElementById('win-min'),
+        maxBtn: document.getElementById('win-max'),
+        closeBtn: document.getElementById('win-close'),
+      });
 
       const minSpy = vi.fn();
       const maxSpy = vi.fn();
@@ -224,6 +232,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
         onWindowMaximizeChange: vi.fn(() => () => {})
       };
 
+      delete window.handleMainWindowCloseRequest;
       window.AppBridge.platform = 'win32';
       window.AppBridge.isElectron = true;
       window.AppBridge.windowManager.setupWindowControls();
@@ -236,6 +245,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
 
       document.getElementById('win-close').click();
       expect(closeSpy).toHaveBeenCalledTimes(1);
+      resetAppChromeStore();
     });
 
     it('triggers switchTab("prefs") on Ctrl+, or Cmd+, shortcut', () => {
@@ -275,7 +285,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
 
       loadScriptsIntoGlobal([
         'js/app-notes.js',
-        'js/app-bridge.js'
+        'js/app-platform.js'
       ]);
       if (typeof syncMetadataIndexes === 'function') {
         syncMetadataIndexes();
@@ -300,6 +310,7 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
         platform: 'win32',
         openNoteWindow: openSpy
       };
+      delete window.handleMainWindowCloseRequest;
       window.AppBridge.platform = 'win32';
       window.AppBridge.isElectron = true;
 

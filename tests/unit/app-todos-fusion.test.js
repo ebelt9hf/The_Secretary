@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { getTodoEditorState, resetTodoEditorStore, updateTodoEditorState } from '../../src/store/todosOverlaysStore';
 
 describe('Todo Fusion / Merging Engine', () => {
   beforeAll(() => {
@@ -15,6 +16,7 @@ describe('Todo Fusion / Merging Engine', () => {
   });
 
   beforeEach(() => {
+    resetTodoEditorStore();
     global.saveTodosManifest = vi.fn().mockResolvedValue(true);
     global.renderTodoChecklistInModal = vi.fn();
     global.renderTodoUpdatesInModal = vi.fn();
@@ -42,12 +44,10 @@ describe('Todo Fusion / Merging Engine', () => {
 
   describe('UI Panel Controls & Candidate Search', () => {
     it('opens and closes merge panel cleanly', () => {
-      document.body.innerHTML = `
-        <div id="todo-edit-merge-panel" style="display:none;"></div>
-        <input type="text" id="todo-edit-merge-search">
-        <div id="todo-edit-merge-preview" style="display:block;"></div>
-        <div id="todo-edit-merge-candidates-list"></div>
-      `;
+      updateTodoEditorState({
+        mergeQuery: 'old',
+        mergePreview: { sourceTitle: 'A', targetTitle: 'B', checklistCount: 0, updatesCount: 0 },
+      });
 
       global._todoOverlayFile = 'todo-1';
       global.todosManifest = [
@@ -57,21 +57,15 @@ describe('Todo Fusion / Merging Engine', () => {
 
       openTodoMergePanel();
 
-      const panel = document.getElementById('todo-edit-merge-panel');
-      const preview = document.getElementById('todo-edit-merge-preview');
-      expect(panel.style.display).toBe('block');
-      expect(preview.style.display).toBe('none');
+      expect(getTodoEditorState()).toMatchObject({ isMergePanelOpen: true, mergeQuery: '', mergePreview: null });
+      expect(getTodoEditorState().mergeCandidates.map(c => c.id)).toEqual(['todo-2']);
 
       closeTodoMergePanel();
-      expect(panel.style.display).toBe('none');
+      expect(getTodoEditorState().isMergePanelOpen).toBe(false);
       expect(global._selectedMergeCandidateId).toBeNull();
     });
 
     it('filters merge candidates by query and excludes current overlay task', () => {
-      document.body.innerHTML = `
-        <div id="todo-edit-merge-candidates-list"></div>
-      `;
-
       global._todoOverlayFile = 'todo-1';
       global.todosManifest = [
         { id: 'todo-1', title: 'Task 1 to edit', owner: 'me' },
@@ -81,22 +75,14 @@ describe('Todo Fusion / Merging Engine', () => {
 
       filterTodoMergeCandidates('Design');
 
-      const list = document.getElementById('todo-edit-merge-candidates-list');
-      expect(list.innerHTML).toContain('Design Homepage Mockup');
-      expect(list.innerHTML).not.toContain('Task 1 to edit');
-      expect(list.innerHTML).not.toContain('Backend API Endpoint');
+      expect(getTodoEditorState().mergeCandidates.map(c => c.title)).toEqual(['Design Homepage Mockup']);
 
       // When no matching candidate found
       filterTodoMergeCandidates('NonExistentXYZ');
-      expect(list.innerHTML).toContain(t('todo.mergeNoCandidates'));
+      expect(getTodoEditorState().mergeCandidates).toEqual([]);
     });
 
     it('selects a candidate and computes combined preview summary', () => {
-      document.body.innerHTML = `
-        <div id="todo-edit-merge-preview" style="display:none;"></div>
-        <div id="todo-edit-merge-preview-content"></div>
-      `;
-
       const primary = {
         id: 'todo-p',
         title: 'Primary Task',
@@ -117,14 +103,12 @@ describe('Todo Fusion / Merging Engine', () => {
       selectTodoMergeCandidate('todo-c');
 
       expect(global._selectedMergeCandidateId).toBe('todo-c');
-      const preview = document.getElementById('todo-edit-merge-preview');
-      const previewContent = document.getElementById('todo-edit-merge-preview-content');
-
-      expect(preview.style.display).toBe('block');
-      expect(previewContent.innerHTML).toContain('Primary Task');
-      expect(previewContent.innerHTML).toContain('Candidate Task');
-      expect(previewContent.innerHTML).toContain('3'); // 1 + 2 subtasks
-      expect(previewContent.innerHTML).toContain('2'); // 1 + 1 updates
+      expect(getTodoEditorState().mergePreview).toEqual({
+        sourceTitle: 'Candidate Task',
+        targetTitle: 'Primary Task',
+        checklistCount: 3, // 1 + 2 subtasks
+        updatesCount: 2, // 1 + 1 updates
+      });
     });
   });
 
@@ -175,10 +159,6 @@ describe('Todo Fusion / Merging Engine', () => {
       global._todoModalUpdates = [...primaryTodo.updates];
       global._todoModalDependsOn = [...primaryTodo.depends_on];
 
-      document.body.innerHTML = `
-        <textarea id="todo-edit-context"></textarea>
-      `;
-
       await confirmExecuteTodoMerge();
 
       // 1. Checklist items absorbed without duplicates
@@ -188,6 +168,7 @@ describe('Todo Fusion / Merging Engine', () => {
       // 2. Context absorbed
       expect(primaryTodo.context).toContain('Secondary details to append');
       expect(primaryTodo.context).toContain('Merged from [Secondary Task to Merge]');
+      expect(getTodoEditorState().context).toBe(primaryTodo.context);
 
       // 3. Updates absorbed with [Merged] prefix
       expect(global._todoModalUpdates.length).toBe(2);

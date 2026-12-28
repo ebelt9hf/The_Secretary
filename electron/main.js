@@ -16,6 +16,7 @@ import {
   configureWindowsJumpList,
   parseCommandLineAction
 } from './window-utils.js';
+import { createWorkspaceAccess, saveAndCloseWindows, saveBeforeClosing } from './workspace-windows.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,6 +52,7 @@ function saveWorkspacePathConfig(wsPath) {
   } catch (e) {}
 }
 
+const workspaceAccess = createWorkspaceAccess();
 const approvedWorkspacePaths = new Set();
 if (currentWorkspacePath) {
   try { approvedWorkspacePaths.add(path.resolve(currentWorkspacePath)); } catch (e) {}
@@ -150,13 +152,17 @@ let isAppCloseConfirmed = false;
 // Store active note windows by noteId or path to enforce single window instance per note
 const openNoteWindows = new Map();
 
-function closeAllAuxiliaryWindows() {
-  for (const poolWin of noteWindowPool) {
+function discardNoteWindowPool() {
+  for (const poolWin of [...noteWindowPool, prewarmingNoteWindow]) {
     if (poolWin && !poolWin.isDestroyed()) {
       try { poolWin.destroy(); } catch (e) {}
     }
   }
   noteWindowPool = [];
+}
+
+function closeAllAuxiliaryWindows() {
+  discardNoteWindowPool();
 
   for (const [k, noteWin] of openNoteWindows.entries()) {
     if (noteWin && !noteWin.isDestroyed()) {
@@ -305,8 +311,8 @@ ipcMain.handle('select-folder', async (event) => {
   if (!isSafeWorkspaceDirectory(folderPath)) {
     throw new Error('Selected path is not a permitted workspace directory');
   }
+  // The window switches with 'set-workspace-path' once its saves to the current folder are done.
   approvedWorkspacePaths.add(folderPath);
-  saveWorkspacePathConfig(folderPath);
   return { path: folderPath, name: path.basename(folderPath) };
 });
 
@@ -318,20 +324,60 @@ ipcMain.handle('get-workspace-path', async (event) => {
   return null;
 });
 
-ipcMain.handle('set-workspace-path', async (event, folderPath) => {
+// Without a path, the window has opened a workspace that has no folder. `isTemporary` keeps the
+// folder for the next start. `isReopened` says that the main window opens a workspace again, which
+// can be another one in the same folder.
+ipcMain.handle('set-workspace-path', async (event, folderPath, { isTemporary = false, isReopened = false } = {}) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
-  if (folderPath && isSafeWorkspaceDirectory(folderPath)) {
-    const resolved = path.resolve(folderPath);
-    if (approvedWorkspacePaths.has(resolved) || isSafeWorkspaceDirectory(resolved)) {
-      approvedWorkspacePaths.add(resolved);
-      saveWorkspacePathConfig(resolved);
-      return { path: resolved, name: path.basename(resolved) };
-    }
+  if (folderPath && !isSafeWorkspaceDirectory(folderPath)) return null;
+  const resolved = folderPath ? path.resolve(folderPath) : '';
+  const isMainWindow = BrowserWindow.fromWebContents(event.sender) === mainWindow;
+  if (resolved !== currentWorkspacePath || (isMainWindow && isReopened)) {
+    if (!isMainWindow) return null; // it would move all windows to another workspace
+    discardNoteWindowPool();
+    workspaceAccess.startNext(event.sender);
+    if (isTemporary) currentWorkspacePath = resolved;
+    else saveWorkspacePathConfig(resolved);
+    isChangingWorkspace = false;
+    setTimeout(prewarmNoteWindow, 800);
   }
-  return null;
+  if (resolved) approvedWorkspacePaths.add(resolved);
+  workspaceAccess.join(event.sender);
+  return { path: resolved, name: path.basename(resolved) };
 });
 
-function resolveWorkspaceFilePath(relPath) {
+/** Resolves to the windows that could not save. They stay open. */
+function saveAndCloseOtherWindows() {
+  discardNoteWindowPool();
+  const others = BrowserWindow.getAllWindows().filter(win => !win.isDestroyed() && win !== mainWindow);
+  return saveAndCloseWindows(others, 20000, { sendToCloud: true });
+}
+
+function bringToFront(win) {
+  if (win.isMinimized()) win.restore();
+  win.show();
+}
+
+/**
+ * The main window calls this before it changes or leaves its workspace. Resolves to false if a
+ * window has changes that it cannot save; that window stays open. The change can still be
+ * cancelled afterwards: windows lose access to the workspace only when the next one opens.
+ */
+ipcMain.handle('close-other-windows', async (event) => {
+  if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
+  if (BrowserWindow.fromWebContents(event.sender) !== mainWindow) return true;
+  isChangingWorkspace = true;
+  const [unsavedWin] = await saveAndCloseOtherWindows();
+  if (unsavedWin) {
+    isChangingWorkspace = false;
+    bringToFront(unsavedWin);
+    return false;
+  }
+  return true;
+});
+
+function resolveWorkspaceFilePath(relPath, sender) {
+  workspaceAccess.assertCurrent(sender);
   if (!currentWorkspacePath) throw new Error('No workspace directory active');
   if (typeof relPath !== 'string' || !relPath.trim()) throw new Error('Invalid relative path');
   if (path.isAbsolute(relPath) || relPath.includes('\0')) {
@@ -348,20 +394,20 @@ function resolveWorkspaceFilePath(relPath) {
 ipcMain.handle('fs-read-file', async (event, relPath) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
   try {
-    const target = resolveWorkspaceFilePath(relPath);
+    const target = resolveWorkspaceFilePath(relPath, event.sender);
     return await fs.promises.readFile(target, 'utf8');
   } catch (e) {
-    if (e.code !== 'ENOENT') {
-      console.warn('fs-read-file error for:', relPath, e.message);
-    }
-    return null;
+    if (!e.code || e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
+    // The file exists. The window must know, or it would treat the data as empty and save over it.
+    console.warn('fs-read-file error for:', relPath, e.message);
+    throw e;
   }
 });
 
 ipcMain.handle('fs-read-asset', async (event, relPath) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
   try {
-    let target = resolveWorkspaceFilePath(relPath);
+    let target = resolveWorkspaceFilePath(relPath, event.sender);
     let exists = false;
     try {
       await fs.promises.access(target, fs.constants.F_OK);
@@ -374,13 +420,13 @@ ipcMain.handle('fs-read-asset', async (event, relPath) => {
       const fileName = path.basename(relPath);
       const cleanRel = String(relPath).replace(/^[./\\]+/, '').replace(/^notes\//, '');
       const candidates = [
-        resolveWorkspaceFilePath(`notes/_assets/${fileName}`),
-        resolveWorkspaceFilePath(`_assets/${fileName}`),
-        resolveWorkspaceFilePath(`_migrated_to_cloud_backup/notes/_assets/${fileName}`),
-        resolveWorkspaceFilePath(`_migrated_to_cloud_backup/_assets/${fileName}`),
-        resolveWorkspaceFilePath(`_migrated_to_cloud_backup/notes/${cleanRel}`),
-        resolveWorkspaceFilePath(`_migrated_to_cloud_backup/${relPath}`),
-        resolveWorkspaceFilePath(`_migrated_to_cloud_backup/${cleanRel}`)
+        resolveWorkspaceFilePath(`notes/_assets/${fileName}`, event.sender),
+        resolveWorkspaceFilePath(`_assets/${fileName}`, event.sender),
+        resolveWorkspaceFilePath(`_migrated_to_cloud_backup/notes/_assets/${fileName}`, event.sender),
+        resolveWorkspaceFilePath(`_migrated_to_cloud_backup/_assets/${fileName}`, event.sender),
+        resolveWorkspaceFilePath(`_migrated_to_cloud_backup/notes/${cleanRel}`, event.sender),
+        resolveWorkspaceFilePath(`_migrated_to_cloud_backup/${relPath}`, event.sender),
+        resolveWorkspaceFilePath(`_migrated_to_cloud_backup/${cleanRel}`, event.sender)
       ];
       for (const cand of candidates) {
         try {
@@ -415,7 +461,7 @@ ipcMain.handle('fs-read-asset', async (event, relPath) => {
 
 ipcMain.handle('fs-write-file', async (event, relPath, content) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
-  const target = resolveWorkspaceFilePath(relPath);
+  const target = resolveWorkspaceFilePath(relPath, event.sender);
   const targetDir = path.dirname(target);
   await fs.promises.mkdir(targetDir, { recursive: true });
 
@@ -465,7 +511,7 @@ ipcMain.handle('fs-write-file', async (event, relPath, content) => {
 ipcMain.handle('fs-delete-file', async (event, relPath) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
   try {
-    const target = resolveWorkspaceFilePath(relPath);
+    const target = resolveWorkspaceFilePath(relPath, event.sender);
     await fs.promises.unlink(target);
   } catch (e) {
     if (e.code !== 'ENOENT') console.warn('fs-delete-file warning:', relPath, e.message);
@@ -476,18 +522,18 @@ ipcMain.handle('fs-delete-file', async (event, relPath) => {
 ipcMain.handle('fs-file-exists', async (event, relPath) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
   try {
-    const target = resolveWorkspaceFilePath(relPath);
+    const target = resolveWorkspaceFilePath(relPath, event.sender);
     await fs.promises.access(target, fs.constants.F_OK);
     return true;
   } catch (e) {
-    return false;
+    return Boolean(e.code) && e.code !== 'ENOENT' && e.code !== 'ENOTDIR';
   }
 });
 
 ipcMain.handle('fs-list-files', async (event, subDir) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
   try {
-    const target = resolveWorkspaceFilePath(subDir || '');
+    const target = resolveWorkspaceFilePath(subDir || '', event.sender);
     const entries = await fs.promises.readdir(target, { withFileTypes: true });
     return entries.map(ent => ({
       name: ent.name,
@@ -635,42 +681,22 @@ ipcMain.on('app-close-confirmed', () => {
   app.quit();
 });
 
-ipcMain.handle('request-save-all-windows', async () => {
-  const noteWins = Array.from(new Set(Array.from(openNoteWindows.values()))).filter(w => w && !w.isDestroyed());
-  if (noteWins.length === 0) return true;
-
-  const pendingIds = new Set(noteWins.map(w => w.webContents.id));
-  await new Promise((resolve) => {
-    let settled = false;
-    let timer = null;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      if (timer) clearTimeout(timer);
-      ipcMain.removeListener('note-save-complete', onComplete);
-      resolve();
-    };
-    const onComplete = (event) => {
-      if (event?.sender?.id != null) {
-        pendingIds.delete(event.sender.id);
-      }
-      if (pendingIds.size === 0) {
-        finish();
-      }
-    };
-    ipcMain.on('note-save-complete', onComplete);
-    timer = setTimeout(finish, 2000);
-    for (const win of noteWins) {
-      try {
-        win.webContents.send('request-save-window');
-      } catch (e) {
-        pendingIds.delete(win.webContents.id);
-      }
-    }
-    if (pendingIds.size === 0) {
-      finish();
-    }
-  });
+/**
+ * The main window calls this before it quits. Resolves to false if a window could not save and the
+ * user wants to keep it. The question is a native one, so it also works if that window hangs.
+ */
+ipcMain.handle('close-other-windows-to-quit', async (event, { message, quitLabel, stayLabel }) => {
+  if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
+  for (const win of await saveAndCloseOtherWindows()) {
+    if (win.isDestroyed()) continue;
+    bringToFront(win);
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning', message, buttons: [stayLabel, quitLabel], defaultId: 0, cancelId: 0, noLink: true
+    });
+    if (win.isDestroyed()) continue;
+    if (response !== 1) return false;
+    win.destroy();
+  }
   return true;
 });
 
@@ -720,7 +746,8 @@ ipcMain.on('set-progress-bar', (event, { progress, options } = {}) => {
 
 // Multi-Window Note Handlers & Pre-warmed Window Pool
 let noteWindowPool = [];
-let isPrewarmingNoteWindow = false;
+let prewarmingNoteWindow = null; // loading, not in the pool yet
+let isChangingWorkspace = false; // a window prepared now would open the workspace that is being left
 
 function checkAllWindowsClosed() {
   if (isQuitting) return;
@@ -788,13 +815,12 @@ function getNextNoteWindowBounds(sourceWin) {
 }
 
 function prewarmNoteWindow() {
-  if (isQuitting || isPrewarmingNoteWindow) return;
+  if (isQuitting || prewarmingNoteWindow || isChangingWorkspace) return;
   noteWindowPool = noteWindowPool.filter(w => w && !w.isDestroyed());
   const nonPoolWindows = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && !noteWindowPool.includes(w));
   if (nonPoolWindows.length === 0) return;
   if (noteWindowPool.length >= 1) return;
 
-  isPrewarmingNoteWindow = true;
   try {
     const frameOpts = getWindowFrameOptions();
     const preWin = new BrowserWindow({
@@ -816,11 +842,12 @@ function prewarmNoteWindow() {
       }
     });
 
+    prewarmingNoteWindow = preWin;
     setupWindowOpenHandler(preWin);
     applyWindowAppDetails(preWin, process.platform, appIconPath);
 
     const cleanupAndRetry = () => {
-      isPrewarmingNoteWindow = false;
+      prewarmingNoteWindow = null;
       noteWindowPool = noteWindowPool.filter(w => w !== preWin && !w.isDestroyed());
       untrackNoteWindow(preWin);
       try { preWin.destroy(); } catch (e) {}
@@ -842,20 +869,20 @@ function prewarmNoteWindow() {
     preWin.loadURL(baseUrl);
 
     preWin.once('ready-to-show', () => {
-      isPrewarmingNoteWindow = false;
+      prewarmingNoteWindow = null;
       if (!preWin.isDestroyed() && !preWin.isVisible()) {
         noteWindowPool.push(preWin);
       }
     });
 
     preWin.once('closed', () => {
-      isPrewarmingNoteWindow = false;
+      prewarmingNoteWindow = null;
       noteWindowPool = noteWindowPool.filter(w => w !== preWin && !w.isDestroyed());
       untrackNoteWindow(preWin);
       checkAllWindowsClosed();
     });
   } catch (e) {
-    isPrewarmingNoteWindow = false;
+    prewarmingNoteWindow = null;
     console.warn('[Secretary Main] Failed to prewarm note window:', e);
   }
 }
@@ -864,6 +891,7 @@ function attachNoteWinLifecycle(win) {
   if (!win || win.isDestroyed() || win._hasNoteLifecycle) return;
   win._hasNoteLifecycle = true;
 
+  saveBeforeClosing(win, 10000, () => isQuitting);
   win.on('closed', () => {
     untrackNoteWindow(win);
     noteWindowPool = noteWindowPool.filter(w => w !== win && !w.isDestroyed());
@@ -883,6 +911,7 @@ function attachNoteWinLifecycle(win) {
 }
 
 function openNoteWindowInstance({ noteId, path: notePath, sourceWin } = {}) {
+  isChangingWorkspace = false; // the change was cancelled, as the workspace is still in use
   const normPath = normalizeNotePath(notePath);
   const cleanNoteId = noteId && typeof noteId === 'string' ? noteId.replace(/\\/g, '/').trim() : null;
   const windowKey = cleanNoteId || normPath;

@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import fs from 'fs';
-import path from 'path';
+import { installCalendarSyncModule } from '../../src/modules/calendarSync';
 
 describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
   let CalendarSyncService;
@@ -17,14 +16,8 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
     };
     window.t = (key) => key;
 
-    const calendarSyncCode = fs.readFileSync(
-      path.resolve(__dirname, '../../js/app-calendar-sync.js'),
-      'utf8'
-    );
-
-    // Evaluate script
-    const fn = new Function('window', 'globalThis', 'settings', 't', `${calendarSyncCode}; return window.CalendarSyncService;`);
-    CalendarSyncService = fn(window, window, window.settings, window.t);
+    installCalendarSyncModule();
+    CalendarSyncService = window.CalendarSyncService;
   });
 
   describe('URL Normalization & Validation', () => {
@@ -282,147 +275,86 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
   });
 
   describe('Setup Wizard Calendar Integration', () => {
-    it('renders dedicated Calendar Sync in Step 3 of SetupWizardController with provider guides and test button', () => {
-      const tutorialCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-tutorial.js'), 'utf8');
-      const mockWindow = {
-        settings: { ui: { colors: { accent: '#4f46e5' } }, ai: {} },
-        t: (k) => k,
-        escH: (s) => s || '',
-        localStorage: { getItem: vi.fn(), setItem: vi.fn() },
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        open: vi.fn()
-      };
+    it('exposes Calendar Sync state in Step 3 of SetupWizardController and opens Outlook portal', async () => {
+      const { SetupWizardController } = await import('../../src/modules/tutorial');
+      global.settings = { ui: { colors: { accent: '#4f46e5' } }, ai: {} };
+      global.t = (k) => k;
+      global.escH = (s) => s || '';
+      const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
 
-      const fn = new Function('window', 'document', 'settings', 't', 'escH', `${tutorialCode}; return window.SetupWizardController;`);
-      const wizard = fn(mockWindow, document, mockWindow.settings, mockWindow.t, mockWindow.escH);
+      expect(SetupWizardController).toBeDefined();
+      SetupWizardController.open();
+      SetupWizardController.goToStep(2); // Step 3 (Calendar Sync)
+      const view = SetupWizardController.getViewState();
+      expect(view.currentStep).toBe(2);
+      expect(view.state.activeCalendarGuideTab).toBe('outlook');
 
-      expect(wizard).toBeDefined();
-      wizard.currentStep = 2; // Step 3 (Calendar Sync)
-      const html = wizard.renderStepCalendar();
-
-      // Check input and test button
-      expect(html).toContain('wizard-calendar-feed-input');
-      expect(html).toContain('SetupWizardController.testCalendarFeed()');
-      expect(html).toContain('setupWizard.stepCalendarDesc');
-
-      // Check provider tabs and deep link buttons
-      expect(html).toContain('SetupWizardController.selectCalendarGuide(\'outlook\')');
-      expect(html).toContain('SetupWizardController.selectCalendarGuide(\'google\')');
-      expect(html).toContain('SetupWizardController.selectCalendarGuide(\'apple\')');
-      expect(html).toContain('SetupWizardController.selectCalendarGuide(\'corporate\')');
-      expect(html).toContain('SetupWizardController.openCalendarProviderPortal(\'outlook\')');
+      SetupWizardController.selectCalendarGuide('google');
+      expect(SetupWizardController.getViewState().state.activeCalendarGuideTab).toBe('google');
 
       // Check portal opener
-      wizard.openCalendarProviderPortal('outlook');
-      expect(mockWindow.open).toHaveBeenCalledWith(
+      SetupWizardController.openCalendarProviderPortal('outlook');
+      expect(openSpy).toHaveBeenCalledWith(
         'https://outlook.office.com/mail/options/calendar/SharedCalendars',
         '_blank',
         'noopener,noreferrer'
       );
     });
 
-    it('renders corporate local sync controls (download script, folder, file, path input, platform buttons) when corporate guide is selected', () => {
-      const tutorialCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-tutorial.js'), 'utf8');
-      const mockWindow = {
-        settings: { ui: { colors: { accent: '#4f46e5' } }, ai: {} },
-        t: (k) => k,
-        escH: (s) => s || '',
-        localStorage: { getItem: vi.fn(), setItem: vi.fn() },
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        open: vi.fn()
-      };
+    it('provides corporate local sync view-model state reflecting watched folder and custom overrides', async () => {
+      const { SetupWizardController } = await import('../../src/modules/tutorial');
+      global.settings = { ui: { colors: { accent: '#4f46e5' } }, ai: {} };
+      global.t = (k) => k;
+      global.escH = (s) => s || '';
+      global.CalendarSyncService = CalendarSyncService;
 
-      const fn = new Function('window', 'document', 'settings', 't', 'escH', `${tutorialCode}; return window.SetupWizardController;`);
-      const wizard = fn(mockWindow, document, mockWindow.settings, mockWindow.t, mockWindow.escH);
+      SetupWizardController.open();
+      SetupWizardController.goToStep(2);
+      SetupWizardController.selectCalendarGuide('corporate');
+      const defaultCorp = SetupWizardController.getViewState().corporateCalendar;
+      expect(defaultCorp.watchedType).toBe('notes');
+      expect(defaultCorp.badgeText).toBe('prefs.externalZeroProposals');
 
-      wizard.currentStep = 2;
-      wizard.state.activeCalendarGuideTab = 'corporate';
-      const html = wizard.renderStepCalendar();
-
-      // Download, place script, folder link, and file select
-      expect(html).toContain('wizard-btn-download-sync-script');
-      expect(html).toContain('SetupWizardController.downloadSyncScript()');
-      expect(html).toContain('SetupWizardController.placeSyncScriptInWatchedFolder()');
-      expect(html).toContain('wizard-btn-connect-agent-folder');
-      expect(html).toContain('SetupWizardController.connectCorporateFolder()');
-      expect(html).toContain('wizard-btn-select-agent-file');
-      expect(html).toContain('SetupWizardController.selectCorporateFile()');
-
-      // Watched folder status card & absolute path input
-      expect(html).toContain('wizard-watched-folder-name');
-      expect(html).toContain('wizard-watched-folder-badge');
-      expect(html).toContain('wizard-watched-folder-path-input');
-      expect(html).toContain('SetupWizardController.handleCustomFolderPathInput(this.value)');
-
-      // Platform selection buttons and absolute command
-      expect(html).toContain('wizard-btn-cmd-platform-win');
-      expect(html).toContain('wizard-btn-cmd-platform-mac');
-      expect(html).toContain('SetupWizardController.setPlatformOverride(\'win\')');
-      expect(html).toContain('SetupWizardController.setPlatformOverride(\'mac\')');
-      expect(html).toContain('wizard-local-sync-cmd');
-      expect(html).toContain('wizard-btn-copy-cmd');
-      expect(html).toContain('wizard-local-proposals-status');
-      expect(html).toContain('wizard-external-agent-linked-box');
-
-      // Reset button appears when custom folder is configured
       const spyInfo = vi.spyOn(CalendarSyncService, 'getWatchedFolderInfo').mockReturnValue({
         type: 'custom',
         name: 'My Custom Folder',
         isDefault: false,
         mode: 'local'
       });
-      const customHtml = wizard.renderStepCalendar();
-      expect(customHtml).toContain('wizard-btn-reset-watched-folder');
-      expect(customHtml).toContain('SetupWizardController.resetWatchedFolderToDefault()');
+      const customCorp = SetupWizardController.getViewState().corporateCalendar;
+      expect(customCorp.watchedType).toBe('custom');
+      expect(customCorp.watchedName).toBe('My Custom Folder');
+      expect(customCorp.watchedMode).toBe('local');
       spyInfo.mockRestore();
     });
 
-    it('renders external AI agent guidelines prompt and copy button when agent guide is selected in wizard', () => {
-      const tutorialCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-tutorial.js'), 'utf8');
-      const mockWindow = {
-        settings: { ui: { colors: { accent: '#4f46e5' } }, ai: {} },
-        t: (k) => k,
-        escH: (s) => s || '',
-        localStorage: { getItem: vi.fn(), setItem: vi.fn() },
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        open: vi.fn()
-      };
+    it('provides external AI agent guidelines view-model state when agent guide is selected in wizard', async () => {
+      const { SetupWizardController } = await import('../../src/modules/tutorial');
+      global.settings = { ui: { colors: { accent: '#4f46e5' } }, ai: {} };
+      global.t = (k) => k;
+      global.escH = (s) => s || '';
+      global.CalendarSyncService = CalendarSyncService;
 
-      const fn = new Function('window', 'document', 'settings', 't', 'escH', `${tutorialCode}; return window.SetupWizardController;`);
-      const wizard = fn(mockWindow, document, mockWindow.settings, mockWindow.t, mockWindow.escH);
-
-      wizard.currentStep = 2;
-      wizard.state.activeCalendarGuideTab = 'agent';
-      const html = wizard.renderStepCalendar();
-
-      expect(html).toContain('wizard-external-agent-prompt');
-      expect(html).toContain('wizard-btn-copy-agent-prompt');
-      expect(html).toContain('SetupWizardController.copyAgentPrompt()');
+      SetupWizardController.open();
+      SetupWizardController.goToStep(2);
+      SetupWizardController.selectCalendarGuide('agent');
+      const view = SetupWizardController.getViewState();
+      expect(view.state.activeCalendarGuideTab).toBe('agent');
+      expect(view.externalAgentNotice).toBe('prefs.agentWatchedFolderNotice');
     });
 
-    it('provides returning user sign-in entrypoint in modal header and opens cloud sync setup in signin tab', () => {
-      const tutorialCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-tutorial.js'), 'utf8');
+    it('provides returning user sign-in entrypoint in modal header and opens cloud sync setup in signin tab', async () => {
+      const { SetupWizardController } = await import('../../src/modules/tutorial');
       const mockOpenModal = vi.fn();
       const mockSwitchSyncSetupTab = vi.fn();
-      const mockWindow = {
-        settings: { ui: { colors: { accent: '#4f46e5' } }, ai: {} },
-        t: (k) => k,
-        escH: (s) => s || '',
-        localStorage: { getItem: vi.fn(), setItem: vi.fn() },
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        openModal: mockOpenModal,
-        switchSyncSetupTab: mockSwitchSyncSetupTab
-      };
+      global.settings = { ui: { colors: { accent: '#4f46e5' } }, ai: {} };
+      global.t = (k) => k;
+      global.escH = (s) => s || '';
+      global.openModal = mockOpenModal;
+      global.switchSyncSetupTab = mockSwitchSyncSetupTab;
 
-      const fn = new Function('window', 'document', 'settings', 't', 'escH', 'openModal', 'switchSyncSetupTab', `${tutorialCode}; return window.SetupWizardController;`);
-      const wizard = fn(mockWindow, document, mockWindow.settings, mockWindow.t, mockWindow.escH, mockOpenModal, mockSwitchSyncSetupTab);
-
-      const closeSpy = vi.spyOn(wizard, 'close').mockImplementation(() => {});
-      wizard.openCloudSignIn();
+      const closeSpy = vi.spyOn(SetupWizardController, 'close').mockImplementation(() => {});
+      SetupWizardController.openCloudSignIn();
 
       expect(closeSpy).toHaveBeenCalled();
       expect(mockOpenModal).toHaveBeenCalledWith('modal-cloud-sync-setup');
@@ -430,7 +362,7 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
     });
 
     it('delegates wizard corporate calendar actions to CalendarSyncService', async () => {
-      const tutorialCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-tutorial.js'), 'utf8');
+      const { SetupWizardController } = await import('../../src/modules/tutorial');
       const mockDownload = vi.spyOn(CalendarSyncService, 'downloadSyncScript').mockResolvedValue(true);
       const mockLink = vi.spyOn(CalendarSyncService, 'linkExternalAgentFolder').mockResolvedValue(true);
       const mockDisconnect = vi.spyOn(CalendarSyncService, 'disconnectExternalAgentFolder').mockImplementation(() => {});
@@ -439,40 +371,33 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
       const mockPlatform = vi.spyOn(CalendarSyncService, 'setPlatformOverride').mockImplementation(() => {});
       const mockPath = vi.spyOn(CalendarSyncService, 'handleCustomFolderPathInput').mockImplementation(() => {});
 
-      const mockWindow = {
-        settings: { ui: { colors: { accent: '#4f46e5' } }, ai: {} },
-        t: (k) => k,
-        escH: (s) => s || '',
-        localStorage: { getItem: vi.fn(), setItem: vi.fn() },
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        CalendarSyncService
-      };
+      global.settings = { ui: { colors: { accent: '#4f46e5' } }, ai: {} };
+      global.t = (k) => k;
+      global.escH = (s) => s || '';
+      global.CalendarSyncService = CalendarSyncService;
 
-      const fn = new Function('window', 'document', 'settings', 't', 'escH', 'CalendarSyncService', `${tutorialCode}; return window.SetupWizardController;`);
-      const wizard = fn(mockWindow, document, mockWindow.settings, mockWindow.t, mockWindow.escH, CalendarSyncService);
-      wizard.render = vi.fn();
+      const renderSpy = vi.spyOn(SetupWizardController, 'render').mockImplementation(() => {});
 
-      wizard.downloadSyncScript();
+      SetupWizardController.downloadSyncScript();
       expect(mockDownload).toHaveBeenCalled();
 
-      await wizard.placeSyncScriptInWatchedFolder();
+      await SetupWizardController.placeSyncScriptInWatchedFolder();
       expect(mockPlace).toHaveBeenCalled();
 
-      await wizard.connectCorporateFolder();
+      await SetupWizardController.connectCorporateFolder();
       expect(mockLink).toHaveBeenCalled();
-      expect(wizard.render).toHaveBeenCalled();
+      expect(renderSpy).toHaveBeenCalled();
 
-      wizard.disconnectCorporateFolder();
+      SetupWizardController.disconnectCorporateFolder();
       expect(mockDisconnect).toHaveBeenCalled();
 
-      wizard.resetWatchedFolderToDefault();
+      SetupWizardController.resetWatchedFolderToDefault();
       expect(mockReset).toHaveBeenCalled();
 
-      wizard.setPlatformOverride('win');
+      SetupWizardController.setPlatformOverride('win');
       expect(mockPlatform).toHaveBeenCalledWith('win');
 
-      wizard.handleCustomFolderPathInput('/custom/notes/path');
+      SetupWizardController.handleCustomFolderPathInput('/custom/notes/path');
       expect(mockPath).toHaveBeenCalledWith('/custom/notes/path');
     });
   });

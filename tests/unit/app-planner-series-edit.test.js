@@ -1,11 +1,23 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent, act } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
+import { readScriptWithCompanions } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
+import { installCollabModule } from '../../src/modules/collab';
+import { plannerDialogsStoreBridge } from '../../src/store/plannerDialogsStore';
+import { mountCollabOverlaysForTest } from '../helpers/mount-collab-overlays.tsx';
 
 describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
+  let unmountDialogs;
+
   beforeEach(() => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
+    unmountDialogs = mountPlannerDialogsForTest();
 
     window.t = (key, params) => {
       if (params && params.count !== undefined) {
@@ -112,24 +124,16 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
   });
 
   function loadPlannerModule() {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
-    const exports = new Function(`
-      ${plannerCode}
-      return {
-        syncPlannerEventTagsToLinkedNote,
-        openPlannerSeriesModal,
-        closePlannerSeriesModal,
-        deletePlannerSeries,
-        savePlannerSeriesFromModal,
-        openNoteForEvent,
-        normalizePlannerEventsStrict,
-        openPlanEventModal,
-        precreateRecurringEventsForWeek,
-        deletePlannerEventWithDissolve
-      };
-    `)();
-    return exports;
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    return window;
   }
+
+  afterEach(() => {
+    unmountDialogs?.();
+    unmountDialogs = null;
+  });
 
   it('verifies single bloc edit preserves recurrenceId and synchronizes note tags without scope dialog', () => {
     const { syncPlannerEventTagsToLinkedNote } = loadPlannerModule();
@@ -243,57 +247,68 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     // Verify badges in evt-drift-schedule card
     const scheduleCard = modal.querySelector('.planner-series-session-card[data-event-id="evt-drift-schedule"]');
-    expect(scheduleCard.querySelector('.planner-drift-badge--override').textContent).toContain('planner.statusRescheduled');
+    expect(scheduleCard.querySelector('.planner-drift-badge--override').textContent).toContain('Rescheduled');
 
     // Verify badges in evt-drift-duration card
     const durationCard = modal.querySelector('.planner-series-session-card[data-event-id="evt-drift-duration"]');
-    expect(durationCard.querySelector('.planner-drift-badge--override').textContent).toContain('planner.statusDurationCustom');
+    expect(durationCard.querySelector('.planner-drift-badge--override').textContent).toContain('Modified duration');
 
     // Verify badges in evt-drift-tags card
     const tagsCard = modal.querySelector('.planner-series-session-card[data-event-id="evt-drift-tags"]');
-    expect(tagsCard.querySelector('.planner-drift-badge--override').textContent).toContain('planner.statusTagsCustom');
+    expect(tagsCard.querySelector('.planner-drift-badge--override').textContent).toContain('Different tags');
 
     // Verify badges in evt-drift-collabs card
     const collabsCard = modal.querySelector('.planner-series-session-card[data-event-id="evt-drift-collabs"]');
-    expect(collabsCard.querySelector('.planner-drift-badge--override').textContent).toContain('planner.statusCollabsCustom');
+    expect(collabsCard.querySelector('.planner-drift-badge--override').textContent).toContain('Modified participants');
 
     closePlannerSeriesModal();
     expect(document.getElementById('planner-series-modal')).toBeNull();
   });
 
   it('supports end date presets (+3m, +6m, +1y, now) and no-end-date toggle', () => {
-    loadPlannerModule();
+    const { openPlannerSeriesModal, closePlannerSeriesModal } = loadPlannerModule();
+    window.plannerEvents = [
+      {
+        id: 'evt-preset-1',
+        recurrenceId: 'rec-preset-1',
+        recurrenceRule: { interval: 1, unit: 'week', until: null },
+        date: '2026-09-01',
+        startTime: '10:00',
+        endTime: '11:00',
+        title: 'Preset Test',
+      },
+    ];
 
-    // Render input controls mock
-    document.body.innerHTML = `
-      <div id="planner-series-modal">
-        <input type="checkbox" id="ps-no-end-date">
-        <input type="date" id="ps-until-date">
-      </div>
-    `;
+    act(() => {
+      openPlannerSeriesModal('rec-preset-1', 'evt-preset-1');
+    });
 
     const untilInput = document.getElementById('ps-until-date');
     const noEndCb = document.getElementById('ps-no-end-date');
 
-    // Preset 3m
-    window._setPlannerSeriesEndDatePreset('3m');
+    // Preset +3m
+    const btn3m = Array.from(document.querySelectorAll('#planner-series-modal button')).find(b => b.textContent.includes('+3m') || b.textContent.includes('quickAdd3Months'));
+    act(() => { fireEvent.click(btn3m); });
     expect(untilInput.value).not.toBe('');
     expect(noEndCb.checked).toBe(false);
 
-    // Preset now
-    window._setPlannerSeriesEndDatePreset('now');
+    // Preset End now
+    const btnNow = Array.from(document.querySelectorAll('#planner-series-modal button')).find(b => b.textContent.includes('End now') || b.textContent.includes('quickEndNow'));
+    act(() => { fireEvent.click(btnNow); });
     const todayStr = window.formatLocalDateValue(new Date());
     expect(untilInput.value).toBe(todayStr);
 
     // Toggle No end date
-    window._togglePlannerSeriesNoEndDate(true);
+    act(() => { fireEvent.click(noEndCb); });
     expect(untilInput.disabled).toBe(true);
     expect(untilInput.value).toBe('');
 
     // Untoggle No end date
-    window._togglePlannerSeriesNoEndDate(false);
+    act(() => { fireEvent.click(noEndCb); });
     expect(untilInput.disabled).toBe(false);
     expect(untilInput.value).not.toBe('');
+
+    closePlannerSeriesModal();
   });
 
   it('allows granular dimension propagation across all_history, unmodified, and selection scopes', async () => {
@@ -333,31 +348,25 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     ];
 
     // Mock series modal DOM with unmodified tags scope
-    document.body.innerHTML = `
-      <div id="planner-series-modal">
-        <input type="text" id="ps-title" value="Updated Title">
-        <select id="ps-type"><option value="call" selected>Call</option></select>
-        <input type="time" id="ps-start-time" value="11:00">
-        <input type="time" id="ps-end-time" value="12:00">
-        <input type="checkbox" id="ps-no-end-date" checked>
-        <input type="date" id="ps-until-date" value="">
-        <select id="ps-note-template"><option value="meeting_1on1" selected>1-on-1 Meeting</option></select>
-        <select id="ps-scope-schedule"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-tags"><option value="unmodified" selected>Unmodified only</option></select>
-        <select id="ps-scope-collab"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-template"><option value="all_history" selected>All</option></select>
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-master" checked>
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-custom-tags" checked>
-      </div>
-    `;
-
-    // Mock readTagEditor to return new tags
-    window.readTagEditor = id => {
-      if (id === 'ps-group-tags') return ['NewSeriesGroup'];
-      return [];
-    };
-
-    await savePlannerSeriesFromModal('rec-prop-1');
+    await savePlannerSeriesFromModal('rec-prop-1', {
+      title: 'Updated Title',
+      type: 'call',
+      startTime: '11:00',
+      endTime: '12:00',
+      noEndDate: true,
+      untilDate: null,
+      noteTemplateId: 'meeting_1on1',
+      scopeTitle: 'all_history',
+      scopeSchedule: 'all_history',
+      scopeTags: 'unmodified',
+      scopeCollab: 'all_history',
+      scopeTemplate: 'all_history',
+      selectedEventIds: ['evt-master', 'evt-custom-tags'],
+      groupTags: ['NewSeriesGroup'],
+      majorTags: [],
+      topicTags: [],
+      collaboratorIds: [],
+    });
 
     const master = window.plannerEvents.find(e => e.id === 'evt-master');
     const custom = window.plannerEvents.find(e => e.id === 'evt-custom-tags');
@@ -471,31 +480,25 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     window.manifest = [];
 
-    document.body.innerHTML = `
-      <div id="planner-series-modal">
-        <input type="text" id="ps-title" value="Weekly Meeting">
-        <select id="ps-type"><option value="work" selected>Work</option></select>
-        <input type="time" id="ps-start-time" value="10:00">
-        <input type="time" id="ps-end-time" value="11:00">
-        <input type="checkbox" id="ps-no-end-date" checked>
-        <input type="date" id="ps-until-date" value="">
-        <select id="ps-note-template"><option value="standard" selected>Standard</option></select>
-        <select id="ps-scope-schedule"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-tags"><option value="unmodified" selected>Unmodified only</option></select>
-        <select id="ps-scope-collab"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-template"><option value="all_history" selected>All</option></select>
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-master" checked>
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-matching-baseline" checked>
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-custom-tags" checked>
-      </div>
-    `;
-
-    window.readTagEditor = id => {
-      if (id === 'ps-group-tags') return ['NewGroup'];
-      return [];
-    };
-
-    await savePlannerSeriesFromModal('rec-drift-fix-1');
+    await savePlannerSeriesFromModal('rec-drift-fix-1', {
+      title: 'Weekly Meeting',
+      type: 'work',
+      startTime: '10:00',
+      endTime: '11:00',
+      noEndDate: true,
+      untilDate: null,
+      noteTemplateId: 'standard',
+      scopeTitle: 'all_history',
+      scopeSchedule: 'all_history',
+      scopeTags: 'unmodified',
+      scopeCollab: 'all_history',
+      scopeTemplate: 'all_history',
+      selectedEventIds: ['evt-master', 'evt-matching-baseline', 'evt-custom-tags'],
+      groupTags: ['NewGroup'],
+      majorTags: [],
+      topicTags: [],
+      collaboratorIds: ['alice'],
+    });
 
     const master = window.plannerEvents.find(e => e.id === 'evt-master');
     const matching = window.plannerEvents.find(e => e.id === 'evt-matching-baseline');
@@ -554,28 +557,25 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     window.manifest = [];
 
-    document.body.innerHTML = `
-      <div id="planner-series-modal">
-        <input type="text" id="ps-title" value="Sync">
-        <select id="ps-type"><option value="work" selected>Work</option></select>
-        <input type="time" id="ps-start-time" value="09:00">
-        <input type="time" id="ps-end-time" value="10:00">
-        <input type="checkbox" id="ps-no-end-date" checked>
-        <input type="date" id="ps-until-date" value="">
-        <select id="ps-note-template"><option value="standard" selected>Standard</option></select>
-        <select id="ps-scope-schedule"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-tags"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-collab"><option value="unmodified" selected>Unmodified only</option></select>
-        <select id="ps-scope-template"><option value="all_history" selected>All</option></select>
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-master-c" checked>
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-same-collabs" checked>
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-custom-collabs" checked>
-      </div>
-    `;
-
-    window.readTagEditor = () => [];
-
-    await savePlannerSeriesFromModal('rec-collab-fix-1');
+    await savePlannerSeriesFromModal('rec-collab-fix-1', {
+      title: 'Sync',
+      type: 'work',
+      startTime: '09:00',
+      endTime: '10:00',
+      noEndDate: true,
+      untilDate: null,
+      noteTemplateId: 'standard',
+      scopeTitle: 'all_history',
+      scopeSchedule: 'all_history',
+      scopeTags: 'all_history',
+      scopeCollab: 'unmodified',
+      scopeTemplate: 'all_history',
+      selectedEventIds: ['evt-master-c', 'evt-same-collabs', 'evt-custom-collabs'],
+      groupTags: [],
+      majorTags: [],
+      topicTags: [],
+      collaboratorIds: [],
+    });
 
     const master = window.plannerEvents.find(e => e.id === 'evt-master-c');
     const sameColl = window.plannerEvents.find(e => e.id === 'evt-same-collabs');
@@ -631,25 +631,25 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     window.manifest = [];
 
-    document.body.innerHTML = `
-      <div id="planner-series-modal">
-        <input type="text" id="ps-title" value="Meeting">
-        <select id="ps-type"><option value="work" selected>Work</option></select>
-        <input type="time" id="ps-start-time" value="10:00">
-        <input type="time" id="ps-end-time" value="11:00">
-        <input type="checkbox" id="ps-no-end-date">
-        <input type="date" id="ps-until-date" value="2026-09-30">
-        <select id="ps-note-template"><option value="standard" selected>Standard</option></select>
-        <select id="ps-scope-schedule"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-tags"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-collab"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-template"><option value="all_history" selected>All</option></select>
-      </div>
-    `;
-
-    window.readTagEditor = () => [];
-
-    await savePlannerSeriesFromModal('rec-prune-1');
+    await savePlannerSeriesFromModal('rec-prune-1', {
+      title: 'Meeting',
+      type: 'work',
+      startTime: '10:00',
+      endTime: '11:00',
+      noEndDate: false,
+      untilDate: '2026-09-30',
+      noteTemplateId: 'standard',
+      scopeTitle: 'all_history',
+      scopeSchedule: 'all_history',
+      scopeTags: 'all_history',
+      scopeCollab: 'all_history',
+      scopeTemplate: 'all_history',
+      selectedEventIds: [],
+      groupTags: [],
+      majorTags: [],
+      topicTags: [],
+      collaboratorIds: [],
+    });
 
     const ids = window.plannerEvents.map(e => e.id);
     expect(ids).toContain('evt-past');
@@ -658,111 +658,113 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     expect(ids).toContain('evt-other-series');
   });
 
-  it('_togglePlannerSeriesSessionSelection selects and deselects all checkboxes', () => {
-    loadPlannerModule();
+  it('session selection controls select and deselect all checkboxes in PlannerSeriesModal', () => {
+    const { openPlannerSeriesModal, closePlannerSeriesModal } = loadPlannerModule();
+    window.plannerEvents = [
+      { id: 'evt-1', recurrenceId: 'rec-sel-1', recurrenceRule: { interval: 1, unit: 'week' }, date: '2026-09-01', startTime: '09:00', endTime: '10:00', title: 'S1' },
+      { id: 'evt-2', recurrenceId: 'rec-sel-1', date: '2026-09-08', startTime: '09:00', endTime: '10:00', title: 'S1' },
+      { id: 'evt-3', recurrenceId: 'rec-sel-1', date: '2026-09-15', startTime: '09:00', endTime: '10:00', title: 'S1' },
+    ];
 
-    document.body.innerHTML = `
-      <div id="planner-series-modal">
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-1" checked>
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-2" checked>
-        <input type="checkbox" class="planner-series-session-checkbox" data-event-id="evt-3">
-      </div>
-    `;
+    act(() => { openPlannerSeriesModal('rec-sel-1', 'evt-1'); });
 
-    window._togglePlannerSeriesSessionSelection(false);
-    let checkboxes = document.querySelectorAll('#planner-series-modal .planner-series-session-checkbox');
-    checkboxes.forEach(cb => expect(cb.checked).toBe(false));
+    const deselectBtn = Array.from(document.querySelectorAll('#planner-series-modal button')).find(b => b.textContent.includes('Deselect all') || b.textContent.includes('common.deselectAll'));
+    const selectBtn = Array.from(document.querySelectorAll('#planner-series-modal button')).find(b => b.textContent.includes('Select all') || b.textContent.includes('common.selectAll'));
 
-    window._togglePlannerSeriesSessionSelection(true);
-    checkboxes = document.querySelectorAll('#planner-series-modal .planner-series-session-checkbox');
-    checkboxes.forEach(cb => expect(cb.checked).toBe(true));
+    act(() => { fireEvent.click(deselectBtn); });
+    document.querySelectorAll('#planner-series-modal .planner-series-session-checkbox').forEach(cb => expect(cb.checked).toBe(false));
+
+    act(() => { fireEvent.click(selectBtn); });
+    document.querySelectorAll('#planner-series-modal .planner-series-session-checkbox').forEach(cb => expect(cb.checked).toBe(true));
+
+    closePlannerSeriesModal();
   });
 
-  it('_applyPlannerSeriesGlobalScope sets all 4 scope selects to the given value', () => {
-    loadPlannerModule();
+  it('global scope selector updates all dimension scope selects in PlannerSeriesModal', () => {
+    const { openPlannerSeriesModal, closePlannerSeriesModal } = loadPlannerModule();
+    window.plannerEvents = [
+      { id: 'evt-gs-1', recurrenceId: 'rec-gs-1', recurrenceRule: { interval: 1, unit: 'week' }, date: '2026-09-01', startTime: '09:00', endTime: '10:00', title: 'GS' },
+    ];
 
-    document.body.innerHTML = `
-      <div>
-        <select id="ps-scope-schedule"><option value="all_history" selected>All</option><option value="coming">Coming</option></select>
-        <select id="ps-scope-tags"><option value="all_history" selected>All</option><option value="coming">Coming</option></select>
-        <select id="ps-scope-collab"><option value="all_history" selected>All</option><option value="coming">Coming</option></select>
-        <select id="ps-scope-template"><option value="all_history" selected>All</option><option value="coming">Coming</option></select>
-      </div>
-    `;
+    act(() => { openPlannerSeriesModal('rec-gs-1', 'evt-gs-1'); });
 
-    window._applyPlannerSeriesGlobalScope('coming');
+    act(() => {
+      fireEvent.change(document.getElementById('ps-global-scope'), { target: { value: 'all_history' } });
+    });
 
-    expect(document.getElementById('ps-scope-schedule').value).toBe('coming');
-    expect(document.getElementById('ps-scope-tags').value).toBe('coming');
-    expect(document.getElementById('ps-scope-collab').value).toBe('coming');
-    expect(document.getElementById('ps-scope-template').value).toBe('coming');
+    expect(document.getElementById('ps-scope-schedule').value).toBe('all_history');
+    expect(document.getElementById('ps-scope-tags').value).toBe('all_history');
+    expect(document.getElementById('ps-scope-collab').value).toBe('all_history');
+    expect(document.getElementById('ps-scope-template').value).toBe('all_history');
+
+    closePlannerSeriesModal();
   });
 
-  it('_plannerSeriesSyncEndFromDuration computes end time from start + duration', () => {
-    loadPlannerModule();
+  it('duration selector computes end time from start + duration in PlannerSeriesModal', () => {
+    const { openPlannerSeriesModal, closePlannerSeriesModal } = loadPlannerModule();
+    window.plannerEvents = [
+      { id: 'evt-d-1', recurrenceId: 'rec-d-1', recurrenceRule: { interval: 1, unit: 'week' }, date: '2026-09-01', startTime: '09:00', endTime: '09:30', title: 'Dur' },
+    ];
 
-    document.body.innerHTML = `
-      <div>
-        <input type="time" id="ps-start-time" value="09:00">
-        <select id="ps-duration"><option value="60" selected>60</option><option value="custom">Custom</option></select>
-        <input type="time" id="ps-end-time" value="">
-        <div id="ps-end-time-field" style="display:none"></div>
-      </div>
-    `;
+    act(() => { openPlannerSeriesModal('rec-d-1', 'evt-d-1'); });
 
-    window._plannerSeriesSyncEndFromDuration();
+    act(() => {
+      fireEvent.change(document.getElementById('ps-duration'), { target: { value: '60' } });
+    });
     expect(document.getElementById('ps-end-time').value).toBe('10:00');
     expect(document.getElementById('ps-end-time-field').style.display).toBe('none');
+
+    closePlannerSeriesModal();
   });
 
-  it('_plannerSeriesSyncEndFromDuration shows custom end-time field when duration is custom', () => {
-    loadPlannerModule();
+  it('duration selector shows custom end-time field when duration is custom in PlannerSeriesModal', () => {
+    const { openPlannerSeriesModal, closePlannerSeriesModal } = loadPlannerModule();
+    window.plannerEvents = [
+      { id: 'evt-dc-1', recurrenceId: 'rec-dc-1', recurrenceRule: { interval: 1, unit: 'week' }, date: '2026-09-01', startTime: '09:00', endTime: '09:30', title: 'Dur' },
+    ];
 
-    document.body.innerHTML = `
-      <div>
-        <input type="time" id="ps-start-time" value="09:00">
-        <select id="ps-duration"><option value="custom" selected>Custom</option></select>
-        <input type="time" id="ps-end-time" value="">
-        <div id="ps-end-time-field" style="display:none"></div>
-      </div>
-    `;
+    act(() => { openPlannerSeriesModal('rec-dc-1', 'evt-dc-1'); });
 
-    window._plannerSeriesSyncEndFromDuration();
+    act(() => {
+      fireEvent.change(document.getElementById('ps-duration'), { target: { value: 'custom' } });
+    });
     expect(document.getElementById('ps-end-time-field').style.display).toBe('block');
+
+    closePlannerSeriesModal();
   });
 
-  it('_plannerSeriesSyncDurationFromEnd computes matching preset duration from start and end', () => {
-    loadPlannerModule();
+  it('end time input computes matching preset duration from start and end in PlannerSeriesModal', () => {
+    const { openPlannerSeriesModal, closePlannerSeriesModal } = loadPlannerModule();
+    window.plannerEvents = [
+      { id: 'evt-ed-1', recurrenceId: 'rec-ed-1', recurrenceRule: { interval: 1, unit: 'week' }, date: '2026-09-01', startTime: '09:00', endTime: '10:00', title: 'Dur' },
+    ];
 
-    document.body.innerHTML = `
-      <div>
-        <input type="time" id="ps-start-time" value="09:00">
-        <select id="ps-duration"><option value="30">30</option><option value="60" selected>60</option><option value="90">90</option><option value="custom">Custom</option></select>
-        <input type="time" id="ps-end-time" value="09:30">
-        <div id="ps-end-time-field" style="display:block"></div>
-      </div>
-    `;
+    act(() => { openPlannerSeriesModal('rec-ed-1', 'evt-ed-1'); });
 
-    window._plannerSeriesSyncDurationFromEnd();
+    act(() => {
+      fireEvent.change(document.getElementById('ps-end-time'), { target: { value: '09:30' } });
+    });
     expect(document.getElementById('ps-duration').value).toBe('30');
     expect(document.getElementById('ps-end-time-field').style.display).toBe('none');
+
+    closePlannerSeriesModal();
   });
 
-  it('_plannerSeriesSyncDurationFromEnd sets custom when duration not in presets', () => {
-    loadPlannerModule();
+  it('end time input sets custom when duration not in presets in PlannerSeriesModal', () => {
+    const { openPlannerSeriesModal, closePlannerSeriesModal } = loadPlannerModule();
+    window.plannerEvents = [
+      { id: 'evt-ec-1', recurrenceId: 'rec-ec-1', recurrenceRule: { interval: 1, unit: 'week' }, date: '2026-09-01', startTime: '09:00', endTime: '10:00', title: 'Dur' },
+    ];
 
-    document.body.innerHTML = `
-      <div>
-        <input type="time" id="ps-start-time" value="09:00">
-        <select id="ps-duration"><option value="30">30</option><option value="60">60</option><option value="custom">Custom</option></select>
-        <input type="time" id="ps-end-time" value="09:40">
-        <div id="ps-end-time-field" style="display:none"></div>
-      </div>
-    `;
+    act(() => { openPlannerSeriesModal('rec-ec-1', 'evt-ec-1'); });
 
-    window._plannerSeriesSyncDurationFromEnd();
+    act(() => {
+      fireEvent.change(document.getElementById('ps-end-time'), { target: { value: '09:40' } });
+    });
     expect(document.getElementById('ps-duration').value).toBe('custom');
     expect(document.getElementById('ps-end-time-field').style.display).toBe('block');
+
+    closePlannerSeriesModal();
   });
 
   it('deletePlannerSeries removes all events with matching recurrenceId and prep blocks, and calls save', async () => {
@@ -800,8 +802,74 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
 
 
+  /**
+   * 1. Protected Behavior: deleting a repeating prep series removes the whole series (first block, which links to its
+   *    call, and generated repeats, which have no link); deleting a call series never removes an unlinked prep block.
+   * 2. Regression Target: prep blocks filtered only by `prepForEventId`, which left the first block and its repeat rule
+   *    behind (so repeats came back blank) and deleted unlinked prep blocks of a call series.
+   * 3. Coverage Overlap / Redundancy: the test above only covers a linked prep block in a non-prep series.
+   * 4. Production Code Footprint: None.
+   */
+  describe('series deletion with prep blocks', () => {
+    const prepSeries = () => [
+      { id: 'call-x', type: 'call', date: '2026-09-14' },
+      { id: 'prep-first', type: 'prep', recurrenceId: 'rec-prep', prepForEventId: 'call-x', date: '2026-09-14', recurrenceRule: { interval: 1, unit: 'day' } },
+      { id: 'prep-2', type: 'prep', recurrenceId: 'rec-prep', prepForEventId: '', date: '2026-09-15' },
+      { id: 'prep-3', type: 'prep', recurrenceId: 'rec-prep', prepForEventId: '', date: '2026-09-16' }
+    ];
+    const callSeries = () => [
+      { id: 'call-1', type: 'call', recurrenceId: 'rec-call', date: '2026-09-14', recurrenceRule: { interval: 1, unit: 'week' } },
+      { id: 'call-2', type: 'call', recurrenceId: 'rec-call', date: '2026-09-21' },
+      { id: 'prep-linked', type: 'prep', recurrenceId: 'rec-call', prepForEventId: 'call-1', date: '2026-09-14' },
+      { id: 'prep-unlinked', type: 'prep', recurrenceId: 'rec-call', prepForEventId: '', date: '2026-09-15' }
+    ];
+    const remainingIds = () => window.plannerEvents.map(e => e.id);
+
+    function setup(events, scope) {
+      window.normalizePlannerEventsStrict = list => ({ events: list });
+      window.broadcastSync = vi.fn();
+      const planner = loadPlannerModule();
+      window.showConfirmDialog = vi.fn().mockResolvedValue(true);
+      window.StorageAPI.writePlanner = vi.fn().mockResolvedValue(true);
+      vi.spyOn(plannerDialogsStoreBridge, 'openScopePrompt').mockResolvedValue(scope);
+      vi.spyOn(plannerDialogsStoreBridge, 'openDeleteConfirm').mockResolvedValue({ confirmed: true, deleteBlocNote: false });
+      window.plannerEvents = events;
+      return planner;
+    }
+
+    it('removes a whole repeating prep series from the series modal', async () => {
+      const { deletePlannerSeries } = setup(prepSeries());
+      await deletePlannerSeries('rec-prep');
+      expect(remainingIds()).toEqual(['call-x']);
+    });
+
+    it('removes a whole repeating prep series with the "all" scope', async () => {
+      const { deletePlannerEvent } = setup(prepSeries(), 'all');
+      await deletePlannerEvent('prep-2');
+      expect(remainingIds()).toEqual(['call-x']);
+    });
+
+    it('removes this and following blocks of a repeating prep series and ends its rule', async () => {
+      const { deletePlannerEvent } = setup(prepSeries(), 'following');
+      await deletePlannerEvent('prep-2');
+      expect(remainingIds()).toEqual(['call-x', 'prep-first']);
+      expect(window.plannerEvents[1].recurrenceRule.until).toBe('2026-09-14');
+    });
+
+    it('keeps an unlinked prep block when a call series is deleted', async () => {
+      const { deletePlannerSeries } = setup(callSeries());
+      await deletePlannerSeries('rec-call');
+      expect(remainingIds()).toEqual(['prep-unlinked']);
+
+      const { deletePlannerEvent } = setup(callSeries(), 'all');
+      await deletePlannerEvent('call-1');
+      expect(remainingIds()).toEqual(['prep-unlinked']);
+    });
+  });
+
   it('deletePlannerSeries does nothing when user cancels the confirmation', async () => {
     const { deletePlannerSeries } = loadPlannerModule();
+    const saveSpy = vi.spyOn(window, 'savePlanner');
 
     window.showConfirmDialog = vi.fn().mockResolvedValue(false);
 
@@ -813,7 +881,7 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     await deletePlannerSeries('rec-del-2');
 
     expect(window.plannerEvents.length).toBe(initialLength);
-    expect(window.savePlanner).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 
   it('savePlannerSeriesFromModal applies coming scope only to future events', async () => {
@@ -846,25 +914,25 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     window.manifest = [];
 
-    document.body.innerHTML = `
-      <div id="planner-series-modal">
-        <input type="text" id="ps-title" value="NewTitle">
-        <select id="ps-type"><option value="work" selected>Work</option></select>
-        <input type="time" id="ps-start-time" value="10:00">
-        <input type="time" id="ps-end-time" value="11:00">
-        <input type="checkbox" id="ps-no-end-date" checked>
-        <input type="date" id="ps-until-date" value="">
-        <select id="ps-note-template"><option value="standard" selected>Standard</option></select>
-        <select id="ps-scope-schedule"><option value="coming" selected>Coming</option></select>
-        <select id="ps-scope-tags"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-collab"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-template"><option value="all_history" selected>All</option></select>
-      </div>
-    `;
-
-    window.readTagEditor = () => [];
-
-    await savePlannerSeriesFromModal('rec-coming-1');
+    await savePlannerSeriesFromModal('rec-coming-1', {
+      title: 'NewTitle',
+      type: 'work',
+      startTime: '10:00',
+      endTime: '11:00',
+      noEndDate: true,
+      untilDate: null,
+      noteTemplateId: 'standard',
+      scopeTitle: 'coming',
+      scopeSchedule: 'coming',
+      scopeTags: 'all_history',
+      scopeCollab: 'all_history',
+      scopeTemplate: 'all_history',
+      selectedEventIds: [],
+      groupTags: [],
+      majorTags: [],
+      topicTags: [],
+      collaboratorIds: [],
+    });
 
     const pastEvt = window.plannerEvents.find(e => e.id === 'evt-past-coming');
     const futureEvt = window.plannerEvents.find(e => e.id === 'evt-future-coming');
@@ -874,20 +942,16 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
   });
 
   it('openCreateWorkstreamModal pre-fills topicName, scope and tags from initialData', () => {
-    const collabCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-collab.js'), 'utf8');
-    const loadCollab = new Function('window', 'document', `
-      ${collabCode}
-      return { openCreateWorkstreamModal };
-    `);
-    const collab = loadCollab(window, document);
+    installCollabModule();
 
     window.manifest = [];
     window.escH = s => String(s || '');
     window.escA = s => String(s || '');
     window.toast = vi.fn();
     window.WorkstreamMemoryEngine = { saveMajorTopicMemory: vi.fn() };
+    const unmountCollab = mountCollabOverlaysForTest();
 
-    collab.openCreateWorkstreamModal({
+    window.openCreateWorkstreamModal({
       topicName: 'AI Platform',
       scope: 'Build out ML pipeline infrastructure',
       tags: { group: 'Engineering', major: 'AI', topic: 'Platform' }
@@ -904,7 +968,17 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     expect(promptInput).not.toBeNull();
     expect(promptInput.value).toBe('Build out ML pipeline infrastructure');
 
-    overlay.remove();
+    const groupInput = overlay.querySelector('#ws-create-tag-group input');
+    expect(groupInput).not.toBeNull();
+    expect(overlay.querySelector('#ws-create-tag-group .tag-pill')?.textContent).toContain('Engineering');
+
+    unmountCollab();
+    delete window.normalizePlannerCollaboratorIds;
+    delete window.getPlannerCollaboratorLabelsByIds;
+    delete window.getColleagueLabelById;
+    delete globalThis.normalizePlannerCollaboratorIds;
+    delete globalThis.getPlannerCollaboratorLabelsByIds;
+    delete globalThis.getColleagueLabelById;
   });
 
   it('reproduces bug: saving recurring event correctly persists recurrenceRule, recurrenceId, and precreates occurrences', async () => {
@@ -925,22 +999,27 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     const modal = document.getElementById('planner-dynamic-modal');
     expect(modal).not.toBeNull();
 
-    // Enable recurrence via the popover checkbox
+    // Open recurrence popover and enable recurrence
+    fireEvent.click(document.getElementById('pe-recurrence-btn'));
     const recCheckbox = document.getElementById('pe-recurrence-enabled');
     expect(recCheckbox).not.toBeNull();
-    recCheckbox.checked = true;
+    fireEvent.click(recCheckbox);
 
     const intervalInput = document.getElementById('pe-recurrence-interval');
-    if (intervalInput) intervalInput.value = '1';
+    if (intervalInput) fireEvent.change(intervalInput, { target: { value: '1' } });
     const unitSelect = document.getElementById('pe-recurrence-unit');
-    if (unitSelect) unitSelect.value = 'week';
+    if (unitSelect) fireEvent.change(unitSelect, { target: { value: 'week' } });
     const noEndCheckbox = document.getElementById('pe-recurrence-no-end');
-    if (noEndCheckbox) noEndCheckbox.checked = true;
+    if (noEndCheckbox) fireEvent.click(noEndCheckbox);
+    fireEvent.click(document.querySelector('#pe-recurrence-overlay .btn-save'));
 
     // Trigger Save
     const saveBtn = modal.querySelector('.modal-actions .btn-save');
     expect(saveBtn).not.toBeNull();
-    await saveBtn.onclick();
+    await fireEvent.click(saveBtn);
+    await vi.waitFor(() => {
+      expect(window.plannerEvents.find(e => e.title === 'Weekly Standup' && e.date === '2026-09-14')).toBeDefined();
+    }, { timeout: 1500 });
 
     // Verify parent event was saved with recurrenceRule & recurrenceId
     const savedEvent = window.plannerEvents.find(e => e.title === 'Weekly Standup' && e.date === '2026-09-14');
@@ -1138,28 +1217,29 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     window.plannerEvents = [master];
 
-    // Render series modal DOM with monthly 3rd workday options
-    document.body.innerHTML = `
-      <div id="planner-series-modal">
-        <input type="text" id="ps-title" value="Monthly Strategy">
-        <select id="ps-type"><option value="work" selected>Work</option></select>
-        <input type="time" id="ps-start-time" value="14:00">
-        <input type="time" id="ps-end-time" value="15:00">
-        <input type="checkbox" id="ps-no-end-date" checked>
-        <input type="date" id="ps-until-date" value="">
-        <input type="number" id="ps-recurrence-interval" value="1">
-        <select id="ps-recurrence-unit"><option value="month" selected>Month</option></select>
-        <select id="ps-recurrence-monthly-type"><option value="nth_workday" selected>Nth Workday</option></select>
-        <select id="ps-recurrence-monthly-workday-nth"><option value="3" selected>3rd</option></select>
-        <select id="ps-note-template"><option value="standard" selected>Standard</option></select>
-        <select id="ps-scope-schedule"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-tags"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-collab"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-template"><option value="all_history" selected>All</option></select>
-      </div>
-    `;
-
-    await savePlannerSeriesFromModal('rec-monthly-1');
+    await savePlannerSeriesFromModal('rec-monthly-1', {
+      title: 'Monthly Strategy',
+      type: 'work',
+      startTime: '14:00',
+      endTime: '15:00',
+      noEndDate: true,
+      untilDate: null,
+      interval: 1,
+      unit: 'month',
+      monthlyType: 'nth_workday',
+      monthlyWorkdayNth: 3,
+      noteTemplateId: 'standard',
+      scopeTitle: 'all_history',
+      scopeSchedule: 'all_history',
+      scopeTags: 'all_history',
+      scopeCollab: 'all_history',
+      scopeTemplate: 'all_history',
+      selectedEventIds: [],
+      groupTags: [],
+      majorTags: [],
+      topicTags: [],
+      collaboratorIds: [],
+    });
 
     expect(master.recurrenceRule.unit).toBe('month');
     expect(master.recurrenceRule.monthlyType).toBe('nth_workday');
@@ -1277,8 +1357,9 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     // Modify title field
     const titleInput = document.getElementById('ps-title');
-    titleInput.value = 'Updated Design Review';
-    titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+    act(() => {
+      fireEvent.change(titleInput, { target: { value: 'Updated Design Review' } });
+    });
 
     // Only title scope should now be enabled
     expect(scopeTitle.disabled).toBe(false);
@@ -1289,15 +1370,17 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     // Modify schedule field
     const startTimeInput = document.getElementById('ps-start-time');
-    startTimeInput.value = '11:00';
-    startTimeInput.dispatchEvent(new Event('change', { bubbles: true }));
+    act(() => {
+      fireEvent.change(startTimeInput, { target: { value: '11:00' } });
+    });
 
     expect(scopeTitle.disabled).toBe(false);
     expect(scopeSchedule.disabled).toBe(false);
 
     // Revert title back to original
-    titleInput.value = 'Design Review';
-    titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+    act(() => {
+      fireEvent.change(titleInput, { target: { value: 'Design Review' } });
+    });
 
     // Title scope becomes disabled again
     expect(scopeTitle.disabled).toBe(true);
@@ -1345,28 +1428,25 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     window.plannerEvents = [master, driftedSession];
     window.manifest = [];
 
-    // Mock series modal DOM where ONLY ps-title was modified
-    document.body.innerHTML = `
-      <div id="planner-series-modal">
-        <input type="text" id="ps-title" value="New Modified Title">
-        <select id="ps-type"><option value="work" selected>Work</option></select>
-        <input type="time" id="ps-start-time" value="10:00">
-        <input type="time" id="ps-end-time" value="11:00">
-        <input type="checkbox" id="ps-no-end-date" checked>
-        <input type="date" id="ps-until-date" value="">
-        <select id="ps-note-template"><option value="standard" selected>Standard</option></select>
-        <select id="ps-scope-title"><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-schedule" disabled><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-tags" disabled><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-collab" disabled><option value="all_history" selected>All</option></select>
-        <select id="ps-scope-template" disabled><option value="all_history" selected>All</option></select>
-      </div>
-    `;
-
-    window.readTagEditor = id => (id === 'ps-group-tags' ? ['OriginalTag'] : []);
-    window.readCollaboratorMultiPicker = () => ['alice'];
-
-    await savePlannerSeriesFromModal('rec-selective-1');
+    await savePlannerSeriesFromModal('rec-selective-1', {
+      title: 'New Modified Title',
+      type: 'work',
+      startTime: '10:00',
+      endTime: '11:00',
+      noEndDate: true,
+      untilDate: null,
+      noteTemplateId: 'standard',
+      scopeTitle: 'all_history',
+      scopeSchedule: 'all_history',
+      scopeTags: 'all_history',
+      scopeCollab: 'all_history',
+      scopeTemplate: 'all_history',
+      selectedEventIds: [],
+      groupTags: ['OriginalTag'],
+      majorTags: [],
+      topicTags: [],
+      collaboratorIds: ['alice'],
+    });
 
     // Title should be updated across all sessions
     expect(master.title).toBe('New Modified Title');
@@ -1417,8 +1497,6 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
     const prepGroup = document.getElementById('pe-call-options-group');
     expect(prepGroup).not.toBeNull();
     expect(scheduleCard.contains(prepGroup)).toBe(true);
-
-    document.getElementById('planner-dynamic-modal')?.remove();
   });
 
   it('correctly updates and saves changes when editing an existing bloc (including proposal-originated events)', async () => {
@@ -1448,18 +1526,20 @@ describe('Planner Series vs Bloc Edit Split & Series Modal', () => {
 
     // Edit fields in modal
     const titleInput = document.getElementById('pe-title');
-    titleInput.value = 'Updated Deep Work Session';
+    fireEvent.change(titleInput, { target: { value: 'Updated Deep Work Session' } });
 
     const startTimeInput = document.getElementById('pe-start-time');
-    startTimeInput.value = '09:30';
+    fireEvent.change(startTimeInput, { target: { value: '09:30' } });
 
+    const durSelect = document.getElementById('pe-duration');
+    fireEvent.change(durSelect, { target: { value: 'custom' } });
     const endTimeInput = document.getElementById('pe-end-time');
-    endTimeInput.value = '11:00';
+    fireEvent.change(endTimeInput, { target: { value: '11:00' } });
 
     // Click save button in modal
     const saveBtn = document.querySelector('#planner-dynamic-modal .modal-actions .btn-save');
     expect(saveBtn).not.toBeNull();
-    saveBtn.click();
+    await fireEvent.click(saveBtn);
     await vi.waitFor(() => {
       expect(window.StorageAPI.writePlanner).toHaveBeenCalled();
     }, { timeout: 2000 });

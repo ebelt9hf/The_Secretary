@@ -16,9 +16,15 @@ import {
   linkWithCredential,
   EmailAuthProvider,
   unlink,
+  getIdTokenResult,
   deleteUser
 } from 'firebase/auth';
-import { getDatabase, ref, set, get, onValue, remove, child, forceWebSockets } from 'firebase/database';
+import { getDatabase, ref, set, get, onValue, remove, child, runTransaction, forceWebSockets } from 'firebase/database';
+
+// Firebase rejects these characters in a key, but file names such as 'image.webp' have them.
+const toKey = (name) => String(name).replace(/[.#$[\]/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+const fromKey = (key) => key.replace(/%(2E|23|24|5B|5D|2F)/g, (_, code) => String.fromCharCode(parseInt(code, 16)));
+const withNames = (entries) => Object.fromEntries(Object.entries(entries).map(([key, value]) => [fromKey(key), value]));
 
 export const FirebaseBridge = {
   app: null,
@@ -119,30 +125,17 @@ export const FirebaseBridge = {
     this.currentUser = null;
   },
 
+  /** Firebase deletes an account only within five minutes after signing in. Both times are the server's. */
+  async hasRecentSignIn() {
+    const { claims } = await getIdTokenResult(this.getUser(), true);
+    return claims.iat - claims.auth_time < 4 * 60;
+  },
+
+  /** Deletes the account with all its ways to sign in. */
   async deleteCurrentUser() {
     if (!this.auth) return false;
     const user = this.getUser();
     if (!user) return false;
-    // Unlink any secondary providers (prioritizing email link or password) if multiple exist before account deletion
-    if (Array.isArray(user.providerData) && user.providerData.length > 1) {
-      const emailProvider = user.providerData.find(
-        p => p.providerId === 'password' || p.providerId === 'emailLink'
-      );
-      if (emailProvider) {
-        try {
-          await unlink(user, emailProvider.providerId);
-        } catch (_e) {
-          // Ignore if email provider cannot be unlinked
-        }
-      }
-      for (const p of user.providerData) {
-        try {
-          await unlink(user, p.providerId);
-        } catch (_e) {
-          // Ignore if provider cannot be unlinked
-        }
-      }
-    }
     await deleteUser(user);
     this.currentUser = null;
     return true;
@@ -223,7 +216,7 @@ export const FirebaseBridge = {
 
   async saveNoteMeta(userId, noteId, record) {
     if (!this.db || !userId || !noteId) return false;
-    const metaRef = ref(this.db, `users/${userId}/vault/${noteId}/meta`);
+    const metaRef = ref(this.db, `users/${userId}/vault/${toKey(noteId)}/meta`);
     const payload = {
       ...record,
       schemaVersion: record?.schemaVersion !== undefined ? record.schemaVersion : 2,
@@ -231,7 +224,7 @@ export const FirebaseBridge = {
     };
     await set(metaRef, payload);
     try {
-      const indexRef = ref(this.db, `users/${userId}/vault_index/${noteId}`);
+      const indexRef = ref(this.db, `users/${userId}/vault_index/${toKey(noteId)}`);
       await set(indexRef, {
         id: noteId,
         meta: payload,
@@ -245,7 +238,7 @@ export const FirebaseBridge = {
 
   async saveNoteBody(userId, noteId, record) {
     if (!this.db || !userId || !noteId) return false;
-    const bodyRef = ref(this.db, `users/${userId}/vault/${noteId}/body`);
+    const bodyRef = ref(this.db, `users/${userId}/vault/${toKey(noteId)}/body`);
     const payload = {
       ...record,
       schemaVersion: record?.schemaVersion !== undefined ? record.schemaVersion : 2,
@@ -262,7 +255,7 @@ export const FirebaseBridge = {
       if (record.body) await this.saveNoteBody(userId, noteId, record.body);
       return true;
     }
-    const noteRef = ref(this.db, `users/${userId}/vault/${noteId}`);
+    const noteRef = ref(this.db, `users/${userId}/vault/${toKey(noteId)}`);
     const payload = {
       ...record,
       schemaVersion: record?.schemaVersion !== undefined ? record.schemaVersion : 1,
@@ -283,10 +276,10 @@ export const FirebaseBridge = {
       schemaVersion: 2,
       appVersion
     };
-    const metaRef = ref(this.db, `users/${userId}/vault/${noteId}/meta`);
+    const metaRef = ref(this.db, `users/${userId}/vault/${toKey(noteId)}/meta`);
     await set(metaRef, delPayload);
     try {
-      const indexRef = ref(this.db, `users/${userId}/vault_index/${noteId}`);
+      const indexRef = ref(this.db, `users/${userId}/vault_index/${toKey(noteId)}`);
       await set(indexRef, {
         id: noteId,
         meta: delPayload,
@@ -300,26 +293,26 @@ export const FirebaseBridge = {
 
   async saveNoteIndex(userId, noteId, record) {
     if (!this.db || !userId || !noteId || !record) return false;
-    const indexRef = ref(this.db, `users/${userId}/vault_index/${noteId}`);
+    const indexRef = ref(this.db, `users/${userId}/vault_index/${toKey(noteId)}`);
     await set(indexRef, record);
     return true;
   },
 
   async getNoteMeta(userId, noteId) {
     if (!this.db || !userId || !noteId) return null;
-    const snap = await get(ref(this.db, `users/${userId}/vault/${noteId}/meta`));
+    const snap = await get(ref(this.db, `users/${userId}/vault/${toKey(noteId)}/meta`));
     return snap.exists() ? snap.val() : null;
   },
 
   async getNoteBody(userId, noteId) {
     if (!this.db || !userId || !noteId) return null;
-    const snap = await get(ref(this.db, `users/${userId}/vault/${noteId}/body`));
+    const snap = await get(ref(this.db, `users/${userId}/vault/${toKey(noteId)}/body`));
     return snap.exists() ? snap.val() : null;
   },
 
   async getNote(userId, noteId) {
     if (!this.db || !userId || !noteId) return null;
-    const noteRef = ref(this.db, `users/${userId}/vault/${noteId}`);
+    const noteRef = ref(this.db, `users/${userId}/vault/${toKey(noteId)}`);
     const snapshot = await get(noteRef);
     if (!snapshot.exists()) return null;
     const data = snapshot.val();
@@ -336,6 +329,17 @@ export const FirebaseBridge = {
     };
     await set(metaRef, payload);
     return true;
+  },
+
+  /** Saves the key data of a new vault. Resolves to false if the account has some, also if another device is just saving it. */
+  async createVaultMeta(userId, meta) {
+    if (!this.db || !userId || !meta) throw new Error('Firebase is not connected');
+    const { committed } = await runTransaction(
+      ref(this.db, `users/${userId}/vault_meta`),
+      (current) => (current === null ? meta : undefined),
+      { applyLocally: false }
+    );
+    return committed;
   },
 
   async deleteUserVault(userId) {
@@ -402,7 +406,7 @@ export const FirebaseBridge = {
     const snapshot = await Promise.race([get(vaultRef), timeoutPromise]);
     if (!snapshot.exists()) return [];
     const data = snapshot.val();
-    return Object.entries(data).map(([id, val]) => {
+    return Object.entries(withNames(data)).map(([id, val]) => {
       if (val && typeof val === 'object' && val.meta) {
         return { id, ...val };
       }
@@ -416,7 +420,7 @@ export const FirebaseBridge = {
     const unsubscribe = onValue(
       vaultRef,
       (snapshot) => {
-        const val = snapshot.exists() ? snapshot.val() : {};
+        const val = snapshot.exists() ? withNames(snapshot.val()) : {};
         if (typeof onUpdate === 'function') {
           onUpdate(val);
         }
@@ -439,7 +443,7 @@ export const FirebaseBridge = {
       setTimeout(() => reject(new Error('Firebase network request timed out while fetching vault index.')), timeoutMs);
     });
     const snapshot = await Promise.race([get(indexRef), timeoutPromise]);
-    return snapshot.exists() ? snapshot.val() : {};
+    return snapshot.exists() ? withNames(snapshot.val()) : {};
   },
 
   listenVaultIndex(userId, onUpdate, onError) {
@@ -448,7 +452,7 @@ export const FirebaseBridge = {
     const unsubscribe = onValue(
       indexRef,
       (snapshot) => {
-        const val = snapshot.exists() ? snapshot.val() : {};
+        const val = snapshot.exists() ? withNames(snapshot.val()) : {};
         if (typeof onUpdate === 'function') {
           onUpdate(val);
         }
@@ -467,7 +471,7 @@ export const FirebaseBridge = {
   // ── Generic & Itemized encrypted documents (todos, planner, chat, colleagues, etc.) ──
   async saveDocItem(userId, kind, itemId, record) {
     if (!this.db || !userId || !kind || !itemId) return false;
-    const docRef = ref(this.db, `users/${userId}/docs/${kind}/${itemId}`);
+    const docRef = ref(this.db, `users/${userId}/docs/${toKey(kind)}/${toKey(itemId)}`);
     await set(docRef, {
       ...record,
       schemaVersion: record?.schemaVersion !== undefined ? record.schemaVersion : 2,
@@ -478,21 +482,21 @@ export const FirebaseBridge = {
 
   async deleteDocItem(userId, kind, itemId, appVersion = '4.0.0') {
     if (!this.db || !userId || !kind || !itemId) return false;
-    const docRef = ref(this.db, `users/${userId}/docs/${kind}/${itemId}`);
+    const docRef = ref(this.db, `users/${userId}/docs/${toKey(kind)}/${toKey(itemId)}`);
     await set(docRef, { id: itemId, deleted: true, updatedAt: Date.now(), schemaVersion: 2, appVersion });
     return true;
   },
 
   async getDocItem(userId, kind, itemId) {
     if (!this.db || !userId || !kind || !itemId) return null;
-    const docRef = ref(this.db, `users/${userId}/docs/${kind}/${itemId}`);
+    const docRef = ref(this.db, `users/${userId}/docs/${toKey(kind)}/${toKey(itemId)}`);
     const snap = await get(docRef);
     return snap.exists() ? snap.val() : null;
   },
 
   async saveDoc(userId, docId, record) {
     if (!this.db || !userId || !docId) return false;
-    const docRef = ref(this.db, `users/${userId}/docs/${docId}`);
+    const docRef = ref(this.db, `users/${userId}/docs/${toKey(docId)}`);
     await set(docRef, {
       ...record,
       schemaVersion: record?.schemaVersion !== undefined ? record.schemaVersion : 1,
@@ -501,9 +505,20 @@ export const FirebaseBridge = {
     return true;
   },
 
+  /** Saves a document unless the cloud has a version (updatedAt) of it that this device does not know. */
+  async saveDocIfKnown(userId, docId, record, knownVersions) {
+    if (!this.db || !userId || !docId) throw new Error('Firebase is not connected');
+    const { committed, snapshot } = await runTransaction(
+      ref(this.db, `users/${userId}/docs/${toKey(docId)}`),
+      (current) => (current === null || knownVersions.includes(current.updatedAt) ? record : undefined),
+      { applyLocally: false }
+    );
+    return { isSaved: committed, current: snapshot.val() };
+  },
+
   async deleteDoc(userId, docId, appVersion = '4.0.0') {
     if (!this.db || !userId || !docId) return false;
-    const docRef = ref(this.db, `users/${userId}/docs/${docId}`);
+    const docRef = ref(this.db, `users/${userId}/docs/${toKey(docId)}`);
     await set(docRef, { id: docId, deleted: true, updatedAt: Date.now(), schemaVersion: 1, appVersion });
     return true;
   },
@@ -519,7 +534,7 @@ export const FirebaseBridge = {
     const unsubscribe = onValue(
       ref(this.db, `users/${userId}/docs`),
       (snapshot) => {
-        if (typeof onUpdate === 'function') onUpdate(snapshot.exists() ? snapshot.val() : {});
+        if (typeof onUpdate === 'function') onUpdate(snapshot.exists() ? withNames(snapshot.val()) : {});
       },
       (err) => {
         if (typeof onError === 'function') onError(err);
@@ -540,9 +555,9 @@ export const FirebaseBridge = {
     }
     // Chunks first, meta last: readers never observe a half-written asset.
     for (let i = 0; i < chunks.length; i++) {
-      await set(ref(this.db, `users/${userId}/assets/${assetId}/chunks/${i}`), chunks[i]);
+      await set(ref(this.db, `users/${userId}/assets/${toKey(assetId)}/chunks/${i}`), chunks[i]);
     }
-    await set(ref(this.db, `users/${userId}/assets/${assetId}/meta`), {
+    await set(ref(this.db, `users/${userId}/assets/${toKey(assetId)}/meta`), {
       ...meta,
       chunkCount: chunks.length,
       schemaVersion: meta.schemaVersion !== undefined ? meta.schemaVersion : 1
@@ -552,13 +567,13 @@ export const FirebaseBridge = {
 
   async getAsset(userId, assetId) {
     if (!this.db || !userId || !assetId) return null;
-    const metaSnap = await get(ref(this.db, `users/${userId}/assets/${assetId}/meta`));
+    const metaSnap = await get(ref(this.db, `users/${userId}/assets/${toKey(assetId)}/meta`));
     if (!metaSnap.exists()) return null;
     const meta = metaSnap.val();
     if (meta.deleted) return null;
     let ciphertext = '';
     for (let i = 0; i < (meta.chunkCount || 0); i++) {
-      const snap = await get(ref(this.db, `users/${userId}/assets/${assetId}/chunks/${i}`));
+      const snap = await get(ref(this.db, `users/${userId}/assets/${toKey(assetId)}/chunks/${i}`));
       if (!snap.exists()) return null;
       ciphertext += snap.val();
     }
@@ -567,7 +582,7 @@ export const FirebaseBridge = {
 
   async deleteAsset(userId, assetId) {
     if (!this.db || !userId || !assetId) return false;
-    await remove(ref(this.db, `users/${userId}/assets/${assetId}`));
+    await remove(ref(this.db, `users/${userId}/assets/${toKey(assetId)}`));
     return true;
   },
 

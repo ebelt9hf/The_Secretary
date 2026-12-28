@@ -10,6 +10,7 @@ Zero cloud access required. Respects enterprise IT boundaries by running purely 
 import sys
 import os
 import json
+import shutil
 import subprocess
 import argparse
 import hashlib
@@ -273,24 +274,46 @@ def fetch_outlook_events(start_dt, end_dt):
 
     return events
 
+def read_proposals(proposals_file):
+    """Proposals of other agents must not get lost, so a file that cannot be read is never replaced."""
+    try:
+        with open(proposals_file, "r", encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {
+            "_notice": "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id'.",
+            "version": 1,
+            "proposals": []
+        }
+    except (OSError, ValueError) as e:
+        print(f"[Warning] {e}")
+        data = None
+    if isinstance(data, dict):
+        data.setdefault("proposals", [])
+    if not isinstance(data, dict) or not isinstance(data["proposals"], list):
+        sys.exit("planner-proposals.json exists but could not be read, so nothing was changed. Wait a moment and try again, or repair the file.")
+    return data
+
+def write_proposals(proposals_file, data):
+    """Writes a temporary file and then renames it, so that nobody reads a half-written file."""
+    target = os.path.realpath(proposals_file)
+    temp_file = f"{target}.{os.getpid()}.tmp"
+    try:
+        with open(temp_file, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        if os.path.exists(target):
+            shutil.copymode(target, temp_file)
+        os.replace(temp_file, target)
+    except (OSError, ValueError) as e:
+        if os.path.exists(temp_file):
+            os.remove(temp_file)
+        sys.exit(f"planner-proposals.json could not be written, so nothing was changed: {e}")
+
 def merge_proposals(workspace_dir, new_proposals, dry_run=False):
     proposals_file = os.path.join(workspace_dir, "planner-proposals.json")
-
-    existing_data = {
-        "_notice": "IMPORTANT FOR AGENTS: Do NOT delete or overwrite existing proposed events in this file. Only append new proposals. Secretary tracks processed/accepted proposals by their unique 'id'.",
-        "version": 1,
-        "proposals": []
-    }
-
-    if os.path.exists(proposals_file):
-        try:
-            with open(proposals_file, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
-                if isinstance(loaded, dict) and "proposals" in loaded and isinstance(loaded["proposals"], list):
-                    existing_data = loaded
-        except Exception as e:
-            print(f"[Warning] Could not read existing proposals file: {e}")
-
+    existing_data = read_proposals(proposals_file)
     existing_ids = {p.get("id") for p in existing_data["proposals"] if isinstance(p, dict) and "id" in p}
     
     # Also check planner.json to prevent proposing events that are already accepted
@@ -323,8 +346,7 @@ def merge_proposals(workspace_dir, new_proposals, dry_run=False):
         return added_count, skipped_count
 
     if added_count > 0 or not os.path.exists(proposals_file):
-        with open(proposals_file, "w", encoding="utf-8") as f:
-            json.dump(existing_data, f, indent=2, ensure_ascii=False)
+        write_proposals(proposals_file, existing_data)
         print(f"✅ Successfully updated {proposals_file}: {added_count} new proposal(s) added ({skipped_count} duplicate(s) skipped).")
     else:
         print(f"ℹ️ No new events to add ({skipped_count} duplicate(s) already in proposals or planner).")

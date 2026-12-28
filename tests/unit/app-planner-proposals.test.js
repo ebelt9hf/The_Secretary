@@ -1,17 +1,32 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { act, renderHook } from '@testing-library/react';
+import { readScriptWithCompanions } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
+import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
+import { resetToastStore, useToastState } from '../../src/store/toastStore';
+import { resetPrefsStore, useExternalAgentPrompt } from '../../src/store/prefsStore';
+import { installPrefsModule } from '../../src/modules/prefs';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
+import { installPromptsModule } from '../../src/modules/prompts';
 
 describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () => {
   let plannerScope;
+  let cleanupBusSubs = null;
 
   beforeEach(() => {
     global.document = document;
     global.window = window;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
-
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    eventBus.clear();
+    resetToastStore();
+    installGlobalEventBus();
+    cleanupBusSubs = initEventBusSubscriptions();
 
     // Create container element
     const panel = document.createElement('div');
@@ -20,8 +35,7 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
 
     // Provide mocked dependencies
     const setupCode = `
-      var plannerEvents = [];
-      window.plannerEvents = plannerEvents;
+      window.plannerEvents = [];
       window.todosManifest = [];
       window.manifest = [];
       window.selectedPlannerEventId = null;
@@ -116,8 +130,24 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
       };
     `;
 
-    const runFunc = new Function(setupCode + '\n' + plannerCode + '\nreturn window;');
-    plannerScope = runFunc();
+    new Function(setupCode)();
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    plannerScope = window;
+  });
+
+  afterEach(() => {
+    if (cleanupBusSubs) {
+      cleanupBusSubs();
+      cleanupBusSubs = null;
+    }
+    eventBus.clear();
+    resetToastStore();
+    delete window.openPlanEventModal;
+    delete window.renderPlanner;
+    vi.restoreAllMocks();
+    installGlobalEventBus();
   });
 
   describe('normalizePlannerProposals', () => {
@@ -501,18 +531,36 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
   });
 
   describe('togglePlannerProposalsView', () => {
-    it('toggles showPlannerProposals state and renders planner', () => {
+    it('toggles showPlannerProposals state and emits planner:changed to render planner', () => {
+      const renderSpy = vi.spyOn(plannerScope, 'renderPlanner');
+      const plannerEventsEmitted = [];
+      const unsub = eventBus.on('planner:changed', (payload) => plannerEventsEmitted.push(payload));
+
       expect(plannerScope.showPlannerProposals).toBe(false);
       plannerScope.togglePlannerProposalsView();
       expect(plannerScope.showPlannerProposals).toBe(true);
 
       plannerScope.togglePlannerProposalsView();
       expect(plannerScope.showPlannerProposals).toBe(false);
+
+      unsub();
+      expect(plannerEventsEmitted).toEqual([
+        { reason: 'toggle-proposals', source: 'planner-proposals' },
+        { reason: 'toggle-proposals', source: 'planner-proposals' }
+      ]);
+      expect(renderSpy).toHaveBeenCalledTimes(2);
     });
   });
 
   describe('quickAcceptPlannerProposal', () => {
-    it('creates an event in plannerEvents and updates proposal status to accepted', async () => {
+    it('creates an event in plannerEvents, updates proposal status to accepted, and emits planner:changed + app:toast', async () => {
+      const { result: toastResult } = renderHook(() => useToastState());
+      const renderSpy = vi.spyOn(plannerScope, 'renderPlanner');
+      const plannerEventsEmitted = [];
+      const toastEventsEmitted = [];
+      const unsubPlanner = eventBus.on('planner:changed', (payload) => plannerEventsEmitted.push(payload));
+      const unsubToast = eventBus.on('app:toast', (payload) => toastEventsEmitted.push(payload));
+
       plannerScope.plannerEvents.length = 0;
       plannerScope.setPlannerProposals([
         {
@@ -530,6 +578,9 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
 
       await plannerScope.quickAcceptPlannerProposal('prop-quick-1');
 
+      unsubPlanner();
+      unsubToast();
+
       expect(plannerScope.plannerEvents).toHaveLength(1);
       const addedEvent = plannerScope.plannerEvents[0];
       expect(addedEvent.title).toBe('Quick Sync');
@@ -540,12 +591,28 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
       const proposal = plannerScope.getPlannerProposals().find(p => p.id === 'prop-quick-1');
       expect(proposal.status).toBe('accepted');
       expect(plannerScope.StorageAPI.writePlannerProposals).toHaveBeenCalled();
-      expect(plannerScope.toast).toHaveBeenCalledWith('Proposal accepted and added to planner');
+      expect(plannerEventsEmitted).toEqual([
+        { reason: 'proposal-accepted', eventId: addedEvent.id, source: 'planner-proposals' }
+      ]);
+      expect(toastEventsEmitted).toEqual([
+        { message: 'Proposal accepted and added to planner', type: 'success' }
+      ]);
+      expect(renderSpy).toHaveBeenCalledTimes(1);
+      expect(toastResult.current.visible).toBe(true);
+      expect(toastResult.current.message).toBe('Proposal accepted and added to planner');
+      expect(toastResult.current.isError).toBe(false);
     });
   });
 
   describe('dismissPlannerProposal', () => {
-    it('marks proposal status as dismissed and persists file', async () => {
+    it('marks proposal status as dismissed, persists file, and emits app:toast + planner:changed', async () => {
+      const { result: toastResult } = renderHook(() => useToastState());
+      const renderSpy = vi.spyOn(plannerScope, 'renderPlanner');
+      const plannerEventsEmitted = [];
+      const toastEventsEmitted = [];
+      const unsubPlanner = eventBus.on('planner:changed', (payload) => plannerEventsEmitted.push(payload));
+      const unsubToast = eventBus.on('app:toast', (payload) => toastEventsEmitted.push(payload));
+
       plannerScope.setPlannerProposals([
         {
           id: 'prop-dismiss-1',
@@ -557,15 +624,41 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
 
       await plannerScope.dismissPlannerProposal('prop-dismiss-1');
 
+      unsubPlanner();
+      unsubToast();
+
       const proposal = plannerScope.getPlannerProposals().find(p => p.id === 'prop-dismiss-1');
       expect(proposal.status).toBe('dismissed');
       expect(plannerScope.StorageAPI.writePlannerProposals).toHaveBeenCalled();
-      expect(plannerScope.toast).toHaveBeenCalledWith('Proposal dismissed');
+      expect(toastEventsEmitted).toEqual([
+        { message: 'Proposal dismissed', type: 'info' }
+      ]);
+      expect(plannerEventsEmitted).toEqual([
+        { reason: 'proposal-dismissed', source: 'planner-proposals' }
+      ]);
+      expect(renderSpy).toHaveBeenCalledTimes(1);
+      expect(toastResult.current.visible).toBe(true);
+      expect(toastResult.current.message).toBe('Proposal dismissed');
+      expect(toastResult.current.isError).toBe(false);
     });
   });
 
   describe('openPlanEventModalFromProposal', () => {
-    it('opens plan event modal with prefilled proposal fields', () => {
+    let unmountDialogs;
+
+    beforeEach(() => {
+      unmountDialogs = mountPlannerDialogsForTest();
+    });
+
+    afterEach(() => {
+      unmountDialogs?.();
+      unmountDialogs = null;
+    });
+
+    it('emits planner:open-event-modal and opens plan event modal with prefilled proposal fields', () => {
+      const modalEventsEmitted = [];
+      const unsubModal = eventBus.on('planner:open-event-modal', (payload) => modalEventsEmitted.push(payload));
+
       plannerScope.setPlannerProposals([
         {
           id: 'prop-modal-1',
@@ -582,6 +675,18 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
       ]);
 
       plannerScope.openPlanEventModalFromProposal('prop-modal-1');
+      unsubModal();
+
+      expect(modalEventsEmitted).toHaveLength(1);
+      expect(modalEventsEmitted[0].proposalId).toBe('prop-modal-1');
+      expect(modalEventsEmitted[0].prefill).toMatchObject({
+        title: 'Architecture Review',
+        date: '2026-09-17',
+        startTime: '15:00',
+        endTime: '16:00',
+        context: 'Deep dive into design',
+        _proposalId: 'prop-modal-1',
+      });
 
       const titleInput = document.getElementById('pe-title');
       const dateInput = document.getElementById('pe-date');
@@ -663,40 +768,28 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
 
   describe('External Agent Settings UI & Copy Functionality', () => {
     it('populates textarea with formatted guidelines for mail-to-planner external agents', () => {
-      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-init.js'), 'utf8');
-      const promptsCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-prompts.js'), 'utf8');
+      resetPrefsStore();
 
-      const textarea = document.createElement('textarea');
-      textarea.id = 'prefs-external-agent-prompt';
-      document.body.appendChild(textarea);
+      window.toast = vi.fn();
+      window.t = function(k) { return k; };
+      window.normalizeLanguageCode = function(c) { return c || 'en'; };
+      window.applyLocalizedUI = function() {};
+      window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
+      window.settings = { username: 'Etienne' };
+      installPromptsModule();
+      installPrefsModule();
+      const { result } = renderHook(() => useExternalAgentPrompt());
+      act(() => {
+        window.updateExternalAgentPromptDisplay();
+      });
 
-      const runFunc = new Function(`
-        window.settings = { username: 'Etienne' };
-        window.toast = vi.fn();
-        window.t = function(k) { return k; };
-        window.normalizeLanguageCode = function(c) { return c || 'en'; };
-        window.applyLocalizedUI = function() {};
-        window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
-        ${promptsCode}
-        ${initCode}
-        return window;
-      `);
-
-      const initScope = runFunc();
-      initScope.updateExternalAgentPromptDisplay();
-
-      expect(textarea.value).toContain('# External AI Agent Guidelines: Extracting Calendar Events from Email into Secretary');
-      expect(textarea.value).toContain('planner-proposals.json');
-      expect(textarea.value).toContain('on behalf of user "Etienne"');
+      const prompt = result.current;
+      expect(prompt).toContain('# External AI Agent Guidelines: Extracting Calendar Events from Email into Secretary');
+      expect(prompt).toContain('planner-proposals.json');
+      expect(prompt).toContain('on behalf of user "Etienne"');
     });
 
     it('copies external agent guidelines to clipboard on button click', async () => {
-      const initCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-init.js'), 'utf8');
-      const textarea = document.createElement('textarea');
-      textarea.id = 'prefs-external-agent-prompt';
-      textarea.value = 'Sample Guidelines Content';
-      document.body.appendChild(textarea);
-
       const writeTextMock = vi.fn().mockResolvedValue(undefined);
       Object.defineProperty(navigator, 'clipboard', {
         value: {
@@ -705,22 +798,18 @@ describe('Planner Agent Proposals Engine (app-planner.js & app-storage.js)', () 
         configurable: true
       });
 
-      const runFunc = new Function(`
-        window.settings = {};
-        window.toast = vi.fn();
-        window.t = function(k) { return k === 'prefs.agentPromptCopied' ? 'Guidelines copied!' : k; };
-        window.normalizeLanguageCode = function(c) { return c || 'en'; };
-        window.applyLocalizedUI = function() {};
-        window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
-        ${initCode}
-        return window;
-      `);
+      window.settings = {};
+      window.toast = vi.fn();
+      window.t = function(k) { return k === 'prefs.agentPromptCopied' ? 'Guidelines copied!' : k; };
+      window.normalizeLanguageCode = function(c) { return c || 'en'; };
+      window.applyLocalizedUI = function() {};
+      window.deepMerge = function(a, b) { return Object.assign({}, a, b); };
 
-      const initScope = runFunc();
-      await initScope.copyExternalAgentPrompt();
+      installPrefsModule();
+      await window.copyExternalAgentPrompt('Sample Guidelines Content');
 
       expect(writeTextMock).toHaveBeenCalledWith('Sample Guidelines Content');
-      expect(initScope.toast).toHaveBeenCalledWith('Guidelines copied!');
+      expect(window.toast).toHaveBeenCalledWith('Guidelines copied!');
     });
   });
 });

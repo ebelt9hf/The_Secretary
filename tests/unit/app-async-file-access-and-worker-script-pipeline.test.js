@@ -1,12 +1,19 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // Load dependencies
-import '../../js/app-idb.js';
-import '../../js/app-storage.js';
-import '../../js/app-bridge.js';
+import { installVaultIdb } from '../../src/modules/vaultIdb';
+import { installPlatformModule } from '../../src/modules/platform';
+import { installStorageApi } from '../../src/modules/storageApi';
+
+installVaultIdb();
+installPlatformModule();
+installStorageApi();
 import '../../js/app-sync-worker.js';
-import '../../js/app-sync-pipeline.js';
-import '../../js/app-calendar-sync.js';
+import { installSyncPipeline } from '../../src/modules/syncPipeline';
+import { installCalendarSyncModule } from '../../src/modules/calendarSync';
+
+installSyncPipeline();
+installCalendarSyncModule();
 
 describe('Async File Access Architecture & Separate Worker Thread Script Pipeline', () => {
   beforeEach(() => {

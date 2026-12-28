@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { installCalendarSyncModule } from '../../src/modules/calendarSync';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
 
 describe('Planner Agent Proposals & Timezone Normalization Engine', () => {
   let plannerScope;
@@ -52,28 +56,22 @@ describe('Planner Agent Proposals & Timezone Normalization Engine', () => {
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     };
 
-    // Load app-planner.js
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
-    const plannerEval = new Function('window', 'document', 'globalThis', `
-      ${plannerCode}
-      return {
-        normalizePlannerProposals,
-        parseICSDateTime,
-        parseICSContent,
-        parseDateTimeInTimezone: typeof parseDateTimeInTimezone !== 'undefined' ? parseDateTimeInTimezone : null,
-        convertEventToLocalTime: typeof convertEventToLocalTime !== 'undefined' ? convertEventToLocalTime : null
-      };
-    `);
-    plannerScope = plannerEval(window, document, window);
+    // Load planner modules
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    plannerScope = {
+      normalizePlannerProposals: window.normalizePlannerProposals,
+      parseICSDateTime: window.parseICSDateTime,
+      parseICSContent: window.parseICSContent,
+      parseDateTimeInTimezone: window.parseDateTimeInTimezone || null,
+      convertEventToLocalTime: window.convertEventToLocalTime || null
+    };
 
-    // Load app-calendar-sync.js
+    // Load calendarSync module
     window.settings = { calendarSync: { enabled: true, feeds: [] } };
-    const calSyncCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-calendar-sync.js'), 'utf8');
-    const calSyncEval = new Function('window', 'globalThis', 'settings', 't', `
-      ${calSyncCode}
-      return window.CalendarSyncService;
-    `);
-    CalendarSyncService = calSyncEval(window, window, window.settings, window.t);
+    installCalendarSyncModule();
+    CalendarSyncService = window.CalendarSyncService;
 
     // Load app-sync-worker.js
     const syncWorkerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-sync-worker.js'), 'utf8');

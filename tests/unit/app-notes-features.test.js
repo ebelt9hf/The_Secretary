@@ -1,8 +1,19 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
+import React from 'react';
+import { render, cleanup, act } from '@testing-library/react';
+import { NotesChrome } from '../../src/components/NotesChrome';
+import { registerAppMainElement } from '../../src/store/appChromeStore';
+import { resetNotesChromeStore } from '../../src/store/notesChromeStore';
+import {
+  setWorkspaceBoardModeWithFlush,
+  syncNotesBoardWithFlush,
+} from '../../src/store/workspaceBoardStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountWorkspaceBoardForTest } from '../helpers/mount-workspace-board.tsx';
+import { mountNotesToolbarForTest } from '../helpers/mount-notes-toolbar.tsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -283,7 +294,6 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
       loadScriptsIntoGlobal([
         'js/translations.js',
         'js/app-i18n.js',
-        'js/app-icons.js',
         'js/app-utils.js',
         'js/app-state.js',
         'js/app-notes.js',
@@ -311,6 +321,7 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
       <div id="active-filter-chip-container"></div>
       <div id="notes-breadcrumb-bar"></div>
     `;
+    registerAppMainElement(document.getElementById('app-main'));
 
     globalThis.boardMode = 'notes';
     globalThis.activeTab = 'notes';
@@ -377,38 +388,58 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
   });
 
   describe('3. Permanent Workstream Bar with Vector SVG', () => {
-    it('renders all workstreams with clean vector SVG icons and no emoticons', () => {
-      globalThis.manifest = [
-        { path: 'n1.html', workstream: 'Infra', other_tags: ['#workstream/Infra'] },
-        { path: 'n2.html', workstream: 'Frontend', other_tags: ['#workstream/Frontend'] }
-      ];
+    it('renders all workstreams with clean vector SVG icons and no emoticons via React NotesChrome', () => {
+      document.getElementById('notes-workstream-bar')?.remove();
+      document.getElementById('notes-breadcrumb-bar')?.remove();
+      document.getElementById('notes-scroll-hud')?.remove();
+      try {
+        resetNotesChromeStore();
+        render(React.createElement(NotesChrome));
+        globalThis.manifest = [
+          { path: 'n1.html', workstream: 'Infra', other_tags: ['#workstream/Infra'] },
+          { path: 'n2.html', workstream: 'Frontend', other_tags: ['#workstream/Frontend'] }
+        ];
 
-      renderNotesWorkstreamBar();
-      const inner = document.getElementById('notes-workstream-bar-inner');
-      expect(inner.innerHTML).toContain('notes-ws-chip');
-      expect(inner.innerHTML).toContain('<svg');
-      expect(inner.innerHTML).not.toContain('⚡');
-      expect(inner.innerHTML).not.toContain('🧠');
-      expect(inner.innerHTML).toContain('Infra');
-      expect(inner.innerHTML).toContain('Frontend');
+        act(() => {
+          renderNotesWorkstreamBar();
+        });
+        const inner = document.getElementById('notes-workstream-bar-inner');
+        expect(inner.innerHTML).toContain('notes-ws-chip');
+        expect(inner.innerHTML).toContain('<svg');
+        expect(inner.innerHTML).not.toContain('⚡');
+        expect(inner.innerHTML).not.toContain('🧠');
+        expect(inner.innerHTML).toContain('Infra');
+        expect(inner.innerHTML).toContain('Frontend');
+      } finally {
+        cleanup();
+        resetNotesChromeStore();
+        delete window.__secretaryNotesChromeBridge;
+      }
     });
   });
 
   describe('4. Infinite Scrolling Batch Loading & Today Button', () => {
     it('limits initial milestone render batch and provides sentinel loader', async () => {
-      const board = document.getElementById('swimlane-board');
-      // Create notes spanning 15 distinct months/milestones
-      const items = Array.from({ length: 15 }, (_, i) => ({
-        path: `note-${i}.html`,
-        title: `Note ${i}`,
-        date: `2024-${String((i % 12) + 1).padStart(2, '0')}-15`
-      }));
+      const unmountBoard = mountWorkspaceBoardForTest();
+      try {
+        const board = setWorkspaceBoardModeWithFlush('notes');
+        // Create notes spanning 15 distinct months/milestones
+        const items = Array.from({ length: 15 }, (_, i) => ({
+          path: `note-${i}.html`,
+          title: `Note ${i}`,
+          date: `2024-${String((i % 12) + 1).padStart(2, '0')}-15`
+        }));
 
-      await renderChronologicalMapView(board, items);
-      
-      const sentinel = document.getElementById('map-scroll-sentinel');
-      expect(sentinel).not.toBeNull();
-      expect(sentinel.className).toContain('map-scroll-sentinel');
+        await act(async () => {
+          await renderChronologicalMapView(board, items);
+        });
+
+        const sentinel = document.getElementById('map-scroll-sentinel');
+        expect(sentinel).not.toBeNull();
+        expect(sentinel.className).toContain('map-scroll-sentinel');
+      } finally {
+        unmountBoard();
+      }
     });
 
     it('scrolls to today smoothly using scrollToTodayNotes', () => {
@@ -421,68 +452,100 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
 
   describe('5. Notes Filter Isolation across Tabs & Group Filter Inclusion', () => {
     it('hides notes filter-bar and workstream-bar when switching to other tabs', () => {
-      const filterBar = document.getElementById('filter-bar');
-      const wsBar = document.getElementById('notes-workstream-bar');
-      
-      // Simulate notes tab open filter
+      for (const id of ['topbar-sub-row', 'filter-bar', 'notes-workstream-bar', 'notes-breadcrumb-bar', 'notes-scroll-hud']) {
+        document.getElementById(id)?.remove();
+      }
       globalThis.activeTab = 'notes';
       globalThis.boardMode = 'notes';
-      filterBar.style.display = 'block';
-      wsBar.style.display = 'flex';
+      const unmountToolbar = mountNotesToolbarForTest();
+      render(React.createElement(NotesChrome));
+      const display = (id) => document.getElementById(id).style.display;
+      try {
+        for (const [tab, mode] of [['planner', 'notes'], ['todos', 'todos']]) {
+          act(() => toggleFilterBar());
+          expect(display('filter-bar')).toBe('block');
+          expect(display('notes-workstream-bar')).toBe('flex');
 
-      // Switch to planner
-      globalThis.activeTab = 'planner';
-      updateSubRowVisibility();
-      expect(filterBar.style.display).toBe('none');
-      expect(wsBar.style.display).toBe('none');
+          act(() => {
+            globalThis.activeTab = tab;
+            globalThis.boardMode = mode;
+            updateSubRowVisibility();
+          });
+          expect(display('filter-bar')).toBe('none');
+          expect(display('notes-workstream-bar')).toBe('none');
+          expect(display('topbar-sub-row')).toBe('none');
 
-      // Switch to todos
-      globalThis.activeTab = 'todos';
-      globalThis.boardMode = 'todos';
-      filterBar.style.display = 'block';
-      updateSubRowVisibility();
-      expect(filterBar.style.display).toBe('none');
-      expect(wsBar.style.display).toBe('none');
+          // Back on the notes the filter bar stays closed
+          act(() => {
+            globalThis.activeTab = 'notes';
+            globalThis.boardMode = 'notes';
+            updateSubRowVisibility();
+          });
+          expect(display('filter-bar')).toBe('none');
+          expect(display('notes-workstream-bar')).toBe('flex');
+        }
+      } finally {
+        cleanup();
+        unmountToolbar();
+        resetNotesChromeStore();
+        delete window.__secretaryNotesChromeBridge;
+      }
     });
 
     it('includes group tags in renderFilterBarChips alongside workstream, major, and topic', () => {
-      globalThis.manifest = [
-        {
-          path: 'n1.html',
-          group_tags: ['Core Team', 'Engineering'],
-          major_topic_tags: ['Infra'],
-          topic_tags: ['Deploy'],
-          workstream: 'Backend'
-        }
-      ];
-      globalThis.activeTab = 'notes';
-      globalThis.boardMode = 'notes';
+      document.getElementById('topbar-sub-row')?.remove();
+      document.getElementById('filter-bar')?.remove();
+      const unmountToolbar = mountNotesToolbarForTest();
+      try {
+        globalThis.manifest = [
+          {
+            path: 'n1.html',
+            group_tags: ['Core Team', 'Engineering'],
+            major_topic_tags: ['Infra'],
+            topic_tags: ['Deploy'],
+            workstream: 'Backend'
+          }
+        ];
+        globalThis.activeTab = 'notes';
+        globalThis.boardMode = 'notes';
 
-      renderFilterBarChips();
-      const chipsEl = document.getElementById('filter-bar-chips');
-      expect(chipsEl.innerHTML).toContain('fb-group');
-      expect(chipsEl.innerHTML).toContain('Core Team');
-      expect(chipsEl.innerHTML).toContain('Engineering');
-      expect(chipsEl.innerHTML).toContain('Infra');
-      expect(chipsEl.innerHTML).toContain('Deploy');
+        act(() => {
+          toggleFilterBar();
+          renderFilterBarChips();
+        });
+        const chipsEl = document.getElementById('filter-bar-chips');
+        expect(chipsEl.innerHTML).toContain('fb-group');
+        expect(chipsEl.innerHTML).toContain('Core Team');
+        expect(chipsEl.innerHTML).toContain('Engineering');
+        expect(chipsEl.innerHTML).toContain('Infra');
+        expect(chipsEl.innerHTML).toContain('Deploy');
+      } finally {
+        unmountToolbar();
+      }
     });
 
     it('toggles group filter correctly and updates activeFilter chip', () => {
       globalThis.activeTab = 'notes';
       globalThis.boardMode = 'notes';
-      setFilter('group', 'Core Team');
-
-      expect(globalThis.activeGroup).toBe('Core Team');
-      expect(globalThis.activeFilter).toEqual({ type: 'group', value: 'Core Team' });
-
+      for (const id of ['topbar-sub-row', 'active-filter-chip-container']) document.getElementById(id)?.remove();
+      const unmountToolbar = mountNotesToolbarForTest();
       const chipCt = document.getElementById('active-filter-chip-container');
-      expect(chipCt.innerHTML).toContain('Core Team');
+      try {
+        act(() => { setFilter('group', 'Core Team'); });
+        expect(globalThis.activeGroup).toBe('Core Team');
+        expect(globalThis.activeFilter).toEqual({ type: 'group', value: 'Core Team' });
+        expect(chipCt.textContent).toContain('Core Team');
+        expect(chipCt.style.display).toBe('');
 
-      // Clicking same group toggles back to All
-      setFilter('group', 'Core Team');
-      expect(globalThis.activeGroup).toBe('All');
-      expect(globalThis.activeFilter).toBeNull();
-      expect(chipCt.innerHTML).toBe('');
+        // Clicking same group toggles back to All
+        act(() => { setFilter('group', 'Core Team'); });
+        expect(globalThis.activeGroup).toBe('All');
+        expect(globalThis.activeFilter).toBeNull();
+        expect(chipCt.innerHTML).toBe('');
+        expect(chipCt.style.display).toBe('none');
+      } finally {
+        unmountToolbar();
+      }
     });
   });
 });
@@ -514,6 +577,7 @@ describe('Notes Scrollbar Timeline HUD & Today Indicator', () => {
         </div>
       </div>
     `;
+    registerAppMainElement(document.getElementById('app-main'));
     global.activeTab = 'notes';
     global.boardMode = 'notes';
     global.notesViewMode = 'map';
@@ -645,37 +709,50 @@ describe('Notes Scrollbar Timeline HUD & Today Indicator', () => {
 
   describe('updateNotesScrollIndicator and scrollToTodayNotes', () => {
     it('updates HUD label, today tag, and visible state', () => {
-      const todayStr = formatLocalDateValue(new Date());
-      const currentWeekKey = getNoteWeekKey(todayStr).key;
+      document.getElementById('notes-scroll-hud')?.remove();
+      document.getElementById('notes-breadcrumb-bar')?.remove();
+      document.getElementById('notes-workstream-bar')?.remove();
+      resetNotesChromeStore();
+      render(React.createElement(NotesChrome));
+      try {
+        const todayStr = formatLocalDateValue(new Date());
+        const currentWeekKey = getNoteWeekKey(todayStr).key;
 
-      const board = document.getElementById('swimlane-board');
-      board.innerHTML = `
-        <div class="map-milestone" data-milestone="${currentWeekKey}">
-          <div class="map-milestone-header"><span>W36 – Sep 2026</span></div>
-          <div class="map-day-section" data-date="${todayStr}" data-is-today="true"></div>
-        </div>
-      `;
+        const board = document.getElementById('swimlane-board');
+        board.innerHTML = `
+          <div class="map-milestone" data-milestone="${currentWeekKey}">
+            <div class="map-milestone-header"><span>W36 – Sep 2026</span></div>
+            <div class="map-day-section" data-date="${todayStr}" data-is-today="true"></div>
+          </div>
+        `;
 
-      const appMain = document.getElementById('app-main');
-      appMain.scrollTop = 100;
-      Object.defineProperty(appMain, 'scrollHeight', { value: 1000, configurable: true });
-      Object.defineProperty(appMain, 'clientHeight', { value: 500, configurable: true });
-      appMain.getBoundingClientRect = () => ({ top: 0, bottom: 500, height: 500 });
+        const appMain = document.getElementById('app-main');
+        appMain.scrollTop = 100;
+        Object.defineProperty(appMain, 'scrollHeight', { value: 1000, configurable: true });
+        Object.defineProperty(appMain, 'clientHeight', { value: 500, configurable: true });
+        appMain.getBoundingClientRect = () => ({ top: 0, bottom: 500, height: 500 });
 
-      const milestone = board.querySelector('.map-milestone');
-      milestone.getBoundingClientRect = () => ({ top: 50, bottom: 300, height: 250 });
-      const daySection = board.querySelector('.map-day-section');
-      daySection.getBoundingClientRect = () => ({ top: 60, bottom: 150, height: 90 });
+        const milestone = board.querySelector('.map-milestone');
+        milestone.getBoundingClientRect = () => ({ top: 50, bottom: 300, height: 250 });
+        const daySection = board.querySelector('.map-day-section');
+        daySection.getBoundingClientRect = () => ({ top: 60, bottom: 150, height: 90 });
 
-      updateNotesScrollIndicator();
+        act(() => {
+          updateNotesScrollIndicator();
+        });
 
-      const hud = document.getElementById('notes-scroll-hud');
-      const label = document.getElementById('notes-scroll-hud-label');
-      const today = document.getElementById('notes-scroll-hud-today');
+        const hud = document.getElementById('notes-scroll-hud');
+        const label = document.getElementById('notes-scroll-hud-label');
+        const today = document.getElementById('notes-scroll-hud-today');
 
-      expect(hud.classList.contains('visible')).toBe(true);
-      expect(label.textContent).toBe(t('notes.thisWeek'));
-      expect(today.style.display).toBe('inline-flex');
+        expect(hud.classList.contains('visible')).toBe(true);
+        expect(label.textContent).toBe(t('notes.thisWeek'));
+        expect(today.style.display).toBe('inline-flex');
+      } finally {
+        cleanup();
+        resetNotesChromeStore();
+        delete window.__secretaryNotesChromeBridge;
+      }
     });
 
     it('scrolls to today element smoothly when scrollToTodayNotes is triggered', () => {
@@ -798,8 +875,21 @@ describe('Notes Search, Timeline Shrinking & Agent Notes Search Pagination', () 
   });
 
   describe('renderChronologicalMapView search & timeline shrinking', () => {
+    let unmountBoard = null;
+
+    beforeEach(() => {
+      unmountBoard = mountWorkspaceBoardForTest();
+    });
+
+    afterEach(() => {
+      if (unmountBoard) {
+        unmountBoard();
+        unmountBoard = null;
+      }
+    });
+
     it('shrinks timeline to only matching milestones and hides non-matching milestones', async () => {
-      const board = document.getElementById('swimlane-board');
+      const board = setWorkspaceBoardModeWithFlush('notes');
       global.manifest = [
         { id: 'n1', title: 'Roadmap Kickoff', date: '2026-08-05', path: 'notes/n1.html' },
         { id: 'n2', title: 'Vacation Plan', date: '2026-09-10', path: 'notes/n2.html' }
@@ -810,7 +900,9 @@ describe('Notes Search, Timeline Shrinking & Agent Notes Search Pagination', () 
       global.searchQuery = 'Roadmap';
       const matchingNotes = [global.manifest[0]];
 
-      await renderChronologicalMapView(board, matchingNotes);
+      await act(async () => {
+        await renderChronologicalMapView(board, matchingNotes);
+      });
 
       // Verify the map milestone for August 2026 is rendered
       const milestoneAugust = board.querySelector('[data-milestone*="2026-W32"]') || board.querySelector('.map-milestone');
@@ -824,7 +916,7 @@ describe('Notes Search, Timeline Shrinking & Agent Notes Search Pagination', () 
     });
 
     it('renders empty filter state when no notes or planned notes match search', async () => {
-      const board = document.getElementById('swimlane-board');
+      const board = setWorkspaceBoardModeWithFlush('notes');
       global.manifest = [
         { id: 'n1', title: 'Roadmap Kickoff', date: '2026-08-05', path: 'notes/n1.html' }
       ];
@@ -833,7 +925,9 @@ describe('Notes Search, Timeline Shrinking & Agent Notes Search Pagination', () 
       ];
       global.searchQuery = 'NonExistentXYZ';
 
-      await renderChronologicalMapView(board, []);
+      await act(async () => {
+        await renderChronologicalMapView(board, []);
+      });
 
       expect(board.innerHTML).toContain(t('board.noNotesMatchFilter'));
     });
@@ -991,53 +1085,87 @@ describe('Notes Tab View Modes & Timeline Zoom Engine', () => {
 
   describe('scrollToReaderNote TOC Navigation', () => {
     it('scrolls appMain container even when appMain.scrollTop is 0', () => {
-      document.body.innerHTML = `
-        <div id="app-main">
-          <div id="reader-note-0" class="reader-note-card"></div>
-          <div id="reader-note-1" class="reader-note-card"></div>
-        </div>
-      `;
+      document.body.innerHTML = `<div id="app-main"></div>`;
       const appMain = document.getElementById('app-main');
-      appMain.scrollTop = 0;
-      let scrollToCalled = false;
-      let targetScroll = null;
-      appMain.scrollTo = (options) => {
-        scrollToCalled = true;
-        targetScroll = options;
-      };
+      registerAppMainElement(appMain);
+      const unmountBoard = mountWorkspaceBoardForTest();
+      try {
+        act(() => {
+          syncNotesBoardWithFlush({
+            kind: 'reader',
+            targetTitle: 'Reader',
+            hasFilterTarget: false,
+            notes: [
+              { path: 'n0.html', title: 'Note 0', isDaily: false },
+              { path: 'n1.html', title: 'Note 1', isDaily: false },
+            ],
+            onScrollToNote: () => {},
+            onEditNote: () => {},
+            onClearFilter: () => {},
+          });
+        });
 
-      const el1 = document.getElementById('reader-note-1');
-      el1.getBoundingClientRect = () => ({ top: 400, bottom: 600, height: 200 });
-      appMain.getBoundingClientRect = () => ({ top: 0, bottom: 800, height: 800 });
+        appMain.scrollTop = 0;
+        let scrollToCalled = false;
+        let targetScroll = null;
+        appMain.scrollTo = (options) => {
+          scrollToCalled = true;
+          targetScroll = options;
+        };
 
-      scrollToReaderNote(1);
+        const el1 = document.getElementById('reader-note-1');
+        el1.getBoundingClientRect = () => ({ top: 400, bottom: 600, height: 200 });
+        appMain.getBoundingClientRect = () => ({ top: 0, bottom: 800, height: 800 });
 
-      expect(scrollToCalled).toBe(true);
-      expect(targetScroll.top).toBe(384); // (400 - 0) - 16 offset = 384
+        act(() => {
+          scrollToReaderNote(1);
+        });
+
+        expect(scrollToCalled).toBe(true);
+        expect(targetScroll.top).toBe(384); // (400 - 0) - 16 offset = 384
+      } finally {
+        unmountBoard();
+        registerAppMainElement(null);
+      }
     });
 
     it('sets programmatic scroll flag to prevent intermediate observer interrupts', () => {
-      document.body.innerHTML = `
-        <div id="app-main">
-          <div class="reader-toc-sidebar">
-            <button id="reader-toc-item-0" class="reader-toc-item"></button>
-            <button id="reader-toc-item-1" class="reader-toc-item"></button>
-          </div>
-          <div id="reader-note-0" class="reader-note-card"></div>
-          <div id="reader-note-1" class="reader-note-card"></div>
-        </div>
-      `;
+      document.body.innerHTML = `<div id="app-main"></div>`;
       const appMain = document.getElementById('app-main');
-      appMain.scrollTo = () => {};
-      const el1 = document.getElementById('reader-note-1');
-      el1.getBoundingClientRect = () => ({ top: 400, bottom: 600, height: 200 });
-      appMain.getBoundingClientRect = () => ({ top: 0, bottom: 800, height: 800 });
+      registerAppMainElement(appMain);
+      const unmountBoard = mountWorkspaceBoardForTest();
+      try {
+        act(() => {
+          syncNotesBoardWithFlush({
+            kind: 'reader',
+            targetTitle: 'Reader',
+            hasFilterTarget: false,
+            notes: [
+              { path: 'n0.html', title: 'Note 0', isDaily: false },
+              { path: 'n1.html', title: 'Note 1', isDaily: false },
+            ],
+            onScrollToNote: () => {},
+            onEditNote: () => {},
+            onClearFilter: () => {},
+          });
+        });
 
-      scrollToReaderNote(1);
+        appMain.scrollTo = () => {};
+        const el1 = document.getElementById('reader-note-1');
+        el1.getBoundingClientRect = () => ({ top: 400, bottom: 600, height: 200 });
+        appMain.getBoundingClientRect = () => ({ top: 0, bottom: 800, height: 800 });
 
-      const item1 = document.getElementById('reader-toc-item-1');
-      expect(item1.classList.contains('active')).toBe(true);
-      expect(typeof isReaderProgrammaticScroll !== 'undefined' && isReaderProgrammaticScroll).toBe(true);
+        act(() => {
+          scrollToReaderNote(1);
+        });
+
+        const item1 = document.getElementById('reader-toc-item-1');
+        expect(item1.classList.contains('active')).toBe(true);
+        expect(typeof isReaderProgrammaticScroll !== 'undefined' && isReaderProgrammaticScroll).toBe(true);
+      } finally {
+        unmountBoard();
+        registerAppMainElement(null);
+      }
     });
   });
 

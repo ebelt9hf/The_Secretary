@@ -1,5 +1,8 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountNoteEditorModalsForTest } from '../helpers/mount-note-editor-modals.tsx';
+import { registerMainEditorElement } from '../../src/store/noteEditorHostStore';
+import { newNoteDraftRepository } from '../../src/store/ui/newNoteDraftRepository';
 
 describe('Note Templates Working Language & Header Preview Engine', () => {
   beforeAll(() => {
@@ -38,6 +41,7 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
     };
 
     loadScriptsIntoGlobal([
+      'js/app-state.js',
       'js/app-utils.js',
       'js/translations.js',
       'js/app-i18n.js',
@@ -67,6 +71,7 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
       </div>
       <div id="edit-textarea" contenteditable="true"></div>
     `;
+    registerMainEditorElement(document.getElementById('edit-textarea'));
 
     globalThis.settings = {
       ui: { theme: 'system', colors: {} },
@@ -170,8 +175,23 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
   });
 
   describe('Template Picker UI & Header Rendering', () => {
+    let modalHarness = null;
+
+    beforeEach(() => {
+      modalHarness = mountNoteEditorModalsForTest();
+    });
+
+    afterEach(() => {
+      if (modalHarness) {
+        modalHarness.unmount();
+        modalHarness = null;
+      }
+    });
+
     it('renders template cards with header pills in selected language', () => {
-      renderTemplatePickerGrid('en');
+      modalHarness.act(() => {
+        renderTemplatePickerGrid('en');
+      });
       const grid = document.getElementById('template-picker-grid');
       expect(grid.children.length).toBeGreaterThanOrEqual(5);
 
@@ -182,11 +202,15 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
     });
 
     it('switches template header language live when onTemplatePickerLanguageChange is called', () => {
-      renderTemplatePickerGrid('en');
+      modalHarness.act(() => {
+        renderTemplatePickerGrid('en');
+      });
       let grid = document.getElementById('template-picker-grid');
       expect(grid.textContent).toContain('1-on-1 Meeting');
 
-      onTemplatePickerLanguageChange('fr');
+      modalHarness.act(() => {
+        onTemplatePickerLanguageChange('fr');
+      });
       grid = document.getElementById('template-picker-grid');
       expect(grid.textContent).toContain('Réunion 1-à-1');
       expect(grid.textContent).toContain('Contexte personnel et prise de contact');
@@ -237,10 +261,10 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
 
       await createSyncNoteForCollaborator('Alice');
 
-      const contentEl = document.getElementById('nn-content');
-      expect(contentEl.value).toContain('# Agenda / Points to Discuss');
-      expect(contentEl.value).toContain('# Meeting Notes');
-      expect(contentEl.value).toContain('@Alice Review sprint deliverables');
+      const content = newNoteDraftRepository.get('content');
+      expect(content).toContain('# Agenda / Points to Discuss');
+      expect(content).toContain('# Meeting Notes');
+      expect(content).toContain('@Alice Review sprint deliverables');
     });
 
     it('generates 1-on-1 sync note in configured working language (French)', async () => {
@@ -251,9 +275,9 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
 
       await createSyncNoteForCollaborator('Bob');
 
-      const contentEl = document.getElementById('nn-content');
-      expect(contentEl.value).toContain('# Ordre du jour / Points à discuter');
-      expect(contentEl.value).toContain('# Notes de réunion');
+      const content = newNoteDraftRepository.get('content');
+      expect(content).toContain('# Ordre du jour / Points à discuter');
+      expect(content).toContain('# Notes de réunion');
     });
   });
 

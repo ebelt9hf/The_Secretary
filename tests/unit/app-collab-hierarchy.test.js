@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
+import { act } from 'react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { mountCollabOverlaysForTest, mountTeamPanelForTest } from '../helpers/mount-collab-overlays.tsx';
 
 describe('Colleague Map Hierarchy, Dedup, Top Boss, and Team Combobox', () => {
+  let unmountCollabOverlays;
+  let unmountTeamPanel;
   beforeAll(() => {
     globalThis.window = globalThis;
     globalThis.document = window.document;
@@ -53,6 +57,7 @@ describe('Colleague Map Hierarchy, Dedup, Top Boss, and Team Combobox', () => {
     globalThis.showPromptDialog = vi.fn().mockResolvedValue('Infrastructure Squad');
     document.body.innerHTML = `
       <div id="test-container"></div>
+      <div id="team-panel" class="team-panel" style="display:none;"></div>
       <div id="modal-collab-details" style="display:none;">
         <div id="collab-details-modal-content"></div>
       </div>
@@ -83,6 +88,20 @@ describe('Colleague Map Hierarchy, Dedup, Top Boss, and Team Combobox', () => {
     };
 
     globalThis.reindexColleaguesDb();
+    unmountCollabOverlays = mountCollabOverlaysForTest();
+    unmountTeamPanel = mountTeamPanelForTest();
+  });
+
+  afterEach(() => {
+    if (typeof unmountTeamPanel === 'function') {
+      unmountTeamPanel();
+      unmountTeamPanel = null;
+    }
+    if (typeof unmountCollabOverlays === 'function') {
+      unmountCollabOverlays();
+      unmountCollabOverlays = null;
+    }
+    document.body.innerHTML = '';
   });
 
   describe('Hierarchy & 4-Level Org Chart Dedup', () => {
@@ -124,22 +143,26 @@ describe('Colleague Map Hierarchy, Dedup, Top Boss, and Team Combobox', () => {
     });
 
     it('renders the complete org tree without duplicating any colleague', () => {
-      const container = document.getElementById('test-container');
-      globalThis.renderOrgView(container);
+      const panel = document.getElementById('team-panel');
+      if (panel) panel.style.display = 'flex';
+      const host = document.getElementById('collab-team-layout-host');
+      act(() => {
+        globalThis.renderOrgView(host);
+      });
 
       // Verify CEO has the Top Leader badge rendered
-      expect(container.textContent).toContain('Top Leader');
-      expect(container.textContent).toContain('CEO Alice');
+      expect(host.textContent).toContain('Top Leader');
+      expect(host.textContent).toContain('CEO Alice');
 
       // Check for node duplicates: each colleague card should appear exactly ONCE
       const allColleagueIds = ['me', 'col-vp-bob', 'col-vp-sarah', 'col-lead-charlie', 'col-lead-david', 'col-dev-eve', 'col-dev-frank'];
       for (const id of allColleagueIds) {
-        const renderedCards = container.querySelectorAll(`[data-colleague-id="${id}"]`);
+        const renderedCards = host.querySelectorAll(`[data-colleague-id="${id}"]`);
         expect(renderedCards.length).toBe(1);
       }
 
       // Verify no virtual manager node was rendered for the top team
-      expect(container.textContent).not.toContain('Manager (Executive Team)');
+      expect(host.textContent).not.toContain('Manager (Executive Team)');
     });
 
     it('only shows a team box when the node is actually the manager of that team', () => {
@@ -244,11 +267,13 @@ describe('Colleague Map Hierarchy, Dedup, Top Boss, and Team Combobox', () => {
   describe('Colleague Modal and Team Creation Auto-Assign', () => {
     it('auto-assigns a newly created team to the colleague', async () => {
       // Open collaborator modal for Eve Dev
-      globalThis.showCollaboratorModal('Eve Dev');
+      act(() => {
+        globalThis.showCollaboratorModal('Eve Dev');
+      });
 
       const modalContent = document.getElementById('collab-details-modal-content');
       const mount = modalContent.querySelector('#collab-details-team-combobox-mount');
-      expect(mount).toBeDefined();
+      expect(mount).not.toBeNull();
 
       const createBtn = mount.querySelector('button.btn');
       expect(createBtn).toBeDefined();

@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import {
+  registerContainerElement,
+  registerMainEditorElement,
+  registerTitleInputElement,
+  resetNoteEditorHostStore,
+} from '../../src/store/noteEditorHostStore';
 
 describe('Note Todo Workstream Inheritance', () => {
   beforeAll(() => {
@@ -18,6 +24,8 @@ describe('Note Todo Workstream Inheritance', () => {
   });
 
   afterEach(async () => {
+    resetNoteEditorHostStore();
+    registerContainerElement('editor-extra', null);
     // Allow any scheduled short timers (such as openTodoOverlay 50ms) to settle cleanly before test context teardown
     await new Promise(resolve => setTimeout(resolve, 60));
   });
@@ -28,6 +36,9 @@ describe('Note Todo Workstream Inheritance', () => {
       <div id="editor-extra"></div>
       <div id="edit-title"></div>
     `;
+    registerMainEditorElement(document.getElementById('edit-textarea'));
+    registerContainerElement('editor-extra', document.getElementById('editor-extra'));
+    registerTitleInputElement(document.getElementById('edit-title'));
 
     global.todosManifest = [];
     global.saveTodosManifest = vi.fn().mockResolvedValue(true);

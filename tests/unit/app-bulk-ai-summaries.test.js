@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { installChatModule } from '../../src/modules/chat';
 
 describe('Bulk AI Summaries - Skip Already Summarized Notes', () => {
   beforeAll(() => {
@@ -134,5 +135,20 @@ describe('Bulk AI Summaries - Skip Already Summarized Notes', () => {
     expect(globalThis.showConfirmDialog).not.toHaveBeenCalled();
     expect(globalThis.LLMService.generateNoteSummary).not.toHaveBeenCalled();
     expect(globalThis.toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps localized confirmation flow from llm.ts even after installChatModule runs', async () => {
+    installChatModule();
+    const today = new Date().toISOString().slice(0, 10);
+    globalThis.manifest = [
+      { path: 'notes/meeting-new.html', date: today, title: 'Meeting New', summary: '' }
+    ];
+    globalThis.StorageAPI.readNoteContent.mockResolvedValue('<html><body><div class="note-body">Content</div></body></html>');
+    globalThis.showConfirmDialog = vi.fn().mockResolvedValue(false);
+
+    await globalThis.runBulkAISummaries();
+
+    expect(globalThis.showConfirmDialog).toHaveBeenCalledTimes(1);
+    expect(globalThis.LLMService.generateNoteSummary).not.toHaveBeenCalled();
   });
 });

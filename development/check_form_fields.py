@@ -17,11 +17,11 @@ def check_form_fields(base_dir=None):
     files_to_check = []
     patterns = [
         os.path.join(base_dir, '*.html'),
-        os.path.join(base_dir, 'templates', '*.html'),
         os.path.join(base_dir, 'js', '*.js'),
+        os.path.join(base_dir, 'src', '**', '*.tsx'),
     ]
     for pat in patterns:
-        files_to_check.extend(glob.glob(pat))
+        files_to_check.extend(glob.glob(pat, recursive=True))
     
     ignored_keywords = ('vendor', 'firebase', 'app-prompts.js', 'app-state.js')
     violations = []

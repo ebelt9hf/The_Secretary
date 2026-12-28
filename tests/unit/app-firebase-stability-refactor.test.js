@@ -15,6 +15,7 @@ describe('Firebase & Storage Stability Refactor Tests', () => {
       'js/firebase-config.js',
       'js/app-crypto.js',
       'js/app-utils.js',
+      'js/app-fs.js',
       'js/app-storage.js',
       'js/app-firebase-sync.js',
       'js/app-notes.js',
@@ -113,15 +114,18 @@ describe('Firebase & Storage Stability Refactor Tests', () => {
   });
 
   describe('StorageAPI _collectLocalNoteEntries Helper', () => {
-    it('collects note entries from manifest and buffer into a Map', async () => {
-      globalThis.manifest = [
-        { id: 'note-1', path: 'notes/note-1.html', title: 'Note 1', updated: 1000 }
-      ];
-      globalThis.metadataBuffer = [
-        { id: 'note-2', path: 'notes/note-2.html', title: 'Note 2', updated: 2000 }
-      ];
+    it('collects note entries from the manifest and buffer files, not from the notes in memory', async () => {
+      const files = {
+        'notes/manifest.json': [{ id: 'note-1', path: 'notes/note-1.html', title: 'Note 1', updated: 1000 }],
+        'notes/metadata-buffer.json': { items: [{ id: 'note-2', path: 'notes/note-2.html', title: 'Note 2', updated: 2000 }] }
+      };
+      const readJSON = vi.spyOn(window.StorageAPI, '_readJSON').mockImplementation(async (file, fallback) => files[file] || fallback);
+      globalThis.manifest = [{ id: 'cloud-note', path: 'notes/cloud-note.html', title: 'Cloud note' }];
+      globalThis.metadataBuffer = [];
 
       const localMap = await window.StorageAPI._collectLocalNoteEntries();
+      readJSON.mockRestore();
+      expect(localMap.has('cloud-note')).toBe(false);
       expect(localMap instanceof Map).toBe(true);
       expect(localMap.has('note-1')).toBe(true);
       expect(localMap.get('note-1').title).toBe('Note 1');
@@ -170,8 +174,8 @@ describe('Firebase & Storage Stability Refactor Tests', () => {
         await new Promise((r) => setTimeout(r, 50));
       });
 
-      const p1 = globalThis.submitLinkEmailUI();
-      const p2 = globalThis.submitLinkEmailUI();
+      const p1 = globalThis.submitLinkEmailUI({ email: 'test@example.com', password: 'secret123' });
+      const p2 = globalThis.submitLinkEmailUI({ email: 'test@example.com', password: 'secret123' });
       await Promise.all([p1, p2]);
 
       expect(callCount).toBe(1);
@@ -185,8 +189,8 @@ describe('Firebase & Storage Stability Refactor Tests', () => {
         await new Promise((r) => setTimeout(r, 50));
       });
 
-      const p1 = globalThis.submitPasswordResetUI();
-      const p2 = globalThis.submitPasswordResetUI();
+      const p1 = globalThis.submitPasswordResetUI({ email: 'test@example.com' });
+      const p2 = globalThis.submitPasswordResetUI({ email: 'test@example.com' });
       await Promise.all([p1, p2]);
 
       expect(callCount).toBe(1);
@@ -284,47 +288,6 @@ describe('Firebase & Storage Stability Refactor Tests', () => {
 
       window.StorageAPI.setStorageEngine('filesystem');
       window.FirebaseSyncService.state.isUnlocked = false;
-    });
-  });
-
-  describe('Passphrase Rotation Encrypted Store Helper', () => {
-    it('_rotateEncryptedStoreRecords re-encrypts records and updates stores', async () => {
-      const syncService = window.FirebaseSyncService;
-      syncService.state = syncService.state || {};
-      syncService.state.userId = 'user-123';
-      syncService.state.encryptedDocs = new Map();
-
-      const oldDerivedKey = 'old-key';
-      const newKey = 'new-key';
-
-      // Mock CryptoEngine
-      globalThis.CryptoEngine = globalThis.CryptoEngine || {};
-      const decryptSpy = vi.spyOn(globalThis.CryptoEngine, 'decryptData').mockResolvedValue({ title: 'Secret Doc' });
-      const encryptSpy = vi.spyOn(globalThis.CryptoEngine, 'encryptData').mockResolvedValue({ iv: 'iv-2', ciphertext: 'cipher-2' });
-
-      // Put record in state
-      syncService.state.encryptedDocs.set('doc-1', { id: 'doc-1', iv: 'iv-1', ciphertext: 'cipher-1' });
-
-      let savedRemote = null;
-      await syncService._rotateEncryptedStoreRecords({
-        storeName: 'docs',
-        stateMapName: 'encryptedDocs',
-        cacheName: 'docsCache',
-        oldDerivedKey,
-        newKey,
-        saveRemoteFn: async (uid, id, r) => { savedRemote = { uid, id, r }; },
-        isDoc: true,
-        label: 'doc'
-      });
-
-      expect(decryptSpy).toHaveBeenCalled();
-      expect(encryptSpy).toHaveBeenCalled();
-      const updated = syncService.state.encryptedDocs.get('doc-1');
-      expect(updated.iv).toBe('iv-2');
-      expect(updated.ciphertext).toBe('cipher-2');
-
-      decryptSpy.mockRestore();
-      encryptSpy.mockRestore();
     });
   });
 

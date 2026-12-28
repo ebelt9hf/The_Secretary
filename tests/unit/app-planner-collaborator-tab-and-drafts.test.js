@@ -1,20 +1,40 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { act, fireEvent } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
+import { readScriptWithCompanions } from '../helpers/load-globals.js';
+import { mountPlannerDialogsForTest } from '../helpers/mount-planner-dialogs.tsx';
+import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
+import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
+import { resetToastStore } from '../../src/store/toastStore';
+import { installPlannerProposalsModule } from '../../src/modules/plannerProposals';
+import { installPlannerAutobalanceModule } from '../../src/modules/plannerAutobalance';
+import { installPlannerModule } from '../../src/modules/planner';
+import { installCollabModule } from '../../src/modules/collab';
+import { installOverlayMediaModule } from '../../src/modules/overlayMedia';
+import { installOverlayModule } from '../../src/modules/overlay';
+import { registerContainerElement } from '../../src/store/noteEditorHostStore';
 
 describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecycle', () => {
   let overlayScope;
   let plannerScope;
+  let unmountDialogs;
+  let cleanupBusSubs = null;
 
   beforeEach(() => {
     global.document = document;
     global.window = window;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
+    eventBus.clear();
+    resetToastStore();
+    installGlobalEventBus();
+    cleanupBusSubs = initEventBusSubscriptions();
+    unmountDialogs = mountPlannerDialogsForTest();
 
-    const overlayCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-overlay.js'), 'utf8');
-    const collabCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-collab.js'), 'utf8');
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../js/app-planner.js'), 'utf8');
+    installCollabModule();
+    installOverlayMediaModule();
+    installOverlayModule();
 
     const setupCode = `
       var colleaguesDb = {
@@ -31,6 +51,8 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       window.rootHandle = null;
       window.saveColleaguesDb = vi.fn().mockResolvedValue(true);
       window.colleaguesDb = colleaguesDb;
+      window.colleaguesById = new Map();
+      window.colleaguesByNormLabel = new Map();
       window.plannerEvents = [];
       window.plannerProposals = [];
       window.todosManifest = [];
@@ -119,34 +141,76 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
         return dict[key] || key;
       };
 
-      ${collabCode}
       if (typeof initColleagues === 'function') initColleagues(colleaguesDb);
       if (typeof reindexColleaguesDb === 'function') reindexColleaguesDb();
-      ${overlayCode}
-      ${plannerCode}
 
       return {
-        populateCollaboratorMultiPicker,
-        readCollaboratorMultiPicker,
-        populateCollaboratorPicker,
-        readCollaboratorPicker,
-        openPlannerModal,
-        openPlanEventModal,
-        openPlanEventModalFromProposal,
-        dismissPlannerProposal,
-        renderPlannerEventsForDayHTML,
-        togglePlannerProposalsView,
-        getPlannerProposals,
-        setPlannerProposals,
-        persistPlannerProposals,
-        normalizePlannerCollaboratorIds,
+        populateCollaboratorMultiPicker: window.populateCollaboratorMultiPicker,
+        readCollaboratorMultiPicker: window.readCollaboratorMultiPicker,
+        populateCollaboratorPicker: window.populateCollaboratorPicker,
+        readCollaboratorPicker: window.readCollaboratorPicker,
+        normalizePlannerCollaboratorIds: window.normalizePlannerCollaboratorIds,
         colleaguesDb
       };
     `;
 
     const fn = new Function(setupCode);
     overlayScope = fn();
+    installPlannerProposalsModule();
+    installPlannerAutobalanceModule();
+    installPlannerModule();
+    Object.assign(overlayScope, {
+      openPlanEventModal: window.openPlanEventModal,
+      openPlanEventModalFromProposal: window.openPlanEventModalFromProposal,
+      dismissPlannerProposal: window.dismissPlannerProposal,
+      renderPlannerEventsForDayHTML: window.renderPlannerEventsForDayHTML,
+      togglePlannerProposalsView: window.togglePlannerProposalsView,
+      getPlannerProposals: window.getPlannerProposals,
+      setPlannerProposals: window.setPlannerProposals,
+      persistPlannerProposals: window.persistPlannerProposals,
+    });
     plannerScope = overlayScope;
+  });
+
+  afterEach(() => {
+    if (cleanupBusSubs) {
+      cleanupBusSubs();
+      cleanupBusSubs = null;
+    }
+    eventBus.clear();
+    resetToastStore();
+    registerContainerElement('test-collab-list', null);
+    registerContainerElement('test-single-picker', null);
+    unmountDialogs?.();
+    delete window.openPlanEventModal;
+    delete window.renderPlanner;
+    vi.restoreAllMocks();
+    installGlobalEventBus();
+  });
+
+  describe('Accepting a proposal through the form', () => {
+    const openProposal = () => {
+      window.setPlannerProposals([{
+        id: 'p-1', title: 'Kick-off', date: '2099-09-16', startTime: '14:00', endTime: '15:00', type: 'call',
+        status: 'pending', source: 'Agent', collaborators: ['Bob Martin', 'Nina Kovac', 'Al']
+      }]);
+      act(() => window.openPlanEventModalFromProposal('p-1'));
+      return vi.waitFor(() => {
+        const pills = [...document.querySelectorAll('#pe-collaborators-list .tag-pill')];
+        expect(pills.length).toBeGreaterThan(0);
+        return pills.map(pill => pill.dataset.tag);
+      });
+    };
+    const names = () => window.colleaguesDb.colleagues.map(c => c.label);
+
+    it('keeps people who are not colleagues yet, and does not take them for somebody else', async () => {
+      expect(await openProposal()).toEqual(['Bob Martin', 'Nina Kovac', 'Al']); // not "Alan Walker"
+      expect(names()).not.toContain('Nina Kovac'); // the form could still be cancelled
+      fireEvent.click(document.querySelector('#planner-dynamic-modal .btn-save:last-of-type'));
+      await vi.waitFor(() => expect(window.plannerEvents).toHaveLength(1));
+      expect(window.plannerEvents[0].collaborators).toEqual(['Bob Martin', 'Nina Kovac', 'Al']);
+      expect(names()).toEqual(expect.arrayContaining(['Nina Kovac', 'Al']));
+    });
   });
 
   describe('populateCollaboratorMultiPicker Tab Autofill & Visual Hints', () => {
@@ -154,6 +218,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const wrap = container.querySelector('.tag-input-wrap');
@@ -174,6 +239,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -191,6 +257,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -212,6 +279,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -235,6 +303,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -256,6 +325,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -304,6 +374,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -334,6 +405,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -355,6 +427,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-single-picker';
       document.body.appendChild(container);
+      registerContainerElement('test-single-picker', container);
 
       overlayScope.populateCollaboratorPicker('test-single-picker', '', { allowEmpty: true, createOnType: true });
       const input = container.querySelector('input.tag-add');
@@ -383,6 +456,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       const initialCount = overlayScope.colleaguesDb.colleagues.length;
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
@@ -404,6 +478,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       const container = document.createElement('div');
       container.id = 'test-collab-list';
       document.body.appendChild(container);
+      registerContainerElement('test-collab-list', container);
 
       overlayScope.populateCollaboratorMultiPicker('test-collab-list', []);
       const input = container.querySelector('input.tag-add');
@@ -541,7 +616,7 @@ describe('Planner Collaborator Tab Autofill, Ghost Completion, and Draft Lifecyc
       expect(cancelBtn.textContent).toBe('Cancel');
 
       // Click Cancel
-      cancelBtn.click();
+      await fireEvent.click(cancelBtn);
 
       await new Promise(r => setTimeout(r, 50));
 

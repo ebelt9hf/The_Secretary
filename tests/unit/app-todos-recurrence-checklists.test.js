@@ -1,5 +1,7 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { getTodoEditorState, resetTodoEditorStore, updateTodoEditorState } from '../../src/store/todosOverlaysStore';
+import { registerContainerElement } from '../../src/store/noteEditorHostStore';
 
 describe('Todos Checklists, Recurrence & Search (app-todos-board.js)', () => {
   beforeAll(() => {
@@ -160,16 +162,18 @@ describe('Todos Checklists, Recurrence & Search (app-todos-board.js)', () => {
   describe('Task Modal Owner & Requester Assignment (saveTodoFromOverlay)', () => {
     beforeEach(() => {
       document.body.innerHTML = `
-        <div id="todo-edit-overlay">
-          <input id="todo-edit-title" value="Refactor API client" />
-          <select id="todo-edit-quadrant"><option value="Q1" selected>Q1</option></select>
-          <select id="todo-edit-workstream"><option value="Core" selected>Core</option></select>
-          <textarea id="todo-edit-context">Add retry support</textarea>
-          <div id="todo-edit-owner-picker"></div>
-          <div id="todo-edit-asked-by-picker"></div>
-          <input type="checkbox" id="todo-edit-recurrence-enabled" />
-        </div>
+        <div id="todo-edit-owner-picker"></div>
+        <div id="todo-edit-asked-by-picker"></div>
       `;
+      registerContainerElement('todo-edit-owner-picker', document.getElementById('todo-edit-owner-picker'));
+      registerContainerElement('todo-edit-asked-by-picker', document.getElementById('todo-edit-asked-by-picker'));
+      resetTodoEditorStore();
+      updateTodoEditorState({
+        title: 'Refactor API client',
+        quadrant: 'Q1',
+        workstream: 'Core',
+        context: 'Add retry support',
+      });
       globalThis.getColleagueLabelById = (id, fallback) => {
         if (id === 'collab-sarah') return 'Sarah';
         if (id === 'collab-alex') return 'Alex';
@@ -179,6 +183,13 @@ describe('Todos Checklists, Recurrence & Search (app-todos-board.js)', () => {
       globalThis.getDefaultMeLabel = () => 'Me';
       globalThis.saveTodosManifest = async () => {};
       globalThis.updateTodoLinkedNote = async () => {};
+      globalThis.refreshTodoViews = () => {};
+      globalThis.getCollaboratorDisplayName ??= (value) => String(value || '');
+    });
+
+    afterEach(() => {
+      registerContainerElement('todo-edit-owner-picker', null);
+      registerContainerElement('todo-edit-asked-by-picker', null);
     });
 
     it('updates owner and askedBy when editing an existing task in the modal', async () => {
@@ -255,6 +266,90 @@ describe('Todos Checklists, Recurrence & Search (app-todos-board.js)', () => {
 
       const aliasVal = getCollaboratorPickerValue('todo-edit-owner-picker');
       expect(aliasVal).toBe('collab-sarah');
+    });
+
+    it('starts a new task without the subtasks, notes and recurrence of the task opened before', async () => {
+      globalThis.todosManifest = [{
+        id: 'todo-old',
+        title: 'Old task',
+        priority: 'Q1',
+        checklist: [{ id: 'c1', text: 'Old step', done: false }],
+        recurrence: { enabled: true, freq: 'daily', interval: 1 },
+      }, { id: 'todo-weekly', title: 'Weekly', priority: 'Q1' }];
+      await openTodoOverlay('todo-old');
+      expect(getTodoEditorState()).toMatchObject({ isRecurrenceEnabled: true, recurrenceFreq: 'daily', checklistProgress: '0/1' });
+      closeTodoOverlay();
+
+      await openTodoOverlay('todo-weekly');
+      expect(getTodoEditorState()).toMatchObject({ isRecurrenceEnabled: false, recurrenceFreq: 'weekly' });
+      closeTodoOverlay();
+
+      await openTodoOverlay('todo-old');
+      closeTodoOverlay();
+      await openNewTodoDialog({ title: 'New task' });
+      expect(getTodoEditorState()).toMatchObject({
+        isRecurrenceEnabled: false, checklist: [], checklistProgress: '', assocNoteChips: [],
+      });
+      await saveTodoFromOverlay();
+      expect(globalThis.todosManifest.find(x => x.title === 'New task').recurrence).toBeUndefined();
+    });
+
+    it('keeps the half-typed subtask and update when a refresh reopens the open task', async () => {
+      globalThis.todosManifest = [{ id: 'todo-a', title: 'A', priority: 'Q1' }, { id: 'todo-b', title: 'B', priority: 'Q1' }];
+      await openTodoOverlay('todo-a');
+      updateTodoEditorState({ newChecklistText: 'half a st', updateText: 'half an up' });
+      await openTodoOverlay('todo-a');
+      expect(getTodoEditorState()).toMatchObject({ newChecklistText: 'half a st', updateText: 'half an up' });
+      await openTodoOverlay('todo-b');
+      expect(getTodoEditorState()).toMatchObject({ newChecklistText: '', updateText: '' });
+      closeTodoOverlay();
+    });
+
+    it('keeps unsaved edits when a refresh reopens the open task, and shows changes to the other fields', async () => {
+      const upd = (id) => ({ id, date: '2026-10-01', type: 'general_update', text: id });
+      const todo = { id: 'todo-a', title: 'A', context: 'old', priority: 'Q1', dueDate: '2026-10-01', updates: [upd('u1')] };
+      globalThis.todosManifest = [todo];
+      await openTodoOverlay('todo-a');
+      updateTodoEditorState({ title: 'A edited', isTitleEditing: true });
+      updateTodoDueDateDisplay('2026-12-24');
+      updateTodoEditorState({ updateText: 'mine' });
+      addTodoDatedUpdateFromUI();
+
+      Object.assign(todo, { title: 'A elsewhere', context: 'new', priority: 'Q3', eisenhowerQuadrant: 'Q3', updates: [upd('u1'), upd('u2')] });
+      openTodoOverlay('todo-a');
+      await openTodoOverlay('todo-a');
+
+      expect(getTodoEditorState()).toMatchObject({
+        title: 'A edited', isTitleEditing: true, dueDate: '2026-12-24', context: 'new', quadrant: 'Q3',
+      });
+      expect(getTodoEditorState().updates.map((u) => u.text)).toEqual(['u1', 'u2', 'mine']);
+      closeTodoOverlay();
+      await openTodoOverlay('todo-a');
+      expect(getTodoEditorState()).toMatchObject({ title: 'A elsewhere', dueDate: '2026-10-01' });
+      closeTodoOverlay();
+    });
+
+    it('shows a todo suggested in the chat, and marks it as accepted only when it is saved', async () => {
+      loadScriptsIntoGlobal(['js/app-chat.js']);
+      const action = { action: 'create_todo', properties: { title: 'Call Ann', context: 'About the offer', due_date: '2026-12-24' } };
+      AIChatController.messages = [{ parsed: { suggested_actions: [action] } }];
+      vi.spyOn(AIChatController, 'saveCurrentConversation').mockImplementation(() => {});
+      vi.spyOn(AIChatController, 'renderMessages').mockImplementation(() => {});
+
+      AIChatController.handleSuggestionDblClick(0, 0);
+      await vi.waitFor(() => expect(getTodoEditorState()).toMatchObject({
+        title: 'Call Ann', context: 'About the offer', dueDate: '2026-12-24',
+      }));
+      closeTodoOverlay();
+      await openNewTodoDialog({ title: 'Something else' });
+      await saveTodoFromOverlay();
+      expect(action.accepted).toBeUndefined();
+
+      AIChatController.handleSuggestionDblClick(0, 0);
+      await vi.waitFor(() => expect(getTodoEditorState().dueDate).toBe('2026-12-24'));
+      await saveTodoFromOverlay();
+      expect(todosManifest.at(-1)).toMatchObject({ title: 'Call Ann', dueDate: '2026-12-24' });
+      expect(action).toMatchObject({ accepted: true, createdId: todosManifest.at(-1).id });
     });
 
     it('opens new todo dialog with custom owner and askedBy', async () => {

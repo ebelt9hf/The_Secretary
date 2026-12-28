@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
+import { readExpandedHtml } from '../helpers/load-html.js';
 
 describe('Global Script Execution & Identifier Scope (app-fs.js, app-state.js, app-init.js)', () => {
   it('has no top-level const/let identifier collisions across script files loaded in app.html', () => {
-    const htmlContent = fs.readFileSync(path.resolve(process.cwd(), 'app.html'), 'utf-8');
+    const htmlContent = readExpandedHtml('app.html');
     const scriptSrcMatches = [...htmlContent.matchAll(/<script\s+src=["'](js\/[^"']+)["']/g)];
     const scriptPaths = scriptSrcMatches.map(m => m[1].split('?')[0]);
 
@@ -36,21 +37,15 @@ describe('Global Script Execution & Identifier Scope (app-fs.js, app-state.js, a
     expect(collisions).toEqual([]);
   });
 
-  it('evaluates app-state.js and app-fs.js sequentially in VM without SyntaxError or undefined exports', () => {
-    const stateCode = fs.readFileSync(path.resolve(process.cwd(), 'js/app-state.js'), 'utf-8');
-    const fsCode = fs.readFileSync(path.resolve(process.cwd(), 'js/app-fs.js'), 'utf-8');
+  it('installs src/modules/appState.ts and src/modules/fs.ts without SyntaxError or undefined exports', async () => {
+    const { installAppStateModule } = await import('../../src/modules/appState');
+    const { deepMerge, fileExists } = await import('../../src/modules/fs');
 
-    const sandbox = { window: {}, console, localStorage: { getItem: () => null } };
-    sandbox.globalThis = sandbox;
-    const context = vm.createContext(sandbox);
-
-    // Evaluating stateCode then fsCode without modification
     expect(() => {
-      vm.runInContext(stateCode, context, { filename: 'js/app-state.js' });
-      vm.runInContext(fsCode, context, { filename: 'js/app-fs.js' });
+      installAppStateModule();
     }).not.toThrow();
 
-    expect(typeof sandbox.deepMerge).toBe('function');
-    expect(typeof sandbox.fileExists).toBe('function');
+    expect(typeof deepMerge).toBe('function');
+    expect(typeof fileExists).toBe('function');
   });
 });

@@ -1,0 +1,212 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Modal } from './ui/Modal';
+import { ModalHeader } from './ui/ModalPrimitives';
+import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
+import { useI18n } from '../bridge/useI18n';
+import { notifyToast } from '../hooks/useAppUI';
+import {
+  closeQuickStash,
+  openQuickStash,
+  useQuickStashState,
+} from '../store/quickStashStore';
+
+function extractDraftPreview(raw: string): { text: string; tags: string[] } {
+  if (typeof window !== 'undefined' && window.QuickStashController?.processRawInput) {
+    return window.QuickStashController.processRawInput(raw);
+  }
+  const text = String(raw || '').trim();
+  if (!text) return { text: '', tags: [] };
+  const tags: string[] = [];
+  const cleanText = text
+    .replace(/#([a-zA-Z0-9_-]+)/g, (_, tag: string) => {
+      tags.push(tag);
+      return '';
+    })
+    .replace(/[ \t]+/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .trim();
+  return { text: cleanText || text, tags };
+}
+
+/**
+ * React Quick Stash Capture Modal portaled into #modal-quick-stash.
+ * Registers `window.__secretaryQuickStashBridge` so Cmd/Ctrl+Shift+S and
+ * legacy `QuickStashController` entrypoints drive the React modal seamlessly.
+ */
+export function QuickStashModal(): React.ReactElement {
+  const { isOpen, openCount } = useQuickStashState();
+  const { t } = useI18n();
+  const [draft, setDraft] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const isSavingRef = useRef(isSaving);
+  isSavingRef.current = isSaving;
+
+  const processed = useMemo(() => extractDraftPreview(draft), [draft]);
+
+  const handleClose = useCallback(() => {
+    if (isSavingRef.current) return;
+    closeQuickStash();
+  }, []);
+
+  const handleSave = useCallback(async () => {
+    if (isSavingRef.current) return;
+    const raw = (draftRef.current || textareaRef.current?.value || '').trim();
+    if (!raw) return;
+
+    const parsed = extractDraftPreview(raw);
+    const contentToSave =
+      parsed.tags.length > 0
+        ? `${parsed.text}\n\nTags: ${parsed.tags.map((tag) => `#${tag}`).join(' ')}`
+        : parsed.text;
+
+    setIsSaving(true);
+    isSavingRef.current = true;
+    try {
+      if (typeof window !== 'undefined' && window.StashService?.add) {
+        await window.StashService.add(contentToSave);
+      }
+      setDraft('');
+      closeQuickStash();
+      notifyToast(t('stash.quickStashSuccess', 'Saved to Stash!'), false);
+      if (typeof window !== 'undefined' && typeof window.renderStashList === 'function') {
+        window.renderStashList();
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : t('common.errorSaving', 'Error saving changes');
+      notifyToast(message, true);
+    } finally {
+      setIsSaving(false);
+      isSavingRef.current = false;
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setDraft('');
+    const focusTimer = setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 50);
+    return () => clearTimeout(focusTimer);
+  }, [isOpen, openCount]);
+
+  useOverlayLifecycle('modal-quick-stash', isOpen, handleClose);
+
+  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      void handleSave();
+    }
+  };
+
+  return (
+    <Modal slotId="modal-quick-stash" isOpen={isOpen} onClose={handleClose} size="md">
+      <ModalHeader
+        plainIcon
+        alignCenter
+        style={{ marginBottom: '12px' }}
+        icon={
+          <svg
+            className="app-icon"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+        }
+        title={t('stash.quickCaptureTitle', 'Quick Stash Capture')}
+        onClose={handleClose}
+        closeTitle={t('common.closeTooltip', 'Close dialog')}
+      />
+
+      <div style={{ marginBottom: '12px' }}>
+        <textarea
+          ref={textareaRef}
+          id="quick-stash-textarea"
+          name="quick-stash-textarea"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={handleTextareaKeyDown}
+          disabled={isSaving}
+          title={t('stash.quickCaptureShortcutHint', 'Press Cmd/Ctrl + Enter to stash instantly')}
+          placeholder={t(
+            'stash.quickCapturePlaceholder',
+            'Capture a thought, idea, or reminder... (use #tags to organize)',
+          )}
+          style={{
+            width: '100%',
+            height: '120px',
+            padding: '10px',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--card-border)',
+            background: 'var(--card-bg-alt)',
+            color: 'var(--text)',
+            resize: 'none',
+            boxSizing: 'border-box',
+            fontSize: 'var(--font-size-ui)',
+          }}
+        />
+        {processed.tags.length > 0 && (
+          <div
+            className="quick-stash-tags-preview"
+            data-testid="quick-stash-tags-preview"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}
+          >
+            {processed.tags.map((tag, idx) => (
+              <span
+                key={`${tag}-${idx}`}
+                className="tag-badge"
+                style={{
+                  fontSize: 'var(--font-size-caption)',
+                  padding: '2px 8px',
+                  borderRadius: 'var(--radius-full)',
+                  background: 'var(--accent-soft, rgba(99, 102, 241, 0.14))',
+                  color: 'var(--accent, #6366f1)',
+                  border: '1px solid var(--card-border)',
+                }}
+              >
+                #{tag}
+              </span>
+            ))}
+          </div>
+        )}
+        <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', marginTop: '4px' }}>
+          {t('stash.quickCaptureShortcutHint', 'Press Cmd/Ctrl + Enter to stash instantly')}
+        </div>
+      </div>
+
+      <div
+        className="modal-actions"
+        style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}
+      >
+        <button
+          type="button"
+          className="btn"
+          onClick={handleClose}
+          disabled={isSaving}
+          title={t('common.cancelTooltip', 'Cancel this dialog and discard unsaved changes')}
+        >
+          {t('common.cancel', 'Cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => void handleSave()}
+          disabled={isSaving || !draft.trim()}
+          title={t('stash.saveTooltip', 'Save to stash')}
+        >
+          {t('stash.stashBtn', 'Stash It')}
+        </button>
+      </div>
+    </Modal>
+  );
+}

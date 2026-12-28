@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { appChromeStoreBridge } from '../../src/store/appChromeStore';
+import { mountChatPanelForTest } from '../helpers/mount-chat-panel.tsx';
 
 describe('Electron AI Agent Window & Upward Flashing (app-chat.js & app-bridge.js)', () => {
+  let unmountChatPanel = null;
+
   beforeAll(() => {
     globalThis.t = (key) => key;
     globalThis.escH = (s) => String(s || '');
@@ -9,35 +13,33 @@ describe('Electron AI Agent Window & Upward Flashing (app-chat.js & app-bridge.j
     globalThis.toast = vi.fn();
     globalThis.manifest = [];
 
-    document.body.innerHTML = `
-      <button id="btn-topbar-ai" class="topbar-ai-btn">AI</button>
-      <button id="btn-overlay-ai" class="topbar-ai-btn">AI</button>
-      <div id="floating-secretary-chat" class="floating-chat-window">
-        <div id="floating-chat-header" class="floating-chat-header">
-          <button class="close-btn" onclick="toggleFloatingChat()">&times;</button>
-        </div>
-        <div id="floating-chat-body" class="floating-chat-body">
-          <div id="chat-messages-container"></div>
-          <div id="chat-attachments-container"></div>
-          <textarea id="chat-input-textarea"></textarea>
-        </div>
-      </div>
-    `;
-
     loadScriptsIntoGlobal([
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-chat.js'
     ]);
   });
 
   beforeEach(() => {
     document.body.className = '';
+    document.body.innerHTML = `
+      <button id="btn-topbar-ai" class="topbar-ai-btn">AI</button>
+      <button id="btn-overlay-ai" class="topbar-ai-btn">AI</button>
+    `;
+    unmountChatPanel = mountChatPanelForTest();
     const el = document.getElementById('floating-secretary-chat');
     if (el) {
       el.className = 'floating-chat-window';
       el.style.display = '';
     }
     document.querySelectorAll('.topbar-ai-btn').forEach(b => b.classList.remove('active'));
+  });
+
+  afterEach(() => {
+    if (unmountChatPanel) {
+      unmountChatPanel();
+      unmountChatPanel = null;
+    }
+    vi.restoreAllMocks();
   });
 
   it('delegates to AppBridge.chatWindow.open() in Electron environment', () => {
@@ -86,18 +88,15 @@ describe('Electron AI Agent Window & Upward Flashing (app-chat.js & app-bridge.j
   });
 
   it('synchronizes AI button active state across windows', () => {
-    const btnTopbar = document.getElementById('btn-topbar-ai');
-    const btnOverlay = document.getElementById('btn-overlay-ai');
+    const setFloatingChatOpen = vi.spyOn(appChromeStoreBridge, 'setFloatingChatOpen').mockImplementation(() => {});
 
     expect(typeof updateAiButtons).toBe('function');
 
     updateAiButtons(true);
-    expect(btnTopbar.classList.contains('active')).toBe(true);
-    expect(btnOverlay.classList.contains('active')).toBe(true);
+    expect(setFloatingChatOpen).toHaveBeenLastCalledWith(true);
 
     updateAiButtons(false);
-    expect(btnTopbar.classList.contains('active')).toBe(false);
-    expect(btnOverlay.classList.contains('active')).toBe(false);
+    expect(setFloatingChatOpen).toHaveBeenLastCalledWith(false);
   });
 
   it('closes standalone secretary window directly without triggering handleMainWindowCloseRequest or quitting entire app', async () => {

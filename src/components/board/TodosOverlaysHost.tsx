@@ -1,0 +1,400 @@
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../../bridge/useI18n';
+import type {
+  TodoContextMenuIcon,
+  TodoContextMenuState,
+  TodoQuadrantOverlayState,
+  TodoQuickUpdatePopoverState,
+} from '../../types/secretary';
+import {
+  closeTodoContextMenuStore,
+  closeTodoQuadrantOverlayStore,
+  closeTodoQuickUpdateStore,
+  registerQuickUpdateRefs,
+  useTodosOverlaysState,
+} from '../../store/todosOverlaysStore';
+import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu';
+import { EmptyState } from '../ui/EmptyState';
+import { TodoCard } from './TodoCard';
+import {
+  AlertTriangleIcon,
+  BellIcon,
+  CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  CloseIcon,
+  EditIcon,
+  RotateCcwIcon,
+  StarIcon,
+  TrashIcon,
+  UserIcon,
+  UsersIcon,
+} from '../ui/Icons';
+import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+
+function renderTodoMenuIcon(icon: TodoContextMenuIcon): React.ReactElement {
+  switch (icon) {
+    case 'edit':
+      return <EditIcon size={13} />;
+    case 'calendar':
+      return <CalendarIcon size={13} />;
+    case 'users':
+      return <UsersIcon size={13} />;
+    case 'user':
+      return <UserIcon size={13} />;
+    case 'star':
+      return <StarIcon size={13} />;
+    case 'bell':
+      return <BellIcon size={13} />;
+    case 'clock':
+      return <ClockIcon size={13} />;
+    case 'ban':
+      return <AlertTriangleIcon size={13} />;
+    case 'undo':
+      return <RotateCcwIcon size={13} />;
+    case 'check':
+      return <CheckIcon size={13} />;
+    case 'trash':
+      return <TrashIcon size={13} />;
+  }
+}
+
+function TodoContextMenuPopup({
+  menu,
+}: {
+  menu: TodoContextMenuState;
+}): React.ReactElement {
+  const items = useMemo<ContextMenuItem[]>(
+    () =>
+      menu.items.map((item) => ({
+        kind: 'action',
+        id: item.id,
+        label: <span>{item.text}</span>,
+        tooltip: item.tooltip,
+        icon: renderTodoMenuIcon(item.icon),
+        variant: item.danger ? 'danger' : 'default',
+        style: { display: 'flex', alignItems: 'center', gap: '6px' },
+        onSelect: item.onClick,
+      })),
+    [menu.items],
+  );
+
+  return (
+    <ContextMenu
+      isOpen
+      onClose={closeTodoContextMenuStore}
+      anchorX={menu.pageX}
+      anchorY={menu.pageY}
+      positioning="absolute"
+      portal={false}
+      margin={12}
+      zIndex={2000}
+      className="note-card-context-menu todo-card-context-menu"
+      dataAttrs={{ 'data-react-todo-context-menu': 'true' }}
+      items={items}
+    />
+  );
+}
+
+function TodoQuickUpdatePopover({
+  popover,
+}: {
+  popover: TodoQuickUpdatePopoverState;
+}): React.ReactElement {
+  const { t } = useI18n();
+  const popRef = useRef<HTMLDivElement | null>(null);
+  const dateRef = useRef<HTMLInputElement | null>(null);
+  const typeRef = useRef<HTMLSelectElement | null>(null);
+  const textRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useLayoutEffect(() => {
+    registerQuickUpdateRefs({
+      dateInput: dateRef.current,
+      typeSelect: typeRef.current,
+      textArea: textRef.current,
+    });
+    return () => {
+      registerQuickUpdateRefs({
+        dateInput: null,
+        typeSelect: null,
+        textArea: null,
+      });
+    };
+  }, [popover.todoId]);
+  const [coords, setCoords] = useState({
+    left: popover.clientX + 10,
+    top: popover.clientY + 10,
+  });
+
+  useLayoutEffect(() => {
+    const el = popRef.current;
+    let posX = popover.clientX + 10;
+    let posY = popover.clientY + 10;
+    if (el) {
+      const popRect = el.getBoundingClientRect();
+      if (posX + popRect.width > window.innerWidth - 10) {
+        posX = window.innerWidth - popRect.width - 15;
+      }
+      if (posY + popRect.height > window.innerHeight - 10) {
+        posY = window.innerHeight - popRect.height - 15;
+      }
+    }
+    setCoords({ left: Math.max(10, posX), top: Math.max(10, posY) });
+  }, [popover]);
+
+  useEffect(() => {
+    const focusTimer = window.setTimeout(() => {
+      textRef.current?.focus();
+    }, 50);
+
+    return () => window.clearTimeout(focusTimer);
+  }, [popover]);
+  useEscapeToClose(closeTodoQuickUpdateStore);
+
+  return (
+    <div
+      ref={popRef}
+      key={popover.todoId}
+      className="quick-update-popover"
+      data-react-quick-update-popover="true"
+      style={{
+        position: 'fixed',
+        top: `${coords.top}px`,
+        left: `${coords.left}px`,
+        zIndex: 5000,
+        background: 'var(--card-bg)',
+        border: '1px solid var(--accent)',
+        borderRadius: 'var(--radius-md)',
+        padding: '12px',
+        boxShadow: '0 10px 25px rgba(0,0,0,0.35)',
+        width: '300px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div
+          style={{
+            fontWeight: 700,
+            fontSize: 'var(--font-size-ui)',
+            color: 'var(--accent-text)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+          }}
+        >
+          <BellIcon size={13} />
+          <span>{t('todo.quickUpdateTitle', 'Log Checkpoint / Update')}</span>
+        </div>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          style={{ padding: '2px 6px', fontSize: 'var(--font-size-caption)', display: 'inline-flex' }}
+          title={t('common.close', 'Close quick update popover')}
+          onClick={() => closeTodoQuickUpdateStore()}
+        >
+          <CloseIcon size={12} />
+        </button>
+      </div>
+
+      <div style={{ display: 'flex', gap: '6px' }}>
+        <input
+          ref={dateRef}
+          type="date"
+          id="quick-update-date"
+          name="quick-update-date"
+          className="todo-edit-input"
+          defaultValue={popover.defaultDate}
+          style={{ fontSize: 'var(--font-size-small)', padding: '2px 6px', width: '120px' }}
+          title={t('todo.updateDateTooltip', 'Update date')}
+        />
+        <select
+          ref={typeRef}
+          id="quick-update-type"
+          name="quick-update-type"
+          className="todo-edit-input"
+          defaultValue="general_update"
+          style={{ fontSize: 'var(--font-size-small)', padding: '2px 6px', flex: 1 }}
+          title={t('todo.updateTypeTooltip', 'Update type')}
+        >
+          <option value="general_update">
+            {t('todo.updateTypeGeneral', 'Progress update')}
+          </option>
+          <option value="feedback_received">
+            {t('todo.updateTypeFeedbackReceived', 'Feedback received')}
+          </option>
+          <option value="awaiting_feedback">
+            {t('todo.updateTypeAwaitingFeedback', 'Awaiting feedback')}
+          </option>
+          <option value="sync_meeting">
+            {t('todo.updateTypeSyncMeeting', '1-on-1 Sync meeting')}
+          </option>
+        </select>
+      </div>
+
+      <textarea
+        ref={textRef}
+        id="quick-update-text"
+        name="quick-update-text"
+        className="todo-edit-input"
+        placeholder={t('todo.updateTextPlaceholder', 'What was done or discussed?')}
+        rows={2}
+        style={{ fontSize: 'var(--font-size-small)', padding: '4px 6px', resize: 'none' }}
+        title={t('todo.updateTextTooltip', 'Update text')}
+      />
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          title={t('common.cancel', 'Cancel update')}
+          onClick={() => closeTodoQuickUpdateStore()}
+        >
+          {t('common.cancel', 'Cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-save btn-sm"
+          title={t('todo.saveUpdateTooltip', 'Save update')}
+          onClick={() => {
+            void popover.onSave(popover.todoId);
+          }}
+        >
+          {t('todo.saveUpdate', 'Save Update')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function QuadrantDetailOverlay({
+  overlay,
+}: {
+  overlay: TodoQuadrantOverlayState;
+}): React.ReactElement {
+  const { t } = useI18n();
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const panelMouseDownRef = useRef(false);
+
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [overlay]);
+  useEscapeToClose(closeTodoQuadrantOverlayStore);
+
+  return (
+    <div
+      id="eisenhower-quadrant-overlay"
+      className="eisenhower-quadrant-overlay-backdrop visible"
+      data-user-opened="true"
+      data-react-quadrant-overlay="true"
+      style={{ display: 'flex' }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !panelMouseDownRef.current) {
+          closeTodoQuadrantOverlayStore();
+        }
+        panelMouseDownRef.current = false;
+      }}
+    >
+      <div
+        className="overlay-panel eisenhower-quadrant-panel"
+        onMouseDown={() => {
+          panelMouseDownRef.current = true;
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="overlay-header eisenhower-quadrant-header"
+          style={{ borderLeft: `6px solid ${overlay.color}` }}
+        >
+          <div
+            className="overlay-title-group"
+            style={{ display: 'flex', alignItems: 'center', gap: '10px' }}
+          >
+            <span
+              className="sl-badge"
+              style={{
+                background: overlay.color,
+                color: '#ffffff',
+                fontWeight: 800,
+                fontSize: 'var(--font-size-small)',
+                padding: '4px 10px',
+                borderRadius: 'var(--radius-sm)',
+              }}
+            >
+              {overlay.qKey}
+            </span>
+            <h2 style={{ margin: 0, fontSize: 'var(--font-size-lg)', fontWeight: 700, color: 'var(--text)' }}>
+              {overlay.actionTitle}
+            </h2>
+            <span
+              className="sl-lane-count"
+              style={{ fontSize: 'var(--font-size-ui)', color: 'var(--text-muted)', fontWeight: 600 }}
+            >
+              ({overlay.count} {t('todo.tasks', 'tasks')})
+            </span>
+          </div>
+
+          <div
+            className="overlay-actions"
+            style={{ display: 'flex', alignItems: 'center', gap: '10px' }}
+          >
+            <button
+              type="button"
+              className="btn btn-sm btn-accent"
+              title={t('todo.newTodoTooltip', 'Create a new task')}
+              onClick={() => overlay.onCreateInQuadrant(overlay.qKey)}
+            >
+              + {t('todo.newShort', 'New task')}
+            </button>
+            <button
+              type="button"
+              className="overlay-close-btn"
+              title={t('todo.closeOverlay', 'Close quadrant details')}
+              aria-label={t('todo.closeOverlay', 'Close quadrant details')}
+              onClick={() => closeTodoQuadrantOverlayStore()}
+            >
+              <CloseIcon size={15} />
+            </button>
+          </div>
+        </div>
+
+        <div
+          ref={bodyRef}
+          className="overlay-body eisenhower-quadrant-body"
+          id="eisenhower-quadrant-modal-body"
+        >
+          {overlay.cards.length > 0 ? (
+            overlay.cards.map((card) => (
+              <TodoCard key={card.id} card={card} callbacks={overlay.callbacks} />
+            ))
+          ) : (
+            <EmptyState
+              className="eisenhower-overlay-empty"
+              title={t('todo.empty', 'No tasks in this quadrant')}
+              actionLabel={`+ ${t('todo.addFirstTask', 'Add a task')}`}
+              actionTooltip={t('todo.newTodoTooltip', 'Create a new task')}
+              onAction={() => overlay.onCreateInQuadrant(overlay.qKey)}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Global host for Todos Board overlays: card context menu, quick update
+ * popover, and Eisenhower quadrant detail modal.
+ */
+export function TodosOverlaysHost(): React.ReactElement {
+  const { contextMenu, quickUpdate, quadrantOverlay } = useTodosOverlaysState();
+
+  return (
+    <>
+      {contextMenu ? <TodoContextMenuPopup menu={contextMenu} /> : null}
+      {quickUpdate ? <TodoQuickUpdatePopover popover={quickUpdate} /> : null}
+      {quadrantOverlay ? <QuadrantDetailOverlay overlay={quadrantOverlay} /> : null}
+    </>
+  );
+}

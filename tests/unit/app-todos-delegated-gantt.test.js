@@ -1,7 +1,13 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import { act } from 'react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { getTodoEditorState, updateTodoEditorState } from '../../src/store/todosOverlaysStore';
+import { mountTodosOverlaysForTest } from '../helpers/mount-todos-overlays.tsx';
+import { newNoteDraftRepository } from '../../src/store/ui/newNoteDraftRepository';
 
 describe('Delegated Tasks & Gantt Timeline View', () => {
+  let unmountTodosOverlays = null;
+
   beforeAll(() => {
     loadScriptsIntoGlobal([
       'js/translations.js',
@@ -27,6 +33,15 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       if (t) t.priority = 'Done';
       return true;
     });
+    unmountTodosOverlays = mountTodosOverlaysForTest();
+  });
+
+  afterEach(() => {
+    if (unmountTodosOverlays) {
+      unmountTodosOverlays();
+      unmountTodosOverlays = null;
+    }
+    vi.restoreAllMocks();
   });
 
   describe('isTodoDelegated detection', () => {
@@ -225,7 +240,9 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       global.getTodoById = (id) => global.todosManifest.find(x => x.id === id);
 
       const fakeEvent = { clientX: 100, clientY: 100, stopPropagation: vi.fn() };
-      openQuickUpdatePopover('del-popover-test', fakeEvent);
+      act(() => {
+        openQuickUpdatePopover('del-popover-test', fakeEvent);
+      });
 
       const popover = document.querySelector('.quick-update-popover');
       expect(popover).not.toBeNull();
@@ -238,7 +255,9 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       if (dateInp) dateInp.value = '2026-09-22';
       if (typeInp) typeInp.value = 'feedback_received';
 
-      await saveQuickUpdateFromPopover('del-popover-test');
+      await act(async () => {
+        await saveQuickUpdateFromPopover('del-popover-test');
+      });
 
       expect(todo.updates.length).toBe(1);
       expect(todo.updates[0].text).toBe('Client approved milestones');
@@ -252,13 +271,7 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
 
   describe('Modal Dated Updates Management', () => {
     it('adds, renders, and removes dated updates in modal state', () => {
-      document.body.innerHTML = `
-        <div id="todo-edit-updates-container"></div>
-        <input type="date" id="todo-edit-delegated-date">
-        <input type="date" id="todo-edit-update-date" value="2026-09-18">
-        <select id="todo-edit-update-type"><option value="sync_meeting" selected>Sync</option></select>
-        <input type="text" id="todo-edit-update-text" value="Discussed blockers">
-      `;
+      updateTodoEditorState({ updateDate: '2026-09-18', updateType: 'sync_meeting', updateText: 'Discussed blockers' });
 
       global._todoModalDelegatedDate = '2026-09-10';
       global._todoModalUpdates = [];
@@ -273,26 +286,17 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       expect(global._todoModalUpdates[0].type).toBe('sync_meeting');
       expect(global._todoModalUpdates[0].date).toBe('2026-09-18');
 
-      const container = document.getElementById('todo-edit-updates-container');
-      expect(container.innerHTML).toContain('Discussed blockers');
+      expect(getTodoEditorState().updates).toEqual([{ date: '2026-09-18', type: 'sync_meeting', text: 'Discussed blockers' }]);
+      expect(getTodoEditorState().updateText).toBe('');
 
       removeTodoDatedUpdate(0);
       expect(global._todoModalUpdates.length).toBe(0);
-      expect(container.innerHTML).toContain(t('todo.noUpdatesLogged'));
+      expect(getTodoEditorState().updates).toEqual([]);
     });
   });
 
   describe('1-on-1 Sync Note Template Integration', () => {
     it('formats active delegated tasks with expected return date and latest checkpoint', async () => {
-      document.body.innerHTML = `
-        <div id="modal-new-note"></div>
-        <input id="nn-title">
-        <input id="nn-date">
-        <input id="nn-group">
-        <input id="nn-topic">
-        <textarea id="nn-content"></textarea>
-      `;
-
       if (!global.collaboratorsMap) global.collaboratorsMap = {};
       global.collaboratorsMap['Alice'] = {
         agenda: [{ text: 'Project roadmap', noteTitle: 'Roadmap Note' }],
@@ -313,10 +317,16 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       ];
 
       global.showMdTab = vi.fn();
+      const openModal = vi.fn();
+      global.openModal = openModal;
 
       await createSyncNoteForCollaborator('Alice');
 
-      const content = document.getElementById('nn-content').value;
+      expect(openModal).toHaveBeenCalledWith('modal-new-note');
+      expect(newNoteDraftRepository.get('title')).toBe('Sync Point @Alice');
+      expect(newNoteDraftRepository.get('group')).toBe('Sync');
+      expect(newNoteDraftRepository.get('topic')).toBe('Alice');
+      const content = newNoteDraftRepository.get('content');
       expect(content).toContain('@Alice Project roadmap');
       expect(content).toContain('Implement Auth Service');
       expect(content).toContain('(Expected: 2026-09-28)');
@@ -637,3 +647,25 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
 });
 
 
+
+describe('Weeks of the delegated timeline', () => {
+  const timeZone = process.env.TZ;
+  afterEach(() => {
+    if (timeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = timeZone;
+  });
+
+  it.each(['Europe/Paris', 'America/New_York', 'UTC'])('are different weeks from Monday to Sunday in %s', (zone) => {
+    process.env.TZ = zone;
+    // More than a year, with clock changes in spring and autumn
+    const { weeks, todayStr } = calculateGanttTimeBounds([{ id: 'a', delegatedDate: '2025-06-04', dueDate: '2027-02-10' }], 'fit', new Date(2026, 11, 21, 0, 30));
+    expect(todayStr).toBe('2026-12-21');
+    expect(new Set(weeks.map((week) => week.startDateStr)).size).toBe(weeks.length);
+    const weekday = (day) => new Date(`${day}T12:00:00Z`).getUTCDay();
+    expect(weeks.filter((week) => weekday(week.startDateStr) !== 1 || weekday(week.endDateStr) !== 0)).toEqual([]);
+    const current = weeks.filter((week) => week.isCurrentWeek);
+    expect(current.map((week) => [week.startDateStr, week.key])).toEqual([['2026-12-21', 'W52']]);
+    const numbers = Object.fromEntries(weeks.map((week) => [week.startDateStr, week.weekNum]));
+    expect(numbers).toMatchObject({ '2025-12-22': 52, '2025-12-29': 1, '2026-10-26': 44, '2026-12-28': 53, '2027-01-04': 1 });
+  });
+});

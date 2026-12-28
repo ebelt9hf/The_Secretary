@@ -1,11 +1,26 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { Window } from 'happy-dom';
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
+import { CloudSyncModals } from '../../src/components/modals/CloudSyncModals';
+import { AccountModals } from '../../src/components/modals/AccountModals';
+import { ConnectScreen } from '../../src/components/ConnectScreen';
+import { TopbarNav } from '../../src/components/TopbarNav';
+import { handleLogOffUI } from '../../src/modules/cloudAccount';
+import { registerModalElement, resetModalStore } from '../../src/store/modalStore';
+import '../helpers/load-app-state.js';
+import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-and-security-notice.test.js)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetModalStore();
+  });
+
+  afterEach(() => {
+    resetModalStore();
+    vi.restoreAllMocks();
   });
 
   it('contains the security notice in translations for all 15 languages', () => {
@@ -34,27 +49,39 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
   });
 
   it('includes cloud login security notice in modal-cloud-sync-setup and landing setup screen', () => {
-    const modalsHtml = fs.readFileSync(path.join(process.cwd(), 'templates/modals.html'), 'utf-8');
-    const appHtml = fs.readFileSync(path.join(process.cwd(), 'app.html'), 'utf-8');
-
-    // Cloud setup modal should display the security notice
-    expect(modalsHtml).toContain('data-i18n="sync.localEnvMachineWarning"');
-    expect(modalsHtml).toContain('id="modal-logoff-local-warning"');
-
-    // Landing setup options should display the security notice
-    expect(appHtml).toContain('data-i18n="sync.localEnvMachineWarning"');
-    // Topbar should have logoff button
-    expect(appHtml).toContain('id="btn-topbar-logoff"');
+    document.body.innerHTML = '';
+    const cloudMount = render(React.createElement(CloudSyncModals));
+    const accountMount = render(React.createElement(AccountModals));
+    const connectMount = render(React.createElement(ConnectScreen));
+    const topbarMount = render(React.createElement(TopbarNav));
+    try {
+      // Cloud setup modal & logoff warning modal should display the security notice via React
+      expect(
+        document.querySelector('#modal-cloud-sync-setup [data-i18n="sync.localEnvMachineWarning"]'),
+      ).not.toBeNull();
+      expect(
+        document.querySelector('#modal-logoff-local-warning [data-i18n="sync.localEnvMachineWarning"]'),
+      ).not.toBeNull();
+      // Landing setup options rendered by ConnectScreen should display the security notice
+      expect(
+        document.querySelector('#screen-connect [data-i18n="sync.localEnvMachineWarning"]'),
+      ).not.toBeNull();
+      // Topbar should have logoff button
+      expect(document.getElementById('btn-topbar-logoff')).not.toBeNull();
+    } finally {
+      topbarMount.unmount();
+      connectMount.unmount();
+      cloudMount.unmount();
+      accountMount.unmount();
+      cleanup();
+      document.body.innerHTML = '';
+    }
   });
 
   it('prevents log off when data is saved locally and warns user with modal and toast', async () => {
-    const window = new Window();
-    globalThis.window = window;
-    globalThis.document = window.document;
-
-    const modalEl = window.document.createElement('div');
+    const modalEl = document.createElement('div');
     modalEl.id = 'modal-logoff-local-warning';
-    window.document.body.appendChild(modalEl);
+    registerModalElement('modal-logoff-local-warning', modalEl);
 
     const openedModals = [];
     const toasts = [];
@@ -67,14 +94,6 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
       getStorageEngine: vi.fn(() => 'filesystem')
     };
 
-    // Extract handleLogOffUI definition from app-init.js
-    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'js/app-init.js'), 'utf-8');
-    const match = appInitCode.match(/async function handleLogOffUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.handleLogOffUI = handleLogOffUI;/);
-    expect(match).not.toBeNull();
-
-    const evalFn = new Function(match[0] + '; return handleLogOffUI;');
-    const handleLogOffUI = evalFn();
-
     const result = await handleLogOffUI();
     expect(result).toBe(false);
     expect(openedModals).toContain('modal-logoff-local-warning');
@@ -84,40 +103,24 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
   });
 
   it('allows log off when data is in cloud vault (not saved locally), signing out and resetting view', async () => {
-    const window = new Window();
-    globalThis.window = window;
-    globalThis.document = window.document;
-
-    const screenMain = window.document.createElement('div');
-    screenMain.id = 'screen-main';
-    screenMain.classList.add('active');
-    window.document.body.appendChild(screenMain);
-
-    const screenConnect = window.document.createElement('div');
-    screenConnect.id = 'screen-connect';
-    screenConnect.style.display = 'none';
-    window.document.body.appendChild(screenConnect);
-
     const toasts = [];
     globalThis.showToast = vi.fn((msg, isErr) => toasts.push({ msg, isErr }));
     globalThis.t = vi.fn((key) => key);
     globalThis.showLandingStep = vi.fn();
     globalThis.updateCloudSyncUI = vi.fn();
     globalThis.rootHandle = null;
-    globalThis.StorageAPI = {
-      getStorageEngine: vi.fn(() => 'firebase')
-    };
+    loadScriptsIntoGlobal(['js/app-storage.js']);
+    vi.spyOn(globalThis.StorageAPI, 'getStorageEngine').mockReturnValue('firebase');
     globalThis.FirebaseSyncService = {
       signOut: vi.fn(async () => true),
       lockVault: vi.fn()
     };
     globalThis.window.FirebaseSyncService = globalThis.FirebaseSyncService;
 
-    const appInitCode = fs.readFileSync(path.join(process.cwd(), 'js/app-init.js'), 'utf-8');
-    const match = appInitCode.match(/async function handleLogOffUI\(\)\s*\{[\s\S]*?\n\}\nwindow\.handleLogOffUI = handleLogOffUI;/);
-    const evalFn = new Function(match[0] + '; return handleLogOffUI;');
-    const handleLogOffUI = evalFn();
-
+    const { navigationRepository } = await import('../../src/store/navigationStore');
+    const { startScreenRepository } = await import('../../src/store/ui/startScreenRepository');
+    const setNav = vi.spyOn(navigationRepository, 'set');
+    const setStart = vi.spyOn(startScreenRepository, 'set');
     const clearExternalMock = vi.fn();
     globalThis.CalendarSyncService = {
       clearExternalAgentSession: clearExternalMock
@@ -129,8 +132,8 @@ describe('Web Log Off & Cloud Login Security Notice (tests/unit/app-web-logoff-a
     expect(globalThis.FirebaseSyncService.signOut).toHaveBeenCalled();
     expect(globalThis.FirebaseSyncService.lockVault).toHaveBeenCalled();
     expect(clearExternalMock).toHaveBeenCalled();
-    expect(screenMain.classList.contains('active')).toBe(false);
-    expect(screenConnect.style.display).toBe('');
+    expect(setNav).toHaveBeenCalledWith('screen', 'connect');
+    expect(setStart).toHaveBeenCalledWith('isBusy', false);
     expect(globalThis.showLandingStep).toHaveBeenCalledWith('welcome');
     expect(toasts.some(t => t.msg === 'sync.signOutSuccessToast')).toBe(true);
   });

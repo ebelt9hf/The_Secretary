@@ -1,4 +1,7 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import React from 'react';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { render, cleanup } from '@testing-library/react';
+import { FloatingChatWindow } from '../../src/components/FloatingChatWindow';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import fs from 'fs';
 import path from 'path';
@@ -19,7 +22,7 @@ describe('Secretary Agent Window Topbar OS Configuration', () => {
     globalThis.escA = (s) => String(s || '');
 
     loadScriptsIntoGlobal([
-      'js/app-bridge.js',
+      'js/app-platform.js',
       'js/app-chat.js'
     ]);
   });
@@ -166,16 +169,25 @@ describe('Secretary Agent Window Topbar OS Configuration', () => {
     expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('ensures template file has crisp vector SVG icons and no raw entities', () => {
-    const templatePath = path.resolve(__dirname, '../../templates/floating-chat.html');
-    const tpl = fs.readFileSync(templatePath, 'utf8');
+  afterEach(() => {
+    cleanup();
+  });
 
-    expect(tpl).not.toContain('&minus;');
-    expect(tpl).not.toContain('&times;');
-    expect(tpl).toContain('min-btn');
-    expect(tpl).toContain('close-btn');
-    expect(tpl).toMatch(/min-btn[\s\S]*?<svg/);
-    expect(tpl).toMatch(/close-btn[\s\S]*?<svg/);
+  it('ensures FloatingChatWindow renders crisp vector SVG icons and complete chat shell', () => {
+    document.body.innerHTML = '';
+    render(React.createElement(FloatingChatWindow));
+
+    const win = document.getElementById('floating-secretary-chat');
+    const header = document.getElementById('floating-chat-header');
+    const body = document.getElementById('floating-chat-body');
+
+    expect(win).not.toBeNull();
+    expect(header).not.toBeNull();
+    expect(body).not.toBeNull();
+    expect(header.querySelector('.min-btn svg')).not.toBeNull();
+    expect(header.querySelector('.close-btn svg')).not.toBeNull();
+    expect(header.innerHTML).not.toContain('&minus;');
+    expect(header.innerHTML).not.toContain('&times;');
   });
 });
 

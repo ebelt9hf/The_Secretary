@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { appChromeStoreBridge } from '../../src/store/appChromeStore';
 
 describe('Retrospective Flash / Pulse Indicator Logic (app-retro.js)', () => {
   beforeEach(() => {
@@ -73,9 +74,10 @@ describe('Retrospective Flash / Pulse Indicator Logic (app-retro.js)', () => {
     const inWindow = window.isEndOfDayReviewWindow();
     expect(inWindow).toBe(true);
 
+    const setRetroFlashActive = vi.spyOn(appChromeStoreBridge, 'setRetroFlashActive').mockImplementation(() => {});
+
     window.updateRetroFlashAndHoverState();
-    const tabBtn = document.getElementById('tab-retro');
-    expect(tabBtn.classList.contains('retro-flash-active')).toBe(true);
+    expect(setRetroFlashActive).toHaveBeenCalledWith(true);
   });
 
   it('does NOT pulse outside the review window even if unreviewed notes exist', () => {
