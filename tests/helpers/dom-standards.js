@@ -1,4 +1,4 @@
-import { afterAll } from 'vitest';
+import { afterAll, afterEach } from 'vitest';
 /**
  * Two corrections that bring happy-dom in line with browsers, so tests use the app's real HTML filter.
  *
@@ -48,13 +48,18 @@ if (typeof window !== 'undefined' && typeof Node !== 'undefined') {
   };
 }
 
-// Stops what a test file leaves behind, such as a delayed save. After the file it would run without a page,
-// and the run would report an error although all tests pass.
-const timers = [];
-const startTimer = globalThis.setTimeout;
+// Stops what a test leaves behind, such as a delayed save or reload. It would run in the middle of the next test,
+// or after the file without a page, and the run would report an error although all tests pass.
+let timers = [];
+const { setTimeout: startTimer, clearTimeout: stopTimer } = globalThis; // the real ones, also while a test uses fake timers
 globalThis.setTimeout = Object.assign((...args) => {
   const timer = startTimer(...args);
   timers.push(timer);
   return timer;
 }, startTimer);
-afterAll(() => timers.forEach((timer) => clearTimeout(timer)));
+const stopTimers = () => {
+  timers.forEach((timer) => stopTimer(timer));
+  timers = [];
+};
+afterEach(stopTimers);
+afterAll(stopTimers);
