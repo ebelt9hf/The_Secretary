@@ -441,7 +441,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
             className="workstream-tab-label"
             style={{
               fontWeight: 700,
-              fontSize: '1.05rem',
+              fontSize: 'var(--font-size-body)',
               lineHeight: 1,
               display: 'inline-flex',
               alignItems: 'center',
@@ -466,7 +466,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
           background: 'var(--card-bg)',
           border: '1px solid var(--card-border)',
           borderTop: 'none',
-          borderRadius: '0 0 10px 10px',
+          borderRadius: '0 0 var(--radius-md) var(--radius-md)',
           padding: '10px',
           gap: '8px',
         }}
@@ -476,8 +476,8 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
             style={{
               padding: '2.5rem 1.5rem',
               border: '1px solid var(--accent)',
-              background: 'rgba(var(--accent-rgb), 0.08)',
-              borderRadius: '12px',
+              background: 'color-mix(in srgb, var(--accent) 8%, transparent)',
+              borderRadius: 'var(--radius-lg)',
               textAlign: 'center',
               display: 'flex',
               flexDirection: 'column',
@@ -493,8 +493,8 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
             <div
               style={{
                 fontWeight: 700,
-                fontSize: '1.05rem',
-                color: 'var(--accent)',
+                fontSize: 'var(--font-size-body)',
+                color: 'var(--accent-text)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
@@ -510,7 +510,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                 )}
               </span>
             </div>
-            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            <div style={{ fontSize: 'var(--font-size-ui)', color: 'var(--text-muted)' }}>
               {t(
                 'workstream.synthesizingWorkstreamSubtitle',
                 'Scanning notes, extracting key facts, milestones, and decisions in the background.',
@@ -556,11 +556,11 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                     {subTab.count !== undefined && subTab.count !== '' ? (
                       <span
                         style={{
-                          fontSize: '0.72rem',
+                          fontSize: 'var(--font-size-caption)',
                           opacity: 0.85,
                           background: 'rgba(0,0,0,0.2)',
                           padding: '1px 6px',
-                          borderRadius: '8px',
+                          borderRadius: 'var(--radius-md)',
                         }}
                       >
                         {subTab.count}
@@ -597,7 +597,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                     <div
                       style={{
                         fontWeight: 700,
-                        fontSize: '0.9rem',
+                        fontSize: 'var(--font-size-ui)',
                         color: 'var(--text)',
                         display: 'flex',
                         alignItems: 'center',
@@ -616,11 +616,11 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                       style={{
                         color: 'var(--text-muted)',
                         fontStyle: 'italic',
-                        fontSize: '0.85rem',
+                        fontSize: 'var(--font-size-ui)',
                         padding: '3rem 1rem',
                         textAlign: 'center',
                         background: 'rgba(255,255,255,0.02)',
-                        borderRadius: '8px',
+                        borderRadius: 'var(--radius-md)',
                         border: '1px dashed var(--card-border)',
                         minHeight: '460px',
                         display: 'flex',
@@ -648,8 +648,8 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                               padding: '8px 12px',
                               background: 'var(--card-bg)',
                               border: '1px solid var(--card-border)',
-                              borderRadius: '8px',
-                              fontSize: '0.85rem',
+                              borderRadius: 'var(--radius-md)',
+                              fontSize: 'var(--font-size-ui)',
                               gap: '10px',
                               transition: 'background 0.15s ease',
                             }}
@@ -701,7 +701,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                                 flexShrink: 0,
                               }}
                             >
-                              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                              <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                                 {tItem.dueDate || ''}
                               </span>
                               <button
@@ -755,7 +755,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                     <div
                       style={{
                         fontWeight: 700,
-                        fontSize: '0.9rem',
+                        fontSize: 'var(--font-size-ui)',
                         color: 'var(--text)',
                         display: 'flex',
                         alignItems: 'center',
@@ -779,7 +779,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                             'Remove all manually associated notes to show only notes matching the tags',
                           )}
                           style={{
-                            fontSize: '0.75rem',
+                            fontSize: 'var(--font-size-caption)',
                             padding: '3px 8px',
                             color: 'var(--text-muted)',
                             display: 'inline-flex',
@@ -800,7 +800,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                         className="btn btn-secondary"
                         id="btn-associate-note"
                         title={t('workstream.associateNote', '+ Associate Note')}
-                        style={{ fontSize: '0.75rem', padding: '3px 10px', fontWeight: 600 }}
+                        style={{ fontSize: 'var(--font-size-caption)', padding: '3px 10px', fontWeight: 600 }}
                         onClick={() => state.onAssociateNote()}
                       >
                         {t('workstream.associateNote', '+ Associate Note')}
@@ -813,11 +813,11 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                       style={{
                         color: 'var(--text-muted)',
                         fontStyle: 'italic',
-                        fontSize: '0.85rem',
+                        fontSize: 'var(--font-size-ui)',
                         padding: '3rem 1rem',
                         textAlign: 'center',
                         background: 'rgba(255,255,255,0.02)',
-                        borderRadius: '8px',
+                        borderRadius: 'var(--radius-md)',
                         border: '1px dashed var(--card-border)',
                         minHeight: '460px',
                         display: 'flex',
@@ -886,7 +886,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                                   <span
                                     style={{
                                       fontWeight: 700,
-                                      fontSize: '0.92rem',
+                                      fontSize: 'var(--font-size-ui)',
                                       color: 'var(--text)',
                                       lineHeight: 1.3,
                                       overflow: 'hidden',
@@ -923,7 +923,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                                     <CloseIcon size={13} />
                                   </button>
                                 </div>
-                                <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                                <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                                   {n.date || ''}
                                 </div>
                               </div>
@@ -979,7 +979,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                                     <span
                                       className="tag-pill group-tag"
                                       style={{
-                                        fontSize: '0.68rem',
+                                        fontSize: 'var(--font-size-micro)',
                                         padding: '1px 6px',
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -995,7 +995,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                                     <span
                                       className="tag-pill major-tag"
                                       style={{
-                                        fontSize: '0.68rem',
+                                        fontSize: 'var(--font-size-micro)',
                                         padding: '1px 6px',
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -1011,7 +1011,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                                     <span
                                       className="tag-pill topic-tag"
                                       style={{
-                                        fontSize: '0.68rem',
+                                        fontSize: 'var(--font-size-micro)',
                                         padding: '1px 6px',
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -1082,8 +1082,8 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                           minWidth: '160px',
                           maxWidth: '220px',
                           padding: '0.28rem 0.6rem',
-                          fontSize: '0.8rem',
-                          borderRadius: '6px',
+                          fontSize: 'var(--font-size-small)',
+                          borderRadius: 'var(--radius-sm)',
                         }}
                         onChange={(e) => {
                           const next = e.target.value;
@@ -1108,7 +1108,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                           gap: '2px',
                           background: 'rgba(0,0,0,0.15)',
                           padding: '2px',
-                          borderRadius: '6px',
+                          borderRadius: 'var(--radius-sm)',
                         }}
                       >
                         {statusPillItems.map((pill) => (
@@ -1119,8 +1119,8 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                             title={pill.tooltip}
                             style={{
                               padding: '2px 8px',
-                              fontSize: '0.75rem',
-                              borderRadius: '4px',
+                              fontSize: 'var(--font-size-caption)',
+                              borderRadius: 'var(--radius-xs)',
                               border: 'none',
                               cursor: 'pointer',
                               display: 'inline-flex',
@@ -1144,8 +1144,8 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                         title={t('team.filterManagerTooltip', 'Filter management decisions')}
                         style={{
                           padding: '2px 8px',
-                          fontSize: '0.75rem',
-                          borderRadius: '4px',
+                          fontSize: 'var(--font-size-caption)',
+                          borderRadius: 'var(--radius-xs)',
                           border: 'none',
                           cursor: 'pointer',
                           display: 'inline-flex',
@@ -1178,7 +1178,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                           gap: '2px',
                           background: 'rgba(0,0,0,0.15)',
                           padding: '2px',
-                          borderRadius: '6px',
+                          borderRadius: 'var(--radius-sm)',
                         }}
                       >
                         {viewModeItems.map((vm) => {
@@ -1193,9 +1193,9 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                               })}
                               style={{
                                 padding: '3px 8px',
-                                fontSize: '0.75rem',
+                                fontSize: 'var(--font-size-caption)',
                                 fontWeight: 600,
-                                borderRadius: '4px',
+                                borderRadius: 'var(--radius-xs)',
                                 cursor: 'pointer',
                                 border: 'none',
                                 background: isActive ? 'var(--accent)' : 'transparent',
@@ -1223,9 +1223,9 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                         title={t('team.proposeDecisionTooltip', 'Add a decision to make')}
                         style={{
                           padding: '0.28rem 0.65rem',
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           fontWeight: 600,
-                          borderRadius: '6px',
+                          borderRadius: 'var(--radius-sm)',
                           cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',

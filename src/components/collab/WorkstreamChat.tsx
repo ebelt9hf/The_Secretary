@@ -15,6 +15,7 @@ import {
   LightbulbIcon,
   SearchIcon,
   SendIcon,
+  SettingsIcon,
   SpinnerIcon,
   TargetIcon,
   TrashIcon,
@@ -106,7 +107,7 @@ function ChatMessage({
             type="button"
             className="btn btn-primary btn-book-suggested"
             style={{
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               padding: '4px 10px',
               fontWeight: 600,
               alignSelf: 'flex-start',
@@ -246,11 +247,11 @@ function WorkstreamChatConversation({
           <span
             className="badge"
             style={{
-              fontSize: '0.68rem',
+              fontSize: 'var(--font-size-micro)',
               padding: '1px 6px',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               background: 'rgba(99, 102, 241, 0.12)',
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
               border: '1px solid rgba(99, 102, 241, 0.25)',
             }}
           >
@@ -263,7 +264,7 @@ function WorkstreamChatConversation({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               color: 'var(--text-muted)',
             }}
           >
@@ -279,8 +280,8 @@ function WorkstreamChatConversation({
               }}
               style={{
                 padding: '2px 6px',
-                fontSize: '0.72rem',
-                borderRadius: '4px',
+                fontSize: 'var(--font-size-caption)',
+                borderRadius: 'var(--radius-xs)',
                 height: '24px',
               }}
             >
@@ -299,7 +300,7 @@ function WorkstreamChatConversation({
               showChat(next);
               void state.onClearChat(next);
             }}
-            style={{ padding: '2px 8px', fontSize: '0.72rem', height: '24px' }}
+            style={{ padding: '2px 8px', fontSize: 'var(--font-size-caption)', height: '24px' }}
             title={t('workstream.clearChatTooltip', 'Clear conversation history')}
           >
             <TrashIcon size={12} /> {t('common.clear', 'Clear')}
@@ -312,7 +313,7 @@ function WorkstreamChatConversation({
           <div
             style={{
               color: 'var(--text-muted)',
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               textAlign: 'center',
               padding: '2rem 1rem',
               display: 'flex',
@@ -357,7 +358,7 @@ function WorkstreamChatConversation({
                 fontStyle: 'italic',
               }}
             >
-              <span aria-hidden="true">⚙️</span>
+              <SettingsIcon size={14} />
               <span>
                 {t(
                   'workstream.loadingSuggestions',

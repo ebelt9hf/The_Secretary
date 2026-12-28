@@ -56,7 +56,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
     padding: 0,
     cursor: 'pointer',
     textDecoration: 'underline',
-    color: 'var(--accent)',
+    color: 'var(--accent-text)',
     font: 'inherit',
     textAlign: 'left',
   };
@@ -86,7 +86,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
               alignItems: 'center',
               justifyContent: 'center',
               fontWeight: 700,
-              fontSize: '1rem',
+              fontSize: 'var(--font-size-body)',
               marginRight: '0.8rem',
             }}
           >
@@ -95,7 +95,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
           <h2
             style={{
               margin: 0,
-              fontSize: '1.5rem',
+              fontSize: 'var(--font-size-2xl)',
               color: 'var(--text)',
               textTransform: 'capitalize',
             }}
@@ -110,7 +110,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
               type="button"
               className="btn btn-primary"
               style={{
-                fontSize: '0.8rem',
+                fontSize: 'var(--font-size-small)',
                 padding: '6px 12px',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -132,7 +132,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
             <button
               type="button"
               className="btn btn-secondary"
-              style={{ fontSize: '1rem', padding: '2px 8px' }}
+              style={{ fontSize: 'var(--font-size-body)', padding: '2px 8px' }}
               title={t('team.moreActions', 'More actions')}
               aria-label={t('team.moreActions', 'More actions')}
               aria-expanded={menuOpen}
@@ -167,7 +167,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
                   type="button"
                   role="menuitem"
                   className="ctx-btn"
-                  style={{ width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: '0.85rem' }}
+                  style={{ width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: 'var(--font-size-ui)' }}
                   title={t('team.renameCollaboratorPrompt', 'Rename collaborator', {
                     name: collabDetails.dbLabel,
                   })}
@@ -188,7 +188,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
                         width: '100%',
                         textAlign: 'left',
                         padding: '8px 12px',
-                        fontSize: '0.85rem',
+                        fontSize: 'var(--font-size-ui)',
                       }}
                       title={t(
                         'team.mergeColleagueTooltip',
@@ -209,7 +209,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
                         width: '100%',
                         textAlign: 'left',
                         padding: '8px 12px',
-                        fontSize: '0.85rem',
+                        fontSize: 'var(--font-size-ui)',
                         color: 'var(--danger, #ef4444)',
                       }}
                       title={t(
@@ -232,7 +232,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
                         width: '100%',
                         textAlign: 'left',
                         padding: '8px 12px',
-                        fontSize: '0.85rem',
+                        fontSize: 'var(--font-size-ui)',
                         color: 'var(--danger, #ef4444)',
                       }}
                       title={t(
@@ -269,7 +269,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
         <div>
           <div
             style={{
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               fontWeight: 700,
               textTransform: 'uppercase',
               color: 'var(--text-muted)',
@@ -288,7 +288,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
         <div>
           <div
             style={{
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               fontWeight: 700,
               textTransform: 'uppercase',
               color: 'var(--text-muted)',
@@ -307,7 +307,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
               gap: '8px',
               cursor: collabDetails.isOtherBucket ? 'default' : 'pointer',
               marginTop: '8px',
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               color: 'var(--text)',
               opacity: collabDetails.isOtherBucket ? 0.5 : 1,
               pointerEvents: collabDetails.isOtherBucket ? 'none' : 'auto',
@@ -341,7 +341,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
         <label
           htmlFor="collab-details-tags-input"
           style={{
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             fontWeight: 700,
             textTransform: 'uppercase',
             color: 'var(--text-muted)',
@@ -374,10 +374,10 @@ export function CollabDetailsContent(): React.ReactElement | null {
             boxSizing: 'border-box',
             padding: '6px',
             border: '1px solid var(--card-border)',
-            borderRadius: '4px',
+            borderRadius: 'var(--radius-xs)',
             background: 'var(--card-bg)',
             color: 'var(--text)',
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-ui)',
           }}
         />
       </div>
@@ -396,7 +396,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
         <div>
           <div
             style={{
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               fontWeight: 700,
               textTransform: 'uppercase',
               color: 'var(--text-muted)',
@@ -406,7 +406,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
           >
             {t('team.reportsToLabel', 'Reports to')}
           </div>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text)', marginTop: '4px' }}>
+          <div style={{ fontSize: 'var(--font-size-ui)', color: 'var(--text)', marginTop: '4px' }}>
             {collabDetails.manager ? (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
                 <UserIcon size={12} />
@@ -423,7 +423,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
                 {collabDetails.manager.badge ? (
                   <span
                     className="sl-badge sl-badge-high"
-                    style={{ fontSize: '0.6rem', padding: '1px 3px', marginLeft: '2px' }}
+                    style={{ fontSize: 'var(--font-size-micro)', padding: '1px 3px', marginLeft: '2px' }}
                   >
                     {collabDetails.manager.badge}
                   </span>
@@ -440,7 +440,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
         <div>
           <div
             style={{
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               fontWeight: 700,
               textTransform: 'uppercase',
               color: 'var(--text-muted)',
@@ -452,7 +452,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
           </div>
           <div
             style={{
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               color: 'var(--text)',
               marginTop: '4px',
               maxHeight: '80px',
@@ -490,7 +490,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
         <div>
           <div
             style={{
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               fontWeight: 700,
               textTransform: 'uppercase',
               color: 'var(--text-muted)',
@@ -502,7 +502,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
           </div>
           <div
             style={{
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               color: 'var(--text)',
               marginTop: '4px',
               maxHeight: '80px',
@@ -552,7 +552,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
       >
         <div
           style={{
-            fontSize: '0.86rem',
+            fontSize: 'var(--font-size-ui)',
             fontWeight: 700,
             textTransform: 'uppercase',
             color: 'var(--text-muted)',
@@ -580,10 +580,10 @@ export function CollabDetailsContent(): React.ReactElement | null {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-small)',
                 padding: '6px',
                 background: 'var(--card-bg-alt)',
-                borderRadius: '4px',
+                borderRadius: 'var(--radius-xs)',
                 border: '1px solid var(--card-border)',
                 cursor: del.todoId ? 'pointer' : 'default',
               }}
@@ -603,7 +603,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
               </span>
               <span
                 className={`sl-badge sl-badge-${del.statusClass}`}
-                style={{ fontSize: '0.65rem', padding: '1px 4px' }}
+                style={{ fontSize: 'var(--font-size-micro)', padding: '1px 4px' }}
               >
                 {del.status}
               </span>
@@ -624,7 +624,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
       {/* Next Sync Meetings */}
       <div
         style={{
-          fontSize: '0.86rem',
+          fontSize: 'var(--font-size-ui)',
           fontWeight: 700,
           textTransform: 'uppercase',
           color: 'var(--text-muted)',
@@ -639,7 +639,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
       {collabDetails.syncGroups.length === 0 ? (
         <div
           style={{
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-ui)',
             color: 'var(--text-muted)',
             fontStyle: 'italic',
             marginBottom: '1rem',
@@ -662,16 +662,16 @@ export function CollabDetailsContent(): React.ReactElement | null {
             <div
               key={group.key}
               style={{
-                fontSize: '0.83rem',
+                fontSize: 'var(--font-size-small)',
                 padding: '8px',
                 background: 'var(--card-bg-alt)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--card-border)',
               }}
             >
               <div style={{ fontWeight: 700, color: 'var(--text)' }}>{group.title}</div>
               {group.nextInstance && (
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', marginTop: '4px' }}>
                   <strong>{t('team.nextInstance', 'Next')}:</strong>{' '}
                   {group.nextInstance.linkedPath ? (
                     <button
@@ -693,18 +693,18 @@ export function CollabDetailsContent(): React.ReactElement | null {
                 </div>
               )}
               {group.isSeries && (
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+                <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', marginTop: '3px' }}>
                   {t('team.seriesLabel', 'Series')}
                   {group.cadence || ''}
                 </div>
               )}
               {group.otherInstances.length > 0 && (
                 <>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '5px' }}>
+                  <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', marginTop: '5px' }}>
                     {t('team.otherInstances', 'Other upcoming instances')}:
                   </div>
                   {group.otherInstances.map((inst, idx) => (
-                    <div key={`${group.key}-inst-${idx}`} style={{ fontSize: '0.75rem', marginTop: '2px' }}>
+                    <div key={`${group.key}-inst-${idx}`} style={{ fontSize: 'var(--font-size-caption)', marginTop: '2px' }}>
                       {idx + 1}){' '}
                       {inst.linkedPath ? (
                         <button
@@ -735,7 +735,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
       {/* Other Upcoming Meetings */}
       <div
         style={{
-          fontSize: '0.86rem',
+          fontSize: 'var(--font-size-ui)',
           fontWeight: 700,
           textTransform: 'uppercase',
           color: 'var(--text-muted)',
@@ -750,7 +750,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
       {collabDetails.meetings.length === 0 ? (
         <div
           style={{
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-ui)',
             color: 'var(--text-muted)',
             fontStyle: 'italic',
             marginBottom: '1rem',
@@ -773,10 +773,10 @@ export function CollabDetailsContent(): React.ReactElement | null {
             <div
               key={m.key}
               style={{
-                fontSize: '0.83rem',
+                fontSize: 'var(--font-size-small)',
                 padding: '8px',
                 background: 'var(--card-bg-alt)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--card-border)',
               }}
             >
@@ -792,7 +792,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
               ) : (
                 <strong>{m.title}</strong>
               )}
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+              <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', marginTop: '2px' }}>
                 {m.when} · {m.typeLabel}
               </div>
             </div>
@@ -803,7 +803,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
       {/* Past Related Notes */}
       <div
         style={{
-          fontSize: '0.86rem',
+          fontSize: 'var(--font-size-ui)',
           fontWeight: 700,
           textTransform: 'uppercase',
           color: 'var(--text-muted)',
@@ -816,7 +816,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
       </div>
 
       {collabDetails.relatedNotes.length === 0 ? (
-        <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+        <div style={{ fontSize: 'var(--font-size-ui)', color: 'var(--text-muted)', fontStyle: 'italic' }}>
           {t('team.noRelatedNotesYet', 'No related notes yet.')}
         </div>
       ) : (
@@ -833,10 +833,10 @@ export function CollabDetailsContent(): React.ReactElement | null {
             <div
               key={n.path}
               style={{
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-small)',
                 padding: '6px',
                 background: 'var(--card-bg-alt)',
-                borderRadius: '4px',
+                borderRadius: 'var(--radius-xs)',
                 border: '1px solid var(--card-border)',
               }}
             >
@@ -849,7 +849,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
                 {n.title}
               </button>
               {n.date && (
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginLeft: '6px' }}>
+                <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', marginLeft: '6px' }}>
                   {n.date}
                 </span>
               )}

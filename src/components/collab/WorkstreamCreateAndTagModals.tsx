@@ -62,7 +62,7 @@ function WorkstreamEntityTagPills({
       {groupTag ? (
         <span
           className="tag-pill group-tag"
-          style={{ fontSize: '0.65rem', padding: '1px 5px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+          style={{ fontSize: 'var(--font-size-micro)', padding: '1px 5px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
         >
           <UsersIcon size={11} />
           <span>{groupTag}</span>
@@ -71,7 +71,7 @@ function WorkstreamEntityTagPills({
       {majorTag ? (
         <span
           className="tag-pill major-tag"
-          style={{ fontSize: '0.65rem', padding: '1px 5px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+          style={{ fontSize: 'var(--font-size-micro)', padding: '1px 5px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
         >
           <BrainIcon size={11} />
           <span>{majorTag}</span>
@@ -80,7 +80,7 @@ function WorkstreamEntityTagPills({
       {topicTag ? (
         <span
           className="tag-pill topic-tag"
-          style={{ fontSize: '0.65rem', padding: '1px 5px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+          style={{ fontSize: 'var(--font-size-micro)', padding: '1px 5px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
         >
           <TagIcon size={11} />
           <span>{topicTag}</span>
@@ -116,7 +116,7 @@ function WorkstreamMatchedNoteCard({
         <span
           style={{
             fontWeight: 700,
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-ui)',
             color: 'var(--text)',
             lineHeight: 1.3,
             overflow: 'hidden',
@@ -129,7 +129,7 @@ function WorkstreamMatchedNoteCard({
           <DocIcon size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
           <span>{note.title}</span>
         </span>
-        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', flexShrink: 0 }}>
+        <span style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)', flexShrink: 0 }}>
           {note.date || ''}
         </span>
       </div>
@@ -139,7 +139,7 @@ function WorkstreamMatchedNoteCard({
           style={{
             maxHeight: '44px',
             overflow: 'hidden',
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             color: 'var(--text-muted)',
             margin: '4px 0',
           }}
@@ -184,9 +184,9 @@ function WorkstreamHierarchyBanner({
       id={id}
       style={{
         display: hierarchy ? 'flex' : 'none',
-        borderRadius: '8px',
+        borderRadius: 'var(--radius-md)',
         padding: '8px 12px',
-        fontSize: '0.8rem',
+        fontSize: 'var(--font-size-small)',
         lineHeight: 1.4,
         alignItems: 'center',
         gap: '8px',
@@ -335,7 +335,7 @@ function WorkstreamTagSelector({
             zIndex: 10050,
             background: 'var(--card-bg)',
             border: '1px solid var(--card-border)',
-            borderRadius: '8px',
+            borderRadius: 'var(--radius-md)',
             boxShadow: 'var(--shadow-lg)',
             padding: '8px',
             maxHeight: '220px',
@@ -495,7 +495,7 @@ export function CreateWorkstreamModal({
           id="ws-create-modal-title"
           style={{
             margin: 0,
-            fontSize: '1.1rem',
+            fontSize: 'var(--font-size-lg)',
             fontWeight: 700,
             color: 'var(--text)',
             display: 'flex',
@@ -548,10 +548,10 @@ export function CreateWorkstreamModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <label
               htmlFor="ws-modal-topic-name"
-              style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)' }}
             >
               {t('workstream.topicNameLabel', 'Workstream / Topic Name:')}{' '}
-              <span style={{ color: '#ef4444' }}>*</span>
+              <span style={{ color: 'var(--color-danger-text)' }}>*</span>
             </label>
             <input
               ref={nameInputRef}
@@ -564,8 +564,8 @@ export function CreateWorkstreamModal({
               style={{
                 width: '100%',
                 padding: '8px 10px',
-                fontSize: '0.9rem',
-                borderRadius: '6px',
+                fontSize: 'var(--font-size-ui)',
+                borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--field-border)',
                 background: 'var(--field-bg)',
                 color: 'var(--field-text)',
@@ -581,7 +581,7 @@ export function CreateWorkstreamModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <label
               htmlFor="ws-modal-prompt"
-              style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)' }}
             >
               {t('workstream.promptLabel', 'Initial Context / Focus Instructions (Optional):')}
             </label>
@@ -596,8 +596,8 @@ export function CreateWorkstreamModal({
                 width: '100%',
                 minHeight: '54px',
                 padding: '8px 10px',
-                fontSize: '0.85rem',
-                borderRadius: '6px',
+                fontSize: 'var(--font-size-ui)',
+                borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--field-border)',
                 background: 'var(--field-bg)',
                 color: 'var(--field-text)',
@@ -615,9 +615,9 @@ export function CreateWorkstreamModal({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div
                 style={{
-                  fontSize: '0.82rem',
+                  fontSize: 'var(--font-size-small)',
                   fontWeight: 700,
-                  color: 'var(--accent)',
+                  color: 'var(--accent-text)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -626,10 +626,10 @@ export function CreateWorkstreamModal({
                 <TagIcon size={15} />
                 <span>
                   {t('workstream.addSelectionGroup', 'Define Tag Selection Group')}{' '}
-                  <span style={{ color: '#ef4444' }}>*</span>
+                  <span style={{ color: 'var(--color-danger-text)' }}>*</span>
                 </span>
               </div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                 {t(
                   'workstream.assignTagDesc',
                   'Route matching decisions, tasks, and notes into this workstream.',
@@ -645,7 +645,7 @@ export function CreateWorkstreamModal({
                 gap: '0.6rem',
                 background: 'var(--card-bg-alt)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '8px',
+                borderRadius: 'var(--radius-md)',
                 padding: '12px',
               }}
             >
@@ -653,7 +653,7 @@ export function CreateWorkstreamModal({
                 <span
                   className="field-label"
                   style={{
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--font-size-caption)',
                     color: 'var(--text-muted)',
                     width: '110px',
                     flexShrink: 0,
@@ -679,7 +679,7 @@ export function CreateWorkstreamModal({
                 <span
                   className="field-label"
                   style={{
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--font-size-caption)',
                     color: 'var(--text-muted)',
                     width: '110px',
                     flexShrink: 0,
@@ -705,7 +705,7 @@ export function CreateWorkstreamModal({
                 <span
                   className="field-label"
                   style={{
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--font-size-caption)',
                     color: 'var(--text-muted)',
                     width: '110px',
                     flexShrink: 0,
@@ -738,9 +738,9 @@ export function CreateWorkstreamModal({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span
                 style={{
-                  fontSize: '0.8rem',
+                  fontSize: 'var(--font-size-small)',
                   fontWeight: 700,
-                  color: 'var(--accent)',
+                  color: 'var(--accent-text)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -757,11 +757,11 @@ export function CreateWorkstreamModal({
               <span
                 id="ws-create-matching-badge"
                 style={{
-                  fontSize: '0.75rem',
-                  background: 'rgba(var(--accent-rgb, 99, 102, 241), 0.15)',
-                  color: 'var(--accent)',
+                  fontSize: 'var(--font-size-caption)',
+                  background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
+                  color: 'var(--accent-text)',
                   padding: '2px 8px',
-                  borderRadius: '10px',
+                  borderRadius: 'var(--radius-md)',
                   fontWeight: 600,
                 }}
               >
@@ -782,7 +782,7 @@ export function CreateWorkstreamModal({
                 gap: '8px',
                 padding: '6px',
                 border: '1px solid var(--card-border)',
-                borderRadius: '8px',
+                borderRadius: 'var(--radius-md)',
                 background: 'var(--card-bg-alt)',
               }}
               emptyMessage={t(
@@ -791,7 +791,7 @@ export function CreateWorkstreamModal({
               )}
               emptyStyle={{
                 color: 'var(--text-muted)',
-                fontSize: '0.8rem',
+                fontSize: 'var(--font-size-small)',
                 textAlign: 'center',
                 padding: '16px',
                 fontStyle: 'italic',
@@ -811,7 +811,7 @@ export function CreateWorkstreamModal({
               <div
                 style={{
                   textAlign: 'center',
-                  fontSize: '0.72rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text-muted)',
                   padding: '2px 0',
                   fontStyle: 'italic',
@@ -844,7 +844,7 @@ export function CreateWorkstreamModal({
             type="button"
             className="btn btn-secondary"
             id="btn-ws-cancel"
-            style={{ fontSize: '0.82rem', padding: '6px 14px' }}
+            style={{ fontSize: 'var(--font-size-small)', padding: '6px 14px' }}
             onClick={onClose}
             title={t('common.cancelTooltip', 'Cancel and discard')}
           >
@@ -857,7 +857,7 @@ export function CreateWorkstreamModal({
               id="btn-ws-create-empty"
               disabled={submitting}
               style={{
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-small)',
                 padding: '6px 14px',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -875,7 +875,7 @@ export function CreateWorkstreamModal({
               id="btn-ws-create-ai"
               disabled={submitting}
               style={{
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-small)',
                 padding: '6px 16px',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -930,11 +930,11 @@ export function AssignTagGroupModal({
             className="badge"
             id="ws-assign-notes-badge"
             style={{
-              fontSize: '0.7rem',
+              fontSize: 'var(--font-size-micro)',
               padding: '1px 6px',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               background: 'rgba(99,102,241,0.12)',
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
             }}
           >
             {evalResult.notesCount}
@@ -952,11 +952,11 @@ export function AssignTagGroupModal({
             className="badge"
             id="ws-assign-decisions-badge"
             style={{
-              fontSize: '0.7rem',
+              fontSize: 'var(--font-size-micro)',
               padding: '1px 6px',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               background: 'rgba(16,185,129,0.12)',
-              color: '#10b981',
+              color: 'var(--color-success-text)',
             }}
           >
             {evalResult.decisionsCount}
@@ -974,11 +974,11 @@ export function AssignTagGroupModal({
             className="badge"
             id="ws-assign-tasks-badge"
             style={{
-              fontSize: '0.7rem',
+              fontSize: 'var(--font-size-micro)',
               padding: '1px 6px',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               background: 'rgba(245,158,11,0.12)',
-              color: '#f59e0b',
+              color: 'var(--color-warning-text)',
             }}
           >
             {evalResult.tasksCount}
@@ -1037,7 +1037,7 @@ export function AssignTagGroupModal({
           id="ws-assign-modal-title"
           style={{
             margin: 0,
-            fontSize: '1.1rem',
+            fontSize: 'var(--font-size-lg)',
             fontWeight: 700,
             color: 'var(--text)',
             display: 'flex',
@@ -1091,7 +1091,7 @@ export function AssignTagGroupModal({
             gap: '14px',
           }}
         >
-          <div style={{ fontSize: '0.83rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+          <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
             {t(
               'workstream.selectionGroupsDesc',
               'Selection groups define which notes, tasks, and decisions belong to this workstream based on combinations of tags.',
@@ -1106,7 +1106,7 @@ export function AssignTagGroupModal({
               gap: '0.6rem',
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               padding: '12px',
             }}
           >
@@ -1114,7 +1114,7 @@ export function AssignTagGroupModal({
               <span
                 className="field-label"
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text-muted)',
                   width: '110px',
                   flexShrink: 0,
@@ -1140,7 +1140,7 @@ export function AssignTagGroupModal({
               <span
                 className="field-label"
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text-muted)',
                   width: '110px',
                   flexShrink: 0,
@@ -1166,7 +1166,7 @@ export function AssignTagGroupModal({
               <span
                 className="field-label"
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text-muted)',
                   width: '110px',
                   flexShrink: 0,
@@ -1200,9 +1200,9 @@ export function AssignTagGroupModal({
               display: evalResult.isWildcardAll ? 'flex' : 'none',
               background: 'rgba(245, 158, 11, 0.12)',
               border: '1px solid #f59e0b',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               padding: '10px 12px',
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-small)',
               color: '#d97706',
               lineHeight: 1.4,
               alignItems: 'center',
@@ -1240,11 +1240,11 @@ export function AssignTagGroupModal({
               <span
                 id="ws-assign-matching-badge"
                 style={{
-                  fontSize: '0.75rem',
-                  background: 'rgba(var(--accent-rgb, 99, 102, 241), 0.12)',
-                  color: 'var(--accent)',
+                  fontSize: 'var(--font-size-caption)',
+                  background: 'color-mix(in srgb, var(--accent) 12%, transparent)',
+                  color: 'var(--accent-text)',
                   padding: '2px 8px',
-                  borderRadius: '10px',
+                  borderRadius: 'var(--radius-md)',
                   fontWeight: 600,
                 }}
               >
@@ -1266,7 +1266,7 @@ export function AssignTagGroupModal({
                   gap: '8px',
                   padding: '6px',
                   border: '1px solid var(--card-border)',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   background: 'var(--card-bg-alt)',
                 }}
                 emptyMessage={t(
@@ -1275,7 +1275,7 @@ export function AssignTagGroupModal({
                 )}
                 emptyStyle={{
                   color: 'var(--text-muted)',
-                  fontSize: '0.8rem',
+                  fontSize: 'var(--font-size-small)',
                   textAlign: 'center',
                   padding: '16px',
                   fontStyle: 'italic',
@@ -1303,7 +1303,7 @@ export function AssignTagGroupModal({
                   gap: '8px',
                   padding: '6px',
                   border: '1px solid var(--card-border)',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   background: 'var(--card-bg-alt)',
                 }}
                 emptyMessage={t(
@@ -1312,7 +1312,7 @@ export function AssignTagGroupModal({
                 )}
                 emptyStyle={{
                   color: 'var(--text-muted)',
-                  fontSize: '0.8rem',
+                  fontSize: 'var(--font-size-small)',
                   textAlign: 'center',
                   padding: '16px',
                   fontStyle: 'italic',
@@ -1333,7 +1333,7 @@ export function AssignTagGroupModal({
                       <span
                         style={{
                           fontWeight: 600,
-                          fontSize: '0.84rem',
+                          fontSize: 'var(--font-size-small)',
                           color: 'var(--text)',
                           lineHeight: 1.3,
                           overflow: 'hidden',
@@ -1349,11 +1349,11 @@ export function AssignTagGroupModal({
                       <span
                         className="badge"
                         style={{
-                          fontSize: '0.68rem',
+                          fontSize: 'var(--font-size-micro)',
                           padding: '1px 6px',
-                          borderRadius: '10px',
+                          borderRadius: 'var(--radius-md)',
                           background: 'rgba(16,185,129,0.12)',
-                          color: '#10b981',
+                          color: 'var(--color-success-text)',
                           flexShrink: 0,
                         }}
                       >
@@ -1380,7 +1380,7 @@ export function AssignTagGroupModal({
                   gap: '8px',
                   padding: '6px',
                   border: '1px solid var(--card-border)',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   background: 'var(--card-bg-alt)',
                 }}
                 emptyMessage={t(
@@ -1389,7 +1389,7 @@ export function AssignTagGroupModal({
                 )}
                 emptyStyle={{
                   color: 'var(--text-muted)',
-                  fontSize: '0.8rem',
+                  fontSize: 'var(--font-size-small)',
                   textAlign: 'center',
                   padding: '16px',
                   fontStyle: 'italic',
@@ -1410,7 +1410,7 @@ export function AssignTagGroupModal({
                       <span
                         style={{
                           fontWeight: 600,
-                          fontSize: '0.84rem',
+                          fontSize: 'var(--font-size-small)',
                           color: 'var(--text)',
                           lineHeight: 1.3,
                           overflow: 'hidden',
@@ -1425,7 +1425,7 @@ export function AssignTagGroupModal({
                         <CheckIcon size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
                         <span>{tItem.title}</span>
                       </span>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', flexShrink: 0 }}>
+                      <span style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)', flexShrink: 0 }}>
                         {tItem.dueDate || ''}
                       </span>
                     </div>
@@ -1462,9 +1462,9 @@ export function AssignTagGroupModal({
                 id="btn-delete-selection-group"
                 disabled={submitting}
                 style={{
-                  fontSize: '0.82rem',
+                  fontSize: 'var(--font-size-small)',
                   padding: '6px 14px',
-                  color: '#ef4444',
+                  color: 'var(--color-danger-text)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
@@ -1479,7 +1479,7 @@ export function AssignTagGroupModal({
             <div
               id="ws-modal-matching-count"
               style={{
-                fontSize: '0.8rem',
+                fontSize: 'var(--font-size-small)',
                 color: 'var(--text-muted)',
                 display: 'flex',
                 alignItems: 'center',
@@ -1489,19 +1489,19 @@ export function AssignTagGroupModal({
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                 <DocIcon size={13} />
-                <strong id="ws-matching-notes-num" style={{ color: 'var(--accent)' }}>
+                <strong id="ws-matching-notes-num" style={{ color: 'var(--accent-text)' }}>
                   {evalResult.notesCount}
                 </strong>
               </span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                 <ScaleIcon size={13} />
-                <strong id="ws-matching-decisions-num" style={{ color: '#10b981' }}>
+                <strong id="ws-matching-decisions-num" style={{ color: 'var(--color-success-text)' }}>
                   {evalResult.decisionsCount}
                 </strong>
               </span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                 <CheckIcon size={13} />
-                <strong id="ws-matching-tasks-num" style={{ color: '#f59e0b' }}>
+                <strong id="ws-matching-tasks-num" style={{ color: 'var(--color-warning-text)' }}>
                   {evalResult.tasksCount}
                 </strong>
               </span>
@@ -1513,7 +1513,7 @@ export function AssignTagGroupModal({
               type="button"
               className="btn btn-secondary"
               id="btn-assign-tag-close"
-              style={{ fontSize: '0.82rem', padding: '6px 14px' }}
+              style={{ fontSize: 'var(--font-size-small)', padding: '6px 14px' }}
               onClick={onClose}
               title={t('common.cancelTooltip', 'Cancel and close')}
             >
@@ -1525,7 +1525,7 @@ export function AssignTagGroupModal({
               id="btn-assign-group-submit"
               disabled={submitting}
               style={{
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-small)',
                 padding: '6px 18px',
                 display: 'inline-flex',
                 alignItems: 'center',

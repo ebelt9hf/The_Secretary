@@ -56,7 +56,7 @@ function OrgNodeCard({
           cursor: 'pointer',
           minWidth: '180px',
           padding: '10px',
-          borderRadius: '8px',
+          borderRadius: 'var(--radius-md)',
           background: 'var(--card-bg-alt)',
           position: 'relative',
           textAlign: 'center',
@@ -86,15 +86,15 @@ function OrgNodeCard({
         </div>
         <div
           className="org-node-name"
-          style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text)' }}
+          style={{ fontWeight: 700, fontSize: 'var(--font-size-ui)', color: 'var(--text)' }}
         >
           {t('team.virtualManagerTitle', `Manager (${teamName})`, { teamName })}
         </div>
         <div
           className="org-node-title"
           style={{
-            fontSize: '0.75rem',
-            color: 'var(--accent)',
+            fontSize: 'var(--font-size-caption)',
+            color: 'var(--accent-text)',
             fontWeight: 'bold',
             marginTop: '2px',
           }}
@@ -125,7 +125,7 @@ function OrgNodeCard({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '0.8rem',
+              fontSize: 'var(--font-size-small)',
               fontWeight: 'bold',
               cursor: 'pointer',
               lineHeight: 1,
@@ -175,7 +175,7 @@ function OrgNodeCard({
         cursor: 'pointer',
         minWidth: '180px',
         padding: '10px',
-        borderRadius: '8px',
+        borderRadius: 'var(--radius-md)',
         background: 'var(--card-bg)',
         position: 'relative',
         textAlign: 'center',
@@ -206,7 +206,7 @@ function OrgNodeCard({
 
       <div
         className="org-node-name"
-        style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text)' }}
+        style={{ fontWeight: 700, fontSize: 'var(--font-size-ui)', color: 'var(--text)' }}
       >
         {card.label}
         {card.isMe ? ` (${meTabLabel})` : ''}
@@ -216,7 +216,7 @@ function OrgNodeCard({
         <div
           className="org-node-title org-node-top-boss"
           style={{
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             color: 'var(--accent, #3b82f6)',
             fontWeight: 800,
             marginTop: '2px',
@@ -233,8 +233,8 @@ function OrgNodeCard({
         <div
           className="org-node-title"
           style={{
-            fontSize: '0.75rem',
-            color: 'var(--accent)',
+            fontSize: 'var(--font-size-caption)',
+            color: 'var(--accent-text)',
             fontWeight: 'bold',
             marginTop: '2px',
             display: 'flex',
@@ -250,8 +250,8 @@ function OrgNodeCard({
         <div
           className="org-node-title"
           style={{
-            fontSize: '0.75rem',
-            color: 'var(--accent)',
+            fontSize: 'var(--font-size-caption)',
+            color: 'var(--accent-text)',
             fontWeight: 'bold',
             marginTop: '2px',
             display: 'flex',
@@ -271,7 +271,7 @@ function OrgNodeCard({
         <div
           className="org-node-title"
           style={{
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             color: 'var(--text-muted)',
             fontWeight: 600,
             marginTop: '2px',
@@ -290,7 +290,7 @@ function OrgNodeCard({
         <div
           className="org-node-team"
           style={{
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             color: 'var(--text-muted)',
             fontStyle: 'italic',
             marginTop: '4px',
@@ -323,7 +323,7 @@ function OrgNodeCard({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             fontWeight: 'bold',
             cursor: 'pointer',
             lineHeight: 1,
@@ -447,7 +447,7 @@ function OrgTreeBranchContent({
         }}
         style={{
           border: '2px dashed var(--card-border)',
-          borderRadius: '12px',
+          borderRadius: 'var(--radius-lg)',
           padding: '24px',
           background: 'var(--card-bg-alt)',
           display: 'flex',
@@ -472,11 +472,11 @@ function OrgTreeBranchContent({
             left: '20px',
             background: 'var(--bg)',
             padding: '2px 8px',
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             fontWeight: 'bold',
             color: 'var(--text-muted)',
             border: '1px solid var(--card-border)',
-            borderRadius: '4px',
+            borderRadius: 'var(--radius-xs)',
             cursor: 'pointer',
             userSelect: 'none',
             display: 'flex',
@@ -491,7 +491,7 @@ function OrgTreeBranchContent({
           {team.leaderLabel ? (
             <span
               style={{
-                fontSize: '0.68rem',
+                fontSize: 'var(--font-size-micro)',
                 fontWeight: 'normal',
                 opacity: 0.85,
                 display: 'inline-flex',
@@ -663,9 +663,9 @@ export function CollabOrgView({ state }: CollabOrgViewProps): React.ReactElement
             style={{
               width: '100%',
               padding: '6px 12px 6px 30px',
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               border: '1px solid var(--card-border)',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-xs)',
               background: 'var(--card-bg)',
               color: 'var(--text)',
             }}
@@ -702,7 +702,7 @@ export function CollabOrgView({ state }: CollabOrgViewProps): React.ReactElement
 
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn"
             title={t('team.centerMyTeamTooltip', `Center view on ${state.cleanMeName}`, {
               name: state.cleanMeName,
             })}
@@ -856,7 +856,7 @@ export function CollabOrgView({ state }: CollabOrgViewProps): React.ReactElement
                       cursor: 'pointer',
                       minWidth: '180px',
                       padding: '10px',
-                      borderRadius: '8px',
+                      borderRadius: 'var(--radius-md)',
                       background: 'var(--card-bg-alt)',
                       position: 'relative',
                       textAlign: 'center',
@@ -884,13 +884,13 @@ export function CollabOrgView({ state }: CollabOrgViewProps): React.ReactElement
                     </div>
                     <div
                       className="org-node-name"
-                      style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text)' }}
+                      style={{ fontWeight: 700, fontSize: 'var(--font-size-ui)', color: 'var(--text)' }}
                     >
                       {t('team.otherColleagues', 'Other colleagues')}
                     </div>
                     <div
                       className="org-node-title"
-                      style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}
+                      style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', marginTop: '2px' }}
                     >
                       {state.unassigned.count === 1
                         ? t('team.colleagueCountSingle', '1 colleague')
@@ -924,7 +924,7 @@ export function CollabOrgView({ state }: CollabOrgViewProps): React.ReactElement
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '0.8rem',
+                        fontSize: 'var(--font-size-small)',
                         fontWeight: 'bold',
                         cursor: 'pointer',
                         lineHeight: 1,

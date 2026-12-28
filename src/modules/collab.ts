@@ -66,6 +66,7 @@ import type {
   WorkstreamTagSuggestionOption,
   WorkstreamTagType,
 } from '../types/secretary';
+import { iconHtml } from '../services/iconHtml';
 
 // ─── File-Local Types & Legacy Global Declarations ──────────────────────────
 
@@ -2108,8 +2109,8 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
   inputWrap.style.cssText = 'position:relative; flex:1; display:flex; align-items:center;';
 
   const teamIcon = document.createElement('span');
-  teamIcon.style.cssText = 'position:absolute; left:10px; color:var(--text-muted); font-size:0.9rem; pointer-events:none; z-index:2;';
-  teamIcon.textContent = '👥';
+  teamIcon.style.cssText = 'position:absolute; left:10px; color:var(--text-muted); font-size:var(--font-size-ui); pointer-events:none; z-index:2;';
+  teamIcon.innerHTML = iconHtml('users');
   inputWrap.appendChild(teamIcon);
 
   const input = document.createElement('input');
@@ -2120,7 +2121,7 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
   input.title = t('team.selectTeamTooltip') || 'Select a team for this colleague';
   input.autocomplete = 'off';
   input.spellcheck = false;
-  input.style.cssText = 'width:100%; box-sizing:border-box; padding:8px 32px 8px 32px; background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:6px; font-size:0.88rem; outline:none; transition:border-color 0.15s ease, box-shadow 0.15s ease;';
+  input.style.cssText = 'width:100%; box-sizing:border-box; padding:8px 32px 8px 32px; background:var(--card-bg); color:var(--text); border:1px solid var(--card-border); border-radius:var(--radius-sm); font-size:var(--font-size-ui); outline:none; transition:border-color 0.15s ease, box-shadow 0.15s ease;';
 
   const getTeamName = (id: string) => {
     const tRec = (colleaguesDb && colleaguesDb.teams) ? colleaguesDb.teams.find(t => t.id === id) : null;
@@ -2131,7 +2132,7 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
   inputWrap.appendChild(input);
 
   const chevron = document.createElement('span');
-  chevron.style.cssText = 'position:absolute; right:10px; color:var(--text-muted); font-size:0.75rem; cursor:pointer; user-select:none; z-index:2;';
+  chevron.style.cssText = 'position:absolute; right:10px; color:var(--text-muted); font-size:var(--font-size-caption); cursor:pointer; user-select:none; z-index:2;';
   chevron.textContent = '▾';
   chevron.title = t('team.selectTeamTooltip') || 'Select team';
   chevron.addEventListener('click', (e) => {
@@ -2147,7 +2148,7 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
     createBtn.type = 'button';
     createBtn.className = 'btn btn-secondary';
     createBtn.textContent = '+';
-    createBtn.style.cssText = 'padding:2px 10px; font-size:0.95rem; font-weight:bold; height:34px;';
+    createBtn.style.cssText = 'padding:2px 10px; font-size:var(--font-size-body); font-weight:bold; height:34px;';
     createBtn.title = t('team.createNewTeamTooltip') || t('team.newTeamNamePrompt') || 'Create new team';
     createBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
@@ -2161,7 +2162,7 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
   // Dropdown
   const dropdown = document.createElement('div');
   dropdown.className = 'team-combobox-dropdown';
-  dropdown.style.cssText = 'position:absolute; top:calc(100% + 4px); left:0; right:0; max-height:220px; overflow-y:auto; background:var(--card-bg); border:1px solid var(--card-border); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.18); z-index:3200; display:none; padding:4px 0;';
+  dropdown.style.cssText = 'position:absolute; top:calc(100% + 4px); left:0; right:0; max-height:220px; overflow-y:auto; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius-md); box-shadow:0 8px 24px rgba(0,0,0,0.18); z-index:3200; display:none; padding:4px 0;';
   container.appendChild(dropdown);
 
   let filteredTeams: CollabTeamRecord[] = [];
@@ -2181,7 +2182,7 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
 
     if (filteredTeams.length === 0) {
       const emptyItem = document.createElement('div');
-      emptyItem.style.cssText = 'padding:12px; font-size:0.82rem; color:var(--text-muted); text-align:center; font-style:italic;';
+      emptyItem.style.cssText = 'padding:12px; font-size:var(--font-size-small); color:var(--text-muted); text-align:center; font-style:italic;';
       emptyItem.textContent = t('team.noMatchingTeams') || 'No matching teams found';
       dropdown.appendChild(emptyItem);
       return;
@@ -2190,7 +2191,7 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
     filteredTeams.forEach((tRec, idx) => {
       const itemEl = document.createElement('div');
       itemEl.className = 'team-combobox-item' + (tRec.id === selectedId ? ' selected' : '') + (idx === activeIndex ? ' active' : '');
-      itemEl.style.cssText = `padding:8px 12px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid rgba(0,0,0,0.04); ${tRec.id === selectedId ? 'background:rgba(var(--accent-rgb, 59, 130, 246), 0.1);' : ''}`;
+      itemEl.style.cssText = `padding:8px 12px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid rgba(0,0,0,0.04); ${tRec.id === selectedId ? 'background:color-mix(in srgb, var(--accent) 10%, transparent);' : ''}`;
       
       const leftCol = document.createElement('div');
       leftCol.style.cssText = 'display:flex; flex-direction:column; gap:2px; flex:1; min-width:0;';
@@ -2199,14 +2200,14 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
       nameRow.style.cssText = 'display:flex; align-items:center; gap:6px;';
       
       const teamDisplayName = getTeamDisplayName(tRec);
-      nameRow.innerHTML = `<span style="font-weight:600; font-size:0.85rem; color:var(--text);">${highlightTextMatch(teamDisplayName, cleanQ)}</span>`;
+      nameRow.innerHTML = `<span style="font-weight:600; font-size:var(--font-size-ui); color:var(--text);">${highlightTextMatch(teamDisplayName, cleanQ)}</span>`;
       leftCol.appendChild(nameRow);
 
       const boss = getTeamBossInfo(tRec);
       const bossRow = document.createElement('div');
-      bossRow.style.cssText = 'font-size:0.75rem; color:var(--text-muted); display:flex; align-items:center; gap:4px;';
+      bossRow.style.cssText = 'font-size:var(--font-size-caption); color:var(--text-muted); display:flex; align-items:center; gap:4px;';
       if (boss.hasBoss) {
-        bossRow.innerHTML = `<span>👑</span> <span>${escH(t('team.bossPrefix', { name: '' }) || 'Boss: ')}${highlightTextMatch(boss.label, cleanQ)}</span>`;
+        bossRow.innerHTML = `<span>${iconHtml('crown', 12)}</span> <span>${escH(t('team.bossPrefix', { name: '' }) || 'Boss: ')}${highlightTextMatch(boss.label, cleanQ)}</span>`;
       } else {
         bossRow.innerHTML = `<span style="opacity:0.65; font-style:italic;">${escH(t('team.noLeaderAssigned') || 'No leader assigned')}</span>`;
       }
@@ -2215,7 +2216,7 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
 
       if (tRec.id === selectedId) {
         const check = document.createElement('span');
-        check.style.cssText = 'color:var(--accent, #3b82f6); font-weight:bold; font-size:0.9rem;';
+        check.style.cssText = 'color:var(--accent, #3b82f6); font-weight:bold; font-size:var(--font-size-ui);';
         check.textContent = '✓';
         itemEl.appendChild(check);
       }
@@ -2227,7 +2228,7 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
         activeIndex = idx;
       });
       itemEl.addEventListener('mouseleave', () => {
-        itemEl.style.background = tRec.id === selectedId ? 'rgba(var(--accent-rgb, 59, 130, 246), 0.1)' : 'transparent';
+        itemEl.style.background = tRec.id === selectedId ? 'color-mix(in srgb, var(--accent) 10%, transparent)' : 'transparent';
       });
 
       itemEl.addEventListener('mousedown', (e) => {
@@ -2305,7 +2306,7 @@ function createTeamCombobox(options: TeamComboboxOptions = {}): TeamComboboxElem
         it.scrollIntoView({ block: 'nearest' });
       } else {
         const isSel = filteredTeams[i] && filteredTeams[i].id === selectedId;
-        it.style.background = isSel ? 'rgba(var(--accent-rgb, 59, 130, 246), 0.1)' : 'transparent';
+        it.style.background = isSel ? 'color-mix(in srgb, var(--accent) 10%, transparent)' : 'transparent';
       }
     });
   }
@@ -3804,12 +3805,12 @@ cbWin().confirmExportDecisions = confirmExportDecisions;
 function exportDecisionsAsMarkdown() {
   refreshDecisionListFromMetadataIfAvailable();
   const allDecs = [...pendingDecisionsList, ...decisionsList];
-  let md = `# 📜 ${t('team.decisionsRegistryExportTitle') || 'Decisions Registry'} — ${formatLocalDateValue(new Date())}\n\n`;
+  let md = `# ${t('team.decisionsRegistryExportTitle') || 'Decisions Registry'} — ${formatLocalDateValue(new Date())}\n\n`;
   
   allDecs.forEach((d, idx) => {
-    const statusIcon = d.status === 'proposed' ? `⏳ ${t('team.filterProposed') || 'Proposed'}` : d.status === 'superseded' ? `↩ ${t('team.filterSuperseded') || 'Superseded'}` : `✓ ${t('team.filterActive') || 'Active'}`;
-    const auth = d.authority === 'manager' ? ' [👔 Manager]' : '';
-    const imp = d.impact === 'high' ? ' [🔴 High Impact]' : '';
+    const statusIcon = d.status === 'proposed' ? `${t('team.filterProposed') || 'Proposed'}` : d.status === 'superseded' ? `↩ ${t('team.filterSuperseded') || 'Superseded'}` : `✓ ${t('team.filterActive') || 'Active'}`;
+    const auth = d.authority === 'manager' ? ' [Manager]' : '';
+    const imp = d.impact === 'high' ? ' [High Impact]' : '';
     md += `### ${idx + 1}. ${d.text}\n`;
     md += `- **${t('team.status') || 'Status'}:** ${statusIcon}${auth}${imp}\n`;
     md += `- **${t('team.date') || 'Date'}:** ${d.date || 'N/A'}\n`;
@@ -5007,7 +5008,7 @@ function setupWorkstreamSelectionTagEditor(
         closeDropdown();
         if (typeof onTagSelect === 'function') onTagSelect(existing);
       } else {
-        toast(`⚠️ "${val}" is not an existing tag`);
+        toast(`"${val}" is not an existing tag`);
         input.value = '';
         if (dropdown) renderDropdown('');
       }
@@ -6412,8 +6413,8 @@ async function _applySuggestedContext(suggestion: WorkstreamSuggestedMeeting): P
 
   const agenda = Array.isArray(suggestion.agenda) ? suggestion.agenda : [];
   const context = [
-    suggestion.proposedContext ? `\n📌 Context: ${suggestion.proposedContext}` : '',
-    agenda.length > 0 ? `\n📋 Agenda:\n${agenda.map(a => `- ${a}`).join('\n')}` : ''
+    suggestion.proposedContext ? `\nContext: ${suggestion.proposedContext}` : '',
+    agenda.length > 0 ? `\nAgenda:\n${agenda.map(a => `- ${a}`).join('\n')}` : ''
   ].filter(Boolean).join('\n');
   event.description = `${event.description || ''}\n${context}`.trim();
   touchPlannerEvents();

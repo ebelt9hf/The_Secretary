@@ -13,7 +13,7 @@ import {
 } from '../ui/Icons';
 
 const ACTION_STYLE: React.CSSProperties = {
-  fontSize: '0.75rem',
+  fontSize: 'var(--font-size-caption)',
   padding: '4px 8px',
   height: '28px',
   display: 'inline-flex',
@@ -48,16 +48,16 @@ export function WorkstreamHeader({
         margin: '0 0 6px 0',
         border: '1px solid var(--card-border)',
         background: 'var(--card-bg-alt)',
-        borderRadius: '8px',
+        borderRadius: 'var(--radius-md)',
         flexShrink: 0,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
         <span
           style={{
-            fontSize: '1.05rem',
+            fontSize: 'var(--font-size-body)',
             fontWeight: 700,
-            color: 'var(--accent)',
+            color: 'var(--accent-text)',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -82,7 +82,7 @@ export function WorkstreamHeader({
             background: 'none',
             border: 'none',
             cursor: 'pointer',
-            fontSize: '0.95rem',
+            fontSize: 'var(--font-size-body)',
             opacity: isPinned ? 1 : 0.4,
           }}
         >
@@ -91,9 +91,9 @@ export function WorkstreamHeader({
         <span
           className="badge"
           style={{
-            fontSize: '0.7rem',
+            fontSize: 'var(--font-size-micro)',
             padding: '1px 6px',
-            borderRadius: '10px',
+            borderRadius: 'var(--radius-md)',
             background: `rgba(${statusRgb},0.15)`,
             color: `rgb(${statusRgb})`,
             border: `1px solid rgba(${statusRgb},0.3)`,
@@ -141,7 +141,7 @@ export function WorkstreamHeader({
           className="btn btn-secondary"
           id="btn-delete-ws"
           onClick={state.onDelete}
-          style={{ ...ACTION_STYLE, color: '#ef4444', justifyContent: 'center' }}
+          style={{ ...ACTION_STYLE, color: 'var(--color-danger-text)', justifyContent: 'center' }}
           title={t('workstream.deleteTooltip', 'Delete this workstream memory file')}
         >
           <TrashIcon size={14} />

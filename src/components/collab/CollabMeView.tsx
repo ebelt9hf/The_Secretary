@@ -49,7 +49,7 @@ function PersonHierarchyLinks({
                 padding: 0,
                 cursor: 'pointer',
                 textDecoration: 'underline',
-                color: 'var(--accent)',
+                color: 'var(--accent-text)',
                 fontSize: 'inherit',
                 fontFamily: 'inherit',
                 textAlign: 'left',
@@ -143,7 +143,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
               alignItems: 'center',
               justifyContent: 'center',
               fontWeight: 700,
-              fontSize: '1.3rem',
+              fontSize: 'var(--font-size-xl)',
               marginRight: '1rem',
               flexShrink: 0,
             }}
@@ -151,11 +151,11 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
             {state.cleanName.slice(0, 2).toUpperCase()}
           </span>
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.6rem', color: 'var(--text)' }}>
+            <h2 style={{ margin: 0, fontSize: 'var(--font-size-2xl)', color: 'var(--text)' }}>
               {state.cleanName}{' '}
               <span
                 style={{
-                  fontSize: '1.1rem',
+                  fontSize: 'var(--font-size-lg)',
                   color: 'var(--text-muted)',
                   fontWeight: 'normal',
                 }}
@@ -179,7 +179,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
           <div>
             <div
               style={{
-                fontSize: '0.75rem',
+                fontSize: 'var(--font-size-caption)',
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 color: 'var(--text-muted)',
@@ -195,7 +195,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
           <div>
             <div
               style={{
-                fontSize: '0.75rem',
+                fontSize: 'var(--font-size-caption)',
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 color: 'var(--text-muted)',
@@ -215,7 +215,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
                 gap: '8px',
                 cursor: state.isOtherBucket ? 'default' : 'pointer',
                 marginTop: '10px',
-                fontSize: '0.9rem',
+                fontSize: 'var(--font-size-ui)',
                 color: 'var(--text)',
                 opacity: state.isOtherBucket ? 0.5 : 1,
                 pointerEvents: state.isOtherBucket ? 'none' : 'auto',
@@ -248,7 +248,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
           <label
             htmlFor="me-tags-input"
             style={{
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               fontWeight: 700,
               textTransform: 'uppercase',
               color: 'var(--text-muted)',
@@ -270,10 +270,10 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
               boxSizing: 'border-box',
               padding: '8px',
               border: '1px solid var(--card-border)',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-xs)',
               background: 'var(--card-bg)',
               color: 'var(--text)',
-              fontSize: '0.9rem',
+              fontSize: 'var(--font-size-ui)',
             }}
             onChange={(e) => {
               setTagsDraft(e.target.value);
@@ -301,7 +301,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
           <div>
             <div
               style={{
-                fontSize: '0.75rem',
+                fontSize: 'var(--font-size-caption)',
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 color: 'var(--text-muted)',
@@ -311,7 +311,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
             >
               {t('team.reportsToLabel', 'Reports to')}
             </div>
-            <div style={{ fontSize: '0.9rem', color: 'var(--text)', marginTop: '6px' }}>
+            <div style={{ fontSize: 'var(--font-size-ui)', color: 'var(--text)', marginTop: '6px' }}>
               <PersonHierarchyLinks
                 people={state.manager ? [state.manager] : []}
                 emptyText={t('team.noManagerDefined', 'None (Top level)')}
@@ -325,7 +325,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
           <div>
             <div
               style={{
-                fontSize: '0.75rem',
+                fontSize: 'var(--font-size-caption)',
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 color: 'var(--text-muted)',
@@ -337,7 +337,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
             </div>
             <div
               style={{
-                fontSize: '0.9rem',
+                fontSize: 'var(--font-size-ui)',
                 color: 'var(--text)',
                 marginTop: '6px',
                 maxHeight: '120px',
@@ -360,7 +360,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
           <div>
             <div
               style={{
-                fontSize: '0.75rem',
+                fontSize: 'var(--font-size-caption)',
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 color: 'var(--text-muted)',
@@ -372,7 +372,7 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
             </div>
             <div
               style={{
-                fontSize: '0.9rem',
+                fontSize: 'var(--font-size-ui)',
                 color: 'var(--text)',
                 marginTop: '6px',
                 maxHeight: '120px',

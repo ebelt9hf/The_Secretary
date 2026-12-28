@@ -92,7 +92,7 @@ export function TeamAssignModal({
               padding: '10px 14px',
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
             }}
           >
             <span
@@ -107,7 +107,7 @@ export function TeamAssignModal({
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontWeight: 700,
-                fontSize: '1.1rem',
+                fontSize: 'var(--font-size-lg)',
                 flexShrink: 0,
               }}
             >
@@ -117,7 +117,7 @@ export function TeamAssignModal({
               <div
                 style={{
                   fontWeight: 700,
-                  fontSize: '1rem',
+                  fontSize: 'var(--font-size-body)',
                   color: 'var(--text)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -126,9 +126,9 @@ export function TeamAssignModal({
               >
                 {modal.cleanName}
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+              <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', marginTop: '2px' }}>
                 <span>{t('team.teamRole', 'Team')}: </span>
-                <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
+                <span style={{ fontWeight: 600, color: 'var(--accent-text)' }}>
                   {modal.currentTeamName || t('team.otherColleagues', 'Other')}
                 </span>
               </div>
@@ -137,7 +137,7 @@ export function TeamAssignModal({
 
           <div
             style={{
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               fontWeight: 700,
               textTransform: 'uppercase',
               color: 'var(--text-muted)',
@@ -156,8 +156,8 @@ export function TeamAssignModal({
               padding: '10px 14px',
               background: 'var(--card-bg)',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
-              fontSize: '0.82rem',
+              borderRadius: 'var(--radius-md)',
+              fontSize: 'var(--font-size-small)',
               lineHeight: 1.4,
               display: 'flex',
               flexDirection: 'column',
@@ -169,7 +169,7 @@ export function TeamAssignModal({
                 style={{
                   fontWeight: 700,
                   color: 'var(--text)',
-                  fontSize: '0.88rem',
+                  fontSize: 'var(--font-size-ui)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -180,11 +180,11 @@ export function TeamAssignModal({
               </span>
               <span
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text-muted)',
                   background: 'var(--card-bg-alt)',
                   padding: '2px 6px',
-                  borderRadius: '4px',
+                  borderRadius: 'var(--radius-xs)',
                 }}
               >
                 {membersText}
@@ -192,7 +192,7 @@ export function TeamAssignModal({
             </div>
             <div
               style={{
-                fontSize: '0.78rem',
+                fontSize: 'var(--font-size-small)',
                 color: 'var(--text-muted)',
                 display: 'flex',
                 alignItems: 'center',
@@ -301,7 +301,7 @@ export function TeamSettingsModal({
         <label
           htmlFor="team-settings-name-input"
           style={{
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             fontWeight: 700,
             textTransform: 'uppercase',
             color: 'var(--text-muted)',
@@ -327,14 +327,14 @@ export function TeamSettingsModal({
             background: 'var(--card-bg)',
             color: 'var(--text)',
             border: '1px solid var(--card-border)',
-            borderRadius: '4px',
+            borderRadius: 'var(--radius-xs)',
           }}
         />
 
         <label
           htmlFor="team-settings-leader-select"
           style={{
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             fontWeight: 700,
             textTransform: 'uppercase',
             color: 'var(--text-muted)',
@@ -360,7 +360,7 @@ export function TeamSettingsModal({
               background: 'var(--card-bg)',
               color: 'var(--text)',
               border: '1px solid var(--card-border)',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-xs)',
             }}
           >
             {leaderOptions.map((opt) => (
@@ -469,7 +469,7 @@ export function AssociateNoteModal({
           background: 'var(--card-bg)',
           color: 'var(--text)',
           border: '1px solid var(--card-border)',
-          borderRadius: '12px',
+          borderRadius: 'var(--radius-lg)',
           width: '100%',
           maxWidth: '560px',
           padding: '20px',
@@ -484,7 +484,7 @@ export function AssociateNoteModal({
           <h3
             style={{
               margin: 0,
-              fontSize: '1.1rem',
+              fontSize: 'var(--font-size-lg)',
               fontWeight: 700,
               color: 'var(--text)',
               display: 'inline-flex',
@@ -531,8 +531,8 @@ export function AssociateNoteModal({
           inputStyle={{
             width: '100%',
             padding: '8px 12px',
-            fontSize: '0.85rem',
-            borderRadius: '6px',
+            fontSize: 'var(--font-size-ui)',
+            borderRadius: 'var(--radius-sm)',
             border: '1px solid var(--field-border)',
             background: 'var(--field-bg)',
             color: 'var(--field-text)',
@@ -574,7 +574,7 @@ export function AssociateNoteModal({
                 alignItems: 'center',
                 padding: '8px 10px',
                 border: '1px solid var(--card-border)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 background: 'var(--card-bg)',
                 cursor: 'pointer',
               }}
@@ -592,7 +592,7 @@ export function AssociateNoteModal({
                 <span
                   style={{
                     fontWeight: 600,
-                    fontSize: '0.85rem',
+                    fontSize: 'var(--font-size-ui)',
                     color: 'var(--text)',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -605,14 +605,14 @@ export function AssociateNoteModal({
                   <DocIcon size={14} />
                   <span>{note.title || t('board.newNoteShort', 'Untitled Note')}</span>
                 </span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                   {note.path}
                 </span>
               </div>
               <button
                 type="button"
                 className="btn btn-primary"
-                style={{ fontSize: '0.75rem', padding: '3px 10px', flexShrink: 0 }}
+                style={{ fontSize: 'var(--font-size-caption)', padding: '3px 10px', flexShrink: 0 }}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleSelect(note);
@@ -630,7 +630,7 @@ export function AssociateNoteModal({
             type="button"
             className="btn btn-secondary"
             id="btn-assoc-note-close"
-            style={{ fontSize: '0.82rem', padding: '6px 14px' }}
+            style={{ fontSize: 'var(--font-size-small)', padding: '6px 14px' }}
             onClick={onClose}
             title={closeTooltip}
           >
@@ -721,12 +721,12 @@ export function WorkstreamScratchpadModal({
     'Switch between visual and HTML source editing modes',
   );
   const activeStyle: React.CSSProperties = {
-    fontSize: '0.75rem',
+    fontSize: 'var(--font-size-caption)',
     padding: '3px 10px',
     height: '24px',
     fontWeight: 600,
     lineHeight: 1,
-    borderRadius: '4px',
+    borderRadius: 'var(--radius-xs)',
     background: 'var(--accent)',
     color: '#ffffff',
     display: 'inline-flex',
@@ -734,12 +734,12 @@ export function WorkstreamScratchpadModal({
     gap: '4px',
   };
   const inactiveStyle: React.CSSProperties = {
-    fontSize: '0.75rem',
+    fontSize: 'var(--font-size-caption)',
     padding: '3px 10px',
     height: '24px',
     fontWeight: 600,
     lineHeight: 1,
-    borderRadius: '4px',
+    borderRadius: 'var(--radius-xs)',
     background: 'none',
     color: 'var(--text)',
     display: 'inline-flex',
@@ -779,7 +779,7 @@ export function WorkstreamScratchpadModal({
           background: 'var(--card-bg)',
           color: 'var(--text)',
           border: '1px solid var(--card-border)',
-          borderRadius: '14px',
+          borderRadius: 'var(--radius-lg)',
           width: '100%',
           maxWidth: '960px',
           maxHeight: '90vh',
@@ -806,7 +806,7 @@ export function WorkstreamScratchpadModal({
               id="ws-scratchpad-title"
               style={{
                 margin: 0,
-                fontSize: '1.15rem',
+                fontSize: 'var(--font-size-lg)',
                 fontWeight: 700,
                 color: 'var(--text)',
                 display: 'flex',
@@ -817,7 +817,7 @@ export function WorkstreamScratchpadModal({
               <DocIcon size={16} />
               <span>
                 {t('workstream.scratchpadTitle', 'Agent Scratchpad Memory')}:{' '}
-                <strong style={{ color: 'var(--accent)' }}>&quot;{modal.topicName}&quot;</strong>
+                <strong style={{ color: 'var(--accent-text)' }}>&quot;{modal.topicName}&quot;</strong>
               </span>
             </h3>
             <div
@@ -826,7 +826,7 @@ export function WorkstreamScratchpadModal({
                 alignItems: 'center',
                 background: 'var(--card-bg-alt)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 padding: '2px',
                 gap: '2px',
               }}
@@ -886,7 +886,7 @@ export function WorkstreamScratchpadModal({
             gap: '12px',
           }}
         >
-          <div style={{ fontSize: '0.83rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+          <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', lineHeight: 1.45 }}>
             {t(
               'workstream.editScratchpadDesc',
               'This scratchpad stores persistent contextual notes and instructions utilized by the Secretary AI Agent when scanning and synthesizing this workstream.',
@@ -903,7 +903,7 @@ export function WorkstreamScratchpadModal({
                 height: '500px',
                 padding: '16px',
                 border: '1px solid var(--card-border)',
-                borderRadius: '8px',
+                borderRadius: 'var(--radius-md)',
                 background: '#ffffff',
                 color: '#1e293b',
                 overflowY: 'auto',
@@ -955,11 +955,11 @@ export function WorkstreamScratchpadModal({
                   width: '100%',
                   height: '500px',
                   minHeight: '480px',
-                  fontSize: '0.88rem',
+                  fontSize: 'var(--font-size-ui)',
                   fontFamily:
                     "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace",
                   padding: '14px',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   border: '1px solid var(--card-border)',
                   background: 'var(--field-bg)',
                   color: 'var(--field-text)',
@@ -987,7 +987,7 @@ export function WorkstreamScratchpadModal({
             type="button"
             className="btn btn-secondary"
             id="btn-scratchpad-cancel"
-            style={{ fontSize: '0.82rem', padding: '6px 16px' }}
+            style={{ fontSize: 'var(--font-size-small)', padding: '6px 16px' }}
             onClick={onClose}
             title={t('common.cancelTooltip', 'Cancel')}
           >
@@ -999,7 +999,7 @@ export function WorkstreamScratchpadModal({
             id="btn-scratchpad-save"
             disabled={isSaving}
             style={{
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-small)',
               padding: '6px 20px',
               display: 'inline-flex',
               alignItems: 'center',
@@ -1072,7 +1072,7 @@ export function CollabModalBackdrop({
           background: 'var(--card-bg)',
           color: 'var(--text)',
           border: '1px solid var(--card-border)',
-          borderRadius: '14px',
+          borderRadius: 'var(--radius-lg)',
           width: '100%',
           maxWidth,
           maxHeight,

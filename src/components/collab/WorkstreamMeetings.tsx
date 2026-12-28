@@ -14,6 +14,7 @@ import {
   DownloadIcon,
   ExternalLinkIcon,
   HistoryIcon,
+  LightbulbIcon,
   LinkIcon,
   PlusIcon,
   RefreshIcon,
@@ -33,15 +34,15 @@ const CLAMPED_TEXT: React.CSSProperties = {
 };
 
 const SUGGESTION_ACTION: React.CSSProperties = {
-  fontSize: '0.75rem',
+  fontSize: 'var(--font-size-caption)',
   padding: '4px 10px',
   fontWeight: 600,
 };
 
 const SECTION_TITLE: React.CSSProperties = {
   fontWeight: 700,
-  fontSize: '0.9rem',
-  color: 'var(--accent)',
+  fontSize: 'var(--font-size-ui)',
+  color: 'var(--accent-text)',
   display: 'flex',
   alignItems: 'center',
   gap: '6px',
@@ -64,8 +65,8 @@ function ReviewBanner({ onRequest }: { onRequest: () => void }): React.ReactElem
   return (
     <div className="workstream-ai-review-banner">
       <div className="workstream-ai-review-banner-header">
-        <div style={{ ...SECTION_TITLE, fontSize: '0.88rem' }}>
-          <span aria-hidden="true">✨</span> <span>{label}</span>
+        <div style={{ ...SECTION_TITLE, fontSize: 'var(--font-size-ui)' }}>
+          <SparklesIcon size={14} /> <span>{label}</span>
         </div>
         <button
           type="button"
@@ -82,7 +83,7 @@ function ReviewBanner({ onRequest }: { onRequest: () => void }): React.ReactElem
         </button>
       </div>
       <div className="workstream-ai-review-notice">
-        <span aria-hidden="true">📅</span>{' '}
+        <CalendarIcon size={14} />{' '}
         <span>
           {t(
             'workstream.calendarUpToDateNotice',
@@ -131,7 +132,7 @@ function SuggestionList({
     <div className="workstream-suggested-section">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={SECTION_TITLE}>
-          <span aria-hidden="true">💡</span>{' '}
+          <LightbulbIcon size={14} />{' '}
           <span>
             {t('workstream.suggestedMeetingsTitle', 'Strategic Meetings Suggested by AI')}
           </span>
@@ -140,7 +141,7 @@ function SuggestionList({
       {suggestions.length === 0 ? (
         <div
           style={{
-            fontSize: '0.82rem',
+            fontSize: 'var(--font-size-small)',
             color: 'var(--text-muted)',
             fontStyle: 'italic',
             padding: '4px 0',
@@ -205,7 +206,7 @@ function SuggestionList({
                 <button
                   type="button"
                   className="btn btn-secondary btn-dismiss-proposal"
-                  style={{ fontSize: '0.75rem', padding: '4px 8px', color: 'var(--text-muted)' }}
+                  style={{ fontSize: 'var(--font-size-caption)', padding: '4px 8px', color: 'var(--text-muted)' }}
                   onClick={() => onRemove(suggestion)}
                   title={t('workstream.dismissProposalTooltip', 'Dismiss this meeting proposal')}
                 >
@@ -231,7 +232,7 @@ function MeetingStatusBadge({
       <span
         className="badge"
         style={{
-          fontSize: '0.68rem',
+          fontSize: 'var(--font-size-micro)',
           padding: '1px 6px',
           background: 'rgba(255,255,255,0.06)',
           color: 'var(--text-muted)',
@@ -292,7 +293,7 @@ function MeetingCard({
           <span
             style={{
               fontWeight: 700,
-              fontSize: '0.92rem',
+              fontSize: 'var(--font-size-ui)',
               color: 'var(--text)',
               lineHeight: 1.3,
               ...CLAMPED_TEXT,
@@ -306,7 +307,7 @@ function MeetingCard({
         </div>
         <div
           style={{
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             color: 'var(--text-muted)',
             display: 'flex',
             alignItems: 'center',
@@ -333,7 +334,7 @@ function MeetingCard({
         <div
           className="workstream-note-summary"
           style={{
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             color: 'var(--text-muted)',
             lineHeight: 1.35,
             maxHeight: '48px',
@@ -350,7 +351,7 @@ function MeetingCard({
             <span
               key={name}
               className="tag-pill group-tag"
-              style={{ fontSize: '0.68rem', padding: '1px 6px' }}
+              style={{ fontSize: 'var(--font-size-micro)', padding: '1px 6px' }}
             >
               <UserIcon size={11} /> {name}
             </span>
@@ -383,7 +384,7 @@ function MeetingCard({
             <button
               type="button"
               className="btn btn-secondary btn-prep-meeting"
-              style={{ color: 'var(--accent)' }}
+              style={{ color: 'var(--accent-text)' }}
               onClick={() => state.onPrepareMeeting(meeting)}
               title={t('workstream.prepareMeetingTooltip', 'Prepare meeting')}
             >
@@ -482,7 +483,7 @@ function WorkstreamMeetingsContent({
             className="btn btn-secondary"
             id="btn-refresh-meeting-sug"
             onClick={() => void requestReview()}
-            style={{ fontSize: '0.75rem', padding: '3px 8px', color: 'var(--text-muted)' }}
+            style={{ fontSize: 'var(--font-size-caption)', padding: '3px 8px', color: 'var(--text-muted)' }}
             title={t(
               'workstream.refreshSuggestionsTooltip',
               'Re-analyze workstream and refresh suggested meetings',
@@ -517,7 +518,7 @@ function WorkstreamMeetingsContent({
         {view.status === 'loading' && <ReviewProgress />}
         {view.status === 'error' && (
           <div className="workstream-suggested-section">
-            <div style={{ fontSize: '0.82rem', color: '#ef4444' }}>
+            <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-danger-text)' }}>
               {t('common.error', 'Error')}: {view.message}
             </div>
           </div>
@@ -536,11 +537,11 @@ function WorkstreamMeetingsContent({
           style={{
             color: 'var(--text-muted)',
             fontStyle: 'italic',
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-ui)',
             padding: '3rem 1rem',
             textAlign: 'center',
             background: 'rgba(255,255,255,0.02)',
-            borderRadius: '8px',
+            borderRadius: 'var(--radius-md)',
             border: '1px dashed var(--card-border)',
             minHeight: '460px',
             display: 'flex',

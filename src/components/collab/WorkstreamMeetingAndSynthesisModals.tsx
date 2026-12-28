@@ -129,7 +129,7 @@ export function WorkstreamSynthesisModal({
           id="ws-synth-modal-title"
           style={{
             margin: 0,
-            fontSize: '1.15rem',
+            fontSize: 'var(--font-size-lg)',
             fontWeight: 700,
             color: 'var(--text)',
             display: 'flex',
@@ -140,7 +140,7 @@ export function WorkstreamSynthesisModal({
           <BriefcaseIcon size={18} />
           <span>
             {t('workstream.synthesisModalTitle', 'Workstream AI Synthesis')}:{' '}
-            <strong style={{ color: 'var(--accent)' }}>"{modal.topicName}"</strong>
+            <strong style={{ color: 'var(--accent-text)' }}>"{modal.topicName}"</strong>
           </span>
         </h3>
         <button
@@ -210,11 +210,11 @@ export function WorkstreamSynthesisModal({
           {modal.errorMessage ? (
             <div
               style={{
-                color: '#ef4444',
-                fontSize: '0.85rem',
+                color: 'var(--color-danger-text)',
+                fontSize: 'var(--font-size-ui)',
                 padding: '16px',
                 background: 'rgba(239,68,68,0.08)',
-                borderRadius: '8px',
+                borderRadius: 'var(--radius-md)',
                 border: '1px solid rgba(239,68,68,0.2)',
               }}
             >
@@ -250,7 +250,7 @@ export function WorkstreamSynthesisModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div
                   style={{
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--font-size-caption)',
                     fontWeight: 700,
                     color: 'var(--text-muted)',
                     textTransform: 'uppercase',
@@ -275,7 +275,7 @@ export function WorkstreamSynthesisModal({
                         <span
                           className="ws-console-text ws-thinking-text"
                           style={{
-                            color: 'var(--accent)',
+                            color: 'var(--accent-text)',
                             fontStyle: 'italic',
                             display: 'inline-flex',
                             alignItems: 'flex-start',
@@ -302,13 +302,13 @@ export function WorkstreamSynthesisModal({
                   border: '1px solid var(--accent)',
                   background: 'rgba(99, 102, 241, 0.04)',
                   padding: '12px 14px',
-                  borderRadius: '10px',
+                  borderRadius: 'var(--radius-md)',
                 }}
               >
                 <div
                   style={{
                     fontWeight: 700,
-                    fontSize: '0.88rem',
+                    fontSize: 'var(--font-size-ui)',
                     color: 'var(--text)',
                     display: 'flex',
                     alignItems: 'center',
@@ -324,7 +324,7 @@ export function WorkstreamSynthesisModal({
                   <span
                     className="badge"
                     style={{
-                      fontSize: '0.7rem',
+                      fontSize: 'var(--font-size-micro)',
                       background: 'var(--card-bg)',
                       border: '1px solid var(--card-border)',
                       padding: '2px 8px',
@@ -335,7 +335,7 @@ export function WorkstreamSynthesisModal({
                       : t('workstream.statusNew', 'New Workstream')}
                   </span>
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', marginTop: '3px' }}>
                   {t(
                     'workstream.regenStrategySubtitle',
                     'How should the AI agent proceed when regenerating workstream memory?',
@@ -363,7 +363,7 @@ export function WorkstreamSynthesisModal({
                         alignItems: 'center',
                         gap: '8px',
                         fontWeight: 700,
-                        fontSize: '0.84rem',
+                        fontSize: 'var(--font-size-small)',
                         color: 'var(--text)',
                       }}
                     >
@@ -386,7 +386,7 @@ export function WorkstreamSynthesisModal({
                     </div>
                     <div
                       style={{
-                        fontSize: '0.76rem',
+                        fontSize: 'var(--font-size-caption)',
                         color: 'var(--text-muted)',
                         lineHeight: 1.4,
                         paddingLeft: '24px',
@@ -413,7 +413,7 @@ export function WorkstreamSynthesisModal({
                         alignItems: 'center',
                         gap: '8px',
                         fontWeight: 700,
-                        fontSize: '0.84rem',
+                        fontSize: 'var(--font-size-small)',
                         color: 'var(--text)',
                       }}
                     >
@@ -436,7 +436,7 @@ export function WorkstreamSynthesisModal({
                     </div>
                     <div
                       style={{
-                        fontSize: '0.76rem',
+                        fontSize: 'var(--font-size-caption)',
                         color: 'var(--text-muted)',
                         lineHeight: 1.4,
                         paddingLeft: '24px',
@@ -473,7 +473,7 @@ export function WorkstreamSynthesisModal({
                         )}
                   </strong>
                 </span>
-                <span style={{ fontSize: '0.72rem', opacity: 0.8 }}>
+                <span style={{ fontSize: 'var(--font-size-caption)', opacity: 0.8 }}>
                   {modal.isQuestionsFromAi ? 'Tailored to candidate notes' : 'Default framework'}
                 </span>
               </div>
@@ -483,7 +483,7 @@ export function WorkstreamSynthesisModal({
                   <div
                     style={{
                       fontWeight: 700,
-                      fontSize: '0.88rem',
+                      fontSize: 'var(--font-size-ui)',
                       color: 'var(--text)',
                       display: 'flex',
                       alignItems: 'center',
@@ -530,7 +530,7 @@ export function WorkstreamSynthesisModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
                 <label
                   htmlFor="ws-synthesis-freetext"
-                  style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)' }}
+                  style={{ fontSize: 'var(--font-size-small)', fontWeight: 700, color: 'var(--text-muted)' }}
                 >
                   {t(
                     'workstream.synthesisFreeTextLabel',
@@ -547,8 +547,8 @@ export function WorkstreamSynthesisModal({
                     width: '100%',
                     minHeight: '70px',
                     padding: '10px',
-                    fontSize: '0.85rem',
-                    borderRadius: '8px',
+                    fontSize: 'var(--font-size-ui)',
+                    borderRadius: 'var(--radius-md)',
                     border: '1px solid var(--card-border)',
                     background: 'var(--field-bg)',
                     color: 'var(--field-text)',
@@ -574,14 +574,14 @@ export function WorkstreamSynthesisModal({
                 padding: '16px',
                 background: 'rgba(16, 185, 129, 0.08)',
                 border: '1px solid rgba(16, 185, 129, 0.3)',
-                borderRadius: '12px',
+                borderRadius: 'var(--radius-lg)',
               }}
             >
               <div
                 style={{
                   fontWeight: 700,
-                  fontSize: '1.1rem',
-                  color: '#10b981',
+                  fontSize: 'var(--font-size-lg)',
+                  color: 'var(--color-success-text)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
@@ -595,7 +595,7 @@ export function WorkstreamSynthesisModal({
                   )}
                 </span>
               </div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text)', lineHeight: 1.45 }}>
+              <div style={{ fontSize: 'var(--font-size-ui)', color: 'var(--text)', lineHeight: 1.45 }}>
                 {t(
                   'workstream.synthesisSuccessDesc',
                   'Memory dossier, key facts, milestones, decisions and deep scratchpad updated successfully.',
@@ -608,7 +608,7 @@ export function WorkstreamSynthesisModal({
                     background: 'var(--card-bg)',
                     border: '1px solid var(--card-border)',
                     padding: '4px 10px',
-                    fontSize: '0.8rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 600,
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -627,7 +627,7 @@ export function WorkstreamSynthesisModal({
                     background: 'var(--card-bg)',
                     border: '1px solid var(--card-border)',
                     padding: '4px 10px',
-                    fontSize: '0.8rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 600,
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -646,7 +646,7 @@ export function WorkstreamSynthesisModal({
                     background: 'var(--card-bg)',
                     border: '1px solid var(--card-border)',
                     padding: '4px 10px',
-                    fontSize: '0.8rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 600,
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -665,7 +665,7 @@ export function WorkstreamSynthesisModal({
                     background: 'var(--card-bg)',
                     border: '1px solid var(--card-border)',
                     padding: '4px 10px',
-                    fontSize: '0.8rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 600,
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -700,7 +700,7 @@ export function WorkstreamSynthesisModal({
           type="button"
           className="btn btn-secondary"
           id="btn-synthesis-cancel"
-          style={{ fontSize: '0.82rem', padding: '6px 14px' }}
+          style={{ fontSize: 'var(--font-size-small)', padding: '6px 14px' }}
           onClick={onClose}
           title={t('common.cancelTooltip', 'Cancel and close synthesis dialog')}
         >
@@ -717,7 +717,7 @@ export function WorkstreamSynthesisModal({
               className="btn btn-secondary"
               id="btn-synthesis-retry"
               style={{
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-small)',
                 padding: '6px 14px',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -730,7 +730,7 @@ export function WorkstreamSynthesisModal({
               <span>{t('workstream.retryBtn', 'Retry')}</span>
             </button>
           ) : modal.step === 3 ? (
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+            <span style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', fontStyle: 'italic' }}>
               Synthesizing... please wait
             </span>
           ) : modal.step === 4 ? (
@@ -739,7 +739,7 @@ export function WorkstreamSynthesisModal({
               className="btn btn-primary"
               id="btn-synthesis-view"
               style={{
-                fontSize: '0.85rem',
+                fontSize: 'var(--font-size-ui)',
                 padding: '8px 22px',
                 fontWeight: 700,
                 display: 'inline-flex',
@@ -763,7 +763,7 @@ export function WorkstreamSynthesisModal({
                 id="btn-synthesis-quick"
                 disabled={modal.step !== 2}
                 style={{
-                  fontSize: '0.82rem',
+                  fontSize: 'var(--font-size-small)',
                   padding: '6px 14px',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -781,7 +781,7 @@ export function WorkstreamSynthesisModal({
                 id="btn-synthesis-submit"
                 disabled={modal.step !== 2}
                 style={{
-                  fontSize: '0.82rem',
+                  fontSize: 'var(--font-size-small)',
                   padding: '6px 18px',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -850,7 +850,7 @@ export function MeetingPrepBriefingModal({
           id="ws-prep-briefing-title"
           style={{
             margin: 0,
-            fontSize: '1.05rem',
+            fontSize: 'var(--font-size-body)',
             fontWeight: 700,
             color: 'var(--text)',
             display: 'flex',
@@ -897,7 +897,7 @@ export function MeetingPrepBriefingModal({
         {modal.status === 'loading' ? (
           <div
             style={{
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               color: 'var(--text-muted)',
               fontStyle: 'italic',
               display: 'flex',
@@ -916,7 +916,7 @@ export function MeetingPrepBriefingModal({
             </span>
           </div>
         ) : modal.status === 'error' || !briefing ? (
-          <div style={{ color: '#ef4444', fontSize: '0.85rem' }}>
+          <div style={{ color: 'var(--color-danger-text)', fontSize: 'var(--font-size-ui)' }}>
             {modal.errorMessage || 'Impossible de générer le briefing de réunion.'}
           </div>
         ) : (
@@ -925,7 +925,7 @@ export function MeetingPrepBriefingModal({
               style={{
                 background: 'var(--card-bg-alt)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '10px',
+                borderRadius: 'var(--radius-md)',
                 padding: '12px 14px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -935,7 +935,7 @@ export function MeetingPrepBriefingModal({
               <div
                 style={{
                   fontWeight: 700,
-                  fontSize: '0.95rem',
+                  fontSize: 'var(--font-size-body)',
                   color: 'var(--text)',
                   display: 'flex',
                   alignItems: 'center',
@@ -945,7 +945,7 @@ export function MeetingPrepBriefingModal({
                 <CalendarIcon size={14} />
                 <span>{briefing.title}</span>
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>
                 <span>
                   {briefing.date} ({briefing.startTime} - {briefing.endTime})
                 </span>{' '}
@@ -960,9 +960,9 @@ export function MeetingPrepBriefingModal({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <div
                 style={{
-                  fontSize: '0.78rem',
+                  fontSize: 'var(--font-size-small)',
                   fontWeight: 700,
-                  color: 'var(--accent)',
+                  color: 'var(--accent-text)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '5px',
@@ -973,11 +973,11 @@ export function MeetingPrepBriefingModal({
               </div>
               <div
                 style={{
-                  fontSize: '0.86rem',
+                  fontSize: 'var(--font-size-ui)',
                   color: 'var(--text)',
                   background: 'rgba(99,102,241,0.06)',
                   padding: '8px 12px',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--radius-sm)',
                   border: '1px solid rgba(99,102,241,0.2)',
                 }}
               >
@@ -988,7 +988,7 @@ export function MeetingPrepBriefingModal({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <div
                 style={{
-                  fontSize: '0.78rem',
+                  fontSize: 'var(--font-size-small)',
                   fontWeight: 700,
                   color: 'var(--text)',
                   display: 'flex',
@@ -1007,12 +1007,12 @@ export function MeetingPrepBriefingModal({
                       display: 'flex',
                       alignItems: 'flex-start',
                       gap: '8px',
-                      fontSize: '0.84rem',
+                      fontSize: 'var(--font-size-small)',
                       color: 'var(--text)',
                       lineHeight: 1.4,
                     }}
                   >
-                    <span style={{ color: 'var(--accent)', fontWeight: 700 }}>•</span>
+                    <span style={{ color: 'var(--accent-text)', fontWeight: 700 }}>•</span>
                     <span>{pt}</span>
                   </div>
                 ))}
@@ -1031,9 +1031,9 @@ export function MeetingPrepBriefingModal({
               >
                 <div
                   style={{
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 700,
-                    color: '#10b981',
+                    color: 'var(--color-success-text)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '5px',
@@ -1050,12 +1050,12 @@ export function MeetingPrepBriefingModal({
                         display: 'flex',
                         alignItems: 'flex-start',
                         gap: '8px',
-                        fontSize: '0.84rem',
+                        fontSize: 'var(--font-size-small)',
                         color: 'var(--text)',
                         lineHeight: 1.4,
                       }}
                     >
-                      <span style={{ color: '#10b981', fontWeight: 700 }}>✓</span>
+                      <span style={{ color: 'var(--color-success-text)', fontWeight: 700 }}>✓</span>
                       <span>{dec}</span>
                     </div>
                   ))}
@@ -1075,9 +1075,9 @@ export function MeetingPrepBriefingModal({
               >
                 <div
                   style={{
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 700,
-                    color: '#f59e0b',
+                    color: 'var(--color-warning-text)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '5px',
@@ -1094,12 +1094,12 @@ export function MeetingPrepBriefingModal({
                         display: 'flex',
                         alignItems: 'flex-start',
                         gap: '8px',
-                        fontSize: '0.84rem',
+                        fontSize: 'var(--font-size-small)',
                         color: 'var(--text)',
                         lineHeight: 1.4,
                       }}
                     >
-                      <span style={{ color: '#f59e0b', fontWeight: 700 }}>!</span>
+                      <span style={{ color: 'var(--color-warning-text)', fontWeight: 700 }}>!</span>
                       <span>{risk}</span>
                     </div>
                   ))}
@@ -1130,7 +1130,7 @@ export function MeetingPrepBriefingModal({
           id="btn-copy-agenda"
           disabled={!briefing}
           style={{
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             padding: '6px 12px',
             display: 'inline-flex',
             alignItems: 'center',
@@ -1149,7 +1149,7 @@ export function MeetingPrepBriefingModal({
             id="btn-inject-planner-desc"
             disabled={!briefing || busyAction !== null}
             style={{
-              fontSize: '0.8rem',
+              fontSize: 'var(--font-size-small)',
               padding: '6px 12px',
               display: 'inline-flex',
               alignItems: 'center',
@@ -1167,7 +1167,7 @@ export function MeetingPrepBriefingModal({
             id="btn-inject-prep-note"
             disabled={!briefing || busyAction !== null}
             style={{
-              fontSize: '0.8rem',
+              fontSize: 'var(--font-size-small)',
               padding: '6px 14px',
               fontWeight: 600,
               display: 'inline-flex',
@@ -1341,7 +1341,7 @@ export function ScheduleMeetingModal({
           id="ws-schedule-modal-title"
           style={{
             margin: 0,
-            fontSize: '1.05rem',
+            fontSize: 'var(--font-size-body)',
             fontWeight: 700,
             color: 'var(--text)',
             display: 'flex',
@@ -1386,7 +1386,7 @@ export function ScheduleMeetingModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <label
               htmlFor="sch-title"
-              style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)' }}
             >
               {t('editor.title', 'Titre de la réunion')} :
             </label>
@@ -1401,8 +1401,8 @@ export function ScheduleMeetingModal({
               style={{
                 width: '100%',
                 padding: '8px 10px',
-                fontSize: '0.85rem',
-                borderRadius: '6px',
+                fontSize: 'var(--font-size-ui)',
+                borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--card-border)',
               }}
             />
@@ -1412,7 +1412,7 @@ export function ScheduleMeetingModal({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <label
                 htmlFor="sch-date"
-                style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}
+                style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)' }}
               >
                 {t('editor.date', 'Date')} :
               </label>
@@ -1421,7 +1421,7 @@ export function ScheduleMeetingModal({
                   type="button"
                   className="btn btn-secondary btn-quick-date"
                   data-date={modal.todayStr}
-                  style={{ fontSize: '0.72rem', padding: '2px 7px' }}
+                  style={{ fontSize: 'var(--font-size-caption)', padding: '2px 7px' }}
                   onClick={() => setDateStr(modal.todayStr)}
                   title={t('planner.todayTooltip', 'Select today')}
                 >
@@ -1431,7 +1431,7 @@ export function ScheduleMeetingModal({
                   type="button"
                   className="btn btn-secondary btn-quick-date"
                   data-date={modal.tomorrowStr}
-                  style={{ fontSize: '0.72rem', padding: '2px 7px' }}
+                  style={{ fontSize: 'var(--font-size-caption)', padding: '2px 7px' }}
                   onClick={() => setDateStr(modal.tomorrowStr)}
                   title={t('planner.tomorrowTooltip', 'Select tomorrow')}
                 >
@@ -1461,8 +1461,8 @@ export function ScheduleMeetingModal({
                 style={{
                   flex: 1,
                   padding: '7px 10px',
-                  fontSize: '0.85rem',
-                  borderRadius: '6px',
+                  fontSize: 'var(--font-size-ui)',
+                  borderRadius: 'var(--radius-sm)',
                   border: '1px solid var(--card-border)',
                 }}
               />
@@ -1483,7 +1483,7 @@ export function ScheduleMeetingModal({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <label
                 htmlFor="sch-time"
-                style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}
+                style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)' }}
               >
                 {t('planner.startTime', 'Heure de début')} :
               </label>
@@ -1497,8 +1497,8 @@ export function ScheduleMeetingModal({
                 title={t('planner.startTime', 'Meeting start time')}
                 style={{
                   padding: '7px 10px',
-                  fontSize: '0.85rem',
-                  borderRadius: '6px',
+                  fontSize: 'var(--font-size-ui)',
+                  borderRadius: 'var(--radius-sm)',
                   border: '1px solid var(--card-border)',
                 }}
               />
@@ -1506,7 +1506,7 @@ export function ScheduleMeetingModal({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <label
                 htmlFor="sch-duration"
-                style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}
+                style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)' }}
               >
                 {t('planner.durationLabel', 'Durée')} :
               </label>
@@ -1519,8 +1519,8 @@ export function ScheduleMeetingModal({
                 title={t('planner.durationLabel', 'Meeting duration')}
                 style={{
                   padding: '7px 10px',
-                  fontSize: '0.85rem',
-                  borderRadius: '6px',
+                  fontSize: 'var(--font-size-ui)',
+                  borderRadius: 'var(--radius-sm)',
                   border: '1px solid var(--card-border)',
                 }}
               >
@@ -1537,7 +1537,7 @@ export function ScheduleMeetingModal({
             style={{
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               padding: '10px 12px',
               display: 'flex',
               flexDirection: 'column',
@@ -1550,7 +1550,7 @@ export function ScheduleMeetingModal({
                 alignItems: 'center',
                 gap: '8px',
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: 'var(--font-size-small)',
                 fontWeight: 600,
                 color: 'var(--text)',
                 margin: 0,
@@ -1586,7 +1586,7 @@ export function ScheduleMeetingModal({
                 gap: '8px',
                 paddingTop: '4px',
                 borderTop: '1px dashed var(--card-border)',
-                fontSize: '0.78rem',
+                fontSize: 'var(--font-size-small)',
               }}
             >
               <span style={{ color: 'var(--text-muted)' }}>
@@ -1599,7 +1599,7 @@ export function ScheduleMeetingModal({
                     type="button"
                     className={`btn btn-secondary btn-prep-dur${prepDurationMins === mins ? ' btn-primary' : ''}`}
                     data-mins={mins}
-                    style={{ padding: '2px 8px', fontSize: '0.75rem' }}
+                    style={{ padding: '2px 8px', fontSize: 'var(--font-size-caption)' }}
                     onClick={() => setPrepDurationMins(mins)}
                     title={`${t('workstream.prepDuration', 'Prep duration')}: ${mins} min`}
                   >
@@ -1611,7 +1611,7 @@ export function ScheduleMeetingModal({
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+            <div style={{ fontSize: 'var(--font-size-caption)', fontWeight: 600, color: 'var(--text-muted)' }}>
               {t('workstream.freeSlots', 'Créneaux libres suggérés')} :
             </div>
             <div
@@ -1626,7 +1626,7 @@ export function ScheduleMeetingModal({
                       key={sMins}
                       type="button"
                       className="btn btn-secondary"
-                      style={{ fontSize: '0.72rem', padding: '2px 8px', fontWeight: 600 }}
+                      style={{ fontSize: 'var(--font-size-caption)', padding: '2px 8px', fontWeight: 600 }}
                       onClick={() => setStartMins(sMins)}
                       title={`${t('planner.suggestionTimeTooltip', 'Choose this time slot')}: ${label}`}
                     >
@@ -1635,7 +1635,7 @@ export function ScheduleMeetingModal({
                   );
                 })
               ) : (
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', fontStyle: 'italic' }}>
                   {t('workstream.noFreeSlotsFound', 'Aucun créneau libre évident trouvé')}
                 </span>
               )}
@@ -1645,7 +1645,7 @@ export function ScheduleMeetingModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <label
               htmlFor="sch-participants"
-              style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)' }}
             >
               {t('planner.withWhom', 'Participants')} :
             </label>
@@ -1661,8 +1661,8 @@ export function ScheduleMeetingModal({
               style={{
                 width: '100%',
                 padding: '7px 10px',
-                fontSize: '0.82rem',
-                borderRadius: '6px',
+                fontSize: 'var(--font-size-small)',
+                borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--card-border)',
               }}
             />
@@ -1671,7 +1671,7 @@ export function ScheduleMeetingModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <label
               htmlFor="sch-agenda"
-              style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)' }}
             >
               {t('todo.description', 'Ordre du jour proposé')} :
             </label>
@@ -1686,8 +1686,8 @@ export function ScheduleMeetingModal({
                 width: '100%',
                 minHeight: '64px',
                 padding: '7px 10px',
-                fontSize: '0.8rem',
-                borderRadius: '6px',
+                fontSize: 'var(--font-size-small)',
+                borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--card-border)',
                 lineHeight: 1.4,
               }}
@@ -1702,7 +1702,7 @@ export function ScheduleMeetingModal({
             gap: '6px',
             background: 'var(--card-bg-alt)',
             border: '1px solid var(--card-border)',
-            borderRadius: '10px',
+            borderRadius: 'var(--radius-md)',
             padding: '12px',
             minHeight: '420px',
             overflow: 'hidden',
@@ -1720,7 +1720,7 @@ export function ScheduleMeetingModal({
             <div
               style={{
                 fontWeight: 700,
-                fontSize: '0.86rem',
+                fontSize: 'var(--font-size-ui)',
                 color: 'var(--text)',
                 display: 'flex',
                 alignItems: 'center',
@@ -1730,7 +1730,7 @@ export function ScheduleMeetingModal({
               <CalendarIcon size={14} />
               <span id="sch-visualizer-date-title">{modal.formatDisplayDate(dateStr)}</span>
             </div>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+            <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', fontStyle: 'italic' }}>
               {t('workstream.dragDropHint', 'Glissez pour déplacer')}
             </span>
           </div>
@@ -1740,11 +1740,11 @@ export function ScheduleMeetingModal({
             style={{
               display: collidingEvt ? 'flex' : 'none',
               padding: '4px 8px',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
               background: 'rgba(239,68,68,0.12)',
               border: '1px solid rgba(239,68,68,0.3)',
-              color: '#ef4444',
-              fontSize: '0.75rem',
+              color: 'var(--color-danger-text)',
+              fontSize: 'var(--font-size-caption)',
               fontWeight: 600,
               alignItems: 'center',
               gap: '6px',
@@ -1767,7 +1767,7 @@ export function ScheduleMeetingModal({
               overflowY: 'auto',
               maxHeight: '430px',
               userSelect: 'none',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
               background: 'var(--card-bg)',
               border: '1px solid var(--card-border)',
             }}
@@ -1819,7 +1819,7 @@ export function ScheduleMeetingModal({
                             position: 'absolute',
                             left: '6px',
                             top: '-8px',
-                            fontSize: '0.68rem',
+                            fontSize: 'var(--font-size-micro)',
                             fontWeight: 600,
                             color: 'var(--text-muted)',
                             fontVariantNumeric: 'tabular-nums',
@@ -1861,9 +1861,9 @@ export function ScheduleMeetingModal({
                         right: 0,
                         background: 'rgba(255,255,255,0.06)',
                         border: '1px solid var(--card-border)',
-                        borderRadius: '6px',
+                        borderRadius: 'var(--radius-sm)',
                         padding: '2px 8px',
-                        fontSize: '0.72rem',
+                        fontSize: 'var(--font-size-caption)',
                         color: 'var(--text-muted)',
                         overflow: 'hidden',
                         boxSizing: 'border-box',
@@ -1885,7 +1885,7 @@ export function ScheduleMeetingModal({
                       </span>
                       <span
                         style={{
-                          fontSize: '0.65rem',
+                          fontSize: 'var(--font-size-micro)',
                           fontVariantNumeric: 'tabular-nums',
                           flexShrink: 0,
                           opacity: 0.8,
@@ -1909,10 +1909,10 @@ export function ScheduleMeetingModal({
                   right: '10px',
                   background: 'rgba(245,158,11,0.18)',
                   border: '1.5px dashed #f59e0b',
-                  borderRadius: '6px',
-                  color: '#f59e0b',
+                  borderRadius: 'var(--radius-sm)',
+                  color: 'var(--color-warning-text)',
                   padding: '4px 8px',
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   fontWeight: 700,
                   zIndex: 5,
                   boxSizing: 'border-box',
@@ -1939,10 +1939,10 @@ export function ScheduleMeetingModal({
                   right: '8px',
                   background: 'color-mix(in srgb, var(--accent) 22%, var(--card-bg))',
                   border: `2px solid ${collidingEvt ? '#ef4444' : 'var(--accent)'}`,
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   color: 'var(--text)',
                   padding: '6px 10px',
-                  fontSize: '0.8rem',
+                  fontSize: 'var(--font-size-small)',
                   zIndex: 10,
                   boxShadow: 'var(--shadow-md)',
                   cursor: isDragging ? 'grabbing' : 'grab',
@@ -2000,7 +2000,7 @@ export function ScheduleMeetingModal({
                     id="sch-meeting-title-badge"
                     style={{
                       fontWeight: 700,
-                      color: 'var(--accent)',
+                      color: 'var(--accent-text)',
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -2016,7 +2016,7 @@ export function ScheduleMeetingModal({
                     id="sch-meeting-time-badge"
                     className="badge"
                     style={{
-                      fontSize: '0.7rem',
+                      fontSize: 'var(--font-size-micro)',
                       padding: '1px 6px',
                       background: 'var(--accent)',
                       color: '#fff',
@@ -2029,7 +2029,7 @@ export function ScheduleMeetingModal({
                 </div>
                 <div
                   style={{
-                    fontSize: '0.7rem',
+                    fontSize: 'var(--font-size-micro)',
                     color: 'var(--text-muted)',
                     marginTop: '2px',
                     display: 'flex',
@@ -2056,7 +2056,7 @@ export function ScheduleMeetingModal({
           flexShrink: 0,
         }}
       >
-        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }} id="sch-summary-hint">
+        <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }} id="sch-summary-hint">
           <span
             id="sch-summary-time"
             style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
@@ -2084,7 +2084,7 @@ export function ScheduleMeetingModal({
             type="button"
             className="btn btn-secondary"
             id="btn-cancel-schedule"
-            style={{ fontSize: '0.8rem', padding: '6px 14px' }}
+            style={{ fontSize: 'var(--font-size-small)', padding: '6px 14px' }}
             onClick={onClose}
             title={t('common.cancelTooltip', 'Cancel scheduling')}
           >
@@ -2096,7 +2096,7 @@ export function ScheduleMeetingModal({
             id="btn-confirm-schedule"
             disabled={isConfirming}
             style={{
-              fontSize: '0.8rem',
+              fontSize: 'var(--font-size-small)',
               padding: '6px 18px',
               fontWeight: 600,
               display: 'inline-flex',
@@ -2199,7 +2199,7 @@ export function PostMeetingSyncModal({
           id="ws-post-sync-title"
           style={{
             margin: 0,
-            fontSize: '1.05rem',
+            fontSize: 'var(--font-size-body)',
             fontWeight: 700,
             color: 'var(--text)',
             display: 'flex',
@@ -2246,7 +2246,7 @@ export function PostMeetingSyncModal({
         {modal.status === 'loading' ? (
           <div
             style={{
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               color: 'var(--text-muted)',
               fontStyle: 'italic',
               display: 'flex',
@@ -2260,12 +2260,12 @@ export function PostMeetingSyncModal({
             <span>Lecture des notes de réunion et extraction des arbitrages...</span>
           </div>
         ) : modal.status === 'error' || !data ? (
-          <div style={{ color: '#ef4444', fontSize: '0.85rem' }}>
+          <div style={{ color: 'var(--color-danger-text)', fontSize: 'var(--font-size-ui)' }}>
             {modal.errorMessage || 'Aucune note exploitable trouvée pour cette réunion.'}
           </div>
         ) : (
           <>
-            <div style={{ fontSize: '0.83rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+            <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
               Voici les ajustements proposés par l'IA d'après les notes de la réunion{' '}
               <strong>"{data.meetingTitle || 'Réunion'}"</strong> :
             </div>
@@ -2273,7 +2273,7 @@ export function PostMeetingSyncModal({
             {data.linkedNotes.length > 0 ? (
               <div
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text-muted)',
                   display: 'flex',
                   alignItems: 'center',
@@ -2290,7 +2290,7 @@ export function PostMeetingSyncModal({
                     {idx > 0 ? ', ' : null}
                     <span
                       style={{
-                        color: 'var(--accent)',
+                        color: 'var(--accent-text)',
                         fontWeight: 500,
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -2309,9 +2309,9 @@ export function PostMeetingSyncModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
                 <div
                   style={{
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 700,
-                    color: '#10b981',
+                    color: 'var(--color-success-text)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '5px',
@@ -2327,7 +2327,7 @@ export function PostMeetingSyncModal({
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      fontSize: '0.84rem',
+                      fontSize: 'var(--font-size-small)',
                       color: 'var(--text)',
                       cursor: 'pointer',
                     }}
@@ -2353,9 +2353,9 @@ export function PostMeetingSyncModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
                 <div
                   style={{
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 700,
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '5px',
@@ -2371,7 +2371,7 @@ export function PostMeetingSyncModal({
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      fontSize: '0.84rem',
+                      fontSize: 'var(--font-size-small)',
                       color: 'var(--text)',
                       cursor: 'pointer',
                     }}
@@ -2397,7 +2397,7 @@ export function PostMeetingSyncModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
                 <div
                   style={{
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 700,
                     color: 'var(--text)',
                     display: 'flex',
@@ -2415,7 +2415,7 @@ export function PostMeetingSyncModal({
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      fontSize: '0.84rem',
+                      fontSize: 'var(--font-size-small)',
                       color: 'var(--text)',
                       cursor: 'pointer',
                     }}
@@ -2441,9 +2441,9 @@ export function PostMeetingSyncModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
                 <div
                   style={{
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 700,
-                    color: '#f59e0b',
+                    color: 'var(--color-warning-text)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '5px',
@@ -2459,7 +2459,7 @@ export function PostMeetingSyncModal({
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      fontSize: '0.84rem',
+                      fontSize: 'var(--font-size-small)',
                       color: 'var(--text)',
                       cursor: 'pointer',
                     }}
@@ -2500,7 +2500,7 @@ export function PostMeetingSyncModal({
           type="button"
           className="btn btn-secondary"
           id="btn-cancel-post-sync"
-          style={{ fontSize: '0.8rem', padding: '6px 12px' }}
+          style={{ fontSize: 'var(--font-size-small)', padding: '6px 12px' }}
           onClick={onClose}
           title={t('common.cancelTooltip', 'Cancel synchronization')}
         >
@@ -2512,7 +2512,7 @@ export function PostMeetingSyncModal({
           id="btn-apply-post-sync"
           disabled={modal.status !== 'ready' || !data || isApplying}
           style={{
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             padding: '6px 16px',
             fontWeight: 600,
             display: 'inline-flex',

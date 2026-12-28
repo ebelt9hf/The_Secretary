@@ -34,8 +34,8 @@ export function WorkstreamSuggestedMeetingCard({
         <span
           style={{
             fontWeight: 700,
-            fontSize: '0.88rem',
-            color: 'var(--accent)',
+            fontSize: 'var(--font-size-ui)',
+            color: 'var(--accent-text)',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '4px',
@@ -47,10 +47,10 @@ export function WorkstreamSuggestedMeetingCard({
           <span
             className="badge"
             style={{
-              fontSize: '0.68rem',
+              fontSize: 'var(--font-size-micro)',
               padding: '2px 6px',
               background: 'rgba(99,102,241,0.15)',
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '3px',
@@ -62,7 +62,7 @@ export function WorkstreamSuggestedMeetingCard({
           <span
             className="badge"
             style={{
-              fontSize: '0.68rem',
+              fontSize: 'var(--font-size-micro)',
               padding: '1px 6px',
               display: 'inline-flex',
               alignItems: 'center',
@@ -76,19 +76,19 @@ export function WorkstreamSuggestedMeetingCard({
       {isEnrich && (suggestion.existingMeetingTitle || suggestion.existingMeetingDate) && (
         <div
           style={{
-            fontSize: '0.78rem',
+            fontSize: 'var(--font-size-small)',
             fontWeight: 600,
-            color: 'var(--accent)',
+            color: 'var(--accent-text)',
             background: 'rgba(99,102,241,0.08)',
             padding: '3px 8px',
-            borderRadius: '4px',
+            borderRadius: 'var(--radius-xs)',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '4px',
             width: 'fit-content',
           }}
         >
-          <span aria-hidden="true">📅</span>{' '}
+          <CalendarIcon size={14} />{' '}
           <span>
             {t('workstream.upcomingMeetingDetected', 'Upcoming meeting covers this')}:{' '}
             <em>
@@ -98,19 +98,19 @@ export function WorkstreamSuggestedMeetingCard({
           </span>
         </div>
       )}
-      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{suggestion.reason}</div>
+      <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>{suggestion.reason}</div>
       {suggestion.proposedContext && (
         <div
           style={{
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             background: 'rgba(99,102,241,0.05)',
             borderLeft: '3px solid var(--accent)',
             padding: '5px 8px',
-            borderRadius: '4px',
+            borderRadius: 'var(--radius-xs)',
             color: 'var(--text)',
           }}
         >
-          <strong style={{ fontSize: '0.75rem', color: 'var(--accent)' }}>
+          <strong style={{ fontSize: 'var(--font-size-caption)', color: 'var(--accent-text)' }}>
             {t('workstream.proposedContext', 'Proposed context')}:
           </strong>{' '}
           {suggestion.proposedContext}
@@ -123,10 +123,10 @@ export function WorkstreamSuggestedMeetingCard({
               key={idx}
               className="badge"
               style={{
-                fontSize: '0.68rem',
+                fontSize: 'var(--font-size-micro)',
                 padding: '1px 6px',
                 background: 'rgba(99,102,241,0.12)',
-                color: 'var(--accent)',
+                color: 'var(--accent-text)',
               }}
             >
               <UserIcon size={11} /> {name}
@@ -139,7 +139,7 @@ export function WorkstreamSuggestedMeetingCard({
           style={{
             margin: '4px 0 6px 16px',
             padding: 0,
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             color: 'var(--text)',
           }}
         >

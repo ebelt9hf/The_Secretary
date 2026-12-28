@@ -32,7 +32,7 @@ const CARD_STYLE: React.CSSProperties = {
   flexDirection: 'column',
   gap: '8px',
   border: '1px solid var(--card-border)',
-  borderRadius: '8px',
+  borderRadius: 'var(--radius-md)',
   padding: '10px 12px',
   background: 'var(--card-bg)',
   flex: 1,
@@ -40,8 +40,8 @@ const CARD_STYLE: React.CSSProperties = {
 
 const CARD_HEADER_STYLE: React.CSSProperties = {
   fontWeight: 700,
-  fontSize: '0.8rem',
-  color: 'var(--accent)',
+  fontSize: 'var(--font-size-small)',
+  color: 'var(--accent-text)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -58,7 +58,7 @@ const INLINE_STYLE: React.CSSProperties = {
 const EMPTY_LIST_STYLE: React.CSSProperties = {
   color: 'var(--text-muted)',
   fontStyle: 'italic',
-  fontSize: '0.75rem',
+  fontSize: 'var(--font-size-caption)',
   padding: '4px 6px',
 };
 
@@ -81,9 +81,9 @@ function CountBadge({
     <span
       className="badge"
       style={{
-        fontSize: '0.68rem',
+        fontSize: 'var(--font-size-micro)',
         padding: '1px 6px',
-        borderRadius: '10px',
+        borderRadius: 'var(--radius-md)',
         background: `rgba(${rgb},0.12)`,
         color,
       }}
@@ -143,7 +143,7 @@ function SynthesisBanner({
         border: '1px solid var(--accent)',
         background: 'rgba(99, 102, 241, 0.06)',
         padding: '12px 14px',
-        borderRadius: '10px',
+        borderRadius: 'var(--radius-md)',
         display: 'flex',
         flexDirection: 'column',
         gap: '10px',
@@ -154,7 +154,7 @@ function SynthesisBanner({
         <span
           style={{
             fontWeight: 700,
-            fontSize: '0.88rem',
+            fontSize: 'var(--font-size-ui)',
             color: 'var(--text)',
             display: 'flex',
             alignItems: 'center',
@@ -179,7 +179,7 @@ function SynthesisBanner({
         </span>
         <span
           id="ws-overview-progress-percent"
-          style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--accent)' }}
+          style={{ fontWeight: 700, fontSize: 'var(--font-size-small)', color: 'var(--accent-text)' }}
         >
           {percent}
         </span>
@@ -188,7 +188,7 @@ function SynthesisBanner({
         style={{
           height: '6px',
           background: 'var(--card-border)',
-          borderRadius: '4px',
+          borderRadius: 'var(--radius-xs)',
           overflow: 'hidden',
         }}
       >
@@ -205,7 +205,7 @@ function SynthesisBanner({
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         <div
           style={{
-            fontSize: '0.72rem',
+            fontSize: 'var(--font-size-caption)',
             fontWeight: 700,
             color: 'var(--text-muted)',
             textTransform: 'uppercase',
@@ -226,10 +226,10 @@ function SynthesisBanner({
             maxHeight: '140px',
             overflowY: 'auto',
             fontFamily: 'var(--font-mono, monospace)',
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             background: 'rgba(0,0,0,0.2)',
             padding: '8px 10px',
-            borderRadius: '6px',
+            borderRadius: 'var(--radius-sm)',
             border: '1px solid var(--card-border)',
           }}
         >
@@ -323,9 +323,9 @@ function ScopeEditor({
         minHeight: '56px',
         maxHeight: '220px',
         overflowY: 'auto',
-        fontSize: '0.84rem',
+        fontSize: 'var(--font-size-small)',
         padding: '8px 12px',
-        borderRadius: '6px',
+        borderRadius: 'var(--radius-sm)',
         border: '1px solid var(--card-border)',
         background: 'var(--card-bg)',
         color: 'var(--text)',
@@ -370,7 +370,7 @@ function TagGroupChip({
     >
       {group.isActiveMatch && (
         <span
-          style={{ color: 'var(--accent)', fontWeight: 700, marginRight: '2px' }}
+          style={{ color: 'var(--accent-text)', fontWeight: 700, marginRight: '2px' }}
           title={t('workstream.matchedSelectionGroup', 'Matched')}
         >
           ✓
@@ -399,11 +399,11 @@ function TagGroupChip({
         <span
           className="workstream-hierarchy-chip-hint"
           style={{
-            fontSize: '0.68rem',
+            fontSize: 'var(--font-size-micro)',
             opacity: 0.85,
             marginLeft: '4px',
             padding: '1px 5px',
-            borderRadius: '4px',
+            borderRadius: 'var(--radius-xs)',
             background: 'rgba(0,0,0,0.06)',
             fontWeight: 500,
           }}
@@ -437,10 +437,10 @@ function SelectionGroups({ state }: { state: WorkstreamOverviewState }): React.R
       style={{ ...CARD_STYLE, gap: '6px', padding: '8px 10px', flex: undefined }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-        <div style={{ fontWeight: 600, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+        <div style={{ fontWeight: 600, fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>
           <TagIcon size={14} /> {t('workstream.selectionGroups', 'Assigned Selection Groups:')}
         </div>
-        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+        <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
           {t(
             'workstream.selectionGroupsDesc',
             'Selection groups define which notes, tasks, and decisions belong to this workstream based on combinations of tags.',
@@ -476,7 +476,7 @@ function SelectionGroups({ state }: { state: WorkstreamOverviewState }): React.R
               cursor: 'pointer',
               fontWeight: 600,
               background: 'rgba(99, 102, 241, 0.12)',
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
               border: '1px dashed var(--accent)',
               display: 'inline-flex',
               alignItems: 'center',
@@ -536,7 +536,7 @@ function SelectionGroups({ state }: { state: WorkstreamOverviewState }): React.R
           onClick={() => state.onOpenTagGroup(-1)}
           title={t('workstream.addSelectionGroup', '+ New Selection Group')}
         >
-          <span style={{ fontSize: '0.85rem', fontWeight: 700, lineHeight: 1 }}>+</span>{' '}
+          <span style={{ fontSize: 'var(--font-size-ui)', fontWeight: 700, lineHeight: 1 }}>+</span>{' '}
           <span>{t('workstream.addSelectionGroupShort', 'Add')}</span>
         </button>
       </div>
@@ -586,9 +586,9 @@ function PointItem({
         style={kind === 'milestone' ? { fontWeight: 600 } : undefined}
       >
         {kind === 'fact' ? (
-          <span style={{ color: 'var(--accent)', fontWeight: 700, flexShrink: 0 }}>•</span>
+          <span style={{ color: 'var(--accent-text)', fontWeight: 700, flexShrink: 0 }}>•</span>
         ) : (
-          <span style={{ color: kind === 'milestone' ? '#f59e0b' : '#ef4444', flexShrink: 0 }}>
+          <span style={{ color: kind === 'milestone' ? '#f59e0b' : 'var(--color-danger-text)', flexShrink: 0 }}>
             {kind === 'milestone' ? <FlagIcon size={13} /> : <HelpCircleIcon size={13} />}
           </span>
         )}
@@ -623,7 +623,7 @@ function PointItem({
                 color: 'inherit',
                 background: 'transparent',
                 border: '1px solid var(--accent)',
-                borderRadius: '4px',
+                borderRadius: 'var(--radius-xs)',
                 padding: '1px 5px',
                 outline: 'none',
                 boxSizing: 'border-box',
@@ -704,13 +704,13 @@ function MainPointsCard({ state }: { state: WorkstreamOverviewState }): React.Re
           <span>
             <PinIcon size={14} /> {t('workstream.mainPoints', 'Main Points')}
           </span>
-          <CountBadge count={state.keyFacts.length} rgb="99,102,241" color="var(--accent)" />
+          <CountBadge count={state.keyFacts.length} rgb="99,102,241" color="var(--accent-text)" />
         </span>
         <span style={INLINE_STYLE}>
           <span>
             <FlagIcon size={14} /> {t('workstream.activeMilestones', 'Milestones')}
           </span>
-          <CountBadge count={state.milestones.length} rgb="245,158,11" color="#f59e0b" />
+          <CountBadge count={state.milestones.length} rgb="245,158,11" color="var(--color-warning-text)" />
         </span>
       </div>
 
@@ -792,7 +792,7 @@ function OpenThreadsCard({ state }: { state: WorkstreamOverviewState }): React.R
             <MessageSquareIcon size={14} />{' '}
             {t('workstream.openThreads', 'Open Threads / Questions')}
           </span>
-          <CountBadge count={state.openThreads.length} rgb="239,68,68" color="#ef4444" />
+          <CountBadge count={state.openThreads.length} rgb="239,68,68" color="var(--color-danger-text)" />
         </span>
       </div>
 
@@ -848,8 +848,8 @@ function ScratchpadPreview({ state }: { state: WorkstreamOverviewState }): React
       <div
         style={{
           fontWeight: 700,
-          fontSize: '0.8rem',
-          color: 'var(--accent)',
+          fontSize: 'var(--font-size-small)',
+          color: 'var(--accent-text)',
           display: 'flex',
           alignItems: 'center',
           flexShrink: 0,
@@ -872,9 +872,9 @@ function ScratchpadPreview({ state }: { state: WorkstreamOverviewState }): React
         ) : (
           <div
             style={{
-              color: '#64748b',
+              color: 'var(--text-muted)',
               fontStyle: 'italic',
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-small)',
               padding: '20px 12px',
               textAlign: 'center',
               display: 'flex',
@@ -885,7 +885,7 @@ function ScratchpadPreview({ state }: { state: WorkstreamOverviewState }): React
               minHeight: '180px',
             }}
           >
-            <span style={{ fontSize: '1.4rem', opacity: 0.6 }}>
+            <span style={{ fontSize: 'var(--font-size-xl)', opacity: 0.6 }}>
               <DocIcon size={24} />
             </span>
             <span>
@@ -933,7 +933,7 @@ function WorkstreamOverviewContent({
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         <div
           style={{
-            fontSize: '0.78rem',
+            fontSize: 'var(--font-size-small)',
             fontWeight: 600,
             color: 'var(--text-muted)',
             display: 'inline-flex',
@@ -945,8 +945,8 @@ function WorkstreamOverviewContent({
           {synthesis && (
             <span
               style={{
-                fontSize: '0.72rem',
-                color: 'var(--accent)',
+                fontSize: 'var(--font-size-caption)',
+                color: 'var(--accent-text)',
                 fontWeight: 600,
                 fontStyle: 'italic',
               }}
@@ -965,7 +965,7 @@ function WorkstreamOverviewContent({
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
           gap: '12px',
-          fontSize: '0.78rem',
+          fontSize: 'var(--font-size-small)',
           alignItems: 'stretch',
         }}
       >

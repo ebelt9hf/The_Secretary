@@ -150,16 +150,16 @@ function CollabProgressModal({ progress }: { progress: CollabProgressState }): R
       dialogStyle={{ width: '350px' }}
       titleId="progress-modal-title"
       titleClassName=""
-      titleStyle={{ fontWeight: 'bold', fontSize: '1.1rem' }}
+      titleStyle={{ fontWeight: 'bold', fontSize: 'var(--font-size-lg)' }}
       messageId="progress-modal-status"
       messageClassName=""
-      messageStyle={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}
+      messageStyle={{ fontSize: 'var(--font-size-ui)', color: 'var(--text-muted)' }}
       barContainerClassName=""
       barContainerStyle={{
         width: '100%',
         height: '8px',
         background: 'var(--card-border)',
-        borderRadius: '4px',
+        borderRadius: 'var(--radius-xs)',
         overflow: 'hidden',
       }}
       barFillId="progress-modal-bar"
@@ -244,7 +244,7 @@ function CollabMergeModal({
 
         <div
           style={{
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             background: 'var(--card-bg-alt)',
             borderLeft: '4px solid var(--accent)',
             padding: '8px',
@@ -277,15 +277,15 @@ function CollabMergeModal({
             background: 'var(--card-bg)',
             color: 'var(--text)',
             border: '1px solid var(--card-border)',
-            borderRadius: '4px',
+            borderRadius: 'var(--radius-xs)',
           }}
         />
 
         <div
           id="merge-selected-summary"
           style={{
-            fontSize: '0.8rem',
-            color: 'var(--accent)',
+            fontSize: 'var(--font-size-small)',
+            color: 'var(--accent-text)',
             fontWeight: 600,
             marginBottom: '10px',
             display: selectedCandidates.length > 0 ? 'block' : 'none',
@@ -307,7 +307,7 @@ function CollabMergeModal({
             overflowY: 'auto',
             border: '1px solid var(--card-border)',
             padding: '8px',
-            borderRadius: '4px',
+            borderRadius: 'var(--radius-xs)',
             marginBottom: '20px',
             background: 'var(--card-bg)',
           }}
@@ -326,10 +326,10 @@ function CollabMergeModal({
                   alignItems: 'center',
                   gap: '8px',
                   cursor: 'pointer',
-                  fontSize: '0.9rem',
+                  fontSize: 'var(--font-size-ui)',
                   color: 'var(--text)',
                   padding: '4px',
-                  borderRadius: '3px',
+                  borderRadius: 'var(--radius-xs)',
                 }}
               >
                 <input

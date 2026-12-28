@@ -55,11 +55,11 @@ function EmptyDecisionsState({
       style={{
         color: 'var(--text-muted)',
         fontStyle: 'italic',
-        fontSize: '0.9rem',
+        fontSize: 'var(--font-size-ui)',
         padding: '3rem 1rem',
         textAlign: 'center',
         background: 'rgba(255,255,255,0.02)',
-        borderRadius: '8px',
+        borderRadius: 'var(--radius-md)',
         border: '1px dashed var(--card-border)',
         minHeight: '460px',
         display: 'flex',
@@ -92,10 +92,10 @@ function StatusPill({
       className={cls}
       style={{
         margin: 0,
-        fontSize: '0.75rem',
+        fontSize: 'var(--font-size-caption)',
         fontWeight: 600,
         padding: '2px 8px',
-        borderRadius: '6px',
+        borderRadius: 'var(--radius-sm)',
         display: 'inline-flex',
         alignItems: 'center',
         gap: '4px',
@@ -159,7 +159,7 @@ export function DecisionCardsView({
             (d.id === highlightedDecision.id || (d.text || '').includes(highlightedDecision.id)),
         );
         const cardStyle: React.CSSProperties = {
-          borderRadius: '12px',
+          borderRadius: 'var(--radius-lg)',
           padding: '1rem 1.1rem',
           transition: 'all 0.2s cubic-bezier(0.16,1,0.3,1)',
           position: 'relative',
@@ -229,10 +229,10 @@ export function DecisionCardsView({
                       'Decision validated by management',
                     )}
                     style={{
-                      fontSize: '0.75rem',
+                      fontSize: 'var(--font-size-caption)',
                       fontWeight: 600,
                       padding: '2px 8px',
-                      borderRadius: '6px',
+                      borderRadius: 'var(--radius-sm)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
@@ -247,10 +247,10 @@ export function DecisionCardsView({
                   <span
                     className="pill-impact-high"
                     style={{
-                      fontSize: '0.75rem',
+                      fontSize: 'var(--font-size-caption)',
                       fontWeight: 600,
                       padding: '2px 8px',
-                      borderRadius: '6px',
+                      borderRadius: 'var(--radius-sm)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '5px',
@@ -349,7 +349,7 @@ export function DecisionCardsView({
 
                 <span
                   style={{
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--font-size-caption)',
                     color: 'var(--text-muted)',
                     fontWeight: 600,
                     marginLeft: '0.3rem',
@@ -362,7 +362,7 @@ export function DecisionCardsView({
 
             <div
               style={{
-                fontSize: '0.95rem',
+                fontSize: 'var(--font-size-body)',
                 fontWeight: 600,
                 color: 'var(--text)',
                 marginTop: '0.45rem',
@@ -376,7 +376,7 @@ export function DecisionCardsView({
             {d.noteTitle && takenSources.length > 0 ? (
               <div
                 style={{
-                  fontSize: '0.78rem',
+                  fontSize: 'var(--font-size-small)',
                   color: 'var(--text-muted)',
                   marginTop: '0.35rem',
                   display: 'flex',
@@ -405,7 +405,7 @@ export function DecisionCardsView({
                         padding: 0,
                         cursor: 'pointer',
                         textDecoration: 'underline',
-                        color: 'var(--accent)',
+                        color: 'var(--accent-text)',
                         fontWeight: 500,
                         fontSize: 'inherit',
                         fontFamily: 'inherit',
@@ -445,7 +445,7 @@ export function DecisionCompactView({
       style={{
         width: '100%',
         borderCollapse: 'collapse',
-        fontSize: '0.85rem',
+        fontSize: 'var(--font-size-ui)',
         minHeight: '460px',
       }}
     >
@@ -498,9 +498,9 @@ export function DecisionCompactView({
                 <span
                   className="pill-authority-manager"
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: 'var(--font-size-caption)',
                     padding: '2px 6px',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--radius-xs)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '3px',
@@ -513,7 +513,7 @@ export function DecisionCompactView({
                 t('team.teamRole', 'Team')
               )}
             </td>
-            <td style={{ padding: '8px', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+            <td style={{ padding: '8px', color: 'var(--text-muted)', fontSize: 'var(--font-size-small)' }}>
               {d.date || ''}
             </td>
             <td style={{ padding: '8px' }}>
@@ -521,7 +521,7 @@ export function DecisionCompactView({
                 type="button"
                 className="topbar-srch-btn"
                 title={t('team.copy', 'Copy decision text')}
-                style={{ padding: '2px 5px', fontSize: '0.7rem' }}
+                style={{ padding: '2px 5px', fontSize: 'var(--font-size-micro)' }}
                 onClick={(e) => {
                   e.stopPropagation();
                   onCopyDecisionText(d.text);
@@ -580,7 +580,7 @@ export function DecisionTimelineView({
               position: 'relative',
               background: 'var(--card-bg)',
               border: '1px solid var(--card-border)',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               padding: '0.85rem 1rem',
               cursor: 'pointer',
               transition: 'transform 0.15s ease, border-color 0.15s ease',
@@ -608,7 +608,7 @@ export function DecisionTimelineView({
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text-muted)',
                   fontWeight: 600,
                   marginBottom: '0.25rem',
@@ -631,7 +631,7 @@ export function DecisionTimelineView({
               </div>
               <div
                 style={{
-                  fontSize: '0.92rem',
+                  fontSize: 'var(--font-size-ui)',
                   fontWeight: 600,
                   color: 'var(--text)',
                   textDecoration: d.status === 'superseded' ? 'line-through' : undefined,
@@ -663,14 +663,14 @@ export function DecisionKanbanView({
       label: t('team.statusProposed', 'Proposed'),
       icon: <ClockIcon size={13} />,
       items: decisions.filter((d) => d.status === 'proposed'),
-      color: '#f59e0b',
+      color: 'var(--color-warning-text)',
     },
     {
       key: 'active',
       label: t('team.statusActive', 'Active'),
       icon: <CheckIcon size={13} />,
       items: decisions.filter((d) => d.status === 'active'),
-      color: '#10b981',
+      color: 'var(--color-success-text)',
     },
     {
       key: 'superseded',
@@ -702,7 +702,7 @@ export function DecisionKanbanView({
             flex: 1,
             minWidth: '260px',
             background: 'rgba(0,0,0,0.12)',
-            borderRadius: '10px',
+            borderRadius: 'var(--radius-md)',
             padding: '0.75rem',
             border: '1px solid var(--card-border)',
             display: 'flex',
@@ -714,7 +714,7 @@ export function DecisionKanbanView({
           <div
             style={{
               fontWeight: 700,
-              fontSize: '0.9rem',
+              fontSize: 'var(--font-size-ui)',
               color: 'var(--text)',
               display: 'flex',
               justifyContent: 'space-between',
@@ -730,11 +730,11 @@ export function DecisionKanbanView({
             </span>
             <span
               style={{
-                fontSize: '0.75rem',
+                fontSize: 'var(--font-size-caption)',
                 opacity: 0.8,
                 background: 'rgba(255,255,255,0.1)',
                 padding: '1px 6px',
-                borderRadius: '10px',
+                borderRadius: 'var(--radius-md)',
               }}
             >
               {col.items.length}
@@ -780,7 +780,7 @@ export function DecisionKanbanView({
             {col.items.length === 0 ? (
               <div
                 style={{
-                  fontSize: '0.8rem',
+                  fontSize: 'var(--font-size-small)',
                   color: 'var(--text-muted)',
                   fontStyle: 'italic',
                   padding: '1.5rem 0',
@@ -804,10 +804,10 @@ export function DecisionKanbanView({
                     )}
                     style={{
                       background: 'var(--card-bg)',
-                      borderRadius: '8px',
+                      borderRadius: 'var(--radius-md)',
                       padding: '0.75rem',
                       borderLeft: `4px solid ${col.color}`,
-                      fontSize: '0.85rem',
+                      fontSize: 'var(--font-size-ui)',
                       fontWeight: 600,
                       color: 'var(--text)',
                       cursor: 'grab',
@@ -833,7 +833,7 @@ export function DecisionKanbanView({
                     <div>{d.text}</div>
                     <div
                       style={{
-                        fontSize: '0.72rem',
+                        fontSize: 'var(--font-size-caption)',
                         color: 'var(--text-muted)',
                         marginTop: '0.35rem',
                         display: 'flex',
@@ -852,9 +852,9 @@ export function DecisionKanbanView({
                           <span
                             className="pill-impact-high"
                             style={{
-                              fontSize: '0.68rem',
+                              fontSize: 'var(--font-size-micro)',
                               padding: '1px 5px',
-                              borderRadius: '4px',
+                              borderRadius: 'var(--radius-xs)',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '3px',
@@ -876,9 +876,9 @@ export function DecisionKanbanView({
                           <span
                             className="pill-authority-manager"
                             style={{
-                              fontSize: '0.68rem',
+                              fontSize: 'var(--font-size-micro)',
                               padding: '1px 5px',
-                              borderRadius: '4px',
+                              borderRadius: 'var(--radius-xs)',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '3px',
@@ -892,7 +892,7 @@ export function DecisionKanbanView({
                     </div>
 
                     {d.noteTitle && d.notePath ? (
-                      <div style={{ fontSize: '0.72rem', marginTop: '0.3rem' }}>
+                      <div style={{ fontSize: 'var(--font-size-caption)', marginTop: '0.3rem' }}>
                         <button
                           type="button"
                           title={t(
@@ -908,7 +908,7 @@ export function DecisionKanbanView({
                             background: 'none',
                             border: 'none',
                             padding: 0,
-                            color: 'var(--accent)',
+                            color: 'var(--accent-text)',
                             fontWeight: 500,
                             cursor: 'pointer',
                             display: 'inline-flex',
@@ -957,14 +957,14 @@ export function DecisionAnalyticsView({
       icon: <CheckIcon size={24} />,
       title: t('team.kpiActiveDecisions', 'Active Decisions'),
       value: activeCount,
-      color: '#10b981',
+      color: 'var(--color-success-text)',
     },
     {
       key: 'proposed',
       icon: <ClockIcon size={24} />,
       title: t('team.kpiProposedDecisions', 'To Decide / Proposed'),
       value: proposedCount,
-      color: '#f59e0b',
+      color: 'var(--color-warning-text)',
     },
     {
       key: 'superseded',
@@ -999,20 +999,20 @@ export function DecisionAnalyticsView({
             style={{
               background: 'var(--card-bg)',
               border: '1px solid var(--card-border)',
-              borderRadius: '12px',
+              borderRadius: 'var(--radius-lg)',
               padding: '1.1rem',
               textAlign: 'center',
             }}
           >
-            <div style={{ fontSize: '1.8rem', marginBottom: '0.2rem', color: kpi.color }}>
+            <div style={{ fontSize: 'var(--font-size-3xl)', marginBottom: '0.2rem', color: kpi.color }}>
               {kpi.icon}
             </div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 800, color: kpi.color }}>
+            <div style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 800, color: kpi.color }}>
               {kpi.value}
             </div>
             <div
               style={{
-                fontSize: '0.8rem',
+                fontSize: 'var(--font-size-small)',
                 color: 'var(--text-muted)',
                 fontWeight: 600,
                 marginTop: '0.2rem',
@@ -1028,7 +1028,7 @@ export function DecisionAnalyticsView({
         style={{
           background: 'var(--card-bg)',
           border: '1px solid var(--card-border)',
-          borderRadius: '12px',
+          borderRadius: 'var(--radius-lg)',
           padding: '1.25rem',
           display: 'flex',
           flexDirection: 'column',
@@ -1038,7 +1038,7 @@ export function DecisionAnalyticsView({
         <h4
           style={{
             margin: 0,
-            fontSize: '1.05rem',
+            fontSize: 'var(--font-size-body)',
             color: 'var(--text)',
             fontWeight: 700,
             display: 'flex',
@@ -1049,7 +1049,7 @@ export function DecisionAnalyticsView({
           <BarChartIcon size={16} />
           <span>{t('team.registryHealthIndicators', 'Registry Health Indicators')}</span>
         </h4>
-        <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+        <div style={{ fontSize: 'var(--font-size-ui)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
           <div>
             • <strong>{t('team.stabilityRate', 'Stability Rate')} :</strong> {stabilityRate}%{' '}
             {t('team.stabilityRateDesc', 'of recorded decisions remain active.')}

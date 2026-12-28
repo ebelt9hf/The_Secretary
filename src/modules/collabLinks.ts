@@ -526,7 +526,7 @@ function showAutocompleteSuggestions(
     });
     if (query && !filtered.some(n => n.toLowerCase() === query)) {
       const value = asQuoted ? `@"${query}" ` : `@${query} `;
-      items.push({ label: `➕ Add "${value.trim()}"`, value });
+      items.push({ label: `Add "${value.trim()}"`, value });
     }
   } else if (type === 'done-user') {
     const known = getVisibleCollaboratorNames();
@@ -588,8 +588,8 @@ function showAutocompleteSuggestions(
     }
   } else if (type === 'decision-status') {
     const opts: AutocompleteItem[] = [
-      { label: '💡 !decision:active', value: '!decision:active ""', caretOffset: 18 },
-      { label: '❌ !decision:superseded', value: '!decision:superseded ""', caretOffset: 22 }
+      { label: '!decision:active', value: '!decision:active ""', caretOffset: 18 },
+      { label: '!decision:superseded', value: '!decision:superseded ""', caretOffset: 22 }
     ];
     items = opts.filter(o => o.label.toLowerCase().includes(query.toLowerCase()));
   } else if (type === 'decision-quote') {
@@ -620,29 +620,29 @@ function showAutocompleteSuggestions(
     const doneMatches = 'done'.startsWith(query);
     if (decisionMatches) {
       if (query.length < 3) {
-        items.push({ label: '💡 !decision', value: '!decision:' });
+        items.push({ label: '!decision', value: '!decision:' });
       } else {
         items.push(
-          { label: '💡 !decision:active', value: '!decision:active ""', caretOffset: 18 },
-          { label: '❌ !decision:superseded', value: '!decision:superseded ""', caretOffset: 22 }
+          { label: '!decision:active', value: '!decision:active ""', caretOffset: 18 },
+          { label: '!decision:superseded', value: '!decision:superseded ""', caretOffset: 22 }
         );
       }
     }
     if (doneMatches && query !== 'dec' && query !== 'decs' && query !== 'decsi' && query !== 'decsio' && query !== 'decision') {
-      items.push({ label: '✅ !done', value: '!done ' });
+      items.push({ label: '!done', value: '!done ' });
     }
     if (todoMatches && query !== 'dec' && query !== 'decs' && query !== 'decsi' && query !== 'decsio' && query !== 'decision') {
       items.push(
-        { label: '🔴 !todo High', value: '{todo:High|}', caretOffset: 11 },
-        { label: '🟡 !todo Med', value: '{todo:Medium|}', caretOffset: 13 },
-        { label: '🟢 !todo Low', value: '{todo:Low|}', caretOffset: 10 }
+        { label: '!todo High', value: '{todo:High|}', caretOffset: 11 },
+        { label: '!todo Med', value: '{todo:Medium|}', caretOffset: 13 },
+        { label: '!todo Low', value: '{todo:Low|}', caretOffset: 10 }
       );
     }
   } else if (type === 'todo') {
     items = [
-      { label: `🔴 ${t('todo.priorityHigh') || 'High'} Priority Todo`, value: '{todo:High|}', caretOffset: 11 },
-      { label: `🟡 ${t('todo.priorityMedium') || 'Medium'} Priority Todo`, value: '{todo:Medium|}', caretOffset: 13 },
-      { label: `🟢 ${t('todo.priorityLow') || 'Low'} Priority Todo`, value: '{todo:Low|}', caretOffset: 10 }
+      { label: `${t('todo.priorityHigh') || 'High'} Priority Todo`, value: '{todo:High|}', caretOffset: 11 },
+      { label: `${t('todo.priorityMedium') || 'Medium'} Priority Todo`, value: '{todo:Medium|}', caretOffset: 13 },
+      { label: `${t('todo.priorityLow') || 'Low'} Priority Todo`, value: '{todo:Low|}', caretOffset: 10 }
     ];
   } else if (type === 'note-link') {
     const currentId = String(currentNote?.id || '').trim();
@@ -658,7 +658,7 @@ function showAutocompleteSuggestions(
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
     items = notes.map(note => ({
-      label: `📝 ${note.title || (typeof t === 'function' ? t('common.untitledNote') : 'Untitled')} (${note.date || ''})`,
+      label: `${note.title || (typeof t === 'function' ? t('common.untitledNote') : 'Untitled')} (${note.date || ''})`,
       value: note.title || 'Untitled',
       note: note,
       html: `<a href="#" class="note-link wiki-link" data-note-id="${escA(note.id || '')}" data-note-path="${escA(note.path || '')}" title="${escA(typeof t === 'function' ? t('editor.openNoteLinkTooltip') || 'Open note' : 'Open note')}: ${escA(note.title || '')}">📝 ${escH(note.title || 'Untitled')}</a>&nbsp;`
