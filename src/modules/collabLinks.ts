@@ -526,7 +526,7 @@ function showAutocompleteSuggestions(
     });
     if (query && !filtered.some(n => n.toLowerCase() === query)) {
       const value = asQuoted ? `@"${query}" ` : `@${query} `;
-      items.push({ label: `Add "${value.trim()}"`, value });
+      items.push({ label: t('collab.addMention', { mention: value.trim() }), value });
     }
   } else if (type === 'done-user') {
     const known = getVisibleCollaboratorNames();
@@ -640,9 +640,9 @@ function showAutocompleteSuggestions(
     }
   } else if (type === 'todo') {
     items = [
-      { label: `${t('todo.priorityHigh') || 'High'} Priority Todo`, value: '{todo:High|}', caretOffset: 11 },
-      { label: `${t('todo.priorityMedium') || 'Medium'} Priority Todo`, value: '{todo:Medium|}', caretOffset: 13 },
-      { label: `${t('todo.priorityLow') || 'Low'} Priority Todo`, value: '{todo:Low|}', caretOffset: 10 }
+      { label: t('editor.todoWithPriority', { priority: t('todo.priorityHigh') }), value: '{todo:High|}', caretOffset: 11 },
+      { label: t('editor.todoWithPriority', { priority: t('todo.priorityMedium') }), value: '{todo:Medium|}', caretOffset: 13 },
+      { label: t('editor.todoWithPriority', { priority: t('todo.priorityLow') }), value: '{todo:Low|}', caretOffset: 10 }
     ];
   } else if (type === 'note-link') {
     const currentId = String(currentNote?.id || '').trim();
@@ -1732,7 +1732,7 @@ async function _executeCollabMerge(
     const sourceName = item.label;
 
     if (sourceId === 'me') {
-      await showAlertDialog("Cannot merge 'Me' (current user) into another colleague.");
+      await showAlertDialog(t('collab.cannotMergeMe'));
       continue;
     }
 

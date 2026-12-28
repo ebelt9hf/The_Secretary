@@ -689,7 +689,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                                   opacity: isComp ? 0.7 : 1,
                                 }}
                               >
-                                {tItem.title || 'Task'}
+                                {tItem.title || t('team.taskFallback', 'Task')}
                               </span>
                             </div>
 
@@ -897,7 +897,7 @@ export function CollabRegisterView({ state }: CollabRegisterViewProps): React.Re
                                     }}
                                   >
                                     <DocIcon size={14} />
-                                    <span>{n.title || 'Untitled Note'}</span>
+                                    <span>{n.title || t('common.untitledNote', 'Untitled Note')}</span>
                                   </span>
                                   <button
                                     type="button"

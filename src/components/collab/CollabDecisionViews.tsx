@@ -411,7 +411,7 @@ export function DecisionCardsView({
                         fontFamily: 'inherit',
                       }}
                     >
-                      {note.noteTitle || 'Note'}
+                      {note.noteTitle || t('common.note', 'Note')}
                     </button>
                   </React.Fragment>
                 ))}

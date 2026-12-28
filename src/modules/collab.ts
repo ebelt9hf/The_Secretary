@@ -3847,7 +3847,8 @@ function exportDecisionsAsCSV() {
   refreshDecisionListFromMetadataIfAvailable();
   const allDecs = [...pendingDecisionsList, ...decisionsList];
   
-  const headers = ['ID', 'Date', 'Statut', 'Autorite', 'Impact', 'Projet', 'Decision', 'Source'];
+  const headers = ['ID', t('team.date'), t('team.status'), t('team.authority'), t('decision.impactLabel'), t('team.project'), t('llm.decision'), 'Source']
+    .map(h => `"${h.replace(/"/g, '""')}"`);
   const rows = allDecs.map(d => [
     `"${String(d.id || '').replace(/"/g, '""')}"`,
     `"${String(d.date || '').replace(/"/g, '""')}"`,
@@ -4249,7 +4250,7 @@ cbWin().highlightDecisionFromHash = highlightDecisionFromHash;
 function createTodoFromDecision(decText: string) {
   if (typeof openNewTodoDialog === 'function') {
     openNewTodoDialog({
-      title: `[Décision] ${decText}`,
+      title: `[${t('llm.decision')}] ${decText}`,
       priority: 'High'
     });
   }
@@ -4286,7 +4287,7 @@ function _toWorkstreamNotePreview(n: CollabNoteRecord) {
   }
   return {
     path: n.path,
-    title: n.title || 'Untitled Note',
+    title: n.title || t('common.untitledNote'),
     date: n.date || '',
     summaryText: summaryText.slice(0, 150),
     groupTag: n.group_tags?.[0] || '',
@@ -5008,7 +5009,7 @@ function setupWorkstreamSelectionTagEditor(
         closeDropdown();
         if (typeof onTagSelect === 'function') onTagSelect(existing);
       } else {
-        toast(`"${val}" is not an existing tag`);
+        toast(t('workstream.unknownTag', { tag: val }));
         input.value = '';
         if (dropdown) renderDropdown('');
       }
@@ -5113,14 +5114,14 @@ function openAssignTagModal(topicName: string, memory: TopicMemoryRecord | null 
       totalCovered: matchingNotes.length + matchingDecisions.length + matchingTasks.length,
       previewNotes: matchingNotes.slice(0, 10).map(_toWorkstreamNotePreview),
       previewDecisions: matchingDecisions.slice(0, 10).map(d => ({
-        text: d.text || d.title || 'Decision',
+        text: d.text || d.title || t('decision.titleLabel'),
         status: d.status || 'Active',
         groupTag: d.group_tags?.[0] || String(d.group || ''),
         majorTag: d.major_topic_tags?.[0] || String(d.major || ''),
         topicTag: d.topic_tags?.[0] || String(d.topic || '')
       })),
       previewTasks: matchingTasks.slice(0, 10).map(tItem => ({
-        title: tItem.title || tItem.text || 'Task',
+        title: tItem.title || tItem.text || t('team.taskFallback'),
         dueDate: tItem.dueDate || '',
         isDone: Boolean(tItem.priority === 'Done' || tItem.status === 'completed' || tItem.completed === true || tItem.done === true),
         groupTag: tItem.group_tags?.[0] || String(tItem.group || ''),
@@ -5666,7 +5667,7 @@ function _buildRegisterNoteWeekGroups(projectNotes: CollabNoteRecord[], manualAs
 
   const weekGroupsMap = new Map<string, CollabRegisterNoteWeekGroup>();
   sortedNotes.forEach(n => {
-    const weekInfo = (typeof getNoteWeekKey === 'function') ? getNoteWeekKey(n.date || '') : { key: 'unknown', label: n.date || 'Other' };
+    const weekInfo = (typeof getNoteWeekKey === 'function') ? getNoteWeekKey(n.date || '') : { key: 'unknown', label: n.date || t('common.other') };
     const wKey = weekInfo.key || 'unknown';
     if (!weekGroupsMap.has(wKey)) {
       const label = (typeof getWeekLaneLabel === 'function') ? getWeekLaneLabel(wKey, currentWeekKey, lastWeekKey) : ((weekInfo as { label?: string }).label || wKey);
@@ -5686,7 +5687,7 @@ function _buildRegisterNoteWeekGroups(projectNotes: CollabNoteRecord[], manualAs
     weekGroupsMap.get(wKey)!.notes.push({
       id: n.id || '',
       path: n.path || '',
-      title: n.title || 'Untitled Note',
+      title: n.title || t('common.untitledNote'),
       date: n.date || '',
       summaryHtml,
       isManuallyAssoc,
@@ -5885,7 +5886,7 @@ function _buildRegisterViewState(container: HTMLElement, prevScrollTop: number):
     prevScrollTop,
     tasks: projectTasks.map(tItem => ({
       id: tItem.id || tItem.title || 'chk',
-      title: tItem.title || tItem.text || 'Task',
+      title: tItem.title || tItem.text || t('team.taskFallback'),
       completed: tItem.priority === 'Done',
       dueDate: tItem.dueDate || '',
     })),
@@ -6369,7 +6370,7 @@ function _buildWorkstreamMeetingItem(meeting: CollabPlannerEventRecord, rawPlann
     summary: event.description || (Array.isArray(event.agenda) ? event.agenda.join(' · ') : ''),
     status: String(event.date || '') < today ? 'past' : (hasPrep ? 'prepReady' : 'prepNeeded'),
     collaborators: [...new Set([...(event.collaborators || []), ...(event.collaboratorIds || [])])],
-    linkedNotes: linkedNotes.map(n => ({ path: n.path, title: n.title || 'Note' })),
+    linkedNotes: linkedNotes.map(n => ({ path: n.path, title: n.title || t('common.note') })),
     rawEvent: event
   };
 }
@@ -6497,13 +6498,13 @@ async function openMeetingPrepBriefingModal(meetingEvent: CollabPlannerEventReco
   const onCopyAgenda = () => {
     const b = rawBriefing;
     if (!b) return;
-    const agendaText = `Ordre du Jour : ${meetingEvent.title || 'Réunion'}
-Objectif : ${b.objective || ''}
+    const agendaText = `${t('workstream.agendaHeading')}: ${meetingEvent.title || t('team.meetingLabel')}
+${t('workstream.meetingObjective')}: ${b.objective || ''}
 
-Points à aborder :
+${t('workstream.agendaPoints')}:
 ${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}
 
-Décisions à trancher :
+${t('workstream.decisionsToMake')}:
 ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
 `;
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -6515,7 +6516,7 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
   const onInjectPlannerDesc = async () => {
     const b = rawBriefing;
     if (!b) return;
-    const agendaDesc = `Objectif : ${b.objective || ''}\n\nOrdre du jour :\n${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
+    const agendaDesc = `${t('workstream.meetingObjective')}: ${b.objective || ''}\n\n${t('workstream.agendaHeading')}:\n${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
     const liveEvent = getLiveEvent();
     liveEvent.description = (liveEvent.description ? liveEvent.description + '\n\n' : '') + agendaDesc;
     await persistPlanner();
@@ -6526,31 +6527,31 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
   const onInjectPrepNote = async () => {
     const b = rawBriefing;
     if (!b) return;
-    const prepNoteHtml = `<h1>Prep : ${escH(meetingEvent.title || 'Réunion')}</h1>
-<p><strong>Workstream :</strong> ${escH(topicName)}</p>
-<p><strong>Date & Heure :</strong> ${escH(meetingEvent.date || '')} (${escH(meetingEvent.startTime || '')} - ${escH(meetingEvent.endTime || '')})</p>
-<p><strong>Participants :</strong> ${escH((b.participants || []).join(', ') || 'Équipe')}</p>
+    const prepNoteHtml = `<h1>Prep: ${escH(meetingEvent.title || t('team.meetingLabel'))}</h1>
+<p><strong>Workstream:</strong> ${escH(topicName)}</p>
+<p><strong>${escH(t('omnibar.sectionDateTime'))}:</strong> ${escH(meetingEvent.date || '')} (${escH(meetingEvent.startTime || '')} - ${escH(meetingEvent.endTime || '')})</p>
+<p><strong>${escH(t('planner.collaborators'))}:</strong> ${escH((b.participants || []).join(', ') || t('team.teamRole'))}</p>
 
-<h2>Objectif Principal</h2>
+<h2>${escH(t('workstream.meetingObjective'))}</h2>
 <p>${escH(b.objective || '')}</p>
 
-<h2>Ordre du Jour & Sujets à aborder</h2>
+<h2>${escH(t('workstream.agendaPoints'))}</h2>
 <ul>
   ${(b.talkingPoints || []).map(p => `<li>${escH(p)}</li>`).join('\n  ')}
 </ul>
 
-<h2>Décisions & Arbitrages à valider</h2>
+<h2>${escH(t('workstream.decisionsToMake'))}</h2>
 <ul>
   ${(b.decisionsToValidate || []).map(d => `<li>${escH(d)}</li>`).join('\n  ')}
 </ul>
 
-<h2>Points de vigilance</h2>
+<h2>${escH(t('workstream.risksToWatch'))}</h2>
 <ul>
   ${(b.criticalTasksOrRisks || []).map(r => `<li>${escH(r)}</li>`).join('\n  ')}
 </ul>
 
-<h2>Notes de séance & Conclusions</h2>
-<p><em>Prise de notes en direct...</em></p>
+<h2>${escH(t('workstream.sessionNotes'))}</h2>
+<p><em>${escH(t('workstream.sessionNotesHint'))}</em></p>
 `;
 
     const noteId = (typeof generateNoteId === 'function') ? generateNoteId() : ('note-' + Date.now());
@@ -6559,12 +6560,12 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
     const noteEntry: CollabNoteRecord = {
       id: noteId,
       path: notePath,
-      title: `Prep : ${meetingEvent.title || 'Réunion'}`,
+      title: t('planner.prepTitle', { title: meetingEvent.title || t('team.meetingLabel') }),
       date: meetingEvent.date || formatLocalDateValue(new Date()),
       group_tags: [],
       major_topic_tags: [topicName],
-      topic_tags: ['Prep', 'Réunion'],
-      summary: `<p>Préparation de réunion : ${escH(b.objective || '')}</p>`,
+      topic_tags: ['Prep', t('team.meetingLabel')],
+      summary: `<p>${escH(t('workstream.meetingObjective'))}: ${escH(b.objective || '')}</p>`,
       mainHTML: prepNoteHtml
     };
 
@@ -6586,7 +6587,7 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
       }
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      toast(`Erreur création note : ${errMsg}`, true);
+      toast(t('workstream.prepNoteFailed', { error: errMsg }), true);
     }
   };
 
@@ -6607,7 +6608,7 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
   }
 
   if (!rawBriefing) {
-    bridge.updateMeetingPrepBriefingModal({ status: 'error', errorMessage: 'Impossible de générer le briefing de réunion.' });
+    bridge.updateMeetingPrepBriefingModal({ status: 'error', errorMessage: t('workstream.briefingFailed') });
     return;
   }
 
@@ -6650,7 +6651,7 @@ async function openScheduleMeetingModal(suggestion: WorkstreamSuggestedMeeting |
   const formatDisplayDate = (dStr: string) => {
     try {
       const d = new Date(dStr + 'T00:00:00');
-      const lang = (typeof settings !== 'undefined' && settings?.language) || 'fr';
+      const lang = (typeof settings !== 'undefined' && settings?.language) || document.documentElement.lang || 'en';
       return d.toLocaleDateString(lang, { weekday: 'short', day: 'numeric', month: 'short' });
     } catch (_e) {
       return dStr;
@@ -6725,12 +6726,12 @@ async function openScheduleMeetingModal(suggestion: WorkstreamSuggestedMeeting |
         const prepEvt: CollabPlannerEventRecord = {
           id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
           type: 'prep',
-          title: `Prep : ${title}`,
+          title: t('planner.prepTitle', { title }),
           date: dateStr,
           startTime: prepStartTime,
           endTime: startTime,
           duration: prepDurationMins,
-          description: `Session de préparation pour : ${title}\nOrdre du jour :\n${agendaText}`,
+          description: `${t('workstream.prepDescription', { title })}\n${t('workstream.agendaHeading')}:\n${agendaText}`,
           workstream: topicName,
           major_topic_tags: [topicName],
           prepForEventId: newMeetingEvt.id,
@@ -6836,7 +6837,7 @@ async function openPostMeetingSyncModal(meetingEvent: CollabPlannerEventRecord |
       _refreshTeamPanelRegisterView();
     } catch (e) {
       const errMsg = e instanceof Error ? e.message : String(e);
-      toast(`Erreur synchronisation : ${errMsg}`, true);
+      toast(t('workstream.syncFailed', { error: errMsg }), true);
     }
   };
 
@@ -6855,7 +6856,7 @@ async function openPostMeetingSyncModal(meetingEvent: CollabPlannerEventRecord |
   }
 
   if (!syncResult) {
-    bridge.updatePostMeetingSyncModal({ status: 'error', errorMessage: 'Aucune note exploitable trouvée pour cette réunion.' });
+    bridge.updatePostMeetingSyncModal({ status: 'error', errorMessage: t('workstream.noUsableNotes') });
     return;
   }
 
@@ -6867,7 +6868,7 @@ async function openPostMeetingSyncModal(meetingEvent: CollabPlannerEventRecord |
   bridge.updatePostMeetingSyncModal({
     status: 'ready',
     data: {
-      meetingTitle: liveEvt.title || 'Réunion',
+      meetingTitle: liveEvt.title || t('team.meetingLabel'),
       linkedNotes: (linkedData.notes || []).map(n => ({ title: n.title || n.path, path: n.path })),
       resolvedThreads: resThreads,
       validatedDecisions: valDecisions,

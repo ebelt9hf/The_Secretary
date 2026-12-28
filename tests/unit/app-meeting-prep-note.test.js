@@ -48,15 +48,27 @@ describe('Meeting preparation', () => {
     await dialog.onInjectPrepNote();
 
     const [entry] = StorageAPI.writeNotesManifest.mock.lastCall[0];
-    expect(entry).toMatchObject({ title: 'Prep : Kickoff', date: '2026-11-12', major_topic_tags: ['Alpha'] });
+    expect(entry).toMatchObject({ title: 'Prep: Kickoff', date: '2026-11-12', major_topic_tags: ['Alpha'] });
     const [path, html] = StorageAPI.writeNoteContent.mock.lastCall;
     expect(path).toBe(entry.path);
-    expect(parseNoteHTML(html)).toMatchObject({ id: entry.id, title: 'Prep : Kickoff', major_topic_tags: ['Alpha'] });
+    expect(parseNoteHTML(html)).toMatchObject({ id: entry.id, title: 'Prep: Kickoff', major_topic_tags: ['Alpha'] });
     expect(savedPlanner[0]).toMatchObject({ noteId: entry.id, linkedNoteIds: [entry.id, 'n1'] });
   });
 
   it('saves the agenda in the description of the meeting', async () => {
     await dialog.onInjectPlannerDesc();
     expect(savedPlanner[0].description).toContain('Agree on the plan');
+  });
+
+  it('writes the note in the language of the app', async () => {
+    setAppLanguage('de');
+    try {
+      await dialog.onInjectPrepNote();
+      const html = StorageAPI.writeNoteContent.mock.lastCall[1];
+      expect(html).toContain('Ziel des Meetings');
+      expect(html).not.toMatch(/Objectif|Ordre du Jour|Réunion/);
+    } finally {
+      setAppLanguage('en');
+    }
   });
 });

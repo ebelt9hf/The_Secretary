@@ -466,7 +466,7 @@ export function AssociateNoteModal({
       <div
         className="modal-card"
         style={{
-          background: 'var(--card-bg)',
+          background: 'var(--surface-raised)',
           color: 'var(--text)',
           border: '1px solid var(--card-border)',
           borderRadius: 'var(--radius-lg)',
@@ -776,7 +776,7 @@ export function WorkstreamScratchpadModal({
         aria-modal="true"
         aria-labelledby="ws-scratchpad-title"
         style={{
-          background: 'var(--card-bg)',
+          background: 'var(--surface-raised)',
           color: 'var(--text)',
           border: '1px solid var(--card-border)',
           borderRadius: 'var(--radius-lg)',
@@ -1069,7 +1069,7 @@ export function CollabModalBackdrop({
         aria-modal="true"
         aria-labelledby={ariaLabelledBy}
         style={{
-          background: 'var(--card-bg)',
+          background: 'var(--surface-raised)',
           color: 'var(--text)',
           border: '1px solid var(--card-border)',
           borderRadius: 'var(--radius-lg)',

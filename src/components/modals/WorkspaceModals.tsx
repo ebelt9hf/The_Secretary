@@ -395,7 +395,7 @@ function DecisionNoteLinks(): React.ReactElement {
             }}
           >
             <span className="bloc-icon"><LinkIcon size={14} /></span>
-            <span className="title-text">{note.noteTitle || 'Untitled'}</span>
+            <span className="title-text">{note.noteTitle || t('common.untitled', 'Untitled')}</span>
             <span className="meta-text">{note.date}</span>
             <button
               type="button"
@@ -470,7 +470,7 @@ function DeleteWorkstreamMessage(): React.ReactElement {
             'Are you sure you want to delete the workstream "{name}"?',
             { name: topicName },
           )
-        : 'Are you sure you want to delete this workstream?'}
+        : t('workstream.deleteModalMessageUnnamed', 'Are you sure you want to delete this workstream?')}
     </p>
   );
 }
@@ -1840,7 +1840,7 @@ export function WorkspaceModals(): React.ReactElement {
               id="note-image-lightbox"
               ref={initLightboxHost}
               className="note-image-lightbox"
-              aria-label="Image Preview"
+              aria-label={t('editor.imagePreview', 'Image preview')}
             >
               <div
                 className="note-image-lightbox-container"
@@ -1860,7 +1860,7 @@ export function WorkspaceModals(): React.ReactElement {
                   ref={getContainerRefRegistrar('note-image-lightbox-img')}
                   id="note-image-lightbox-img"
                   className="note-image-lightbox-img"
-                  alt="Full preview"
+                  alt={t('editor.imagePreview', 'Image preview')}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>

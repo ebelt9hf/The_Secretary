@@ -358,7 +358,7 @@ function WorkstreamTagSelector({
                   }}
                 >
                   <CheckIcon size={11} />
-                  <span>{value === '*' ? '* (Wildcard)' : value}</span>
+                  <span>{value === '*' ? t('workstream.wildcardLabel', '* (all content)') : value}</span>
                 </button>
               </div>
             </div>
@@ -391,7 +391,7 @@ function WorkstreamTagSelector({
                   selectTag(opt.tag);
                 }}
               >
-                {opt.tag === '*' ? '* (Wildcard)' : opt.tag}
+                {opt.tag === '*' ? t('workstream.wildcardLabel', '* (all content)') : opt.tag}
               </button>
             )}
           />

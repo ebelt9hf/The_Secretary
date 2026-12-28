@@ -455,8 +455,8 @@ export function WorkstreamSynthesisModal({
                 className={`ws-ai-source-banner ${modal.isQuestionsFromAi ? 'ai-generated' : 'default-template'}`}
                 title={
                   modal.isQuestionsFromAi
-                    ? 'Questions tailored dynamically by AI'
-                    : 'Standard questions from template'
+                    ? t('workstream.questionsFromAi', 'Questions tailored by the AI')
+                    : t('workstream.questionsFromTemplate', 'Standard questions from the template')
                 }
               >
                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -474,7 +474,7 @@ export function WorkstreamSynthesisModal({
                   </strong>
                 </span>
                 <span style={{ fontSize: 'var(--font-size-caption)', opacity: 0.8 }}>
-                  {modal.isQuestionsFromAi ? 'Tailored to candidate notes' : 'Default framework'}
+                  {modal.isQuestionsFromAi ? t('workstream.tailoredToNotes', 'Based on the selected notes') : t('workstream.defaultFramework', 'Default questions')}
                 </span>
               </div>
 
@@ -731,7 +731,7 @@ export function WorkstreamSynthesisModal({
             </button>
           ) : modal.step === 3 ? (
             <span style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-              Synthesizing... please wait
+              {t('workstream.synthesizing', 'Creating the summary, please wait...')}
             </span>
           ) : modal.step === 4 ? (
             <button
@@ -917,7 +917,7 @@ export function MeetingPrepBriefingModal({
           </div>
         ) : modal.status === 'error' || !briefing ? (
           <div style={{ color: 'var(--color-danger-text)', fontSize: 'var(--font-size-ui)' }}>
-            {modal.errorMessage || 'Impossible de générer le briefing de réunion.'}
+            {modal.errorMessage || t('workstream.briefingFailed', "Could not create the meeting briefing.")}
           </div>
         ) : (
           <>
@@ -951,8 +951,8 @@ export function MeetingPrepBriefingModal({
                 </span>{' '}
                 ·{' '}
                 <span>
-                  Participants:{' '}
-                  <strong>{(briefing.participants || []).join(', ') || 'Équipe'}</strong>
+                  {t('planner.collaborators', 'Participants')}:{' '}
+                  <strong>{(briefing.participants || []).join(', ') || t('team.teamRole', 'Team')}</strong>
                 </span>
               </div>
             </div>
@@ -969,7 +969,7 @@ export function MeetingPrepBriefingModal({
                 }}
               >
                 <InfoCircleIcon size={14} />
-                <span>Objectif de la réunion :</span>
+                <span>{t('workstream.meetingObjective', "Meeting objective")}:</span>
               </div>
               <div
                 style={{
@@ -981,7 +981,7 @@ export function MeetingPrepBriefingModal({
                   border: '1px solid rgba(99,102,241,0.2)',
                 }}
               >
-                {briefing.objective || 'Alignement stratégique'}
+                {briefing.objective || t('workstream.strategicAlignment', "Strategic alignment")}
               </div>
             </div>
 
@@ -997,7 +997,7 @@ export function MeetingPrepBriefingModal({
                 }}
               >
                 <BulletListIcon size={14} />
-                <span>Ordre du jour & Points à aborder :</span>
+                <span>{t('workstream.agendaPoints', "Agenda and talking points")}:</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 {(briefing.talkingPoints || []).map((pt, idx) => (
@@ -1040,7 +1040,7 @@ export function MeetingPrepBriefingModal({
                   }}
                 >
                   <ScaleIcon size={14} />
-                  <span>Décisions & Arbitrages à trancher :</span>
+                  <span>{t('workstream.decisionsToMake', "Decisions to make")}:</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   {briefing.decisionsToValidate.map((dec, idx) => (
@@ -1084,7 +1084,7 @@ export function MeetingPrepBriefingModal({
                   }}
                 >
                   <AlertTriangleIcon size={14} />
-                  <span>Points de vigilance & Risques :</span>
+                  <span>{t('workstream.risksToWatch', "Risks and points to watch")}:</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   {briefing.criticalTasksOrRisks.map((risk, idx) => (
@@ -1305,7 +1305,7 @@ export function ScheduleMeetingModal({
     setIsConfirming(true);
     try {
       await modal.onConfirm({
-        title: title.trim() || `Point : ${modal.topicName}`,
+        title: title.trim() || t('workstream.pointTitle', 'Meeting: {topic}', { topic: modal.topicName }),
         dateStr,
         startTime: minsToTimeStr(startMins),
         durationMins,
@@ -1656,7 +1656,7 @@ export function ScheduleMeetingModal({
               className="field-input"
               value={participants}
               onChange={(e) => setParticipants(e.target.value)}
-              placeholder="Ex: Alice, Bob"
+              placeholder={t('workstream.participantsExample', 'E.g. Alice, Bob')}
               title={t('planner.withWhom', 'Participants')}
               style={{
                 width: '100%',
@@ -1753,7 +1753,7 @@ export function ScheduleMeetingModal({
             <AlertTriangleIcon size={13} />
             <span id="sch-collision-text">
               {collidingEvt
-                ? `${t('workstream.timeConflictWarning', 'Chevauchement avec')} : "${collidingEvt.title || 'Événement'}" (${collidingEvt.startTime} - ${collidingEvt.endTime})`
+                ? `${t('workstream.timeConflictWarning', 'Chevauchement avec')} : "${collidingEvt.title || t('planner.event', 'Event')}" (${collidingEvt.startTime} - ${collidingEvt.endTime})`
                 : ''}
             </span>
           </div>
@@ -1881,7 +1881,7 @@ export function ScheduleMeetingModal({
                           fontWeight: 600,
                         }}
                       >
-                        {evt.title || 'Événement'}
+                        {evt.title || t('planner.event', 'Event')}
                       </span>
                       <span
                         style={{
@@ -1923,7 +1923,7 @@ export function ScheduleMeetingModal({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <SparklesIcon size={12} />
                   <span>
-                    Prep (<span id="sch-prep-time-badge">{minsToTimeStr(prepStartMins)} - {minsToTimeStr(startMins)}</span>)
+                    {t('planner.prepHours', 'Prep')} (<span id="sch-prep-time-badge">{minsToTimeStr(prepStartMins)} - {minsToTimeStr(startMins)}</span>)
                   </span>
                 </div>
               </div>
@@ -2010,7 +2010,7 @@ export function ScheduleMeetingModal({
                     }}
                   >
                     <CalendarIcon size={13} />
-                    <span className="badge-text">{title || `Point : ${modal.topicName}`}</span>
+                    <span className="badge-text">{title || t('workstream.pointTitle', 'Meeting: {topic}', { topic: modal.topicName })}</span>
                   </span>
                   <span
                     id="sch-meeting-time-badge"
@@ -2065,7 +2065,7 @@ export function ScheduleMeetingModal({
               <>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   <SparklesIcon size={12} />
-                  <strong>Prep :</strong> {minsToTimeStr(totalSlotStart)} - {minsToTimeStr(startMins)}{' '}
+                  <strong>{t('planner.prepHours', 'Prep')}:</strong> {minsToTimeStr(totalSlotStart)} - {minsToTimeStr(startMins)}{' '}
                   ({prepDurationMins} min)
                 </span>
                 <span>|</span>
@@ -2073,7 +2073,7 @@ export function ScheduleMeetingModal({
             ) : null}
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <CalendarIcon size={12} />
-              <strong>Réunion :</strong> {minsToTimeStr(startMins)} -{' '}
+              <strong>{t('team.meetingLabel', 'Meeting')}:</strong> {minsToTimeStr(startMins)} -{' '}
               {minsToTimeStr(meetingEndMins)} ({durationMins} min)
             </span>
           </span>
@@ -2257,17 +2257,18 @@ export function PostMeetingSyncModal({
             <span className="spin" style={{ display: 'inline-flex' }}>
               <SettingsIcon size={15} />
             </span>
-            <span>Lecture des notes de réunion et extraction des arbitrages...</span>
+            <span>{t('workstream.readingNotes', "Reading the meeting notes and looking for decisions...")}</span>
           </div>
         ) : modal.status === 'error' || !data ? (
           <div style={{ color: 'var(--color-danger-text)', fontSize: 'var(--font-size-ui)' }}>
-            {modal.errorMessage || 'Aucune note exploitable trouvée pour cette réunion.'}
+            {modal.errorMessage || t('workstream.noUsableNotes', "No usable notes found for this meeting.")}
           </div>
         ) : (
           <>
             <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-              Voici les ajustements proposés par l'IA d'après les notes de la réunion{' '}
-              <strong>"{data.meetingTitle || 'Réunion'}"</strong> :
+              {t('workstream.syncProposalIntro', 'Changes suggested by the AI from the notes of "{title}":', {
+                title: data.meetingTitle || t('team.meetingLabel', 'Meeting'),
+              })}
             </div>
 
             {data.linkedNotes.length > 0 ? (
@@ -2318,7 +2319,7 @@ export function PostMeetingSyncModal({
                   }}
                 >
                   <ChecklistIcon size={14} />
-                  <span>Clôturer les questions résolues :</span>
+                  <span>{t('workstream.closeResolvedQuestions', "Close resolved questions")}:</span>
                 </div>
                 {data.resolvedThreads.map((item, idx) => (
                   <label
@@ -2362,7 +2363,7 @@ export function PostMeetingSyncModal({
                   }}
                 >
                   <ScaleIcon size={14} />
-                  <span>Valider les décisions actées (Passer en active) :</span>
+                  <span>{t('workstream.confirmDecisions', "Confirm decisions made (set to active)")}:</span>
                 </div>
                 {data.validatedDecisions.map((item, idx) => (
                   <label
@@ -2406,7 +2407,7 @@ export function PostMeetingSyncModal({
                   }}
                 >
                   <PinIcon size={14} />
-                  <span>Nouveaux faits marquants à ajouter :</span>
+                  <span>{t('workstream.newFacts', "New key facts to add")}:</span>
                 </div>
                 {data.newFacts.map((item, idx) => (
                   <label
@@ -2450,7 +2451,7 @@ export function PostMeetingSyncModal({
                   }}
                 >
                   <ChecklistIcon size={14} />
-                  <span>Nouvelles tâches à créer :</span>
+                  <span>{t('workstream.newTasks', "New tasks to create")}:</span>
                 </div>
                 {data.newTasks.map((task, idx) => (
                   <label

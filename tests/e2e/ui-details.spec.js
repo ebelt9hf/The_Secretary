@@ -94,4 +94,17 @@ test.describe('Interface details', () => {
     });
     expect(hidden).toBeLessThanOrEqual(0);
   });
+
+  test('the meeting preparation dialog is opaque and follows the language', async ({ page }) => {
+    await openDemo(page);
+    await page.evaluate(() => {
+      window.setAppLanguage('de');
+      WorkstreamMemoryEngine.generateMeetingAgendaWithAI = async () => ({ talkingPoints: ['Budget'] });
+      void openMeetingPrepBriefingModal(plannerEvents[0], 'Demo');
+    });
+    const card = page.locator('#modal-meeting-prep-briefing .modal-card');
+    await expect(card).toContainText('Ziel des Meetings');
+    await expect(card).not.toContainText('Objectif');
+    expect(await css(card, 'background-color')).toBe('rgb(255, 255, 255)');
+  });
 });
