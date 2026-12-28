@@ -8,6 +8,7 @@ import {
   CodeIcon,
   DocIcon,
   DownloadIcon,
+  LinkIcon,
   ScaleIcon,
   ShareIcon,
   TrashIcon,
@@ -272,7 +273,7 @@ function DecisionNoteLinks(): React.ReactElement {
             border: '1px solid var(--card-border)',
             background: 'var(--bg)',
             color: 'var(--text)',
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-ui)',
           }}
           title={t(
             'decision.assocNotesSearchTooltip',
@@ -294,7 +295,7 @@ function DecisionNoteLinks(): React.ReactElement {
             overflowY: 'auto',
             background: 'var(--card-bg-alt)',
             border: '1px solid var(--card-border)',
-            borderRadius: '6px',
+            borderRadius: 'var(--radius-sm)',
             zIndex: 10000,
             boxShadow: 'var(--shadow-lg)',
           }}
@@ -303,7 +304,7 @@ function DecisionNoteLinks(): React.ReactElement {
             <div
               style={{
                 padding: '8px 12px',
-                fontSize: '0.8rem',
+                fontSize: 'var(--font-size-small)',
                 color: 'var(--text-muted)',
                 textAlign: 'center',
               }}
@@ -318,14 +319,14 @@ function DecisionNoteLinks(): React.ReactElement {
               style={{
                 padding: '6px 10px',
                 cursor: 'pointer',
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-small)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '6px',
                 borderBottom: '1px solid var(--card-border)',
                 transition: 'background 0.15s',
-                background: hoveredPath === note.notePath ? 'var(--card-bg-hover)' : 'transparent',
+                background: hoveredPath === note.notePath ? 'var(--card-bg-alt)' : 'transparent',
               }}
               onMouseEnter={() => setHoveredPath(note.notePath)}
               onMouseLeave={() => setHoveredPath(null)}
@@ -348,10 +349,10 @@ function DecisionNoteLinks(): React.ReactElement {
                   color: 'var(--text)',
                 }}
               >
-                <span>📄</span>
+                <span><DocIcon size={14} /></span>
                 <span>{note.noteTitle}</span>
               </span>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', flexShrink: 0 }}>
+              <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', flexShrink: 0 }}>
                 {note.date}
               </span>
             </div>
@@ -371,7 +372,7 @@ function DecisionNoteLinks(): React.ReactElement {
         {modal && assocNotes.length === 0 ? (
           <div
             style={{
-              fontSize: '0.78rem',
+              fontSize: 'var(--font-size-small)',
               color: 'var(--text-muted)',
               fontStyle: 'italic',
               padding: '4px 0',
@@ -393,7 +394,7 @@ function DecisionNoteLinks(): React.ReactElement {
               if (note.notePath) modal?.onOpenNote(note.notePath);
             }}
           >
-            <span className="bloc-icon">🔗</span>
+            <span className="bloc-icon"><LinkIcon size={14} /></span>
             <span className="title-text">{note.noteTitle || 'Untitled'}</span>
             <span className="meta-text">{note.date}</span>
             <button
@@ -458,7 +459,7 @@ function DeleteWorkstreamMessage(): React.ReactElement {
       id="delete-ws-confirm-msg"
       style={{
         margin: '0.8rem 0 0.5rem 0',
-        fontSize: '0.92rem',
+        fontSize: 'var(--font-size-ui)',
         color: 'var(--text)',
         lineHeight: 1.5,
       }}
@@ -529,9 +530,9 @@ function ShareExportOutput(): React.ReactElement {
           width: '100%',
           height: '220px',
           fontFamily: 'var(--font-mono, monospace)',
-          fontSize: '0.82rem',
+          fontSize: 'var(--font-size-small)',
           padding: '10px',
-          borderRadius: '6px',
+          borderRadius: 'var(--radius-sm)',
           border: '1px solid var(--card-border)',
           background: 'var(--card-bg-alt)',
           color: 'var(--text)',
@@ -549,7 +550,7 @@ function ShareExportOutput(): React.ReactElement {
           height: '220px',
           overflowY: 'auto',
           padding: '12px',
-          borderRadius: '6px',
+          borderRadius: 'var(--radius-sm)',
           border: '1px solid var(--card-border)',
           background: 'var(--card-bg)',
           color: 'var(--text)',
@@ -566,7 +567,7 @@ function ShareCopiedHint(): React.ReactElement {
   return (
     <span
       id="share-copied-hint"
-      style={{ display: isCopied ? 'inline' : 'none', fontSize: '0.8rem', color: 'var(--accent)' }}
+      style={{ display: isCopied ? 'inline' : 'none', fontSize: 'var(--font-size-small)', color: 'var(--accent-text)' }}
       data-i18n="share.copiedSuccess"
     >
       {t('share.copiedSuccess', 'Copied to clipboard!')}
@@ -607,7 +608,7 @@ function TemplatePickerLanguageSelect({
       id="template-picker-lang-select"
       name="template-picker-lang-select"
       className="prefs-input"
-      style={{ padding: '4px 8px', fontSize: '0.82rem', minWidth: '110px' }}
+      style={{ padding: '4px 8px', fontSize: 'var(--font-size-small)', minWidth: '110px' }}
       value={lang}
       onChange={(e) => {
         const next = e.currentTarget.value;
@@ -637,7 +638,7 @@ function TemplatePickerMergeOption(): React.ReactElement {
         display: isMergeVisible ? 'inline-flex' : 'none',
         alignItems: 'center',
         gap: '6px',
-        fontSize: '0.82rem',
+        fontSize: 'var(--font-size-small)',
         cursor: 'pointer',
         color: 'var(--text)',
       }}
@@ -1293,7 +1294,7 @@ export function WorkspaceModals(): React.ReactElement {
           </span>
         </h2>
         <p
-          style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: 0 }}
+          style={{ fontSize: 'var(--font-size-ui)', color: 'var(--text-muted)', margin: 0 }}
           data-i18n="export.decisionsDesc"
         >
           {t(
@@ -1313,7 +1314,7 @@ export function WorkspaceModals(): React.ReactElement {
               gap: '0.8rem',
               padding: '0.75rem 1rem',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               cursor: 'pointer',
               background: 'var(--card-bg)',
               transition: 'all 0.15s ease',
@@ -1333,7 +1334,7 @@ export function WorkspaceModals(): React.ReactElement {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
               <strong
                 style={{
-                  fontSize: '0.92rem',
+                  fontSize: 'var(--font-size-ui)',
                   color: 'var(--text)',
                   display: 'flex',
                   alignItems: 'center',
@@ -1346,7 +1347,7 @@ export function WorkspaceModals(): React.ReactElement {
                 </span>
               </strong>
               <span
-                style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}
+                style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}
                 data-i18n="export.markdownDesc"
               >
                 {t(
@@ -1365,7 +1366,7 @@ export function WorkspaceModals(): React.ReactElement {
               gap: '0.8rem',
               padding: '0.75rem 1rem',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               cursor: 'pointer',
               background: 'var(--card-bg)',
               transition: 'all 0.15s ease',
@@ -1385,7 +1386,7 @@ export function WorkspaceModals(): React.ReactElement {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
               <strong
                 style={{
-                  fontSize: '0.92rem',
+                  fontSize: 'var(--font-size-ui)',
                   color: 'var(--text)',
                   display: 'flex',
                   alignItems: 'center',
@@ -1396,7 +1397,7 @@ export function WorkspaceModals(): React.ReactElement {
                 <span data-i18n="export.jsonTitle">{t('export.jsonTitle', 'JSON (.json)')}</span>
               </strong>
               <span
-                style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}
+                style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}
                 data-i18n="export.jsonDesc"
               >
                 {t(
@@ -1415,7 +1416,7 @@ export function WorkspaceModals(): React.ReactElement {
               gap: '0.8rem',
               padding: '0.75rem 1rem',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               cursor: 'pointer',
               background: 'var(--card-bg)',
               transition: 'all 0.15s ease',
@@ -1435,7 +1436,7 @@ export function WorkspaceModals(): React.ReactElement {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
               <strong
                 style={{
-                  fontSize: '0.92rem',
+                  fontSize: 'var(--font-size-ui)',
                   color: 'var(--text)',
                   display: 'flex',
                   alignItems: 'center',
@@ -1446,7 +1447,7 @@ export function WorkspaceModals(): React.ReactElement {
                 <span data-i18n="export.csvTitle">{t('export.csvTitle', 'CSV (.csv)')}</span>
               </strong>
               <span
-                style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}
+                style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}
                 data-i18n="export.csvDesc"
               >
                 {t(
@@ -1516,7 +1517,7 @@ export function WorkspaceModals(): React.ReactElement {
           }}
         >
           <p
-            style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}
+            style={{ fontSize: 'var(--font-size-ui)', color: 'var(--text-muted)', margin: 0 }}
             data-i18n="templates.pickerSubtitle"
           >
             {t(
@@ -1528,7 +1529,7 @@ export function WorkspaceModals(): React.ReactElement {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <label
               htmlFor="template-picker-lang-select"
-              style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)' }}
               data-i18n="templates.languageLabel"
             >
               {t('templates.languageLabel', 'Language:')}
@@ -1802,7 +1803,7 @@ export function WorkspaceModals(): React.ReactElement {
           style={{
             margin: '0 0 1.2rem 0',
             color: 'var(--text-muted)',
-            fontSize: '0.82rem',
+            fontSize: 'var(--font-size-small)',
             lineHeight: 1.4,
           }}
           data-i18n="workstream.deleteModalWarning"

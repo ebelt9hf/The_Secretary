@@ -22,7 +22,7 @@ export function RevertCleanupModal(): React.ReactElement {
       style={{
           maxWidth: '620px',
           width: '94%',
-          borderRadius: '14px',
+          borderRadius: 'var(--radius-lg)',
           boxShadow: '0 16px 48px rgba(0,0,0,0.4)',
           padding: '1.5rem 1.7rem',
         }}
@@ -41,7 +41,7 @@ export function RevertCleanupModal(): React.ReactElement {
         style={{
           marginBottom: '16px',
           padding: '12px 14px',
-          borderRadius: '8px',
+          borderRadius: 'var(--radius-md)',
           background: 'color-mix(in srgb, #10b981 8%, var(--card-bg))',
           border: '1px solid color-mix(in srgb, #10b981 25%, transparent)',
         }}
@@ -52,8 +52,8 @@ export function RevertCleanupModal(): React.ReactElement {
             alignItems: 'center',
             gap: '8px',
             fontWeight: 700,
-            color: '#10b981',
-            fontSize: '0.92rem',
+            color: 'var(--color-success-text)',
+            fontSize: 'var(--font-size-ui)',
             marginBottom: '6px',
           }}
         >
@@ -64,7 +64,7 @@ export function RevertCleanupModal(): React.ReactElement {
           </span>
         </div>
         <div
-          style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.45 }}
+          style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', lineHeight: 1.45 }}
           data-i18n="sync.revertCompleteModalDesc"
         >
           {t(
@@ -78,14 +78,14 @@ export function RevertCleanupModal(): React.ReactElement {
         style={{
           marginBottom: '16px',
           padding: '12px 14px',
-          borderRadius: '8px',
+          borderRadius: 'var(--radius-md)',
           background: 'var(--card-bg-alt)',
           border: '1px solid var(--card-border)',
         }}
       >
         <div
           style={{
-            fontSize: '0.86rem',
+            fontSize: 'var(--font-size-ui)',
             fontWeight: 600,
             color: 'var(--text)',
             marginBottom: '4px',
@@ -98,7 +98,7 @@ export function RevertCleanupModal(): React.ReactElement {
           )}
         </div>
         <div
-          style={{ fontSize: '0.81rem', color: 'var(--text-muted)', lineHeight: 1.45 }}
+          style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', lineHeight: 1.45 }}
           data-i18n="sync.revertDeletePromptDesc"
         >
           {t(

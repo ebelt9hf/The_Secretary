@@ -32,7 +32,7 @@ export function CloudPasswordRotateModal(): React.ReactElement {
         'Your vault will then open only with the new passphrase. Your other devices will ask for it and need the current version of Secretary. The data itself is not encrypted again.',
       )}
       descriptionI18n="sync.rotatePasswordDesc"
-      descriptionStyle={{ margin: '0.2rem 0 1rem 0', fontSize: '0.88rem', lineHeight: 1.5 }}
+      descriptionStyle={{ margin: '0.2rem 0 1rem 0', fontSize: 'var(--font-size-ui)', lineHeight: 1.5 }}
       formId="form-cloud-sync-rotate"
       onSubmit={() =>
         window.submitCloudSyncPasswordRotate?.({
@@ -119,7 +119,7 @@ export function CloudPasswordRotateModal(): React.ReactElement {
           style={{
             display: dialog.error ? 'block' : 'none',
             color: 'var(--color-high, #ef4444)',
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             marginTop: '4px',
           }}
         >

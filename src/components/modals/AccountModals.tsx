@@ -181,7 +181,7 @@ export function AccountModals(): React.ReactElement {
       >
         <ModalAlertBanner
           variant="warn"
-          icon={<ShieldIcon size={15} style={{ color: '#f59e0b' }} />}
+          icon={<ShieldIcon size={15} style={{ color: 'var(--color-warning-text)' }} />}
         >
           <span data-i18n="sync.localEnvMachineWarning">
             {t(
@@ -241,14 +241,14 @@ export function AccountModals(): React.ReactElement {
           >
             <div
               className="sc-modal-card-title"
-              style={{ fontSize: '0.86rem' }}
+              style={{ fontSize: 'var(--font-size-ui)' }}
               data-i18n="confirm.cloudExitKeepOptionTitle"
             >
               {t('confirm.cloudExitKeepOptionTitle', 'Keep Local Working Copies (Fast Startup)')}
             </div>
             <div
               className="sc-modal-card-desc"
-              style={{ fontSize: '0.79rem' }}
+              style={{ fontSize: 'var(--font-size-small)' }}
               data-i18n="confirm.logOffKeepCacheTooltip"
             >
               {t(
@@ -260,14 +260,14 @@ export function AccountModals(): React.ReactElement {
           <div className="sc-modal-card sc-modal-card--danger">
             <div
               className="sc-modal-card-title sc-modal-card-title--danger"
-              style={{ fontSize: '0.86rem' }}
+              style={{ fontSize: 'var(--font-size-ui)' }}
               data-i18n="confirm.logOffWipeLocalBtn"
             >
               {t('confirm.logOffWipeLocalBtn', 'Log Off & Delete Local Data')}
             </div>
             <div
               className="sc-modal-card-desc"
-              style={{ fontSize: '0.79rem' }}
+              style={{ fontSize: 'var(--font-size-small)' }}
               data-i18n="confirm.logOffWipeLocalTooltip"
             >
               {t(
@@ -278,7 +278,7 @@ export function AccountModals(): React.ReactElement {
             <div
               id="logoff-folder-note"
               className="sc-modal-card-desc"
-              style={{ fontSize: '0.79rem', display: logOff.isFolderNoteVisible ? undefined : 'none' }}
+              style={{ fontSize: 'var(--font-size-small)', display: logOff.isFolderNoteVisible ? undefined : 'none' }}
               data-i18n="confirm.folderFilesStay"
             >
               {t('confirm.folderFilesStay', 'The files in your folder are not deleted.')}
@@ -336,7 +336,7 @@ export function AccountModals(): React.ReactElement {
       >
         <ModalAlertBanner variant="danger" style={{ flexDirection: 'column', gap: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', color: 'var(--text)' }}>
-            <span style={{ color: '#ef4444', fontWeight: 700 }}>•</span>
+            <span style={{ color: 'var(--color-danger-text)', fontWeight: 700 }}>•</span>
             <span data-i18n="confirm.deleteUserCloudNotice">
               {t(
                 'confirm.deleteUserCloudNotice',
@@ -345,7 +345,7 @@ export function AccountModals(): React.ReactElement {
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', color: 'var(--text)' }}>
-            <span style={{ color: '#ef4444', fontWeight: 700 }}>•</span>
+            <span style={{ color: 'var(--color-danger-text)', fontWeight: 700 }}>•</span>
             <span data-i18n="confirm.deleteUserLocalNotice">
               {t(
                 'confirm.deleteUserLocalNotice',
@@ -354,7 +354,7 @@ export function AccountModals(): React.ReactElement {
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', color: 'var(--text)' }}>
-            <span style={{ color: '#ef4444', fontWeight: 700 }}>•</span>
+            <span style={{ color: 'var(--color-danger-text)', fontWeight: 700 }}>•</span>
             <span data-i18n="confirm.deleteUserEmailNotice">
               {t(
                 'confirm.deleteUserEmailNotice',
@@ -381,7 +381,7 @@ export function AccountModals(): React.ReactElement {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
           <label
             htmlFor="delete-user-confirm-input"
-            style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text)' }}
+            style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text)' }}
             data-i18n="confirm.deleteUserTypePrompt"
           >
             {t('confirm.deleteUserTypePrompt', 'To confirm, type DELETE in the box below:')}

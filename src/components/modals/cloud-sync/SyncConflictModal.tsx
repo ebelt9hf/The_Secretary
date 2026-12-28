@@ -33,7 +33,7 @@ export function SyncConflictModal(): React.ReactElement {
           gap: '0.8rem',
           padding: '1.2rem 1.5rem',
           boxSizing: 'border-box',
-          borderRadius: '12px',
+          borderRadius: 'var(--radius-lg)',
           boxShadow: '0 12px 36px rgba(0,0,0,0.35)',
         }}
     >
@@ -71,7 +71,7 @@ export function SyncConflictModal(): React.ReactElement {
             flexDirection: 'column',
             background: 'var(--card-bg-alt)',
             border: '1px solid var(--accent)',
-            borderRadius: '10px',
+            borderRadius: 'var(--radius-md)',
             padding: '12px',
             minHeight: 0,
             overflow: 'hidden',
@@ -90,11 +90,11 @@ export function SyncConflictModal(): React.ReactElement {
               className="badge"
               style={{
                 background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
-                color: 'var(--accent)',
+                color: 'var(--accent-text)',
                 fontWeight: 600,
                 padding: '3px 8px',
-                borderRadius: '6px',
-                fontSize: '0.8rem',
+                borderRadius: 'var(--radius-sm)',
+                fontSize: 'var(--font-size-small)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
@@ -108,7 +108,7 @@ export function SyncConflictModal(): React.ReactElement {
             <span
               ref={getContainerRefRegistrar('conflict-local-meta')}
               id="conflict-local-meta"
-              style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}
             />
           </div>
           <div
@@ -121,8 +121,8 @@ export function SyncConflictModal(): React.ReactElement {
               padding: '10px',
               background: 'var(--card-bg)',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
-              fontSize: '0.88rem',
+              borderRadius: 'var(--radius-md)',
+              fontSize: 'var(--font-size-ui)',
               lineHeight: 1.5,
               color: 'var(--text)',
               minHeight: '180px',
@@ -163,7 +163,7 @@ export function SyncConflictModal(): React.ReactElement {
             background: 'var(--card-bg-alt)',
             border:
               '1px solid color-mix(in srgb, var(--color-medium-text, #f59e0b) 60%, transparent)',
-            borderRadius: '10px',
+            borderRadius: 'var(--radius-md)',
             padding: '12px',
             minHeight: 0,
             overflow: 'hidden',
@@ -186,8 +186,8 @@ export function SyncConflictModal(): React.ReactElement {
                 color: 'var(--color-medium-text, #f59e0b)',
                 fontWeight: 600,
                 padding: '3px 8px',
-                borderRadius: '6px',
-                fontSize: '0.8rem',
+                borderRadius: 'var(--radius-sm)',
+                fontSize: 'var(--font-size-small)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
@@ -201,7 +201,7 @@ export function SyncConflictModal(): React.ReactElement {
             <span
               ref={getContainerRefRegistrar('conflict-remote-meta')}
               id="conflict-remote-meta"
-              style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}
             />
           </div>
           <div
@@ -214,8 +214,8 @@ export function SyncConflictModal(): React.ReactElement {
               padding: '10px',
               background: 'var(--card-bg)',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
-              fontSize: '0.88rem',
+              borderRadius: 'var(--radius-md)',
+              fontSize: 'var(--font-size-ui)',
               lineHeight: 1.5,
               color: 'var(--text)',
               minHeight: '180px',
@@ -255,9 +255,9 @@ export function SyncConflictModal(): React.ReactElement {
           alignItems: 'center',
           gap: '8px',
           padding: '6px 10px',
-          borderRadius: '6px',
+          borderRadius: 'var(--radius-sm)',
           background: 'color-mix(in srgb, var(--text-muted) 8%, transparent)',
-          fontSize: '0.78rem',
+          fontSize: 'var(--font-size-small)',
           color: 'var(--text-muted)',
           flexShrink: 0,
         }}

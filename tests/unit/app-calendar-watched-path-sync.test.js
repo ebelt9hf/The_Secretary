@@ -170,8 +170,8 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
       expect(document.getElementById('prefs-watched-folder-path-container').style.display).toBe('flex');
       expect(document.getElementById('prefs-agent-watched-folder-path-container').style.display).toBe('flex');
 
-      expect(document.getElementById('prefs-watched-folder-path-display').textContent).toBe('📁 C:\\Users\\Etienne\\SecretaryWorkspace');
-      expect(document.getElementById('prefs-agent-watched-folder-path-display').textContent).toBe('📁 C:\\Users\\Etienne\\SecretaryWorkspace');
+      expect(document.getElementById('prefs-watched-folder-path-display').textContent).toBe(' C:\\Users\\Etienne\\SecretaryWorkspace');
+      expect(document.getElementById('prefs-agent-watched-folder-path-display').textContent).toBe(' C:\\Users\\Etienne\\SecretaryWorkspace');
 
       // Tab 2 displays real PowerShell execution command targeting sync_local_calendar.ps1 in observed folder
       const cmdEl = document.getElementById('prefs-local-sync-cmd');
@@ -212,8 +212,8 @@ describe('Calendar Observed Folder Path & Script Command Engine', () => {
     it('synchronizes observed path across both Tab 2 and Tab 3 simultaneously when path changes', async () => {
       await act(() => CalendarSyncService.setWatchedFolderPath('/Volumes/Encrypted/PersonalNotes'));
 
-      expect(document.getElementById('prefs-watched-folder-path-display').textContent).toBe('📁 /Volumes/Encrypted/PersonalNotes');
-      expect(document.getElementById('prefs-agent-watched-folder-path-display').textContent).toBe('📁 /Volumes/Encrypted/PersonalNotes');
+      expect(document.getElementById('prefs-watched-folder-path-display').textContent).toBe(' /Volumes/Encrypted/PersonalNotes');
+      expect(document.getElementById('prefs-agent-watched-folder-path-display').textContent).toBe(' /Volumes/Encrypted/PersonalNotes');
 
       expect(document.getElementById('prefs-watched-folder-empty-notice').style.display).toBe('none');
       expect(document.getElementById('prefs-agent-watched-folder-empty-notice').style.display).toBe('none');

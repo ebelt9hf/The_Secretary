@@ -35,7 +35,7 @@ export function MigrationProgressModal(): React.ReactElement | null {
       dialogClassName="modal-card planner-progress-dialog"
       dialogStyle={{
         padding: '1.5rem',
-        borderRadius: '12px',
+        borderRadius: 'var(--radius-lg)',
         background: 'var(--card-bg, #1e1e2d)',
         boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
         minWidth: '320px',
@@ -43,7 +43,7 @@ export function MigrationProgressModal(): React.ReactElement | null {
       }}
       spinnerStyle={{ marginBottom: '0.5rem' }}
       titleId="migration-progress-title"
-      titleStyle={{ fontSize: '1.1rem', marginBottom: '0.25rem' }}
+      titleStyle={{ fontSize: 'var(--font-size-lg)', marginBottom: '0.25rem' }}
       messageId="migration-progress-message"
       messageStyle={{ marginBottom: '1rem' }}
       barContainerClassName="progress-container"
@@ -52,7 +52,7 @@ export function MigrationProgressModal(): React.ReactElement | null {
       barTrackStyle={{
         height: '8px',
         background: 'rgba(255,255,255,0.1)',
-        borderRadius: '4px',
+        borderRadius: 'var(--radius-xs)',
         overflow: 'hidden',
       }}
       barFillId="migration-progress-fill"
@@ -65,7 +65,7 @@ export function MigrationProgressModal(): React.ReactElement | null {
       percentId="migration-progress-pct"
       percentClassName="progress-pct"
       percentStyle={{
-        fontSize: '0.85rem',
+        fontSize: 'var(--font-size-ui)',
         fontWeight: 600,
         color: 'var(--text-muted, #94a3b8)',
       }}

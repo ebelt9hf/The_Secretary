@@ -75,10 +75,10 @@ export function CloudPasswordResetModal(): React.ReactElement {
         style={{
           display: message ? 'block' : 'none',
           background: message?.isError ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.12)',
-          color: message?.isError ? '#ef4444' : '#10b981',
-          fontSize: '0.8rem',
+          color: message?.isError ? '#ef4444' : 'var(--color-success-text)',
+          fontSize: 'var(--font-size-small)',
           padding: '8px 10px',
-          borderRadius: '6px',
+          borderRadius: 'var(--radius-sm)',
           marginBottom: '12px',
         }}
       >

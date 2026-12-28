@@ -32,7 +32,7 @@ export function SyncConflictResolutionModal(): React.ReactElement {
       style={{
           maxWidth: '600px',
           width: '94%',
-          borderRadius: '12px',
+          borderRadius: 'var(--radius-lg)',
           boxShadow: '0 16px 48px rgba(0,0,0,0.4)',
         }}
     >
@@ -52,7 +52,7 @@ export function SyncConflictResolutionModal(): React.ReactElement {
       <p
         style={{
           margin: '0.2rem 0 0.8rem 0',
-          fontSize: '0.86rem',
+          fontSize: 'var(--font-size-ui)',
           color: 'var(--text-muted)',
           lineHeight: 1.45,
         }}
@@ -84,14 +84,14 @@ export function SyncConflictResolutionModal(): React.ReactElement {
           <div className="sync-conflict-stat-badges">
             <span
               id="sync-conflict-local-todos-badge"
-              style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}
             >
               {info?.local.todoCount ?? 0} {todos}
             </span>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>•</span>
+            <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>•</span>
             <span
               id="sync-conflict-local-planner-badge"
-              style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}
             >
               {info?.local.plannerCount ?? 0} {events}
             </span>
@@ -116,14 +116,14 @@ export function SyncConflictResolutionModal(): React.ReactElement {
           <div className="sync-conflict-stat-badges">
             <span
               id="sync-conflict-remote-todos-badge"
-              style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}
             >
               {info?.remote.todoCount ?? 0} {todos}
             </span>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>•</span>
+            <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>•</span>
             <span
               id="sync-conflict-remote-planner-badge"
-              style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}
             >
               {info?.remote.plannerCount ?? 0} {events}
             </span>

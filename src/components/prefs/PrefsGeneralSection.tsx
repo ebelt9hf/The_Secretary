@@ -85,7 +85,7 @@ export function PrefsGeneralSection(): React.ReactElement {
   const passphraseBadgeBg =
     cloudSync && !cloudSync.vaultUnlocked ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.15)';
   const passphraseBadgeColor =
-    cloudSync && !cloudSync.vaultUnlocked ? '#ef4444' : '#10b981';
+    cloudSync && !cloudSync.vaultUnlocked ? 'var(--color-danger-text)' : 'var(--color-success-text)';
   const passphraseBadgeBorder =
     cloudSync && !cloudSync.vaultUnlocked ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)';
 
@@ -104,7 +104,7 @@ export function PrefsGeneralSection(): React.ReactElement {
           'Authenticate and link multiple sign-in methods (Google, Email, Magic Link, Passphrase) to access your zero-knowledge encrypted vault from any device.',
         )}
         descriptionI18n="sync.userInfoSectionDesc"
-        descriptionStyle={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '0 0 12px 0' }}
+        descriptionStyle={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', margin: '0 0 12px 0' }}
       >
         {/* Current User Account Overview Card */}
         <SettingRow style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
@@ -114,7 +114,7 @@ export function PrefsGeneralSection(): React.ReactElement {
               padding: '14px',
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
             }}
           >
             <div
@@ -137,9 +137,9 @@ export function PrefsGeneralSection(): React.ReactElement {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                     fontWeight: 700,
-                    fontSize: '1.1rem',
+                    fontSize: 'var(--font-size-lg)',
                   }}
                   id="prefs-user-avatar"
                 >
@@ -149,19 +149,19 @@ export function PrefsGeneralSection(): React.ReactElement {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span
                       id="prefs-user-display-name"
-                      style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text)' }}
+                      style={{ fontSize: 'var(--font-size-body)', fontWeight: 700, color: 'var(--text)' }}
                     >
                       {displayName}
                     </span>
                     <span
                       id="prefs-user-session-badge"
                       style={{
-                        fontSize: '0.7rem',
+                        fontSize: 'var(--font-size-micro)',
                         padding: '2px 8px',
-                        borderRadius: '10px',
+                        borderRadius: 'var(--radius-md)',
                         fontWeight: 600,
                         background: 'rgba(99,102,241,0.15)',
-                        color: 'var(--accent)',
+                        color: 'var(--accent-text)',
                         border: '1px solid rgba(99,102,241,0.3)',
                       }}
                     >
@@ -170,14 +170,14 @@ export function PrefsGeneralSection(): React.ReactElement {
                   </div>
                   <div
                     id="prefs-user-email-text"
-                    style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}
+                    style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', marginTop: '2px' }}
                   >
                     {emailText}
                   </div>
                   <div
                     id="prefs-user-uid-text"
                     style={{
-                      fontSize: '0.72rem',
+                      fontSize: 'var(--font-size-caption)',
                       fontFamily: 'monospace',
                       color: 'var(--text-muted)',
                       marginTop: '2px',
@@ -243,7 +243,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                 padding: '10px 14px',
                 background: 'var(--card-bg-alt)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 flexWrap: 'wrap',
                 gap: '8px',
               }}
@@ -256,22 +256,22 @@ export function PrefsGeneralSection(): React.ReactElement {
                     justifyContent: 'center',
                     width: '30px',
                     height: '30px',
-                    borderRadius: '6px',
+                    borderRadius: 'var(--radius-sm)',
                     background: 'rgba(16,185,129,0.15)',
-                    color: '#10b981',
+                    color: 'var(--color-success-text)',
                   }}
                 >
                   <ShieldIcon size={16} />
                 </span>
                 <div>
                   <div
-                    style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}
+                    style={{ fontSize: 'var(--font-size-ui)', fontWeight: 600, color: 'var(--text)' }}
                     data-i18n="sync.authMethodPassphraseTitle"
                   >
                     {t('sync.authMethodPassphraseTitle', 'Master Passphrase (Zero-Knowledge)')}
                   </div>
                   <small
-                    style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}
+                    style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
                     data-i18n="sync.authMethodPassphraseDesc"
                   >
                     {t(
@@ -285,9 +285,9 @@ export function PrefsGeneralSection(): React.ReactElement {
                 <span
                   id="auth-method-passphrase-badge"
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: 'var(--font-size-caption)',
                     padding: '2px 8px',
-                    borderRadius: '10px',
+                    borderRadius: 'var(--radius-md)',
                     fontWeight: 600,
                     background: passphraseBadgeBg,
                     color: passphraseBadgeColor,
@@ -304,7 +304,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                   title={t('sync.rotatePassTooltip', 'Change your master encryption passphrase')}
                   data-i18n-title="sync.rotatePassTooltip"
                   data-i18n="sync.rotatePassBtn"
-                  style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                  style={{ padding: '4px 10px', fontSize: 'var(--font-size-small)' }}
                 >
                   {t('sync.rotatePassBtn', 'Change Passphrase')}
                 </button>
@@ -322,7 +322,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                 padding: '10px 14px',
                 background: 'var(--card-bg-alt)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 flexWrap: 'wrap',
                 gap: '8px',
               }}
@@ -335,7 +335,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                     justifyContent: 'center',
                     width: '30px',
                     height: '30px',
-                    borderRadius: '6px',
+                    borderRadius: 'var(--radius-sm)',
                     background: 'rgba(66,133,244,0.15)',
                   }}
                 >
@@ -360,14 +360,14 @@ export function PrefsGeneralSection(): React.ReactElement {
                 </span>
                 <div>
                   <div
-                    style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}
+                    style={{ fontSize: 'var(--font-size-ui)', fontWeight: 600, color: 'var(--text)' }}
                     data-i18n="sync.authMethodGoogleTitle"
                   >
                     {t('sync.authMethodGoogleTitle', 'Google Account')}
                   </div>
                   <small
                     id="auth-method-google-desc"
-                    style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}
+                    style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
                     data-i18n="sync.authMethodGoogleDesc"
                   >
                     {t(
@@ -381,12 +381,12 @@ export function PrefsGeneralSection(): React.ReactElement {
                 <span
                   id="badge-auth-google"
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: 'var(--font-size-caption)',
                     padding: '2px 8px',
-                    borderRadius: '10px',
+                    borderRadius: 'var(--radius-md)',
                     fontWeight: 600,
                     background: hasGoogle ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.08)',
-                    color: hasGoogle ? '#10b981' : 'var(--text-muted)',
+                    color: hasGoogle ? 'var(--color-success-text)' : 'var(--text-muted)',
                   }}
                   data-i18n="sync.authStatusNotLinked"
                 >
@@ -404,7 +404,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                   data-i18n="sync.linkGoogleBtn"
                   style={{
                     padding: '4px 10px',
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     display: hasGoogle ? 'none' : 'inline-flex',
                   }}
                 >
@@ -424,7 +424,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                 padding: '10px 14px',
                 background: 'var(--card-bg-alt)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 flexWrap: 'wrap',
                 gap: '8px',
               }}
@@ -437,7 +437,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                     justifyContent: 'center',
                     width: '30px',
                     height: '30px',
-                    borderRadius: '6px',
+                    borderRadius: 'var(--radius-sm)',
                     background: 'rgba(168,85,247,0.15)',
                     color: '#a855f7',
                   }}
@@ -446,14 +446,14 @@ export function PrefsGeneralSection(): React.ReactElement {
                 </span>
                 <div>
                   <div
-                    style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}
+                    style={{ fontSize: 'var(--font-size-ui)', fontWeight: 600, color: 'var(--text)' }}
                     data-i18n="sync.authMethodEmailTitle"
                   >
                     {t('sync.authMethodEmailTitle', 'Email & Password')}
                   </div>
                   <small
                     id="auth-method-email-desc"
-                    style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}
+                    style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
                     data-i18n="sync.authMethodEmailDesc"
                   >
                     {t(
@@ -467,12 +467,12 @@ export function PrefsGeneralSection(): React.ReactElement {
                 <span
                   id="badge-auth-email"
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: 'var(--font-size-caption)',
                     padding: '2px 8px',
-                    borderRadius: '10px',
+                    borderRadius: 'var(--radius-md)',
                     fontWeight: 600,
                     background: hasPassword ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.08)',
-                    color: hasPassword ? '#10b981' : 'var(--text-muted)',
+                    color: hasPassword ? 'var(--color-success-text)' : 'var(--text-muted)',
                   }}
                   data-i18n="sync.authStatusNotLinked"
                 >
@@ -490,7 +490,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                   data-i18n="sync.linkEmailBtn"
                   style={{
                     padding: '4px 10px',
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     display: hasPassword ? 'none' : 'inline-flex',
                   }}
                 >
@@ -506,7 +506,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                   data-i18n="sync.accountResetPassBtn"
                   style={{
                     padding: '4px 10px',
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     display: isFirebase && hasPassword && user?.email ? 'inline-flex' : 'none',
                   }}
                 >
@@ -522,7 +522,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                   data-i18n="sync.unlinkEmailBtn"
                   style={{
                     padding: '4px 10px',
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     display: isFirebase && hasPassword && user?.email ? 'inline-flex' : 'none',
                   }}
                 >
@@ -542,7 +542,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                 padding: '10px 14px',
                 background: 'var(--card-bg-alt)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 flexWrap: 'wrap',
                 gap: '8px',
               }}
@@ -555,22 +555,22 @@ export function PrefsGeneralSection(): React.ReactElement {
                     justifyContent: 'center',
                     width: '30px',
                     height: '30px',
-                    borderRadius: '6px',
+                    borderRadius: 'var(--radius-sm)',
                     background: 'rgba(245,158,11,0.15)',
-                    color: '#f59e0b',
+                    color: 'var(--color-warning-text)',
                   }}
                 >
                   <LinkIcon size={16} />
                 </span>
                 <div>
                   <div
-                    style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}
+                    style={{ fontSize: 'var(--font-size-ui)', fontWeight: 600, color: 'var(--text)' }}
                     data-i18n="sync.authMethodMagicTitle"
                   >
                     {t('sync.authMethodMagicTitle', 'Email Magic Link')}
                   </div>
                   <small
-                    style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}
+                    style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
                     data-i18n="sync.authMethodMagicDesc"
                   >
                     {t(
@@ -594,7 +594,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                   data-i18n="sync.sendMagicLinkBtn"
                   style={{
                     padding: '4px 10px',
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     display: !cloudSync || (user?.email && !user.isAnonymous) ? 'inline-flex' : 'none',
                   }}
                 >
@@ -611,7 +611,7 @@ export function PrefsGeneralSection(): React.ReactElement {
           label={t('prefs.dangerZoneTitle', 'Danger Zone')}
           labelI18n="prefs.dangerZoneTitle"
           labelAsSpan
-          labelStyle={{ color: 'var(--color-danger, #ef4444)', fontWeight: 700 }}
+          labelStyle={{ color: 'var(--color-danger-text)', fontWeight: 700 }}
           style={{
             flexDirection: 'column',
             alignItems: 'flex-start',
@@ -625,7 +625,7 @@ export function PrefsGeneralSection(): React.ReactElement {
               padding: '14px',
               background: 'var(--card-bg-alt)',
               border: '1px solid color-mix(in srgb, var(--color-danger, #ef4444) 30%, transparent)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
             }}
           >
             <div
@@ -645,22 +645,22 @@ export function PrefsGeneralSection(): React.ReactElement {
                     justifyContent: 'center',
                     width: '36px',
                     height: '36px',
-                    borderRadius: '8px',
+                    borderRadius: 'var(--radius-md)',
                     background: 'rgba(239, 68, 68, 0.12)',
-                    color: '#ef4444',
+                    color: 'var(--color-danger-text)',
                   }}
                 >
                   <TrashIcon size={18} />
                 </span>
                 <div>
                   <div
-                    style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text)' }}
+                    style={{ fontSize: 'var(--font-size-ui)', fontWeight: 700, color: 'var(--text)' }}
                     data-i18n="prefs.deleteUserCardTitle"
                   >
                     {t('prefs.deleteUserCardTitle', 'Delete User & Data')}
                   </div>
                   <div
-                    style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}
+                    style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', marginTop: '2px' }}
                     data-i18n="prefs.deleteUserCardDesc"
                   >
                     {t(

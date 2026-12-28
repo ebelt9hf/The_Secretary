@@ -132,7 +132,7 @@ export function PrefsSystemSection({
           hintId="prefs-rebuild-index-desc"
           hintI18n="prefs.rebuildIndexDesc"
           hintClassName="prefs-desc"
-          hintStyle={{ margin: 0, fontSize: '0.8rem' }}
+          hintStyle={{ margin: 0, fontSize: 'var(--font-size-small)' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
             <span
@@ -171,7 +171,7 @@ export function PrefsSystemSection({
           hintId="prefs-setup-wizard-desc"
           hintI18n="prefs.setupWizardDesc"
           hintClassName="prefs-desc"
-          hintStyle={{ margin: 0, fontSize: '0.8rem' }}
+          hintStyle={{ margin: 0, fontSize: 'var(--font-size-small)' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
             <span
@@ -207,7 +207,7 @@ export function PrefsSystemSection({
           hintId="prefs-tutorial-desc"
           hintI18n="prefs.tutorialDesc"
           hintClassName="prefs-desc"
-          hintStyle={{ margin: 0, fontSize: '0.8rem' }}
+          hintStyle={{ margin: 0, fontSize: 'var(--font-size-small)' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
             <span
@@ -238,7 +238,7 @@ export function PrefsSystemSection({
           hintId="prefs-pwa-install-desc"
           hintI18n="pwa.installTooltip"
           hintClassName="prefs-desc"
-          hintStyle={{ margin: 0, fontSize: '0.8rem' }}
+          hintStyle={{ margin: 0, fontSize: 'var(--font-size-small)' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
             <span className="prefs-label" id="prefs-pwa-install-label" data-i18n="pwa.installApp">
@@ -258,7 +258,7 @@ export function PrefsSystemSection({
             </button>
             <span
               id="prefs-pwa-installed-status"
-              style={{ display: pwaStandalone ? 'block' : 'none', color: 'var(--success)', fontSize: '0.85rem' }}
+              style={{ display: pwaStandalone ? 'block' : 'none', color: 'var(--success)', fontSize: 'var(--font-size-ui)' }}
               data-i18n="pwa.standaloneRunning"
             >
               {t('pwa.standaloneRunning', 'Running in standalone window')}
@@ -334,7 +334,7 @@ export function PrefsSystemSection({
               padding: '14px 16px',
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -351,9 +351,9 @@ export function PrefsSystemSection({
                   justifyContent: 'center',
                   width: '38px',
                   height: '38px',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   background: isFirebase ? 'rgba(99,102,241,0.15)' : 'rgba(16,185,129,0.15)',
-                  color: isFirebase ? 'var(--accent)' : '#10b981',
+                  color: isFirebase ? 'var(--accent-text)' : 'var(--color-success-text)',
                   flexShrink: 0,
                 }}
               >
@@ -363,7 +363,7 @@ export function PrefsSystemSection({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <span
                     id="prefs-storage-banner-title"
-                    style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text)' }}
+                    style={{ fontSize: 'var(--font-size-body)', fontWeight: 700, color: 'var(--text)' }}
                     data-i18n={isFirebase ? 'sync.activeStorageCloud' : 'sync.activeStorageLocalFolder'}
                   >
                     {isFirebase
@@ -373,12 +373,12 @@ export function PrefsSystemSection({
                   <span
                     id="prefs-storage-banner-badge"
                     style={{
-                      fontSize: '0.72rem',
+                      fontSize: 'var(--font-size-caption)',
                       padding: '2px 8px',
-                      borderRadius: '10px',
+                      borderRadius: 'var(--radius-md)',
                       fontWeight: 600,
                       background: isFirebase ? 'rgba(99,102,241,0.15)' : 'rgba(16,185,129,0.15)',
-                      color: isFirebase ? 'var(--accent)' : '#10b981',
+                      color: isFirebase ? 'var(--accent-text)' : 'var(--color-success-text)',
                       border: `1px solid ${isFirebase ? 'rgba(99,102,241,0.3)' : 'rgba(16,185,129,0.3)'}`,
                     }}
                   >
@@ -391,7 +391,7 @@ export function PrefsSystemSection({
                 </div>
                 <div
                   id="prefs-storage-banner-desc"
-                  style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '3px' }}
+                  style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', marginTop: '3px' }}
                 >
                   {isFirebase ? (
                     <>
@@ -465,7 +465,7 @@ export function PrefsSystemSection({
               padding: '10px 14px',
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -476,16 +476,16 @@ export function PrefsSystemSection({
                   justifyContent: 'center',
                   width: '28px',
                   height: '28px',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--radius-sm)',
                   background: 'rgba(99,102,241,0.15)',
-                  color: 'var(--accent)',
+                  color: 'var(--accent-text)',
                 }}
               >
                 <UserIcon size={16} />
               </span>
               <span
                 id="prefs-sync-account-email"
-                style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}
+                style={{ fontSize: 'var(--font-size-ui)', fontWeight: 600, color: 'var(--text)' }}
               >
                 {accountEmailText}
               </span>
@@ -546,7 +546,7 @@ export function PrefsSystemSection({
           )}
           hintI18n="sync.engineDesc"
           hintClassName="prefs-desc"
-          hintStyle={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 0 }}
+          hintStyle={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', marginTop: 0 }}
         >
           <div
             style={{
@@ -611,12 +611,12 @@ export function PrefsSystemSection({
               padding: '10px 14px',
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
             }}
           >
             <span
               id="prefs-sync-status-text"
-              style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}
+              style={{ fontSize: 'var(--font-size-ui)', fontWeight: 600, color: 'var(--text)' }}
             >
               {t('sync.status', 'Status')}:{' '}
               <span
@@ -634,7 +634,7 @@ export function PrefsSystemSection({
             </span>
             <span
               id="prefs-sync-count-text"
-              style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}
+              style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}
             >
               {countText}
             </span>
@@ -667,7 +667,7 @@ export function PrefsSystemSection({
             'Enter this Sync Code and your Master Passphrase on any other computer to synchronize your notes.',
           )}
           hintI18n="sync.syncCodeHelp"
-          hintStyle={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 0 }}
+          hintStyle={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', marginTop: 0 }}
         >
           <div
             style={{
@@ -689,12 +689,12 @@ export function PrefsSystemSection({
             <span
               id="prefs-sync-code-badge"
               style={{
-                fontSize: '0.72rem',
+                fontSize: 'var(--font-size-caption)',
                 padding: '2px 8px',
-                borderRadius: '10px',
+                borderRadius: 'var(--radius-md)',
                 fontWeight: 600,
                 background: 'rgba(99,102,241,0.15)',
-                color: 'var(--accent)',
+                color: 'var(--accent-text)',
                 border: '1px solid rgba(99,102,241,0.3)',
                 whiteSpace: 'nowrap',
               }}
@@ -750,7 +750,7 @@ export function PrefsSystemSection({
           )}
           hintI18n="sync.passphrasePrefsHelp"
           hintClassName="prefs-desc"
-          hintStyle={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 0 }}
+          hintStyle={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', marginTop: 0 }}
         >
           <div
             style={{
@@ -772,12 +772,12 @@ export function PrefsSystemSection({
             <span
               id="prefs-sync-pass-badge"
               style={{
-                fontSize: '0.72rem',
+                fontSize: 'var(--font-size-caption)',
                 padding: '2px 8px',
-                borderRadius: '10px',
+                borderRadius: 'var(--radius-md)',
                 fontWeight: 600,
                 background: 'rgba(16,185,129,0.15)',
-                color: '#10b981',
+                color: 'var(--color-success-text)',
                 border: '1px solid rgba(16,185,129,0.3)',
                 whiteSpace: 'nowrap',
               }}
@@ -830,7 +830,7 @@ export function PrefsSystemSection({
           )}
           hintI18n="sync.rememberPassHelp"
           hintClassName="prefs-desc"
-          hintStyle={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 0 }}
+          hintStyle={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', marginTop: 0 }}
         >
           <div
             style={{
@@ -853,7 +853,7 @@ export function PrefsSystemSection({
               data-i18n-title="sync.rememberPassTooltip"
             >
               <RememberPassphraseCheckbox />
-              <span style={{ fontSize: '0.85rem', fontWeight: 500 }} data-i18n="sync.rememberPassOption">
+              <span style={{ fontSize: 'var(--font-size-ui)', fontWeight: 500 }} data-i18n="sync.rememberPassOption">
                 {t('sync.rememberPassOption', 'Remember on this device')}
               </span>
             </label>

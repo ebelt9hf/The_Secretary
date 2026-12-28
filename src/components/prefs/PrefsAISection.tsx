@@ -44,7 +44,7 @@ import {
   usePrefsForm,
 } from '../../store/prefsStore';
 
-function renderPrefsAiProviderIcon(providerId: string): React.ReactNode {
+export function renderPrefsAiProviderIcon(providerId: string): React.ReactNode {
   switch (providerId) {
     case 'lmstudio':
       return <MonitorIcon size={18} />;
@@ -357,7 +357,7 @@ export function PrefsAISection(): React.ReactElement {
                 maxHeight: '100px',
                 overflowY: 'auto',
                 border: '1px solid var(--card-border)',
-                borderRadius: '4px',
+                borderRadius: 'var(--radius-xs)',
                 padding: '4px',
                 background: 'var(--card-bg-alt)',
               }}
@@ -381,8 +381,8 @@ export function PrefsAISection(): React.ReactElement {
                     color: 'inherit',
                     padding: '3px 6px',
                     cursor: 'pointer',
-                    fontSize: '0.78rem',
-                    borderRadius: '3px',
+                    fontSize: 'var(--font-size-small)',
+                    borderRadius: 'var(--radius-xs)',
                   }}
                 >
                   {modelName}
@@ -541,7 +541,7 @@ export function PrefsAISection(): React.ReactElement {
                   id="btn-copy-ai-test-error"
                   onClick={handleCopyTestError}
                   title={t('llm.copyErrorTooltip', 'Copy error message and details to clipboard')}
-                  style={{ padding: '.25rem .6rem', fontSize: '.74rem' }}
+                  style={{ padding: '.25rem .6rem', fontSize: 'var(--font-size-caption)' }}
                 >
                   {copiedError ? <CheckIcon size={12} /> : <CopyIcon size={12} />}{' '}
                   {copiedError
@@ -659,7 +659,7 @@ export function PrefsAISection(): React.ReactElement {
               value={schema}
               style={{
                 fontFamily: "'Fira Code',monospace",
-                fontSize: '.72rem',
+                fontSize: 'var(--font-size-caption)',
                 lineHeight: 1.35,
                 height: '110px',
                 width: '100%',
@@ -687,11 +687,11 @@ export function PrefsAISection(): React.ReactElement {
                 top: '6px',
                 right: '6px',
                 padding: '.2rem .55rem',
-                fontSize: '.72rem',
+                fontSize: 'var(--font-size-caption)',
                 zIndex: 10,
                 background: 'var(--card-bg)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '4px',
+                borderRadius: 'var(--radius-xs)',
               }}
             >
               <CopyIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
@@ -739,7 +739,7 @@ export function PrefsAISection(): React.ReactElement {
                 'Open Calendar Synchronization settings in the Schedule tab',
               )}
               data-i18n-title="prefs.syncMethodAgentTooltip"
-              style={{ fontSize: '0.72rem', padding: '2px 8px' }}
+              style={{ fontSize: 'var(--font-size-caption)', padding: '2px 8px' }}
             >
               <span data-i18n="prefs.tabSchedule">{t('prefs.tabSchedule', 'Schedule')}</span>{' '}
               <ExternalLinkIcon size={11} style={{ verticalAlign: 'middle', marginLeft: '2px' }} />
@@ -750,7 +750,7 @@ export function PrefsAISection(): React.ReactElement {
             style={{
               display: 'block',
               color: 'var(--text-muted)',
-              fontSize: '0.78rem',
+              fontSize: 'var(--font-size-small)',
               marginBottom: '6px',
             }}
             data-i18n="prefs.externalAgentPromptDesc"
@@ -768,7 +768,7 @@ export function PrefsAISection(): React.ReactElement {
               value={agentPrompt}
               style={{
                 fontFamily: "'Fira Code',monospace",
-                fontSize: '.72rem',
+                fontSize: 'var(--font-size-caption)',
                 lineHeight: 1.35,
                 height: '120px',
                 width: '100%',
@@ -796,11 +796,11 @@ export function PrefsAISection(): React.ReactElement {
                 top: '6px',
                 right: '6px',
                 padding: '.2rem .55rem',
-                fontSize: '.72rem',
+                fontSize: 'var(--font-size-caption)',
                 zIndex: 10,
                 background: 'var(--card-bg)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '4px',
+                borderRadius: 'var(--radius-xs)',
               }}
             >
               <CopyIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
@@ -833,7 +833,7 @@ export function PrefsAISection(): React.ReactElement {
                 flexWrap: 'wrap',
               }}
             >
-              <span style={{ fontSize: '.82rem' }}>
+              <span style={{ fontSize: 'var(--font-size-small)' }}>
                 {t('prefs.bulkSummaryPrefix', 'Generate AI meeting summaries from the last')}
               </span>
               <input
@@ -851,12 +851,12 @@ export function PrefsAISection(): React.ReactElement {
                   borderRadius: 'var(--radius-sm)',
                   background: 'var(--card-bg)',
                   color: 'var(--text)',
-                  fontSize: '.85rem',
+                  fontSize: 'var(--font-size-ui)',
                   textAlign: 'center',
                 }}
                 title={t('prefs.bulkSummaryWeeksTooltip', 'Number of weeks to scan for bulk summaries')}
               />
-              <span style={{ fontSize: '.82rem' }}>{t('prefs.bulkSummaryWeeksSuffix', 'weeks')}</span>
+              <span style={{ fontSize: 'var(--font-size-small)' }}>{t('prefs.bulkSummaryWeeksSuffix', 'weeks')}</span>
               <button
                 type="button"
                 className="btn"
@@ -885,7 +885,7 @@ export function PrefsAISection(): React.ReactElement {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  fontSize: '.78rem',
+                  fontSize: 'var(--font-size-small)',
                 }}
               >
                 <span id="bulk-summary-progress-text" style={{ fontWeight: 600 }}>
@@ -897,7 +897,7 @@ export function PrefsAISection(): React.ReactElement {
                   id="btn-cancel-bulk-summaries"
                   onClick={() => window.cancelBulkAISummaries?.()}
                   title={t('prefs.bulkSummaryCancelTooltip', 'Cancel bulk AI summary generation')}
-                  style={{ padding: '.2rem .5rem', fontSize: '.72rem' }}
+                  style={{ padding: '.2rem .5rem', fontSize: 'var(--font-size-caption)' }}
                 >
                   {t('prefs.bulkSummaryCancelBtn', 'Cancel')}
                 </button>

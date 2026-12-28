@@ -57,7 +57,7 @@ export function CloudLinkEmailModal(): React.ReactElement {
         <label
           htmlFor="link-email-input"
           data-i18n="sync.emailLabel"
-          style={{ fontSize: '0.85rem', fontWeight: 600 }}
+          style={{ fontSize: 'var(--font-size-ui)', fontWeight: 600 }}
         >
           {t('sync.emailLabel', 'Email Address')}
         </label>
@@ -80,7 +80,7 @@ export function CloudLinkEmailModal(): React.ReactElement {
         <label
           htmlFor="link-password-input"
           data-i18n="sync.accountPasswordLabel"
-          style={{ fontSize: '0.85rem', fontWeight: 600 }}
+          style={{ fontSize: 'var(--font-size-ui)', fontWeight: 600 }}
         >
           {t('sync.accountPasswordLabel', 'Account Password')}
         </label>

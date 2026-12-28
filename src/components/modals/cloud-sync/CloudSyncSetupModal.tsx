@@ -215,7 +215,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
           width: '94%',
           maxHeight: '90vh',
           overflowY: 'auto',
-          borderRadius: '14px',
+          borderRadius: 'var(--radius-lg)',
           boxShadow: '0 16px 48px rgba(0,0,0,0.38)',
           padding: '1.5rem 1.8rem',
         }}
@@ -233,10 +233,10 @@ export function CloudSyncSetupModal(): React.ReactElement {
             style={{
               ...showIf(dialog.canGoBack, 'inline-flex'),
               padding: '4px 8px',
-              fontSize: '0.78rem',
+              fontSize: 'var(--font-size-small)',
               alignItems: 'center',
               gap: '4px',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
             }}
             title={t('sync.backBtnTooltip', 'Go back to previous step')}
             data-i18n-title="sync.backBtnTooltip"
@@ -263,10 +263,10 @@ export function CloudSyncSetupModal(): React.ReactElement {
           alignItems: 'center',
           padding: '5px 10px',
           marginBottom: '12px',
-          borderRadius: '8px',
+          borderRadius: 'var(--radius-md)',
           background: 'var(--card-bg-alt)',
           border: '1px solid var(--card-border)',
-          fontSize: '0.75rem',
+          fontSize: 'var(--font-size-caption)',
         }}
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)' }}>
@@ -284,11 +284,11 @@ export function CloudSyncSetupModal(): React.ReactElement {
             id="sync-invite-verified-badge"
             style={{
               ...showIf(backend.invite === 'verified', 'inline-block'),
-              fontSize: '0.68rem',
+              fontSize: 'var(--font-size-micro)',
               padding: '1px 6px',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               background: 'rgba(16,185,129,0.15)',
-              color: '#10b981',
+              color: 'var(--color-success-text)',
               fontWeight: 600,
             }}
             data-i18n="sync.inviteVerifiedBadge"
@@ -299,11 +299,11 @@ export function CloudSyncSetupModal(): React.ReactElement {
             id="sync-invite-required-badge"
             style={{
               ...showIf(backend.invite === 'required', 'inline-block'),
-              fontSize: '0.68rem',
+              fontSize: 'var(--font-size-micro)',
               padding: '1px 6px',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               background: 'rgba(245,158,11,0.15)',
-              color: '#f59e0b',
+              color: 'var(--color-warning-text)',
               fontWeight: 600,
             }}
             data-i18n="sync.inviteRequiredBadge"
@@ -316,7 +316,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
           className="btn btn-secondary"
           id="btn-sync-change-backend"
           onClick={() => window.openCustomFirebaseConfigFromIntent?.()}
-          style={{ ...showIf(backend.isCustom, 'inline-flex'), padding: '2px 8px', fontSize: '0.72rem' }}
+          style={{ ...showIf(backend.isCustom, 'inline-flex'), padding: '2px 8px', fontSize: 'var(--font-size-caption)' }}
           title={t('sync.editProjectTooltip', 'Change Firebase project configuration')}
           data-i18n-title="sync.editProjectTooltip"
           data-i18n="sync.editProjectBtn"
@@ -329,7 +329,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
         id="sync-setup-modal-desc"
         style={{
           margin: '0 0 12px 0',
-          fontSize: '0.83rem',
+          fontSize: 'var(--font-size-small)',
           color: 'var(--text-muted)',
           lineHeight: 1.45,
         }}
@@ -344,10 +344,10 @@ export function CloudSyncSetupModal(): React.ReactElement {
           style={{
             margin: '0 0 14px 0',
             padding: '12px 14px',
-            borderRadius: '10px',
+            borderRadius: 'var(--radius-md)',
             background: 'color-mix(in srgb, var(--accent) 7%, var(--card-bg))',
             border: '1px solid color-mix(in srgb, var(--accent) 22%, transparent)',
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             lineHeight: 1.45,
             color: 'var(--text)',
           }}
@@ -355,7 +355,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
           <div
             style={{
               fontWeight: 700,
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
@@ -368,7 +368,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
             </span>
           </div>
           <div
-            style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}
+            style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
             data-i18n="sync.inviteCalloutDesc"
           >
             {t(
@@ -385,11 +385,11 @@ export function CloudSyncSetupModal(): React.ReactElement {
             ...showIf(dialog.isInviteCodeWrong, 'block'),
             marginBottom: '12px',
             padding: '8px 12px',
-            borderRadius: '8px',
-            fontSize: '0.75rem',
+            borderRadius: 'var(--radius-md)',
+            fontSize: 'var(--font-size-caption)',
             background: 'rgba(239,68,68,0.08)',
             border: '1px solid rgba(239,68,68,0.3)',
-            color: '#ef4444',
+            color: 'var(--color-danger-text)',
           }}
         >
           <span id="sync-invite-error-text" data-i18n="sync.invalidInviteCode">
@@ -406,7 +406,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
             style={{
               display: 'block',
               fontWeight: 600,
-              fontSize: '0.8rem',
+              fontSize: 'var(--font-size-small)',
               marginBottom: '4px',
               color: 'var(--text)',
             }}
@@ -427,7 +427,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 flex: 1,
                 fontFamily: 'monospace',
                 fontWeight: 600,
-                fontSize: '0.85rem',
+                fontSize: 'var(--font-size-ui)',
                 letterSpacing: '1px',
                 textTransform: 'uppercase',
               }}
@@ -448,7 +448,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               id="btn-submit-invite-code"
               disabled={dialog.isCheckingInviteCode}
               onClick={checkInviteCode}
-              style={{ padding: '6px 14px', fontSize: '0.8rem', fontWeight: 600 }}
+              style={{ padding: '6px 14px', fontSize: 'var(--font-size-small)', fontWeight: 600 }}
               title={t(
                 'sync.verifyInviteTooltip',
                 "Verify this invite code and unlock access to Etienne's Cloud Vault",
@@ -462,7 +462,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
           <small
             style={{
               color: 'var(--text-muted)',
-              fontSize: '0.72rem',
+              fontSize: 'var(--font-size-caption)',
               marginTop: '3px',
               display: 'block',
             }}
@@ -491,7 +491,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
             className="btn btn-secondary"
             id="btn-invite-use-custom-firebase"
             onClick={() => window.openCustomFirebaseSetupFromLanding?.()}
-            style={{ fontSize: '0.75rem' }}
+            style={{ fontSize: 'var(--font-size-caption)' }}
             title={t(
               'sync.connectOwnInsteadTooltip',
               'Switch to configuring your own free Google Firebase project without any invite code',
@@ -505,7 +505,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
             type="button"
             className="btn btn-secondary"
             onClick={() => closeAppModal('modal-cloud-sync-setup')}
-            style={{ fontSize: '0.75rem' }}
+            style={{ fontSize: 'var(--font-size-caption)' }}
             data-i18n="common.cancel"
             data-i18n-title="common.cancelTooltip"
             title={t('common.cancelTooltip', 'Close this dialog')}
@@ -531,7 +531,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
           style={{
             display: 'none',
             background: backend.isCustom ? 'rgba(16, 185, 129, 0.15)' : 'rgba(59, 130, 246, 0.12)',
-            color: backend.isCustom ? '#10b981' : '#3b82f6',
+            color: backend.isCustom ? 'var(--color-success-text)' : '#3b82f6',
           }}
         >
           {backendName}
@@ -539,17 +539,17 @@ export function CloudSyncSetupModal(): React.ReactElement {
 
         <div
           id="sync-custom-firebase-body"
-          style={{ ...showIf(isConfigOpen, 'block'), fontSize: '0.76rem' }}
+          style={{ ...showIf(isConfigOpen, 'block'), fontSize: 'var(--font-size-caption)' }}
         >
           {/* Setup Guide with AI Assistant */}
           <div
             style={{
               margin: '0 0 10px 0',
               padding: '9px 12px',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               background: 'color-mix(in srgb, var(--accent) 6%, var(--card-bg))',
               border: '1px solid color-mix(in srgb, var(--accent) 18%, transparent)',
-              fontSize: '0.74rem',
+              fontSize: 'var(--font-size-caption)',
               lineHeight: 1.45,
               color: 'var(--text)',
             }}
@@ -558,7 +558,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               style={{
                 fontWeight: 700,
                 marginBottom: '4px',
-                color: 'var(--accent)',
+                color: 'var(--accent-text)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -572,9 +572,9 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
-                  color: 'var(--accent)',
+                  color: 'var(--accent-text)',
                   textDecoration: 'none',
-                  fontSize: '0.72rem',
+                  fontSize: 'var(--font-size-caption)',
                   fontWeight: 600,
                 }}
                 title={t(
@@ -638,7 +638,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               }}
             >
               <span
-                style={{ color: 'var(--text)', fontSize: '0.72rem' }}
+                style={{ color: 'var(--text)', fontSize: 'var(--font-size-caption)' }}
                 data-i18n="sync.geminiAssistantHint"
               >
                 {t(
@@ -653,7 +653,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 onClick={() => window.copyFirebaseGeminiPrompt?.()}
                 style={{
                   padding: '3px 8px',
-                  fontSize: '0.72rem',
+                  fontSize: 'var(--font-size-caption)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '4px',
@@ -677,7 +677,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
             style={{
               display: 'block',
               fontWeight: 600,
-              fontSize: '0.78rem',
+              fontSize: 'var(--font-size-small)',
               marginBottom: '4px',
               color: 'var(--text)',
             }}
@@ -696,7 +696,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               width: '100%',
               height: '75px',
               fontFamily: 'monospace',
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               resize: 'vertical',
               marginBottom: '8px',
             }}
@@ -714,10 +714,10 @@ export function CloudSyncSetupModal(): React.ReactElement {
             style={{
               marginBottom: '12px',
               padding: '7px 10px',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              fontSize: '0.72rem',
+              fontSize: 'var(--font-size-caption)',
             }}
           >
             <div
@@ -739,7 +739,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 className="btn btn-secondary"
                 id="btn-copy-firebase-rules"
                 onClick={() => window.copyFirebaseSecurityRules?.()}
-                style={{ padding: '2px 6px', fontSize: '0.7rem' }}
+                style={{ padding: '2px 6px', fontSize: 'var(--font-size-micro)' }}
                 title={t(
                   'sync.copyRulesTooltip',
                   'Copy recommended security rules for Firebase Realtime Database',
@@ -754,11 +754,11 @@ export function CloudSyncSetupModal(): React.ReactElement {
               style={{
                 display: 'block',
                 fontFamily: 'monospace',
-                fontSize: '0.7rem',
+                fontSize: 'var(--font-size-micro)',
                 color: 'var(--text-muted)',
                 background: 'rgba(0,0,0,0.15)',
                 padding: '4px 6px',
-                borderRadius: '4px',
+                borderRadius: 'var(--radius-xs)',
                 overflowX: 'auto',
                 whiteSpace: 'pre',
               }}
@@ -781,7 +781,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               type="button"
               className="btn btn-secondary"
               onClick={() => window.resetCustomFirebaseConfigUI?.()}
-              style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+              style={{ padding: '5px 10px', fontSize: 'var(--font-size-caption)' }}
               title={t(
                 'sync.resetDefaultFirebaseTooltip',
                 "Reset to Etienne's Firebase project",
@@ -796,7 +796,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 type="button"
                 className="btn btn-secondary"
                 onClick={() => closeAppModal('modal-cloud-sync-setup')}
-                style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+                style={{ padding: '5px 10px', fontSize: 'var(--font-size-caption)' }}
                 data-i18n="common.cancel"
                 data-i18n-title="common.cancelTooltip"
                 title={t('common.cancelTooltip', 'Close this dialog')}
@@ -808,7 +808,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 className="btn btn-primary"
                 id="btn-save-custom-firebase-step"
                 onClick={() => window.saveCustomFirebaseConfigAndProceed?.({ configJson })}
-                style={{ padding: '5px 12px', fontSize: '0.76rem', fontWeight: 600 }}
+                style={{ padding: '5px 12px', fontSize: 'var(--font-size-caption)', fontWeight: 600 }}
                 title={t(
                   'sync.applyAndContinueTooltip',
                   'Save custom Firebase configuration and proceed to account setup',
@@ -840,7 +840,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
             onClick={() => window.selectCloudSyncIntent?.('connect')}
             style={{
               padding: '16px 14px',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               border: '1px solid var(--card-border)',
               background: 'var(--card-bg-alt)',
               cursor: 'pointer',
@@ -858,7 +858,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   justifyContent: 'center',
                   width: '36px',
                   height: '36px',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   background: 'rgba(59,130,246,0.12)',
                   color: '#3b82f6',
                   marginBottom: '10px',
@@ -869,7 +869,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               <h3
                 style={{
                   margin: '0 0 6px 0',
-                  fontSize: '0.96rem',
+                  fontSize: 'var(--font-size-body)',
                   fontWeight: 600,
                   color: 'var(--text)',
                 }}
@@ -880,7 +880,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               <p
                 style={{
                   margin: 0,
-                  fontSize: '0.77rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text-muted)',
                   lineHeight: 1.4,
                 }}
@@ -900,7 +900,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 width: '100%',
                 justifyContent: 'center',
                 fontWeight: 600,
-                fontSize: '0.78rem',
+                fontSize: 'var(--font-size-small)',
               }}
               title={t(
                 'sync.intentExistingTooltip',
@@ -920,7 +920,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
             onClick={() => window.selectCloudSyncIntent?.('create')}
             style={{
               padding: '16px 14px',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               border: '1px solid var(--card-border)',
               background: 'var(--card-bg-alt)',
               cursor: 'pointer',
@@ -938,9 +938,9 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   justifyContent: 'center',
                   width: '36px',
                   height: '36px',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   background: 'rgba(16,185,129,0.12)',
-                  color: '#10b981',
+                  color: 'var(--color-success-text)',
                   marginBottom: '10px',
                 }}
               >
@@ -949,7 +949,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               <h3
                 style={{
                   margin: '0 0 6px 0',
-                  fontSize: '0.96rem',
+                  fontSize: 'var(--font-size-body)',
                   fontWeight: 600,
                   color: 'var(--text)',
                 }}
@@ -960,7 +960,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               <p
                 style={{
                   margin: 0,
-                  fontSize: '0.77rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text-muted)',
                   lineHeight: 1.4,
                 }}
@@ -980,7 +980,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 width: '100%',
                 justifyContent: 'center',
                 fontWeight: 600,
-                fontSize: '0.78rem',
+                fontSize: 'var(--font-size-small)',
               }}
               title={t(
                 'sync.intentNewTooltip',
@@ -1136,8 +1136,8 @@ export function CloudSyncSetupModal(): React.ReactElement {
               ...showIf(error !== null, 'block'),
               marginBottom: '12px',
               padding: '10px 12px',
-              borderRadius: '8px',
-              fontSize: '0.75rem',
+              borderRadius: 'var(--radius-md)',
+              fontSize: 'var(--font-size-caption)',
               lineHeight: 1.45,
               background: 'rgba(239,68,68,0.08)',
               border: '1px solid rgba(239,68,68,0.3)',
@@ -1146,7 +1146,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
               <span
                 id="sync-connect-error-icon"
-                style={{ flexShrink: 0, marginTop: '1px', color: '#ef4444' }}
+                style={{ flexShrink: 0, marginTop: '1px', color: 'var(--color-danger-text)' }}
               >
                 <AlertTriangleIcon size={15} />
               </span>
@@ -1155,9 +1155,9 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   id="sync-connect-error-title"
                   style={{
                     display: 'block',
-                    fontSize: '0.8rem',
+                    fontSize: 'var(--font-size-small)',
                     marginBottom: '3px',
-                    color: '#ef4444',
+                    color: 'var(--color-danger-text)',
                   }}
                 >
                   {error && t(errorTitleKey)}
@@ -1170,7 +1170,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 </div>
                 <div
                   id="sync-connect-error-recovery"
-                  style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}
+                  style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
                 >
                   {error && error.type !== 'passphrase' && error.detail !== errorDesc && error.detail}
                 </div>
@@ -1187,17 +1187,17 @@ export function CloudSyncSetupModal(): React.ReactElement {
               gap: '8px',
               padding: '8px 12px',
               marginBottom: '12px',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               background: 'rgba(245, 158, 11, 0.08)',
               border: '1px solid rgba(245, 158, 11, 0.25)',
               color: 'var(--text)',
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               lineHeight: 1.45,
             }}
           >
             <span
               style={{
-                color: '#f59e0b',
+                color: 'var(--color-warning-text)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 marginTop: '2px',
@@ -1236,9 +1236,9 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   justifyContent: 'center',
                   gap: '10px',
                   padding: '7px 14px',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   fontWeight: 600,
-                  fontSize: '0.84rem',
+                  fontSize: 'var(--font-size-small)',
                   border: '1px solid var(--card-border)',
                   background: 'var(--card-bg-alt)',
                   color: 'var(--text)',
@@ -1275,7 +1275,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   alignItems: 'center',
                   margin: '8px 0',
                   color: 'var(--text-muted)',
-                  fontSize: '0.73rem',
+                  fontSize: 'var(--font-size-caption)',
                 }}
               >
                 <span style={{ flex: 1, borderTop: '1px solid var(--card-border)' }} />
@@ -1290,7 +1290,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               <label
                 htmlFor="sync-setup-email"
                 data-i18n="sync.emailLabel"
-                style={{ marginBottom: '3px', fontWeight: 600, fontSize: '0.83rem' }}
+                style={{ marginBottom: '3px', fontWeight: 600, fontSize: 'var(--font-size-small)' }}
               >
                 {t('sync.emailLabel', 'Email Address')}
               </label>
@@ -1304,7 +1304,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 onChange={(e) => cloudSyncRepository.set('setupEmail', e.target.value)}
                 placeholder={t('sync.emailPlaceholder', 'you@example.com')}
                 className="prefs-input"
-                style={{ width: '100%', fontSize: '0.83rem' }}
+                style={{ width: '100%', fontSize: 'var(--font-size-small)' }}
                 title={t('sync.emailTooltip', 'Your cloud account email address')}
                 data-i18n-title="sync.emailTooltip"
                 data-i18n-placeholder="sync.emailPlaceholder"
@@ -1322,7 +1322,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 <label
                   htmlFor="sync-setup-auth-password"
                   data-i18n="sync.accountPasswordLabel"
-                  style={{ marginBottom: 0, fontWeight: 600, fontSize: '0.83rem' }}
+                  style={{ marginBottom: 0, fontWeight: 600, fontSize: 'var(--font-size-small)' }}
                 >
                   {t('sync.accountPasswordLabel', 'Account Password')}
                 </label>
@@ -1337,8 +1337,8 @@ export function CloudSyncSetupModal(): React.ReactElement {
                       background: 'none',
                       border: 'none',
                       padding: 0,
-                      fontSize: '0.73rem',
-                      color: 'var(--accent)',
+                      fontSize: 'var(--font-size-caption)',
+                      color: 'var(--accent-text)',
                       cursor: 'pointer',
                       textDecoration: 'underline',
                     }}
@@ -1360,8 +1360,8 @@ export function CloudSyncSetupModal(): React.ReactElement {
                     }}
                     style={{
                       ...showIf(tab === 'signin', 'inline'),
-                      fontSize: '0.73rem',
-                      color: 'var(--accent)',
+                      fontSize: 'var(--font-size-caption)',
+                      color: 'var(--accent-text)',
                       textDecoration: 'none',
                     }}
                     data-i18n="sync.forgotPasswordLink"
@@ -1381,7 +1381,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 name="auth-password"
                 autoComplete={tab === 'signup' ? 'new-password' : 'current-password'}
                 placeholder={t('sync.accountPasswordPlaceholder', 'Enter account password...')}
-                inputStyle={{ fontSize: '0.83rem' }}
+                inputStyle={{ fontSize: 'var(--font-size-small)' }}
                 title={t('sync.accountPasswordTooltip', 'Your cloud account password')}
                 i18nTitle="sync.accountPasswordTooltip"
                 i18nPlaceholder="sync.accountPasswordPlaceholder"
@@ -1392,7 +1392,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 id="sync-setup-auth-pass-hint"
                 style={{
                   color: 'var(--text-muted)',
-                  fontSize: '0.73rem',
+                  fontSize: 'var(--font-size-caption)',
                   marginTop: '2px',
                   display: 'block',
                 }}
@@ -1464,7 +1464,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               id="sync-setup-code-hint"
               style={{
                 color: 'var(--text-muted)',
-                fontSize: '0.73rem',
+                fontSize: 'var(--font-size-caption)',
                 marginTop: '2px',
                 display: 'block',
               }}
@@ -1495,16 +1495,16 @@ export function CloudSyncSetupModal(): React.ReactElement {
               <label
                 htmlFor="sync-setup-passphrase"
                 data-i18n="sync.masterPasswordLabel"
-                style={{ marginBottom: 0, fontWeight: 600, fontSize: '0.83rem' }}
+                style={{ marginBottom: 0, fontWeight: 600, fontSize: 'var(--font-size-small)' }}
               >
                 {t('sync.masterPasswordLabel', 'Master Passphrase (E2EE)')}
               </label>
               <span
                 id="sync-setup-pass-badge"
                 style={{
-                  fontSize: '0.7rem',
+                  fontSize: 'var(--font-size-micro)',
                   padding: '1px 6px',
-                  borderRadius: '10px',
+                  borderRadius: 'var(--radius-md)',
                   fontWeight: 600,
                   background: strength.background,
                   color: strength.color,
@@ -1527,7 +1527,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 placeholder={t('sync.passphrasePlaceholder', 'Enter master passphrase...')}
                 inputStyle={{
                   fontFamily: 'monospace',
-                  fontSize: '0.83rem',
+                  fontSize: 'var(--font-size-small)',
                   fontWeight: 500,
                 }}
                 minLength={10}
@@ -1581,10 +1581,10 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 ...showIf(isNewVaultTab, 'flex'),
                 marginTop: '5px',
                 padding: '4px 8px',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 background: 'rgba(59,130,246,0.08)',
                 border: '1px solid rgba(59,130,246,0.2)',
-                fontSize: '0.71rem',
+                fontSize: 'var(--font-size-caption)',
                 color: 'var(--text)',
                 alignItems: 'center',
                 gap: '6px',
@@ -1610,10 +1610,10 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 ...showIf(isNewVaultTab, 'block'),
                 marginTop: '6px',
                 padding: '7px 10px',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 background: 'rgba(239, 68, 68, 0.08)',
                 border: '1px solid rgba(239, 68, 68, 0.25)',
-                fontSize: '0.72rem',
+                fontSize: 'var(--font-size-caption)',
                 lineHeight: 1.35,
                 color: 'var(--text)',
               }}
@@ -1624,7 +1624,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   alignItems: 'center',
                   gap: '6px',
                   fontWeight: 700,
-                  color: '#ef4444',
+                  color: 'var(--color-danger-text)',
                   marginBottom: '2px',
                 }}
               >
@@ -1638,7 +1638,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               </div>
               <div
                 data-i18n="sync.passphraseUnrecoverableDesc"
-                style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}
+                style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-micro)' }}
               >
                 {t(
                   'sync.passphraseUnrecoverableDesc',
@@ -1654,10 +1654,10 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 ...showIf(!isNewVaultTab, 'block'),
                 marginTop: '6px',
                 padding: '6px 10px',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 background: 'rgba(16, 185, 129, 0.08)',
                 border: '1px solid rgba(16, 185, 129, 0.2)',
-                fontSize: '0.72rem',
+                fontSize: 'var(--font-size-caption)',
                 lineHeight: 1.35,
                 color: 'var(--text)',
               }}
@@ -1668,7 +1668,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   alignItems: 'center',
                   gap: '6px',
                   fontWeight: 600,
-                  color: '#10b981',
+                  color: 'var(--color-success-text)',
                   marginBottom: '2px',
                 }}
               >
@@ -1680,7 +1680,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               <div
                 id="sync-setup-pass-clarity-text"
                 data-i18n="sync.passphraseClarityNotice"
-                style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}
+                style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-micro)' }}
               >
                 {t(
                   'sync.passphraseClarityNotice',
@@ -1692,7 +1692,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               id="sync-setup-pass-hint"
               style={{
                 color: 'var(--text-muted)',
-                fontSize: '0.73rem',
+                fontSize: 'var(--font-size-caption)',
                 marginTop: '3px',
                 display: 'block',
               }}
@@ -1709,7 +1709,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               isAvailable={dialog.isPassphraseStorageAvailable}
               onChange={(isRemembered) => updateCloudSyncDialog('setup', { isRemembered })}
               size="15px"
-              labelStyle={{ fontSize: '0.8rem', margin: 0 }}
+              labelStyle={{ fontSize: 'var(--font-size-small)', margin: 0 }}
             />
             <label
               style={{
@@ -1717,7 +1717,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 alignItems: 'center',
                 gap: '8px',
                 cursor: 'pointer',
-                fontSize: '0.8rem',
+                fontSize: 'var(--font-size-small)',
                 fontWeight: 'normal',
                 textTransform: 'none',
                 color: 'var(--text-muted)',

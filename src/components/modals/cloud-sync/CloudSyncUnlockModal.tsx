@@ -39,7 +39,7 @@ export function CloudSyncUnlockModal(): React.ReactElement {
         'Please enter your master passphrase to unlock and synchronize your encrypted notes.',
       )}
       descriptionI18n="sync.unlockDesc"
-      descriptionStyle={{ margin: '0.2rem 0 1rem 0', fontSize: '0.88rem', lineHeight: 1.5 }}
+      descriptionStyle={{ margin: '0.2rem 0 1rem 0', fontSize: 'var(--font-size-ui)', lineHeight: 1.5 }}
       formId="form-cloud-sync-unlock"
       onSubmit={() => unlock(dialog.isRemembered)}
       actions={
@@ -95,7 +95,7 @@ export function CloudSyncUnlockModal(): React.ReactElement {
           style={{
             display: dialog.error ? 'block' : 'none',
             color: 'var(--color-high, #ef4444)',
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             marginTop: '4px',
           }}
         >
@@ -107,7 +107,7 @@ export function CloudSyncUnlockModal(): React.ReactElement {
           isAvailable={dialog.isPassphraseStorageAvailable}
           onChange={(isRemembered) => updateCloudSyncDialog('unlock', { isRemembered })}
           size="16px"
-          labelStyle={{ fontSize: '0.83rem', marginTop: '10px' }}
+          labelStyle={{ fontSize: 'var(--font-size-small)', marginTop: '10px' }}
         />
       </div>
     </FormModal>

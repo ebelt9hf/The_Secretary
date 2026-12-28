@@ -276,14 +276,14 @@ describe('Streamlined Agenda Calendar Synchronization & Watched Folder Engine', 
 
       act(() => CalendarSyncService.updateExternalStatusUI());
 
-      expect(document.getElementById('prefs-watched-folder-name').textContent).toBe('📁 MainVault');
+      expect(document.getElementById('prefs-watched-folder-name').textContent).toBe(' MainVault');
       expect(document.getElementById('btn-reset-watched-folder').style.display).toBe('none');
 
       // Now set custom folder
       CalendarSyncService._externalFolderHandle = { name: 'CustomWatch' };
       act(() => CalendarSyncService.updateExternalStatusUI());
 
-      expect(document.getElementById('prefs-watched-folder-name').textContent).toBe('📁 CustomWatch');
+      expect(document.getElementById('prefs-watched-folder-name').textContent).toBe(' CustomWatch');
       expect(document.getElementById('btn-reset-watched-folder').style.display).toBe('inline-flex');
 
       // Both panes show the same folder type

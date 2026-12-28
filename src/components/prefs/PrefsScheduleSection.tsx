@@ -81,7 +81,7 @@ function WatchedFolderCard({
   const badge = {
     notes: {
       text: t('prefs.watchedFolderNotesDefault', 'Notes Folder (Default)'),
-      style: { background: 'var(--bg-tag)', color: 'var(--accent)' },
+      style: { background: 'var(--highlight-chip-bg)', color: 'var(--accent-text)' },
     },
     custom: {
       text: t('prefs.watchedFolderCustomLabel', 'Custom Watched Folder'),
@@ -112,14 +112,14 @@ function WatchedFolderCard({
     ? t('prefs.watchedFolderNotesDefault', 'Local Notes Folder')
     : folderType === 'none'
       ? t('prefs.watchedFolderNoneLabel', 'No local folder connected')
-      : `📁 ${status.folderName}`;
+      : <><FolderIcon size={13} /> {status.folderName}</>;
 
   return (
     <div
       style={{
         background: 'var(--card-bg-alt)',
         border: '1px solid var(--card-border)',
-        borderRadius: '6px',
+        borderRadius: 'var(--radius-sm)',
         padding: '12px',
         marginBottom: '10px',
       }}
@@ -137,7 +137,7 @@ function WatchedFolderCard({
         <span
           style={{
             fontWeight: 600,
-            fontSize: '0.83rem',
+            fontSize: 'var(--font-size-small)',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
@@ -151,7 +151,7 @@ function WatchedFolderCard({
         <span
           id={badgeId}
           className="badge"
-          style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '4px', ...badge.style }}
+          style={{ fontSize: 'var(--font-size-caption)', padding: '2px 6px', borderRadius: 'var(--radius-xs)', ...badge.style }}
         >
           {badge.text}
         </span>
@@ -164,7 +164,7 @@ function WatchedFolderCard({
           alignItems: 'stretch',
           width: '100%',
           border: '1px solid var(--card-border)',
-          borderRadius: '6px',
+          borderRadius: 'var(--radius-sm)',
           background: 'var(--card-bg)',
           overflow: 'hidden',
           marginBottom: '8px',
@@ -175,7 +175,7 @@ function WatchedFolderCard({
           style={{
             flex: 1,
             fontFamily: "'Fira Code',monospace",
-            fontSize: '0.76rem',
+            fontSize: 'var(--font-size-caption)',
             padding: '7px 10px',
             color: 'var(--text)',
             overflowX: 'auto',
@@ -187,7 +187,7 @@ function WatchedFolderCard({
           title={folderPath || t('prefs.observedFolderPathLabel', 'Observed folder path on your computer')}
           data-i18n-title="prefs.observedFolderPathLabel"
         >
-          {folderPath ? `📁 ${folderPath}` : ''}
+          {folderPath ? <><FolderIcon size={13} /> {folderPath}</> : ''}
         </div>
         <button
           type="button"
@@ -199,7 +199,7 @@ function WatchedFolderCard({
             borderLeft: '1px solid var(--card-border)',
             borderRadius: 0,
             padding: '0 12px',
-            fontSize: '0.74rem',
+            fontSize: 'var(--font-size-caption)',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '4px',
@@ -223,9 +223,9 @@ function WatchedFolderCard({
           padding: '8px 10px',
           background: 'var(--card-bg)',
           border: '1px dashed var(--warning, #e6a23c)',
-          borderRadius: '4px',
+          borderRadius: 'var(--radius-xs)',
           marginBottom: '8px',
-          fontSize: '0.76rem',
+          fontSize: 'var(--font-size-caption)',
           color: 'var(--text)',
           alignItems: 'center',
           gap: '6px',
@@ -245,7 +245,7 @@ function WatchedFolderCard({
           <div
             style={{
               fontFamily: "'Fira Code',monospace",
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-small)',
               color: 'var(--text)',
               fontWeight: 600,
               wordBreak: 'break-all',
@@ -257,7 +257,7 @@ function WatchedFolderCard({
           </div>
           <p
             id="prefs-watched-folder-desc"
-            style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0 0 10px 0' }}
+            style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', margin: '0 0 10px 0' }}
           >
             {folderDescription}
           </p>
@@ -275,7 +275,7 @@ function WatchedFolderCard({
             'Select a different local folder on your computer to watch for calendar proposals',
           )}
           data-i18n-title="prefs.changeWatchedFolderTooltip"
-          style={{ fontSize: '0.74rem', padding: '3px 9px' }}
+          style={{ fontSize: 'var(--font-size-caption)', padding: '3px 9px' }}
         >
           <FolderIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
           <span>
@@ -297,7 +297,7 @@ function WatchedFolderCard({
                 'Revert to using your default local notes folder as the watched folder',
               )}
               data-i18n-title="prefs.resetWatchedFolderTooltip"
-              style={{ display: status?.isFolderResettable ? 'inline-flex' : 'none', fontSize: '0.74rem', padding: '3px 9px' }}
+              style={{ display: status?.isFolderResettable ? 'inline-flex' : 'none', fontSize: 'var(--font-size-caption)', padding: '3px 9px' }}
             >
               <span data-i18n="prefs.resetWatchedFolderBtn">
                 {t('prefs.resetWatchedFolderBtn', 'Reset to Notes Folder')}
@@ -313,7 +313,7 @@ function WatchedFolderCard({
                 'Select a planner-proposals.json or calendar .ics file directly',
               )}
               data-i18n-title="prefs.selectFileTooltip"
-              style={{ fontSize: '0.74rem', padding: '3px 9px' }}
+              style={{ fontSize: 'var(--font-size-caption)', padding: '3px 9px' }}
             >
               <DocIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
               <span data-i18n="prefs.selectFileBtn">{t('prefs.selectFileBtn', 'Select File')}</span>
@@ -341,9 +341,9 @@ function WatchedFolderCard({
             marginTop: '8px',
             background: 'var(--card-bg)',
             border: '1px solid var(--accent)',
-            borderRadius: '4px',
+            borderRadius: 'var(--radius-xs)',
             padding: '4px 8px',
-            fontSize: '0.73rem',
+            fontSize: 'var(--font-size-caption)',
           }}
         >
           <span
@@ -357,7 +357,12 @@ function WatchedFolderCard({
               whiteSpace: 'nowrap',
             }}
           >
-            {linked ? `${linked.type === 'folder' ? '📁' : '📄'} ${linked.name} (${linked.count})` : ''}
+            {linked ? (
+              <>
+                {linked.type === 'folder' ? <FolderIcon size={13} /> : <DocIcon size={13} />}{' '}
+                {`${linked.name} (${linked.count})`}
+              </>
+            ) : ''}
           </span>
           <button
             type="button"
@@ -367,7 +372,7 @@ function WatchedFolderCard({
             data-i18n-title="prefs.disconnectFolderTooltip"
             style={{
               padding: '1px 6px',
-              fontSize: '0.7rem',
+              fontSize: 'var(--font-size-micro)',
               color: 'var(--danger)',
               border: 'none',
               background: 'transparent',
@@ -519,7 +524,7 @@ export function PrefsScheduleSection(): React.ReactElement {
             gap: '.5rem',
             flexWrap: 'wrap',
             color: 'var(--text)',
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-ui)',
           }}
         >
           {WORKING_DAY_OPTIONS.map(({ day, key, fallback, fullKey }) => (
@@ -587,7 +592,7 @@ export function PrefsScheduleSection(): React.ReactElement {
             gap: '8px',
           }}
         >
-          <h4 style={{ margin: 0, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <h4 style={{ margin: 0, fontSize: 'var(--font-size-body)', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <CalendarIcon size={15} />
             <span data-i18n="prefs.calendarSyncTitle">
               {t('prefs.calendarSyncTitle', 'Calendar Synchronization')}
@@ -597,10 +602,10 @@ export function PrefsScheduleSection(): React.ReactElement {
             id="prefs-local-proposals-status"
             className="badge"
             style={{
-              fontSize: '0.72rem',
+              fontSize: 'var(--font-size-caption)',
               padding: '2px 8px',
-              borderRadius: '4px',
-              background: status?.linked ? 'var(--accent)' : 'var(--bg-tag)',
+              borderRadius: 'var(--radius-xs)',
+              background: status?.linked ? 'var(--accent)' : 'var(--highlight-chip-bg)',
               color: status?.linked ? '#fff' : 'var(--text-muted)',
             }}
             title={t('prefs.statusProposalsTooltip', 'Status of planner-proposals.json')}
@@ -611,7 +616,7 @@ export function PrefsScheduleSection(): React.ReactElement {
         </div>
         <p
           className="prefs-desc"
-          style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '0 0 10px 0' }}
+          style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', margin: '0 0 10px 0' }}
           data-i18n="prefs.calendarSyncDesc"
         >
           {t(
@@ -691,7 +696,7 @@ export function PrefsScheduleSection(): React.ReactElement {
             {feeds.length === 0 ? (
               <div
                 style={{
-                  fontSize: '0.8rem',
+                  fontSize: 'var(--font-size-small)',
                   color: 'var(--text-muted)',
                   fontStyle: 'italic',
                   padding: '6px 0',
@@ -723,7 +728,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                       alignItems: 'center',
                       background: 'var(--card-bg-alt)',
                       border: '1px solid var(--card-border)',
-                      borderRadius: '6px',
+                      borderRadius: 'var(--radius-sm)',
                       padding: '8px 12px',
                       gap: '8px',
                     }}
@@ -742,7 +747,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                         <div
                           style={{
                             fontWeight: 600,
-                            fontSize: '0.83rem',
+                            fontSize: 'var(--font-size-small)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -752,7 +757,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                         </div>
                         <div
                           style={{
-                            fontSize: '0.73rem',
+                            fontSize: 'var(--font-size-caption)',
                             color: 'var(--text-muted)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
@@ -784,7 +789,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                         onClick={() => window.syncCalendarFeedFromPrefs?.(feed.id)}
                         title={syncTooltip}
                         aria-label={syncTooltip}
-                        style={{ padding: '3px 8px', fontSize: '0.75rem' }}
+                        style={{ padding: '3px 8px', fontSize: 'var(--font-size-caption)' }}
                       >
                         <RefreshIcon size={12} style={{ verticalAlign: 'middle' }} />
                       </button>
@@ -794,7 +799,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                         onClick={() => window.removeCalendarFeedFromPrefs?.(feed.id)}
                         title={removeTooltip}
                         aria-label={removeTooltip}
-                        style={{ padding: '3px 8px', fontSize: '0.75rem', color: 'var(--danger)' }}
+                        style={{ padding: '3px 8px', fontSize: 'var(--font-size-caption)', color: 'var(--danger)' }}
                       >
                         <CloseIcon size={12} style={{ verticalAlign: 'middle' }} />
                       </button>
@@ -808,14 +813,14 @@ export function PrefsScheduleSection(): React.ReactElement {
             style={{
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
               padding: '10px',
               display: 'flex',
               flexDirection: 'column',
               gap: '8px',
             }}
           >
-            <div style={{ fontWeight: 600, fontSize: '0.82rem' }} data-i18n="prefs.addCalendarFeedTitle">
+            <div style={{ fontWeight: 600, fontSize: 'var(--font-size-small)' }} data-i18n="prefs.addCalendarFeedTitle">
               {t('prefs.addCalendarFeedTitle', 'Add Subscribed Calendar Feed')}
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -868,7 +873,7 @@ export function PrefsScheduleSection(): React.ReactElement {
               }}
             >
               <small
-                style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}
+                style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
                 data-i18n="prefs.feedUrlHint"
               >
                 {t(
@@ -885,7 +890,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                   setCalendarGuideOpenStore(next);
                   window.toggleCalendarGuidePrefs?.(next);
                 }}
-                style={{ fontSize: '0.75rem', padding: '2px 8px' }}
+                style={{ fontSize: 'var(--font-size-caption)', padding: '2px 8px' }}
                 title={t(
                   'prefs.howToFindLinkTooltip',
                   'Step-by-step instructions for finding your link',
@@ -943,7 +948,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                         gap: '10px',
                       }}
                     >
-                      <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)' }}>
+                      <p style={{ margin: 0, fontSize: 'var(--font-size-small)', lineHeight: 1.45, color: 'var(--text)' }}>
                         {t(
                           'setupWizard.outlookGuideIntro',
                           'Outlook Web allows publishing an ICS link that Secretary can sync automatically:',
@@ -953,7 +958,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                         type="button"
                         className="btn btn-primary"
                         style={{
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           padding: '4px 10px',
                           whiteSpace: 'nowrap',
                           flexShrink: 0,
@@ -1001,11 +1006,11 @@ export function PrefsScheduleSection(): React.ReactElement {
                       style={{
                         marginTop: '0.75rem',
                         padding: '0.5rem 0.75rem',
-                        background: 'var(--bg-secondary)',
-                        borderRadius: '6px',
-                        fontSize: '0.75rem',
+                        background: 'var(--card-bg-alt)',
+                        borderRadius: 'var(--radius-sm)',
+                        fontSize: 'var(--font-size-caption)',
                         color: 'var(--text-muted)',
-                        borderLeft: '3px solid var(--accent-color)',
+                        borderLeft: '3px solid var(--accent-text)',
                         display: 'flex',
                         alignItems: 'flex-start',
                         gap: '6px',
@@ -1031,7 +1036,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                         gap: '10px',
                       }}
                     >
-                      <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)' }}>
+                      <p style={{ margin: 0, fontSize: 'var(--font-size-small)', lineHeight: 1.45, color: 'var(--text)' }}>
                         {t(
                           'setupWizard.googleGuideIntro',
                           'Connect Google Calendar using your private secret iCal address:',
@@ -1041,7 +1046,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                         type="button"
                         className="btn btn-primary"
                         style={{
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           padding: '4px 10px',
                           whiteSpace: 'nowrap',
                           flexShrink: 0,
@@ -1092,7 +1097,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                         gap: '10px',
                       }}
                     >
-                      <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)' }}>
+                      <p style={{ margin: 0, fontSize: 'var(--font-size-small)', lineHeight: 1.45, color: 'var(--text)' }}>
                         {t(
                           'setupWizard.appleGuideIntro',
                           'Subscribe to your iCloud Calendar with WebCal:',
@@ -1102,7 +1107,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                         type="button"
                         className="btn btn-primary"
                         style={{
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           padding: '4px 10px',
                           whiteSpace: 'nowrap',
                           flexShrink: 0,
@@ -1168,15 +1173,15 @@ export function PrefsScheduleSection(): React.ReactElement {
             style={{
               background: 'var(--card-bg-alt)',
               border: '1px dashed var(--card-border)',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
               padding: '12px',
             }}
           >
-            <div style={{ fontWeight: 600, fontSize: '0.83rem', marginBottom: '4px' }} data-i18n="prefs.localCalendarHelperTitle">
+            <div style={{ fontWeight: 600, fontSize: 'var(--font-size-small)', marginBottom: '4px' }} data-i18n="prefs.localCalendarHelperTitle">
               {t('prefs.localCalendarHelperTitle', 'Local macOS / Corporate Outlook Helper')}
             </div>
             <p
-              style={{ margin: '0 0 8px 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}
+              style={{ margin: '0 0 8px 0', fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}
               data-i18n="prefs.localCalendarHelperDesc"
             >
               {t(
@@ -1192,9 +1197,9 @@ export function PrefsScheduleSection(): React.ReactElement {
                 padding: '12px',
                 background: 'var(--card-bg)',
                 border: '1px dashed var(--card-border)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 marginTop: '8px',
-                fontSize: '0.78rem',
+                fontSize: 'var(--font-size-small)',
                 color: 'var(--text-muted)',
                 textAlign: 'center',
               }}
@@ -1220,7 +1225,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                     'Save sync_local_calendar.ps1 and sync_local_calendar.sh directly into the watched folder',
                   )}
                   data-i18n-title="prefs.placeScriptInFolderTooltip"
-                  style={{ fontSize: '0.74rem', padding: '4px 10px' }}
+                  style={{ fontSize: 'var(--font-size-caption)', padding: '4px 10px' }}
                 >
                   <FolderIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
                   <span data-i18n="prefs.placeScriptInFolderBtn">
@@ -1237,7 +1242,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                     'Download the local calendar sync script (.sh / .ps1) to run on your computer',
                   )}
                   data-i18n-title="prefs.downloadSyncScriptTooltip"
-                  style={{ fontSize: '0.74rem', padding: '4px 10px' }}
+                  style={{ fontSize: 'var(--font-size-caption)', padding: '4px 10px' }}
                 >
                   <DownloadIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
                   <span data-i18n="prefs.downloadSyncScriptBtn">
@@ -1254,7 +1259,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                     'Run local calendar sync script in background in a separate thread',
                   )}
                   data-i18n-title="prefs.runLocalSyncTooltip"
-                  style={{ display: status?.isRunSupported ? 'inline-flex' : 'none', fontSize: '0.74rem', padding: '4px 10px' }}
+                  style={{ display: status?.isRunSupported ? 'inline-flex' : 'none', fontSize: 'var(--font-size-caption)', padding: '4px 10px' }}
                 >
                   <PlayIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
                   <span data-i18n="prefs.runLocalSyncBtn">
@@ -1274,7 +1279,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                 }}
               >
                 <span
-                  style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}
+                  style={{ fontSize: 'var(--font-size-caption)', fontWeight: 600, color: 'var(--text-muted)' }}
                   data-i18n="prefs.localSyncCmdTooltip"
                 >
                   {t('prefs.localSyncCmdTooltip', 'Command to run local calendar sync in Terminal')}
@@ -1285,7 +1290,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                     {...platformProps(true)}
                     id="btn-cmd-platform-win"
                     onClick={() => window.CalendarSyncService?.setPlatformOverride?.('win')}
-                    style={{ fontSize: '0.7rem', padding: '2px 6px' }}
+                    style={{ fontSize: 'var(--font-size-micro)', padding: '2px 6px' }}
                     title={t('prefs.cmdPlatformWinTooltip', 'Display PowerShell command for Windows')}
                     data-i18n-title="prefs.cmdPlatformWinTooltip"
                     data-i18n="prefs.cmdPlatformWindows"
@@ -1297,7 +1302,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                     {...platformProps(false)}
                     id="btn-cmd-platform-mac"
                     onClick={() => window.CalendarSyncService?.setPlatformOverride?.('mac')}
-                    style={{ fontSize: '0.7rem', padding: '2px 6px' }}
+                    style={{ fontSize: 'var(--font-size-micro)', padding: '2px 6px' }}
                     title={t(
                       'prefs.cmdPlatformMacTooltip',
                       'Display terminal command for macOS and Linux',
@@ -1316,7 +1321,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                   alignItems: 'stretch',
                   width: '100%',
                   border: '1px solid var(--card-border)',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--radius-sm)',
                   background: 'var(--card-bg)',
                   overflow: 'hidden',
                 }}
@@ -1326,7 +1331,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                   style={{
                     flex: 1,
                     fontFamily: "'Fira Code',monospace",
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--font-size-caption)',
                     padding: '7px 10px',
                     color: 'var(--text)',
                     overflowX: 'auto',
@@ -1350,7 +1355,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                     borderLeft: '1px solid var(--card-border)',
                     borderRadius: 0,
                     padding: '0 12px',
-                    fontSize: '0.74rem',
+                    fontSize: 'var(--font-size-caption)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '4px',
@@ -1390,15 +1395,15 @@ export function PrefsScheduleSection(): React.ReactElement {
             style={{
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
               padding: '12px',
             }}
           >
-            <div style={{ fontWeight: 600, fontSize: '0.83rem', marginBottom: '4px' }} data-i18n="prefs.externalAgentPromptLabel">
+            <div style={{ fontWeight: 600, fontSize: 'var(--font-size-small)', marginBottom: '4px' }} data-i18n="prefs.externalAgentPromptLabel">
               {t('prefs.externalAgentPromptLabel', 'External Agent Guidelines (Mail & Calendar)')}
             </div>
             <p
-              style={{ margin: '0 0 8px 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}
+              style={{ margin: '0 0 8px 0', fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}
               data-i18n="prefs.externalAgentPromptDesc"
             >
               {t(
@@ -1413,9 +1418,9 @@ export function PrefsScheduleSection(): React.ReactElement {
                 padding: '12px',
                 background: 'var(--card-bg)',
                 border: '1px dashed var(--card-border)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 marginTop: '8px',
-                fontSize: '0.78rem',
+                fontSize: 'var(--font-size-small)',
                 color: 'var(--text-muted)',
                 textAlign: 'center',
               }}
@@ -1432,11 +1437,11 @@ export function PrefsScheduleSection(): React.ReactElement {
               <div
                 id="prefs-agent-watched-folder-notice"
                 style={{
-                  fontSize: '0.76rem',
+                  fontSize: 'var(--font-size-caption)',
                   padding: '6px 10px',
                   background: 'var(--card-bg)',
                   borderLeft: '3px solid var(--accent)',
-                  borderRadius: '4px',
+                  borderRadius: 'var(--radius-xs)',
                   marginBottom: '8px',
                   fontWeight: 500,
                   color: 'var(--text)',
@@ -1460,7 +1465,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                   )}
                   style={{
                     fontFamily: "'Fira Code',monospace",
-                    fontSize: '.72rem',
+                    fontSize: 'var(--font-size-caption)',
                     lineHeight: 1.35,
                     height: '140px',
                     width: '100%',
@@ -1488,11 +1493,11 @@ export function PrefsScheduleSection(): React.ReactElement {
                     top: '6px',
                     right: '6px',
                     padding: '.2rem .55rem',
-                    fontSize: '.72rem',
+                    fontSize: 'var(--font-size-caption)',
                     zIndex: 10,
                     background: 'var(--card-bg-alt)',
                     border: '1px solid var(--card-border)',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--radius-xs)',
                   }}
                 >
                   <CopyIcon size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
