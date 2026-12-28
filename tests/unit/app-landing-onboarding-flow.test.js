@@ -202,11 +202,11 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       expect(noteIds).toContain('security-zero-knowledge');
 
       // Verify dates are aligned to current week (YYYY-MM-DD)
-      const now = new Date();
-      const year = now.getFullYear();
+      // (compared by distance: at New Year one week spans two years)
+      const isThisWeek = (date) => Math.abs(new Date(`${date}T12:00:00`).getTime() - Date.now()) < 8 * 86400000;
       manifest.forEach(n => {
         expect(n.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-        expect(n.date.startsWith(String(year))).toBe(true);
+        expect(isThisWeek(n.date)).toBe(true);
       });
 
       // Verify planner events are pre-populated for current week
@@ -216,7 +216,7 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       expect(plannerData.events.length).toBe(11);
       plannerData.events.forEach(ev => {
         expect(ev.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-        expect(ev.date.startsWith(String(year))).toBe(true);
+        expect(isThisWeek(ev.date)).toBe(true);
         expect(ev.startTime).toBeTruthy();
         expect(ev.endTime).toBeTruthy();
       });

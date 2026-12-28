@@ -5,6 +5,8 @@ import { TabBar, type TabBarItem } from './ui/TabBar';
 import type { SetupWizardViewState } from '../types/secretary';
 import { useEscapeToClose } from '../hooks/useEscapeToClose';
 import { registerWizardExternalFilePicker } from '../store/tutorialStore';
+import { FolderIcon } from './ui/Icons';
+import { renderPrefsAiProviderIcon } from './prefs/PrefsAISection';
 
 interface SetupWizardModalProps {
   wizard: SetupWizardViewState | null;
@@ -58,13 +60,13 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
       return (
         <div className="setup-wizard-guide-box">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem', gap: '10px' }}>
-            <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)' }}>
+            <p style={{ margin: 0, fontSize: 'var(--font-size-small)', lineHeight: 1.45, color: 'var(--text)' }}>
               {t('setupWizard.outlookGuideIntro') || 'Outlook Web allows publishing an ICS link that Secretary can sync automatically:'}
             </p>
             <button
               type="button"
               className="setup-wizard-btn setup-wizard-btn-primary"
-              style={{ fontSize: '0.75rem', padding: '4px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}
+              style={{ fontSize: 'var(--font-size-caption)', padding: '4px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}
               onClick={() => ctrl()?.openCalendarProviderPortal?.('outlook')}
               title={t('setupWizard.openOutlookSettingsTooltip') || 'Open Microsoft Outlook Calendar Settings in a new tab'}
             >
@@ -77,7 +79,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
             <li>{t('setupWizard.outlookStep3') || "Select your calendar, choose 'Can view all details', and click 'Publish'."}</li>
             <li>{t('setupWizard.outlookStep4') || 'Copy the ICS link, paste it in the field below, and click Test Feed.'}</li>
           </ol>
-          <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.75rem', background: 'var(--bg-secondary)', borderRadius: '6px', fontSize: '0.75rem', color: 'var(--text-muted)', borderLeft: '3px solid var(--accent-color)' }}>
+          <div style={{ marginTop: '0.75rem', padding: '0.5rem 0.75rem', background: 'var(--card-bg-alt)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', borderLeft: '3px solid var(--accent-text)' }}>
             {t('setupWizard.outlookCorporateNote') || "If your IT organization disabled 'Publish a calendar', use the Corporate / Local tab above."}
           </div>
         </div>
@@ -87,13 +89,13 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
       return (
         <div className="setup-wizard-guide-box">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem', gap: '10px' }}>
-            <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)' }}>
+            <p style={{ margin: 0, fontSize: 'var(--font-size-small)', lineHeight: 1.45, color: 'var(--text)' }}>
               {t('setupWizard.googleGuideIntro') || 'Connect Google Calendar using your private secret iCal address:'}
             </p>
             <button
               type="button"
               className="setup-wizard-btn setup-wizard-btn-primary"
-              style={{ fontSize: '0.75rem', padding: '4px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}
+              style={{ fontSize: 'var(--font-size-caption)', padding: '4px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}
               onClick={() => ctrl()?.openCalendarProviderPortal?.('google')}
               title={t('setupWizard.openGoogleSettingsTooltip') || 'Open Google Calendar Settings in a new tab'}
             >
@@ -113,13 +115,13 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
       return (
         <div className="setup-wizard-guide-box">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem', gap: '10px' }}>
-            <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)' }}>
+            <p style={{ margin: 0, fontSize: 'var(--font-size-small)', lineHeight: 1.45, color: 'var(--text)' }}>
               {t('setupWizard.appleGuideIntro') || 'Subscribe to your iCloud Calendar with WebCal:'}
             </p>
             <button
               type="button"
               className="setup-wizard-btn setup-wizard-btn-primary"
-              style={{ fontSize: '0.75rem', padding: '4px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}
+              style={{ fontSize: 'var(--font-size-caption)', padding: '4px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}
               onClick={() => ctrl()?.openCalendarProviderPortal?.('apple')}
               title={t('setupWizard.openAppleSettingsTooltip') || 'Open iCloud Calendar in a new tab'}
             >
@@ -139,35 +141,35 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
       return (
         <div className="setup-wizard-guide-box">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '6px' }}>
-            <p style={{ margin: 0, fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)', fontWeight: 600 }}>
+            <p style={{ margin: 0, fontSize: 'var(--font-size-small)', lineHeight: 1.45, color: 'var(--text)', fontWeight: 600 }}>
               {t('setupWizard.corporateGuideIntro') || 'For locked-down corporate laptops where public links are blocked:'}
             </p>
             <span
               id="wizard-local-proposals-status"
               className="badge"
-              style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '4px', background: corp.badgeBg, color: corp.badgeColor }}
+              style={{ fontSize: 'var(--font-size-caption)', padding: '2px 6px', borderRadius: 'var(--radius-xs)', background: corp.badgeBg, color: corp.badgeColor }}
               title={t('prefs.statusProposalsTooltip') || 'Status of planner-proposals.json'}
             >
               {corp.badgeText}
             </span>
           </div>
-          <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.78rem', lineHeight: 1.4, color: 'var(--text-muted)' }}>
+          <p style={{ margin: '0 0 0.5rem 0', fontSize: 'var(--font-size-small)', lineHeight: 1.4, color: 'var(--text-muted)' }}>
             {t('prefs.localCalendarHelperDesc') || 'If corporate IT blocks cloud calendar feeds, run the local sync script directly on macOS or Windows to extract Outlook Desktop & Apple Calendar meetings into Secretary proposals.'}
           </p>
 
-          <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '4px', padding: '6px 10px', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-            <div style={{ fontFamily: "'Fira Code',monospace", fontSize: '0.75rem', fontWeight: 600, color: 'var(--text)' }} id="wizard-watched-folder-name">
-              📁 {corp.watchedName}
+          <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-xs)', padding: '6px 10px', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+            <div style={{ fontFamily: "'Fira Code',monospace", fontSize: 'var(--font-size-caption)', fontWeight: 600, color: 'var(--text)' }} id="wizard-watched-folder-name">
+              <FolderIcon size={13} /> {corp.watchedName}
             </div>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <span
                 id="wizard-watched-folder-badge"
                 style={{
-                  fontSize: '0.68rem',
+                  fontSize: 'var(--font-size-micro)',
                   padding: '1px 6px',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   fontWeight: 600,
-                  background: corp.watchedType === 'notes' ? 'var(--bg-tag)' : 'var(--accent)',
+                  background: corp.watchedType === 'notes' ? 'var(--highlight-chip-bg)' : 'var(--accent)',
                   color: corp.watchedType === 'notes' ? 'var(--accent)' : '#fff',
                 }}
               >
@@ -181,7 +183,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
                 id="wizard-btn-connect-agent-folder"
                 onClick={() => ctrl()?.connectCorporateFolder?.()}
                 title={t('prefs.changeWatchedFolderTooltip') || 'Select a different local folder on your computer'}
-                style={{ fontSize: '0.7rem', padding: '2px 6px' }}
+                style={{ fontSize: 'var(--font-size-micro)', padding: '2px 6px' }}
               >
                 <span>{t('prefs.changeWatchedFolderBtn') || 'Change'}</span>
               </button>
@@ -192,7 +194,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
                   id="wizard-btn-reset-watched-folder"
                   onClick={() => ctrl()?.resetWatchedFolderToDefault?.()}
                   title={t('prefs.resetWatchedFolderTooltip') || 'Reset to default notes folder'}
-                  style={{ fontSize: '0.7rem', padding: '2px 6px' }}
+                  style={{ fontSize: 'var(--font-size-micro)', padding: '2px 6px' }}
                 >
                   <span>{t('prefs.resetWatchedFolderBtn') || 'Reset'}</span>
                 </button>
@@ -207,7 +209,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
               id="wizard-btn-place-sync-script"
               onClick={() => ctrl()?.placeSyncScriptInWatchedFolder?.()}
               title={t('prefs.placeScriptInFolderTooltip') || 'Save sync script directly into the watched folder'}
-              style={{ fontSize: '0.73rem', padding: '3px 8px' }}
+              style={{ fontSize: 'var(--font-size-caption)', padding: '3px 8px' }}
             >
               <span>{t('prefs.placeScriptInFolderBtn') || 'Place Script in Folder'}</span>
             </button>
@@ -217,7 +219,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
               id="wizard-btn-download-sync-script"
               onClick={() => ctrl()?.downloadSyncScript?.()}
               title={t('prefs.downloadSyncScriptTooltip') || 'Download the local calendar sync script (.sh / .ps1) to run on your computer'}
-              style={{ fontSize: '0.73rem', padding: '3px 8px' }}
+              style={{ fontSize: 'var(--font-size-caption)', padding: '3px 8px' }}
             >
               <span>{t('prefs.downloadSyncScriptBtn') || 'Download Script'}</span>
             </button>
@@ -227,7 +229,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
               id="wizard-btn-select-agent-file"
               onClick={() => fileInputRef.current?.click()}
               title={t('prefs.selectFileTooltip') || 'Select a planner-proposals.json or calendar .ics file directly'}
-              style={{ fontSize: '0.73rem', padding: '3px 8px' }}
+              style={{ fontSize: 'var(--font-size-caption)', padding: '3px 8px' }}
             >
               <span>{t('prefs.selectFileBtn') || 'Select File'}</span>
             </button>
@@ -245,7 +247,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
           </div>
 
           <div style={{ marginBottom: '8px' }}>
-            <label htmlFor="wizard-watched-folder-path-input" style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '2px' }}>
+            <label htmlFor="wizard-watched-folder-path-input" style={{ display: 'block', fontSize: 'var(--font-size-caption)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '2px' }}>
               {t('prefs.watchedFolderPathLabel') || 'Watched Folder Absolute Path'}
             </label>
             <input
@@ -254,13 +256,13 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
               value={corp.watchedPath}
               onChange={(e) => ctrl()?.handleCustomFolderPathInput?.(e.target.value)}
               placeholder={t('prefs.watchedFolderPathPlaceholder') || 'e.g. C:\\Users\\Username\\Notes or /Users/username/Notes'}
-              style={{ fontFamily: "'Fira Code',monospace", fontSize: '0.74rem', width: '100%', padding: '4px 8px', border: '1px solid var(--card-border)', borderRadius: '4px', background: 'var(--card-bg)', color: 'var(--text)', boxSizing: 'border-box' }}
+              style={{ fontFamily: "'Fira Code',monospace", fontSize: 'var(--font-size-caption)', width: '100%', padding: '4px 8px', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-xs)', background: 'var(--card-bg)', color: 'var(--text)', boxSizing: 'border-box' }}
               title={t('prefs.watchedFolderPathTooltip') || 'Enter your folder absolute path to generate a one-click command'}
             />
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', flexWrap: 'wrap', gap: '4px' }}>
-            <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: 'var(--font-size-caption)', fontWeight: 600, color: 'var(--text-muted)' }}>
               {t('prefs.localSyncCmdTooltip') || 'Command to run local calendar sync in Terminal'}
             </span>
             <div style={{ display: 'flex', gap: '4px' }}>
@@ -269,7 +271,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
                 className={`setup-wizard-tab-btn${corp.isWin ? ' active' : ''}`}
                 id="wizard-btn-cmd-platform-win"
                 onClick={() => ctrl()?.setPlatformOverride?.('win')}
-                style={{ fontSize: '0.68rem', padding: '2px 6px' }}
+                style={{ fontSize: 'var(--font-size-micro)', padding: '2px 6px' }}
                 title={t('prefs.cmdPlatformWinTooltip') || 'Display PowerShell command for Windows'}
               >
                 {t('prefs.cmdPlatformWindows') || 'Windows (.ps1)'}
@@ -279,7 +281,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
                 className={`setup-wizard-tab-btn${!corp.isWin ? ' active' : ''}`}
                 id="wizard-btn-cmd-platform-mac"
                 onClick={() => ctrl()?.setPlatformOverride?.('mac')}
-                style={{ fontSize: '0.68rem', padding: '2px 6px' }}
+                style={{ fontSize: 'var(--font-size-micro)', padding: '2px 6px' }}
                 title={t('prefs.cmdPlatformMacTooltip') || 'Display terminal command for macOS and Linux'}
               >
                 {t('prefs.cmdPlatformMac') || 'macOS (.sh)'}
@@ -287,10 +289,10 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'stretch', width: '100%', border: '1px solid var(--card-border)', borderRadius: '6px', background: 'var(--card-bg)', overflow: 'hidden', marginBottom: '0.6rem' }}>
+          <div style={{ display: 'flex', alignItems: 'stretch', width: '100%', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', background: 'var(--card-bg)', overflow: 'hidden', marginBottom: '0.6rem' }}>
             <div
               id="wizard-local-sync-cmd"
-              style={{ flex: 1, fontFamily: "'Fira Code',monospace", fontSize: '0.75rem', padding: '7px 10px', color: 'var(--text)', overflowX: 'auto', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', userSelect: 'all' }}
+              style={{ flex: 1, fontFamily: "'Fira Code',monospace", fontSize: 'var(--font-size-caption)', padding: '7px 10px', color: 'var(--text)', overflowX: 'auto', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', userSelect: 'all' }}
               title={t('prefs.localSyncCmdTooltip') || 'Command to run local calendar sync in Terminal'}
             >
               {corp.localCmd}
@@ -300,7 +302,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
               className="btn btn-secondary"
               id="wizard-btn-copy-cmd"
               onClick={() => ctrl()?.copyCorporateCmd?.()}
-              style={{ border: 'none', borderLeft: '1px solid var(--card-border)', borderRadius: 0, padding: '0 12px', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', background: 'var(--card-bg-alt)', flexShrink: 0, cursor: 'pointer' }}
+              style={{ border: 'none', borderLeft: '1px solid var(--card-border)', borderRadius: 0, padding: '0 12px', fontSize: 'var(--font-size-caption)', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', background: 'var(--card-bg-alt)', flexShrink: 0, cursor: 'pointer' }}
               title={t('prefs.localSyncCmdTooltip') || 'Copy terminal command to clipboard'}
             >
               <span>{t('common.copy') || 'Copy'}</span>
@@ -309,7 +311,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
 
           <div
             id="wizard-external-agent-linked-box"
-            style={{ display: corp.linkedDisplay, alignItems: 'center', justifyContent: 'space-between', marginTop: '8px', background: 'var(--card-bg)', border: '1px solid var(--accent)', borderRadius: '4px', padding: '4px 8px', fontSize: '0.73rem' }}
+            style={{ display: corp.linkedDisplay, alignItems: 'center', justifyContent: 'space-between', marginTop: '8px', background: 'var(--card-bg)', border: '1px solid var(--accent)', borderRadius: 'var(--radius-xs)', padding: '4px 8px', fontSize: 'var(--font-size-caption)' }}
           >
             <span id="wizard-external-agent-linked-label" style={{ fontFamily: "'Fira Code',monospace", fontWeight: 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {corp.linkedText}
@@ -319,12 +321,12 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
               className="btn btn-sm"
               onClick={() => ctrl()?.disconnectCorporateFolder?.()}
               title={t('prefs.disconnectFolderTooltip') || 'Disconnect linked external results folder'}
-              style={{ padding: '1px 6px', fontSize: '0.7rem', color: 'var(--danger)', border: 'none', background: 'transparent', cursor: 'pointer' }}
+              style={{ padding: '1px 6px', fontSize: 'var(--font-size-micro)', color: 'var(--danger)', border: 'none', background: 'transparent', cursor: 'pointer' }}
             >
               ✕
             </button>
           </div>
-          <div style={{ marginTop: '0.75rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <div style={{ marginTop: '0.75rem', fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
             {t('setupWizard.corporateTip') || 'You can leave the link below blank and continue. The local helper works independently without requiring a WebCal URL.'}
           </div>
         </div>
@@ -333,15 +335,15 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
 
     return (
       <div className="setup-wizard-guide-box">
-        <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--text-normal)', fontWeight: 600 }}>
+        <p style={{ margin: '0 0 0.5rem 0', fontSize: 'var(--font-size-small)', lineHeight: 1.45, color: 'var(--text)', fontWeight: 600 }}>
           {t('prefs.externalAgentPromptLabel') || 'External Agent Guidelines (Mail & Calendar)'}
         </p>
-        <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.78rem', lineHeight: 1.4, color: 'var(--text-muted)' }}>
+        <p style={{ margin: '0 0 0.5rem 0', fontSize: 'var(--font-size-small)', lineHeight: 1.4, color: 'var(--text-muted)' }}>
           {t('prefs.externalAgentPromptDesc') || 'Copy and paste these guidelines into an external AI agent or automation script to extract calendar events from your mail program into planner-proposals.json.'}
         </p>
         <div
           id="wizard-agent-watched-folder-notice"
-          style={{ fontSize: '0.76rem', padding: '6px 10px', background: 'var(--card-bg)', borderLeft: '3px solid var(--accent)', borderRadius: '4px', marginBottom: '8px', fontWeight: 500, color: 'var(--text)' }}
+          style={{ fontSize: 'var(--font-size-caption)', padding: '6px 10px', background: 'var(--card-bg)', borderLeft: '3px solid var(--accent)', borderRadius: 'var(--radius-xs)', marginBottom: '8px', fontWeight: 500, color: 'var(--text)' }}
         >
           {wizard.externalAgentNotice}
         </div>
@@ -350,7 +352,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
             id="wizard-external-agent-prompt"
             readOnly
             value={wizard.externalAgentPrompt}
-            style={{ fontFamily: "'Fira Code',monospace", fontSize: '.72rem', lineHeight: 1.35, height: '120px', width: '100%', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: '.5rem', paddingTop: '2rem', resize: 'vertical', boxSizing: 'border-box' }}
+            style={{ fontFamily: "'Fira Code',monospace", fontSize: 'var(--font-size-caption)', lineHeight: 1.35, height: '120px', width: '100%', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: '.5rem', paddingTop: '2rem', resize: 'vertical', boxSizing: 'border-box' }}
           />
           <button
             type="button"
@@ -358,7 +360,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
             id="wizard-btn-copy-agent-prompt"
             onClick={() => ctrl()?.copyAgentPrompt?.()}
             title={t('prefs.copyAgentPromptTooltip') || 'Copy guidelines to clipboard'}
-            style={{ position: 'absolute', top: '6px', right: '6px', padding: '.2rem .55rem', fontSize: '.72rem', zIndex: 10, background: 'var(--card-bg-alt)', border: '1px solid var(--card-border)', borderRadius: '4px' }}
+            style={{ position: 'absolute', top: '6px', right: '6px', padding: '.2rem .55rem', fontSize: 'var(--font-size-caption)', zIndex: 10, background: 'var(--card-bg-alt)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-xs)' }}
           >
             <span>{t('common.copy') || 'Copy'}</span>
           </button>
@@ -409,7 +411,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
                 >
                   {wizard.languageOptions.map((opt) => (
                     <option key={opt.code} value={opt.code}>
-                      {opt.flag} {opt.name}
+                      {opt.name}
                     </option>
                   ))}
                 </select>
@@ -635,16 +637,16 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
               <div
                 style={{
                   marginTop: '6px',
-                  fontSize: '0.78rem',
+                  fontSize: 'var(--font-size-small)',
                   fontWeight: 500,
-                  color: wizard.calendarTestType === 'success' ? 'var(--accent-color, #10b981)' : 'var(--danger, #ef4444)',
+                  color: wizard.calendarTestType === 'success' ? 'var(--color-success-text)' : 'var(--danger, #ef4444)',
                 }}
               >
                 {wizard.calendarTestType === 'success' ? '✓ ' : '✕ '}
                 {wizard.calendarTestMessage}
               </div>
             ) : null}
-            <p style={{ margin: '4px 0 0 0', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            <p style={{ margin: '4px 0 0 0', fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
               {t('setupWizard.calendarFeedHelpNote') || 'Leave empty to skip. You can always configure or change calendar feeds in Settings.'}
             </p>
           </div>
@@ -695,7 +697,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
                     title={t(p.descKey)}
                   >
                     <div className="setup-wizard-provider-header">
-                      <span className="setup-wizard-provider-icon">{p.icon}</span>
+                      <span className="setup-wizard-provider-icon">{renderPrefsAiProviderIcon(p.id)}</span>
                       <div className="setup-wizard-provider-info">
                         <span className="setup-wizard-provider-name">{p.name}</span>
                         <span className="setup-wizard-provider-tag">{p.tag}</span>
@@ -713,7 +715,7 @@ export function SetupWizardModal({ wizard }: SetupWizardModalProps): React.React
                         }}
                         title={t('setupWizard.providerLinkTooltip') || 'Open provider website in a new tab'}
                       >
-                        {t('setupWizard.providerLinkBtn') || 'Provider Portal ↗'}
+                        {t('setupWizard.providerLinkBtn') || 'Provider Portal'}
                       </button>
                     </div>
                   </div>

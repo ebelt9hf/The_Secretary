@@ -631,18 +631,18 @@ export const SetupWizardController = {
     let linkedDisplay: 'flex' | 'none' = 'none';
     let linkedText = '';
     let badgeText = t ? t('prefs.externalZeroProposals') : '0 proposals';
-    let badgeBg = 'var(--bg-tag)';
+    let badgeBg = 'var(--highlight-chip-bg)';
     let badgeColor = 'var(--text-muted)';
 
     if (extFolder) {
       linkedDisplay = 'flex';
-      linkedText = `📁 ${extFolder.name} (${extInfo?.count || 0})`;
+      linkedText = `${extFolder.name} (${extInfo?.count || 0})`;
       badgeText = t ? t('prefs.externalActiveBadge', { count: extInfo?.count || 0 }) : `${extInfo?.count || 0} active`;
       badgeBg = 'var(--accent)';
       badgeColor = '#fff';
     } else if (extInfo) {
       linkedDisplay = 'flex';
-      linkedText = `📄 ${extInfo.name} (${extInfo.count})`;
+      linkedText = `${extInfo.name} (${extInfo.count})`;
       badgeText = t ? t('prefs.externalImportedBadge', { count: extInfo.count }) : `${extInfo.count} imported`;
       badgeBg = 'var(--accent)';
       badgeColor = '#fff';

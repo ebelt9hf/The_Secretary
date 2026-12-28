@@ -328,7 +328,7 @@ export function ConnectScreen(): React.ReactElement {
                 <div className="browser-option-item" id="landing-option-own-firebase">
                   <div className="browser-option-header">
                     <h4 className="browser-option-heading">
-                      <ShieldIcon size={17} style={{ color: '#10b981' }} />
+                      <ShieldIcon size={17} style={{ color: 'var(--color-success-text)' }} />
                       <span>B) {t('landing.optionOwnFirebaseTitle', 'Connect Own Firebase')}</span>
                     </h4>
                     <span className="browser-option-badge badge-free">
@@ -358,7 +358,7 @@ export function ConnectScreen(): React.ReactElement {
                 <div className="browser-option-item" id="landing-option-managed-firebase">
                   <div className="browser-option-header">
                     <h4 className="browser-option-heading">
-                      <CloudIcon size={17} style={{ color: '#f59e0b' }} />
+                      <CloudIcon size={17} style={{ color: 'var(--color-warning-text)' }} />
                       <span>
                         C) {t('landing.optionManagedFirebaseTitle', "Etienne's Managed Cloud Vault")}
                       </span>
@@ -405,17 +405,17 @@ export function ConnectScreen(): React.ReactElement {
                 style={{
                   marginTop: '12px',
                   padding: '8px 12px',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   background: 'rgba(245, 158, 11, 0.08)',
                   border: '1px solid rgba(245, 158, 11, 0.25)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text)',
                 }}
               >
-                <ShieldIcon size={14} style={{ color: '#f59e0b', flexShrink: 0 }} />
+                <ShieldIcon size={14} style={{ color: 'var(--color-warning-text)', flexShrink: 0 }} />
                 <span>
                   {t(
                     'sync.localEnvMachineWarning',
@@ -587,7 +587,7 @@ export function ConnectScreen(): React.ReactElement {
                   {t('landing.badgeFree')}
                 </span>
                 <div className="landing-card-icon-wrap is-own-firebase">
-                  <ShieldIcon size={24} style={{ color: '#10b981' }} />
+                  <ShieldIcon size={24} style={{ color: 'var(--color-success-text)' }} />
                 </div>
               </div>
               <div className="landing-card-body">
@@ -596,14 +596,14 @@ export function ConnectScreen(): React.ReactElement {
                 <p
                   style={{
                     marginTop: 6,
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--font-size-caption)',
                     color: 'var(--text-muted)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 5,
                   }}
                 >
-                  <ShieldIcon size={13} style={{ color: '#f59e0b', flexShrink: 0 }} />
+                  <ShieldIcon size={13} style={{ color: 'var(--color-warning-text)', flexShrink: 0 }} />
                   <span data-i18n="sync.localEnvMachineWarning">{t('sync.localEnvMachineWarning')}</span>
                 </p>
               </div>
@@ -638,14 +638,14 @@ export function ConnectScreen(): React.ReactElement {
                 <p
                   style={{
                     marginTop: 6,
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--font-size-caption)',
                     color: 'var(--text-muted)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 5,
                   }}
                 >
-                  <ShieldIcon size={13} style={{ color: '#f59e0b', flexShrink: 0 }} />
+                  <ShieldIcon size={13} style={{ color: 'var(--color-warning-text)', flexShrink: 0 }} />
                   <span data-i18n="sync.localEnvMachineWarning">{t('sync.localEnvMachineWarning')}</span>
                 </p>
               </div>
