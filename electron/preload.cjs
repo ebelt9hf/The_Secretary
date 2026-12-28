@@ -94,6 +94,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setWorkspacePath: (folderPath, options) => ipcRenderer.invoke('set-workspace-path', folderPath, options),
   readFile: (relativePath) => ipcRenderer.invoke('fs-read-file', relativePath),
   readAsset: (relativePath) => ipcRenderer.invoke('fs-read-asset', relativePath),
+  downloadImage: (url) => ipcRenderer.invoke('download-image', url),
   writeFile: (relativePath, content) => ipcRenderer.invoke('fs-write-file', relativePath, content),
   deleteFile: (relativePath) => ipcRenderer.invoke('fs-delete-file', relativePath),
   fileExists: (relativePath) => ipcRenderer.invoke('fs-file-exists', relativePath),

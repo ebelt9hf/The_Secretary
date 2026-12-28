@@ -14029,6 +14029,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Görsel yüklenmedi veya kilitli",
       "uk": "Зображення не завантажено або заблоковано"
     },
+    "editor.imageOnlyLinked": {
+      "en": "A picture could not be downloaded. It is only linked and may not show in another network.",
+      "de": "Ein Bild konnte nicht heruntergeladen werden. Es ist nur verlinkt und fehlt eventuell in einem anderen Netzwerk.",
+      "fr": "Une image n’a pas pu être téléchargée. Elle est seulement liée et peut manquer sur un autre réseau.",
+      "cs": "Obrázek se nepodařilo stáhnout. Je pouze propojen a v jiné síti se nemusí zobrazit.",
+      "es": "No se pudo descargar una imagen. Solo está enlazada y puede no verse en otra red.",
+      "hu": "Egy képet nem sikerült letölteni. Csak hivatkozásként szerepel, és más hálózaton hiányozhat.",
+      "it": "Impossibile scaricare un’immagine. È solo collegata e potrebbe non apparire in un’altra rete.",
+      "nl": "Een afbeelding kon niet worden gedownload. Ze is alleen gekoppeld en ontbreekt mogelijk in een ander netwerk.",
+      "pl": "Nie udało się pobrać obrazu. Jest tylko połączony i może nie być widoczny w innej sieci.",
+      "pt": "Não foi possível transferir uma imagem. Está apenas ligada e pode não aparecer noutra rede.",
+      "ro": "O imagine nu a putut fi descărcată. Este doar legată și poate lipsi în altă rețea.",
+      "ru": "Не удалось скачать изображение. Оно вставлено ссылкой и может не отображаться в другой сети.",
+      "sv": "En bild kunde inte laddas ner. Den är bara länkad och kanske inte visas i ett annat nätverk.",
+      "tr": "Bir görsel indirilemedi. Yalnızca bağlantı olarak eklendi ve başka bir ağda görünmeyebilir.",
+      "uk": "Не вдалося завантажити зображення. Воно вставлене посиланням і може не відображатися в іншій мережі."
+    },
     "editor.imagePreview": {
       "cs": "Náhled obrázku",
       "de": "Bildvorschau",

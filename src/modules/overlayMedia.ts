@@ -1,5 +1,6 @@
 import { bindLiveGlobals } from './liveGlobals';
 import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
+import { keepRemoteImages } from '../services/remoteImages';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 import {
   getContainerElement,
@@ -348,6 +349,9 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
         if (rootEditor) {
           rootEditor.dispatchEvent(new Event('input', { bubbles: true }));
         }
+        void keepRemoteImages(rootEditor).then((missing) => {
+          if (missing) toast(t('editor.imageOnlyLinked'), true);
+        });
       });
     } else if (textItem) {
       textItem.getAsString((text: string) => {

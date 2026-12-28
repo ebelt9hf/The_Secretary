@@ -1,4 +1,5 @@
 import { sanitizeAiHtml, sanitizeUntrustedHtml } from '../services/htmlSanitizer';
+import { keepRemoteImages } from '../services/remoteImages';
 import {
   getContainerElement,
   getDateInputElement,
@@ -2151,6 +2152,8 @@ async function _doOpenNoteOverlay(
     editArea.innerHTML = cleanHTML;
     if (typeof renderLatexInElement === 'function') renderLatexInElement(editArea);
   }
+  void keepRemoteImages(summaryEditorEl);
+  void keepRemoteImages(editArea);
   populateTagEditor('editor-group', currentNote.group_tags,       'group');
   populateTagEditor('editor-major', currentNote.major_topic_tags, 'major');
   populateTagEditor('editor-topic', currentNote.topic_tags,       'topic');

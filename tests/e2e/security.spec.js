@@ -7,6 +7,9 @@ import { test, expect } from '@playwright/test';
  * Runs attacks in a real browser, because only a real browser decides what counts as code. Each attack
  * calls `__attack` or requests a picture from attacker.invalid; both would be recorded.
  */
+// Requests of a service worker would pass by the page's routes, so that a leak would go unnoticed.
+test.use({ serviceWorkers: 'block' });
+
 const attack = (name) => `<img src="x" onerror="window.__attack('${name}')"><svg onload="window.__attack('${name}')"></svg>`;
 
 async function openDemo(page) {
@@ -109,6 +112,46 @@ test.describe('Security', () => {
     await page.waitForTimeout(300);
     expect(attacks).toEqual([]);
     expect(leaks).toEqual([]);
+  });
+
+  test('a linked picture is copied into the note and stays when its server is gone', async ({ page }) => {
+    await openDemo(page);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    let requests = 0;
+    await page.route('https://wiki.example/**', (route) => {
+      requests += 1;
+      return route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: png });
+    });
+    const path = await plantNote(page, { body: '<p>Old note</p><img src="https://wiki.example/old.png">' });
+    await page.evaluate((p) => openNoteOverlay(p), path);
+    const pictures = page.locator('#edit-textarea img');
+    await expect(pictures.first()).toHaveAttribute('src', /^data:image/);
+
+    await page.evaluate(() => {
+      const editor = document.getElementById('edit-textarea');
+      editor.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/html', '<p>Pasted <img src="https://wiki.example/new.png"></p>');
+      editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    });
+    await expect(pictures).toHaveCount(2);
+    await expect(pictures.last()).toHaveAttribute('src', /^data:image/);
+    const read = () => page.evaluate((p) => StorageAPI.readNoteContent(p), path);
+    await expect.poll(async () => ((await read()).match(/src="notes\/_assets\//g) || []).length, { timeout: 15000 }).toBe(2);
+    expect(await read()).not.toContain('wiki.example');
+
+    const before = requests;
+    await page.unroute('https://wiki.example/**');
+    await page.route('https://wiki.example/**', (route) => { requests += 1; return route.abort(); });
+    await page.evaluate(async (p) => { await closeNoteOverlay(); await openNoteOverlay(p); }, path);
+    await expect(pictures).toHaveCount(2);
+    await expect(pictures.last()).toHaveAttribute('src', /^data:image/);
+    expect(requests).toBe(before);
   });
 
   test('the page policy stops code even if a filter missed it', async ({ page }) => {

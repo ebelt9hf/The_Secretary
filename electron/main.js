@@ -17,6 +17,7 @@ import {
   parseCommandLineAction
 } from './window-utils.js';
 import { isAppUrl, isExternalUrl, resolveInsideFolder } from './access-rules.js';
+import { downloadImage } from './remote-image.js';
 import { createWorkspaceAccess, saveAndCloseWindows, saveBeforeClosing } from './workspace-windows.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -453,6 +454,11 @@ ipcMain.handle('fs-read-asset', async (event, relPath) => {
     console.error('fs-read-asset failed:', relPath, e);
     return null;
   }
+});
+
+ipcMain.handle('download-image', async (event, url) => {
+  if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
+  return downloadImage(url, (address, options) => net.fetch(address, options));
 });
 
 ipcMain.handle('fs-write-file', async (event, relPath, content) => {
