@@ -1,4 +1,5 @@
 /* ── Secretary: Eisenhower Matrix & Todos Board ── */
+import { shortMonthName } from '../services/dateNames';
 import type React from 'react';
 import {
   getAllClusterGroupElements,
@@ -1171,7 +1172,7 @@ async function assignTodoToDirectReport(todoId: string, directReportId: string):
   todo.modified = formatLocalDateValue(new Date());
   if (typeof saveTodosManifest === 'function') await saveTodosManifest();
   if (typeof renderTodosBoard === 'function') renderTodosBoard();
-  if (typeof toast === 'function') toast(`Assigned to ${todo.owner} (${t('todo.pendingCommunication') || 'Pending Comm'})`);
+  if (typeof toast === 'function') toast(`${t('todo.assignedTo', { name: todo.owner })} (${t('todo.pendingCommunication')})`);
 }
 tbWin().assignTodoToDirectReport = assignTodoToDirectReport;
 
@@ -2879,7 +2880,6 @@ function calculateGanttTimeBounds(
   const getTimeFromPercent = (pct: number): number => minTime + (Math.max(0, Math.min(100, pct)) / 100) * totalDuration;
 
   // Build weeks metadata
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const weeks: GanttWeekItem[] = [];
   for (let i = 0; i < numWeeks; i++) {
     // By calendar day: a week in which the clocks change is an hour shorter or longer
@@ -2893,8 +2893,8 @@ function calculateGanttTimeBounds(
     const firstThursday = new Date(thu.getFullYear(), 0, 4);
     const weekNum = Math.ceil((((thu.getTime() - firstThursday.getTime()) / 86400000) + (firstThursday.getDay() || 7) + 1) / 7);
 
-    const startMonth = monthNames[wStart.getMonth()];
-    const endMonth = monthNames[wEnd.getMonth()];
+    const startMonth = shortMonthName(wStart.getMonth());
+    const endMonth = shortMonthName(wEnd.getMonth());
     const startDay = wStart.getDate();
     const endDay = wEnd.getDate();
     const dateRangeStr = (startMonth === endMonth)
@@ -4612,17 +4612,17 @@ function initScatterplotDragAndDrop(): void {
       const deltaUStr = deltaUrgency > 0 ? `+${deltaUrgency}%` : `${deltaUrgency}%`;
       const deltaIStr = deltaImportance > 0 ? `+${deltaImportance}%` : `${deltaImportance}%`;
       if (pctX < 50) {
-        if (pillPctUrgent) { pillPctUrgent.textContent = `${currUrgency}% (orig: ${origUrgency}%, ${deltaUStr})`; pillPctUrgent.style.display = 'inline-block'; }
+        if (pillPctUrgent) { pillPctUrgent.textContent = `${currUrgency}% (${t('todo.originalValue', { value: `${origUrgency}%` })}, ${deltaUStr})`; pillPctUrgent.style.display = 'inline-block'; }
         if (pillPctNotUrgent) pillPctNotUrgent.style.display = 'none';
       } else {
-        if (pillPctNotUrgent) { pillPctNotUrgent.textContent = `${100 - currUrgency}% (orig: ${100 - origUrgency}%, ${-deltaUrgency > 0 ? '+' : ''}${-deltaUrgency}%)`; pillPctNotUrgent.style.display = 'inline-block'; }
+        if (pillPctNotUrgent) { pillPctNotUrgent.textContent = `${100 - currUrgency}% (${t('todo.originalValue', { value: `${100 - origUrgency}%` })}, ${-deltaUrgency > 0 ? '+' : ''}${-deltaUrgency}%)`; pillPctNotUrgent.style.display = 'inline-block'; }
         if (pillPctUrgent) pillPctUrgent.style.display = 'none';
       }
       if (pctY < 50) {
-        if (pillPctImportant) { pillPctImportant.textContent = `${currImportance}% (orig: ${origImportance}%, ${deltaIStr})`; pillPctImportant.style.display = 'inline-block'; }
+        if (pillPctImportant) { pillPctImportant.textContent = `${currImportance}% (${t('todo.originalValue', { value: `${origImportance}%` })}, ${deltaIStr})`; pillPctImportant.style.display = 'inline-block'; }
         if (pillPctNotImportant) pillPctNotImportant.style.display = 'none';
       } else {
-        if (pillPctNotImportant) { pillPctNotImportant.textContent = `${100 - currImportance}% (orig: ${100 - origImportance}%, ${-deltaImportance > 0 ? '+' : ''}${-deltaImportance}%)`; pillPctNotImportant.style.display = 'inline-block'; }
+        if (pillPctNotImportant) { pillPctNotImportant.textContent = `${100 - currImportance}% (${t('todo.originalValue', { value: `${100 - origImportance}%` })}, ${-deltaImportance > 0 ? '+' : ''}${-deltaImportance}%)`; pillPctNotImportant.style.display = 'inline-block'; }
         if (pillPctImportant) pillPctImportant.style.display = 'none';
       }
     }

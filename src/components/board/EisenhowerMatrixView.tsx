@@ -570,7 +570,7 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
           className="eisenhower-map-canvas"
           id="eisenhower-map-canvas"
           tabIndex={0}
-          aria-label="Eisenhower Matrix Interactive Scatterplot"
+          aria-label={t('todo.matrixLabel', 'Eisenhower matrix')}
           style={{
             position: 'relative',
             width: '100%',

@@ -1,4 +1,5 @@
 import type { RetroTodoEntry } from '../types/secretary';
+import { shortMonthName } from './dateNames';
 import { toLocalDateStr } from './dateTime';
 
 export type TodoQuadrantKey = 'Q1' | 'Q2' | 'Q3' | 'Q4';
@@ -141,7 +142,6 @@ const DEFAULT_QUADRANT_COORDS: Record<TodoQuadrantKey, { x: number; y: number }>
 const MIN_SCATTER_PCT = 6;
 const MAX_SCATTER_PCT = 94;
 const DAY_MS = 86400000;
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function getTodoWorkstream(todo: TodoSelectorEntry | null | undefined): string {
   if (!todo) return '';
@@ -593,8 +593,8 @@ export function calculateGanttTimeBounds(
       ((thu.getTime() - firstThursday.getTime()) / DAY_MS + (firstThursday.getDay() || 7) + 1) / 7,
     );
 
-    const startMonth = MONTH_NAMES[wStart.getMonth()];
-    const endMonth = MONTH_NAMES[wEnd.getMonth()];
+    const startMonth = shortMonthName(wStart.getMonth());
+    const endMonth = shortMonthName(wEnd.getMonth());
     const startDay = wStart.getDate();
     const endDay = wEnd.getDate();
     const dateRangeStr =
