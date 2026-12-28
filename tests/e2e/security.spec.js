@@ -187,6 +187,66 @@ test.describe('Security', () => {
     expect(violations).toEqual(expect.arrayContaining(['script-src-attr', 'script-src-elem']));
   });
 
+  test('a picture path inside another attribute cannot add attributes to a note', async ({ page }) => {
+    await openDemo(page);
+    const result = await page.evaluate(async () => {
+      const harmful = `<p title="src='_assets/x.png' onmouseover=window.__attack('title') y">Agenda</p>`;
+      const picture = '<img src="_assets/x.png" alt="Plan">';
+      const read = (html) => {
+        const box = document.createElement('template');
+        box.innerHTML = html;
+        const [text, image] = box.content.children;
+        return { text: text.getAttributeNames(), title: text.title, path: image.dataset.assetPath, src: image.getAttribute('src').slice(0, 15) };
+      };
+      const missing = read(await resolveNoteImages(harmful + picture));
+      _assetDataUrlCache.set('x.png', 'data:image/png;base64,AA==');
+      return { missing, loaded: read(await resolveNoteImages(harmful + picture)), sync: read(resolveNoteImagesSync(harmful + picture)) };
+    });
+    const text = { text: ['title'], title: "src='_assets/x.png' onmouseover=window.__attack('title') y", path: 'notes/_assets/x.png' };
+    expect(result.missing).toEqual({ ...text, src: 'data:image/svg+' });
+    expect(result.loaded).toEqual({ ...text, src: 'data:image/png;' });
+    expect(result.sync).toEqual(result.loaded);
+  });
+
+  for (const [what, typed, plant] of [
+    ['the name of a person', '@x', (harmful) => { window.getVisibleCollaboratorNames = () => [`X${harmful}" onmouseover="1`]; }],
+    ['the title of a note', '/note todo', (harmful) => { manifest.find((n) => n.path).title = `{todo:${harmful}|}`; }],
+  ]) {
+    test(`${what} is inserted as text from the suggestions`, async ({ page }) => {
+      const { attacks } = await openDemo(page);
+      const path = await plantNote(page, {});
+      await page.evaluate((p) => openNoteOverlay(p), path);
+      const editor = page.locator('#edit-textarea');
+      await expect(editor).toContainText('Agenda');
+      await page.evaluate(plant, attack('suggestion'));
+      await page.evaluate(() => { currentNote = { ...currentNote, id: 'another', path: 'notes/another.html' }; });
+      await editor.click();
+      await page.keyboard.press('End');
+      await page.keyboard.type(` ${typed}`);
+      await expect(page.locator('#editor-autocomplete-list')).toContainText('onerror=');
+      await page.keyboard.press('Enter');
+      await expect(editor).toContainText('onerror='); // spelled out
+      await expect(editor.locator('[onerror], [onload], [onmouseover], img')).toHaveCount(0);
+      expect(attacks).toEqual([]);
+    });
+  }
+
+  test('a formula cannot become anything but a formula', async ({ page }) => {
+    await openDemo(page);
+    const found = await page.evaluate((harmful) => {
+      const formulas = [harmful, `\\text{${harmful}}`, '\\href{javascript:alert(1)}{x}', '\\url{javascript:alert(1)}',
+        '\\includegraphics{https://attacker.invalid/x.png}', `\\unknown">${harmful}`, '\\htmlStyle{color:red" onclick="1}{x}'];
+      return formulas.filter((latex) => {
+        const box = document.createElement('div');
+        box.innerHTML = '<span class="note-math"></span>';
+        box.firstChild.setAttribute('data-latex', latex);
+        renderLatexInElement(box);
+        return !box.textContent || box.querySelector('img, a, script, iframe, [onerror], [onload], [onclick]');
+      });
+    }, attack('formula'));
+    expect(found).toEqual([]);
+  });
+
   test('every action that the app’s own HTML can name exists', async ({ page }) => {
     const source = fs.readFileSync('src/services/inlineActions.ts', 'utf8');
     const names = [...source.match(/const ACTIONS = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);

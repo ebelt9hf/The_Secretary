@@ -710,8 +710,10 @@ function selectAutocompleteItem(idx: number): void {
     let htmlToInsert: string | null = null;
     let nodeToFocus: HTMLElement | null = null;
     
-    if (item.value.startsWith('{todo:')) {
-      const priority = item.value.split(':')[1].split('|')[0] || 'Medium';
+    if (item.html) {
+      htmlToInsert = item.html; // a link to a note, whatever its title starts with
+    } else if (item.value.startsWith('{todo:')) {
+      const priority = escA(item.value.split(':')[1].split('|')[0] || 'Medium');
       todoId = typeof generateTodoId === 'function' ? generateTodoId() : 'todo-' + Math.random().toString(36).slice(2, 9);
       htmlToInsert = `<span class="note-todo note-todo-draft" data-todo-id="${todoId}" data-todo-priority="${priority}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${priority}</span><span class="todo-urgency-options"><span class="todo-urgency-opt">High</span><span class="todo-urgency-opt">Medium</span><span class="todo-urgency-opt">Low</span></span></span></span><span class="note-todo-text" contenteditable="true">Todo Title</span></span>`;
     } else if (item.value.startsWith('!decision')) {
@@ -727,11 +729,9 @@ function selectAutocompleteItem(idx: number): void {
     } else if (item.value.trim().startsWith('@') || item.value.trim().startsWith('@"')) {
       const cleanName = item.value.trim().replace(/^@"?|"?$/g, '');
       const id = typeof resolveColleagueId === 'function' ? resolveColleagueId(cleanName, { allowCreate: false, allowMe: false }) : '';
-      const colIdAttr = id ? ` data-colleague-id="${id}"` : '';
+      const colIdAttr = id ? ` data-colleague-id="${escA(id)}"` : '';
       const displayName = typeof getCollaboratorDisplayName === 'function' ? getCollaboratorDisplayName(cleanName) : cleanName;
-      htmlToInsert = `<span class="pill-mention" data-colleague-label="${displayName}"${colIdAttr} contenteditable="false">@${displayName}</span>&nbsp;`;
-    } else if (item.html) {
-      htmlToInsert = item.html;
+      htmlToInsert = `<span class="pill-mention" data-colleague-label="${escA(displayName)}"${colIdAttr} contenteditable="false">@${escH(displayName)}</span>&nbsp;`;
     }
 
     const sel = window.getSelection();
