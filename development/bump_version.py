@@ -6,9 +6,10 @@ Synchronizes the application version across all project files:
 1. package.json ("version": "X.Y.Z")
 2. package-lock.json ("version": "X.Y.Z")
 3. app.html, note-window.html, secretary-window.html (secretary-version meta and ?v=X.Y.Z cache busters)
-4. README.md (release binary links and tags)
-5. sw.js (CACHE_NAME)
-6. manifest.webmanifest ("version": "X.Y.Z")
+4. sw.js (CACHE_NAME)
+5. manifest.webmanifest ("version": "X.Y.Z")
+
+The release links in README.md are set by compile_npd.py: they must name a version that was released.
 
 Usage:
   python3 development/bump_version.py 2.7.1
@@ -95,19 +96,6 @@ def update_app_html(version: str):
             html_file.write_text(new_content, encoding="utf-8")
             rel = html_file.relative_to(ROOT)
             print(f"  ✓ {rel} -> {version}")
-
-def update_readme(version: str):
-    readme_file = ROOT / "README.md"
-    if not readme_file.exists():
-        return
-    content = readme_file.read_text(encoding="utf-8")
-    
-    # Update release download URLs and asset file names
-    content = re.sub(r'/releases/download/v[0-9]+\.[0-9]+\.[0-9]+/', f'/releases/download/v{version}/', content)
-    content = re.sub(r'Secretary-[0-9]+\.[0-9]+\.[0-9]+', f'Secretary-{version}', content)
-    
-    readme_file.write_text(content, encoding="utf-8")
-    print(f"  ✓ README.md (release links) -> v{version}")
 
 def update_sw_js(version: str):
     sw_file = ROOT / "sw.js"
@@ -207,7 +195,6 @@ def main():
     update_package_json(new_ver)
     update_package_lock_json(new_ver)
     update_app_html(new_ver)
-    update_readme(new_ver)
     update_sw_js(new_ver)
     update_manifest_webmanifest(new_ver)
     print(f"\n🎉 Successfully bumped project version to {new_ver} across all files!")

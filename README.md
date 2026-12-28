@@ -13,7 +13,7 @@ With **Secretary v4.0.0**, you get the best of both worlds: complete **local dis
 | 🍎 **macOS** | Apple Silicon (M1/M2/M3/M4) | [**Secretary-5.0.5-arm64.dmg**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.5/Secretary-5.0.5-arm64.dmg) · [.zip](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.5/Secretary-5.0.5-arm64-mac.zip) |
 | 🪟 **Windows** | Portable Package (x64 / ARM64) | [**Secretary-5.0.5-win.zip**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.5/Secretary-5.0.5-win.zip) |
 
-> **macOS**: Open the `.dmg`, drag **Secretary.app** to Applications. On first launch, right-click → **Open** to bypass Gatekeeper (app is unsigned).  
+> **macOS**: Open the `.dmg`, drag **Secretary.app** to Applications. The app is not notarized by Apple, so macOS blocks the first launch. Allow it under **System Settings → Privacy & Security → Open Anyway**.  
 > **Windows**: Extract the `.zip` and run `Secretary.exe`. No installation needed.
 
 All releases: [github.com/ebelt9hf/The_Secretary/releases](https://github.com/ebelt9hf/The_Secretary/releases)
