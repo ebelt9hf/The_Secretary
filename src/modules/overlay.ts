@@ -1406,31 +1406,48 @@ async function processAndExternalizeImages(html: string): Promise<string> {
   }
 }
 
+/**
+ * The pictures of a note that are stored as files. They are changed as elements: a replacement in the text would also
+ * hit a path that is written inside another attribute, and end that attribute too early.
+ */
+function findAssetImages(html: string): { content: HTMLTemplateElement; images: Array<{ element: Element; path: string }> } {
+  const content = document.createElement('template');
+  content.innerHTML = html;
+  const images = [...content.content.querySelectorAll('[src*="_assets/" i]')].flatMap((element) => {
+    const src = element.getAttribute('src') || '';
+    if (!/^(?:\.{1,2}\/)?(?:notes\/)?_assets\/./i.test(src)) return [];
+    const cleanPath = src.replace(/^(\.\/|\.\.\/)+/, '');
+    return [{ element, path: cleanPath.startsWith('notes/') ? cleanPath : `notes/${cleanPath}` }];
+  });
+  return { content, images };
+}
+
+function assetCache(): Map<string, string> | null {
+  return (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null)
+    || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null)
+    || (typeof globalThis !== 'undefined' && overlayGlobal()._assetDataUrlCache ? (overlayGlobal()._assetDataUrlCache as Map<string, string>) : null);
+}
+
+function cachedAsset(path: string): string | null {
+  const cache = assetCache();
+  return cache?.get(path) || cache?.get(path.slice('notes/'.length)) || cache?.get(path.split('/').pop() || '') || null;
+}
+
+const isLoadedAsset = (dataUrl: string | null): dataUrl is string =>
+  Boolean(dataUrl) && !(dataUrl!.includes('data:image/svg+xml') && (dataUrl!.includes('Image not loaded') || dataUrl!.includes('locked')));
+
 function resolveNoteImagesSync(rawHtml: string): string {
   if (!rawHtml || typeof rawHtml !== 'string') return rawHtml;
   const html = sanitizeUntrustedHtml(rawHtml);
-  if (!html.includes('_assets/')) return html;
-  const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null)
-    || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null)
-    || (typeof globalThis !== 'undefined' && overlayGlobal()._assetDataUrlCache ? (overlayGlobal()._assetDataUrlCache as Map<string, string>) : null);
-  if (!cache || !cache.size) return html;
-
-  try {
-    const regex = /src=["']((?:(?:\.\/|\.\.\/)?(?:notes\/)?)?_assets\/[^"']+)["']/gi;
-    return html.replace(regex, (fullMatch: string, originalSrc: string) => {
-      const cleanPath = originalSrc.replace(/^(\.\/|\.\.\/)+/, '');
-      const normalizedPath = cleanPath.startsWith('notes/') ? cleanPath : `notes/${cleanPath}`;
-      const altKey = normalizedPath.startsWith('notes/') ? normalizedPath.slice(6) : `notes/${normalizedPath}`;
-      const fileName = normalizedPath.split('/').pop() || '';
-      const dataUrl = cache.get(normalizedPath) || cache.get(altKey) || cache.get(fileName) || null;
-      if (dataUrl && !(typeof dataUrl === 'string' && dataUrl.includes('data:image/svg+xml') && (dataUrl.includes('Image not loaded') || dataUrl.includes('locked')))) {
-        return `src="${dataUrl}" data-asset-path="${normalizedPath}"`;
-      }
-      return fullMatch;
-    });
-  } catch (e) {
-    return html;
+  if (!html.includes('_assets/') || !assetCache()?.size) return html;
+  const { content, images } = findAssetImages(html);
+  for (const { element, path } of images) {
+    const dataUrl = cachedAsset(path);
+    if (!isLoadedAsset(dataUrl)) continue;
+    element.setAttribute('src', dataUrl);
+    element.setAttribute('data-asset-path', path);
   }
+  return content.innerHTML;
 }
 
 /** Every note passes here just before it is shown, so this also filters out anything that could run code. */
@@ -1438,37 +1455,25 @@ async function resolveNoteImages(rawHtml: string): Promise<string> {
   if (!rawHtml || typeof rawHtml !== 'string') return rawHtml;
   const html = sanitizeUntrustedHtml(rawHtml);
   if (!html.includes('_assets/')) return html;
-  const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null)
-    || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null)
-    || (typeof globalThis !== 'undefined' && overlayGlobal()._assetDataUrlCache ? (overlayGlobal()._assetDataUrlCache as Map<string, string>) : null);
 
   try {
-    const regex = /src=["']((?:(?:\.\/|\.\.\/)?(?:notes\/)?)?_assets\/[^"']+)["']/gi;
-    const matches = [...html.matchAll(regex)];
-    if (!matches.length) return html;
-
-    let resolvedHtml = html;
-    for (const match of matches) {
-      const originalSrc = match[1];
-      const cleanPath = originalSrc.replace(/^(\.\/|\.\.\/)+/, '');
-      const normalizedPath = cleanPath.startsWith('notes/') ? cleanPath : `notes/${cleanPath}`;
-      const altKey = normalizedPath.startsWith('notes/') ? normalizedPath.slice(6) : `notes/${normalizedPath}`;
-      const fileName = normalizedPath.split('/').pop() || '';
-      const dataUrl = (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readAsset === 'function' ? await StorageAPI.readAsset(normalizedPath) : null)
-        || (typeof readAssetAsDataUrl === 'function' ? await readAssetAsDataUrl(normalizedPath) : null)
-        || cache?.get(normalizedPath) || cache?.get(altKey) || cache?.get(fileName) || null;
-      if (dataUrl && !(typeof dataUrl === 'string' && dataUrl.includes('data:image/svg+xml') && (dataUrl.includes('Image not loaded') || dataUrl.includes('locked')))) {
-        resolvedHtml = resolvedHtml.replaceAll(`src="${originalSrc}"`, `src="${dataUrl}" data-asset-path="${normalizedPath}"`);
-        resolvedHtml = resolvedHtml.replaceAll(`src='${originalSrc}'`, `src="${dataUrl}" data-asset-path="${normalizedPath}"`);
+    const { content, images } = findAssetImages(html);
+    if (!images.length) return html;
+    for (const { element, path } of images) {
+      const dataUrl = (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readAsset === 'function' ? await StorageAPI.readAsset(path) : null)
+        || (typeof readAssetAsDataUrl === 'function' ? await readAssetAsDataUrl(path) : null)
+        || cachedAsset(path);
+      element.setAttribute('data-asset-path', path);
+      if (isLoadedAsset(dataUrl)) {
+        element.setAttribute('src', dataUrl);
       } else {
         // Prevent web browsers and desktop environments from issuing 404 HTTP requests for missing or locked local assets
         const rawSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150" viewBox="0 0 300 150"><desc>Image not loaded</desc><rect width="300" height="150" fill="%231e1b4b" rx="8"/><text x="150" y="75" fill="%23a5b4fc" font-family="sans-serif" font-size="13" text-anchor="middle" dominant-baseline="middle">🖼️ [${escH(t('editor.imageNotLoaded'))}]</text></svg>`;
-        const placeholderSvg = `data:image/svg+xml;utf8,${encodeURIComponent(rawSvg)}`;
-        resolvedHtml = resolvedHtml.replaceAll(`src="${originalSrc}"`, `src="${placeholderSvg}" data-asset-path="${normalizedPath}" data-pending-asset="${normalizedPath}"`);
-        resolvedHtml = resolvedHtml.replaceAll(`src='${originalSrc}'`, `src="${placeholderSvg}" data-asset-path="${normalizedPath}" data-pending-asset="${normalizedPath}"`);
+        element.setAttribute('src', `data:image/svg+xml;utf8,${encodeURIComponent(rawSvg)}`);
+        element.setAttribute('data-pending-asset', path);
       }
     }
-    return resolvedHtml;
+    return content.innerHTML;
   } catch (e) {
     console.error('resolveNoteImages failed:', e);
     return html;
