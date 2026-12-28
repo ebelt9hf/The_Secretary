@@ -295,6 +295,22 @@ describe('Daily Review AI Summary Generation', () => {
     expect(DailyReviewController.currentSuggestions[0].priority).toBe('High');
   });
 
+  it('ignores a text that the AI sends where a list of workstreams belongs', async () => {
+    const answers = [
+      { action: 'update_scratchpad', properties: { draft_suggested_workstreams: 'none', suggested_workstreams: [] } },
+      { action: 'finalize_summary', properties: { final_summary: 'Done.', workstream_updates: 'none' } },
+    ];
+    mockLLMService.chat = vi.fn().mockImplementation(async () => ({ parsed: answers.shift() }));
+
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
+
+    expect(mockLLMService.chat).toHaveBeenCalledTimes(2);
+    expect(DailyReviewController.suggestedWorkstreams).toEqual([]);
+    expect(DailyReviewController.extractedWorkstreamUpdates).toEqual([]);
+  });
+
   it('exposes finalStep, finalstep, finalizeStep, and finalizeSummary aliases delegating to generateAISummary', async () => {
     expect(typeof DailyReviewController.finalStep).toBe('function');
     expect(typeof DailyReviewController.finalstep).toBe('function');
