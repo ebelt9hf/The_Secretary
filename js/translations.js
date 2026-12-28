@@ -25202,6 +25202,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Takvim yüklenemedi. Adresini ve erişim haklarını kontrol edin.",
       "uk": "Не вдалося завантажити календар. Перевірте адресу та права доступу."
     },
+    "planner.calendarLinksDesktopOnly": {
+      "en": "Calendar links only work in the desktop app, because browsers do not let websites read other calendars. Here, you can import a calendar file (.ics) instead.",
+      "de": "Kalender-Links funktionieren nur in der Desktop-App, da Browser Websites das Lesen fremder Kalender nicht erlauben. Hier können Sie stattdessen eine Kalenderdatei (.ics) importieren.",
+      "fr": "Les liens de calendrier ne fonctionnent que dans l'application de bureau, car les navigateurs n'autorisent pas les sites web à lire d'autres calendriers. Ici, vous pouvez importer un fichier de calendrier (.ics).",
+      "cs": "Odkazy na kalendáře fungují pouze v aplikaci pro počítač, protože prohlížeče nedovolují webům číst cizí kalendáře. Zde můžete místo toho importovat soubor kalendáře (.ics).",
+      "es": "Los enlaces de calendario solo funcionan en la aplicación de escritorio, porque los navegadores no permiten que los sitios web lean otros calendarios. Aquí puede importar un archivo de calendario (.ics).",
+      "hu": "A naptárhivatkozások csak az asztali alkalmazásban működnek, mert a böngészők nem engedik, hogy a webhelyek más naptárakat olvassanak. Itt helyette naptárfájlt (.ics) importálhat.",
+      "it": "I link ai calendari funzionano solo nell'app desktop, perché i browser non consentono ai siti web di leggere altri calendari. Qui puoi invece importare un file di calendario (.ics).",
+      "nl": "Agendalinks werken alleen in de desktop-app, omdat browsers websites geen andere agenda's laten lezen. Hier kunt u in plaats daarvan een agendabestand (.ics) importeren.",
+      "pl": "Linki do kalendarzy działają tylko w aplikacji komputerowej, ponieważ przeglądarki nie pozwalają stronom odczytywać innych kalendarzy. Tutaj można zamiast tego zaimportować plik kalendarza (.ics).",
+      "pt": "As ligações de calendário só funcionam na aplicação para computador, porque os navegadores não permitem que os sites leiam outros calendários. Aqui, pode importar um ficheiro de calendário (.ics).",
+      "ro": "Linkurile de calendar funcționează doar în aplicația desktop, deoarece browserele nu permit site-urilor să citească alte calendare. Aici puteți importa în schimb un fișier calendar (.ics).",
+      "ru": "Ссылки на календари работают только в приложении для компьютера, так как браузеры не позволяют сайтам читать другие календари. Здесь вместо этого можно импортировать файл календаря (.ics).",
+      "sv": "Kalenderlänkar fungerar bara i skrivbordsappen, eftersom webbläsare inte låter webbplatser läsa andra kalendrar. Här kan du i stället importera en kalenderfil (.ics).",
+      "tr": "Takvim bağlantıları yalnızca masaüstü uygulamasında çalışır, çünkü tarayıcılar web sitelerinin başka takvimleri okumasına izin vermez. Burada bunun yerine bir takvim dosyası (.ics) içe aktarabilirsiniz.",
+      "uk": "Посилання на календарі працюють лише в програмі для комп'ютера, оскільки браузери не дозволяють сайтам читати інші календарі. Тут натомість можна імпортувати файл календаря (.ics)."
+    },
     "planner.calendarSyncFailed": {
       "en": "The calendar could not be synchronized.",
       "de": "Der Kalender konnte nicht synchronisiert werden.",

@@ -19,11 +19,8 @@ function imageType(bytes) {
   return null;
 }
 
-/**
- * Downloads a picture as a data URL, or returns null. The window gets nothing but pictures, so a note
- * cannot use this to read other pages of the user's network. No sign-in data is sent along.
- */
-export async function downloadImage(url, fetchFn) {
+/** The content of an address, or null if it cannot be read or is too large. */
+export async function download(url, fetchFn) {
   let parsed;
   try { parsed = new URL(url); } catch { return null; }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
@@ -37,10 +34,18 @@ export async function downloadImage(url, fetchFn) {
       if (size > MAX_BYTES) return null;
       chunks.push(chunk);
     }
-    const bytes = Buffer.concat(chunks);
-    const type = imageType(bytes);
-    return type && `data:${type};base64,${bytes.toString('base64')}`;
+    return Buffer.concat(chunks);
   } catch {
     return null; // offline, unknown address, too slow
   }
+}
+
+/**
+ * Downloads a picture as a data URL, or returns null. The window gets nothing but pictures, so a note
+ * cannot use this to read other pages of the user's network. No sign-in data is sent along.
+ */
+export async function downloadImage(url, fetchFn) {
+  const bytes = await download(url, fetchFn);
+  const type = bytes && imageType(bytes);
+  return type ? `data:${type};base64,${bytes.toString('base64')}` : null;
 }

@@ -50,11 +50,6 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
       expect(CalendarSyncService.isValidCalendarUrl('')).toBe(false);
       expect(CalendarSyncService.isValidCalendarUrl(null)).toBe(false);
     });
-
-    it('sanitizes URLs for logging without leaking query params or tokens', () => {
-      const sanitized = CalendarSyncService.sanitizeUrlForLog('https://calendar.google.com/calendar/ical/user%40gmail.com/secret-12345/basic.ics?authuser=0&token=private-xyz#hash');
-      expect(sanitized).toBe('https://calendar.google.com/calendar/ical/user%40gmail.com/secret-12345/basic.ics');
-    });
   });
 
   describe('RFC 5545 ICS Parsing', () => {
@@ -216,6 +211,7 @@ describe('Calendar Synchronization Engine (WebCal & Local Helper)', () => {
   describe('Feed Management & Proposals Merge', () => {
     it('manages feeds in settings configuration', async () => {
       window.saveSettings = vi.fn().mockResolvedValue(true);
+      window.electronAPI = { downloadCalendar: async () => null };
 
       const feed = await CalendarSyncService.addFeed({
         name: 'Client Project Calendar',

@@ -992,7 +992,7 @@ export const SetupWizardController = {
         this.state.calendarFeedUrl.trim()
       ) {
         w.CalendarSyncService.addFeed({ name: 'Work Calendar', url: this.state.calendarFeedUrl.trim() }).catch(
-          (e: unknown) => console.warn('Could not add wizard feed:', e),
+          (e: unknown) => w.toast?.((e as Error).message, true),
         );
       }
     }
