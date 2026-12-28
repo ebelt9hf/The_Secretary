@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setupLegacyVault } from '../helpers/legacy-vault.js';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 const event = (id, title = id) => ({ id, title, date: '2026-12-01', startTime: '09:00', endTime: '10:00' });
@@ -359,6 +360,7 @@ describe('The sync service after unlocking', () => {
     realService.lockVault();
     realService.state.userId = 'user-1';
     window.FirebaseBridge = undefined;
+    vi.spyOn(CryptoEngine, 'setupVault').mockImplementationOnce(setupLegacyVault);
     vaultMeta = (await realService.setupVault('a-long-test-passphrase')).vaultMeta;
     const encrypted = await CryptoEngine.encryptData(realService.state.masterKey, { data: { events: [event('event-1'), event('event-2')] } });
     remoteDocs = { planner__events: { ...encrypted, kind: 'planner', docId: 'events', updatedAt: Date.now() + 1000 } };

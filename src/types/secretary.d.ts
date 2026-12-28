@@ -3777,6 +3777,7 @@ declare global {
       currentPassphrase: string;
       newPassphrase: string;
       confirmedPassphrase: string;
+      isNewKey?: boolean;
     }) => void;
     resolveCloudExitDialog?: (choice: string) => void;
     confirmLogOffWithLocalWipeUI?: () => void;

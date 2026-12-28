@@ -144,8 +144,11 @@ describe('Another account on the same device', () => {
 
   it('keeps nothing of a download that was still running', async () => {
     let finish;
-    cloud.vault('anna').notes.late = cloud.vault('anna').notes['anna-note'];
-    cloud.vault('anna').notes.late.meta.updatedAt = Date.now() + 1000;
+    const updatedAt = Date.now() + 1000;
+    const seal = async (kind, data) => ({ id: 'late', updatedAt, ...await sync._seal(kind, 'late', data, updatedAt) });
+    cloud.vault('anna').notes.late = {
+      meta: await seal('note-meta', { id: 'late', title: 'Late', updatedAt }), body: await seal('note-body', { contentHtml: 'late' }),
+    };
     const getNoteBody = cloud.bridge.getNoteBody;
     vi.spyOn(cloud.bridge, 'getNoteBody').mockImplementation(async (uid, id) => {
       const body = await getNoteBody(uid, id);
@@ -293,7 +296,7 @@ describe('A guest', () => {
   });
 
   it('does not add to the vault of an existing account', async () => {
-    const { vaultMeta } = await CryptoEngine.setupVault(ANNA, 1000);
+    const { vaultMeta } = await CryptoEngine.setupVault(ANNA);
     cloud.vault('anna').meta = vaultMeta;
     await signInAndOpen('anna', ANNA);
     expect(titles()).toEqual([]);

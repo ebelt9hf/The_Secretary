@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
+import { setupLegacyVault } from '../helpers/legacy-vault.js';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { eventBus, installGlobalEventBus } from '../../src/services/eventBus';
 import { initEventBusSubscriptions } from '../../src/services/eventBusSubscriptions';
@@ -371,20 +372,20 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
     expect(savedNotes.get('cloudNote1').ciphertext).toBeDefined();
 
     // Now simulate remote update received via Realtime Database listener
-    const encryptedRemote = await window.CryptoEngine.encryptData(window.FirebaseSyncService.state.masterKey, {
+    const remoteVersion = Date.now() + 5000;
+    const encryptedRemote = await window.FirebaseSyncService._seal('note-meta', 'remoteNote99', {
       id: 'remoteNote99',
       title: 'Remote Note 99',
       contentHtml: '<p>From another machine</p>',
       tags: ['Remote'],
-      updatedAt: Date.now() + 5000
-    });
+      updatedAt: remoteVersion
+    }, remoteVersion);
 
     await listenerCb({
       remoteNote99: {
         id: 'remoteNote99',
-        iv: encryptedRemote.iv,
-        ciphertext: encryptedRemote.ciphertext,
-        updatedAt: Date.now() + 5000
+        ...encryptedRemote,
+        updatedAt: remoteVersion
       }
     });
 
@@ -406,7 +407,7 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
   });
 
   it('links to an existing vault using Sync Code and decrypts remote notes', async () => {
-    const remoteVaultMeta = (await window.CryptoEngine.setupVault('primary-passphrase')).vaultMeta;
+    const remoteVaultMeta = (await setupLegacyVault('primary-passphrase')).vaultMeta;
     const remoteKey = (await window.CryptoEngine.verifyPassphrase('primary-passphrase', remoteVaultMeta)).key;
 
     const encNoteA = await window.CryptoEngine.encryptData(remoteKey, {
@@ -458,7 +459,7 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
 
   it('links vault with mixed-case UID and tolerates copy-pasted passphrases with newlines/whitespace', async () => {
     const rawPassphrase = 'secret-multi-device-passphrase-2026';
-    const remoteVaultMeta = (await window.CryptoEngine.setupVault(rawPassphrase)).vaultMeta;
+    const remoteVaultMeta = (await setupLegacyVault(rawPassphrase)).vaultMeta;
     const remoteKey = (await window.CryptoEngine.verifyPassphrase(rawPassphrase, remoteVaultMeta)).key;
 
     const encNote = await window.CryptoEngine.encryptData(remoteKey, {
@@ -794,7 +795,7 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
       expect(window.FirebaseSyncService.validateSchemaCompatibility({ schemaVersion: 2 })).toBe(true);
 
       // Future unsupported schema
-      expect(window.FirebaseSyncService.validateSchemaCompatibility({ schemaVersion: 3 })).toBe(false);
+      expect(window.FirebaseSyncService.validateSchemaCompatibility({ schemaVersion: 4 })).toBe(false);
       expect(window.FirebaseSyncService.validateSchemaCompatibility({ schemaVersion: 99 })).toBe(false);
     });
 

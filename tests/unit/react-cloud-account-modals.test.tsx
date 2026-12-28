@@ -136,7 +136,7 @@ describe('CloudSyncModals & AccountModals React Modules', () => {
     expect(submitLinkEmailUI.mock.calls).toEqual([[{ email: 'link@example.com', password: 'link-password' }]]);
     expect(submitCloudSyncUnlock.mock.calls).toEqual([[{ passphrase: 'unlock-passphrase', isRemembered: false }]]);
     expect(submitCloudSyncPasswordRotate.mock.calls).toEqual([
-      [{ currentPassphrase: 'old', newPassphrase: 'new', confirmedPassphrase: 'confirmed' }],
+      [{ currentPassphrase: 'old', newPassphrase: 'new', confirmedPassphrase: 'confirmed', isNewKey: true }],
     ]);
     expect(resolveConflict).toHaveBeenCalledWith('keep_local');
     expect(resolveConflict).toHaveBeenCalledWith('keep_remote');

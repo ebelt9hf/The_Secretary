@@ -54,7 +54,7 @@ describe('Zero-Knowledge CryptoEngine (js/app-crypto.js)', () => {
 
   it('sets up a new vault and verifies correct passphrase via Canary token', async () => {
     const passphrase = 'valid-user-master-passphrase-2026';
-    const { vaultMeta, key } = await window.CryptoEngine.setupVault(passphrase, 1000);
+    const { vaultMeta, key } = await window.CryptoEngine.setupVault(passphrase);
 
     expect(vaultMeta.salt).toBeDefined();
     expect(vaultMeta.canaryIv).toBeDefined();
@@ -87,62 +87,31 @@ describe('Zero-Knowledge CryptoEngine (js/app-crypto.js)', () => {
     await expect(window.CryptoEngine.decryptData(key, tamperedPayload)).rejects.toThrow(/Decryption failed/);
   });
 
-  it('rotates vault passphrase and re-encrypts all notes with new key', async () => {
-    const oldPass = 'old-passphrase-123';
-    const newPass = 'new-shiny-strong-passphrase-456';
-
-    const { vaultMeta: oldVaultMeta, key: oldKey } = await window.CryptoEngine.setupVault(oldPass, 1000);
-
-    const note1 = { id: 'note-1', title: 'Note One', contentHtml: '<p>First</p>' };
-    const note2 = { id: 'note-2', title: 'Note Two', contentHtml: '<p>Second</p>' };
-
-    const enc1 = await window.CryptoEngine.encryptData(oldKey, note1);
-    const enc2 = await window.CryptoEngine.encryptData(oldKey, note2);
-
-    const notesList = [
-      { id: 'note-1', iv: enc1.iv, ciphertext: enc1.ciphertext },
-      { id: 'note-2', iv: enc2.iv, ciphertext: enc2.ciphertext }
-    ];
-
-    const { newVaultMeta, newKey, reEncryptedNotes } = await window.CryptoEngine.rotateVaultPassphrase(
-      oldPass,
-      newPass,
-      oldVaultMeta,
-      notesList
-    );
-
-    expect(newVaultMeta.salt).not.toBe(oldVaultMeta.salt);
-    expect(reEncryptedNotes.length).toBe(2);
-
-    // Verify new password works
-    const newVerification = await window.CryptoEngine.verifyPassphrase(newPass, newVaultMeta);
-    expect(newVerification.valid).toBe(true);
-
-    // Old password must fail on new vault
-    const oldOnNewCheck = await window.CryptoEngine.verifyPassphrase(oldPass, newVaultMeta);
-    expect(oldOnNewCheck.valid).toBe(false);
-
-    // Verify re-encrypted notes can be decrypted with new key
-    const decrypted1 = await window.CryptoEngine.decryptData(newKey, reEncryptedNotes[0]);
-    const decrypted2 = await window.CryptoEngine.decryptData(newKey, reEncryptedNotes[1]);
-
-    expect(decrypted1.title).toBe('Note One');
-    expect(decrypted2.title).toBe('Note Two');
+  it('uses a random data key and at least 600,000 rounds for the passphrase', async () => {
+    const { vaultMeta } = await CryptoEngine.setupVault('a-long-passphrase');
+    expect(vaultMeta.kdfIterations).toBeGreaterThanOrEqual(600000);
+    const derived = await CryptoEngine.deriveKey('a-long-passphrase', vaultMeta.salt, vaultMeta.kdfIterations, true);
+    const rounds = await crypto.subtle.exportKey('raw', derived);
+    const dataKey = await crypto.subtle.exportKey('raw', await CryptoEngine._openDataKey('a-long-passphrase', vaultMeta, true));
+    expect(CryptoEngine.arrayBufferToBase64(dataKey)).not.toBe(CryptoEngine.arrayBufferToBase64(rounds));
   });
 
-  it('aborts rotateVaultPassphrase atomically if any note fails decryption', async () => {
-    const oldPass = 'old-passphrase-atomic';
-    const newPass = 'new-passphrase-atomic';
+  it('refuses key data that was weakened', async () => {
+    const { vaultMeta } = await CryptoEngine.setupVault('a-long-passphrase');
+    const dataKey = await CryptoEngine._exportDataKey('a-long-passphrase', vaultMeta);
+    const weakKey = await CryptoEngine.deriveKey('a-long-passphrase', vaultMeta.salt, 1);
+    const wrappedKey = await CryptoEngine.encryptData(weakKey, { key: CryptoEngine.arrayBufferToBase64(dataKey) });
+    expect((await CryptoEngine.verifyPassphrase('a-long-passphrase', { ...vaultMeta, kdfIterations: 1, wrappedKey })).valid).toBe(false);
+    const { dataFormat, ...outdated } = vaultMeta;
+    expect((await CryptoEngine.verifyPassphrase('a-long-passphrase', outdated)).valid).toBe(false);
+  });
 
-    const { vaultMeta: oldVaultMeta } = await window.CryptoEngine.setupVault(oldPass, 1000);
-
-    const corruptNotesList = [
-      { id: 'note-valid', iv: window.CryptoEngine.generateIv(), ciphertext: 'invalid-corrupt-data' }
-    ];
-
-    await expect(
-      window.CryptoEngine.rotateVaultPassphrase(oldPass, newPass, oldVaultMeta, corruptNotesList)
-    ).rejects.toThrow(/Passphrase rotation aborted/);
+  it('decrypts a record only in the context it was encrypted for', async () => {
+    const { key } = await CryptoEngine.setupVault('a-long-passphrase');
+    const payload = await CryptoEngine.encryptData(key, { a: 1 }, 'note 1');
+    expect(await CryptoEngine.decryptData(key, payload, 'note 1')).toEqual({ a: 1 });
+    await expect(CryptoEngine.decryptData(key, payload, 'note 2')).rejects.toThrow(/Decryption failed/);
+    await expect(CryptoEngine.decryptData(key, payload)).rejects.toThrow(/Decryption failed/);
   });
 
   it('rejects master passphrases shorter than 10 characters', async () => {
@@ -189,7 +158,7 @@ describe('Zero-Knowledge CryptoEngine (js/app-crypto.js)', () => {
 
   it('verifies passphrases copy-pasted with newlines or cross-platform NFC/NFD encoding differences', async () => {
     const originalPass = 'café-secret-master-vault-2026';
-    const { vaultMeta } = await window.CryptoEngine.setupVault(originalPass, 1000);
+    const { vaultMeta } = await window.CryptoEngine.setupVault(originalPass);
 
     // 1. Copy-pasted from web or electron with surrounding newlines and spaces
     const pastedWithNewlines = `\n  ${originalPass}\r\n  `;

@@ -38,7 +38,7 @@ flowchart TB
         subgraph E2EE_Engine ["Cloud Sync Engine (Local Working Store + Network Boundary E2EE)"]
             IDBCache[("Local IndexedDB Store & Cache\n(Plaintext Working Copy for 0ms Search & Instant Reads)")]
             SyncEngine["Transactional Sync Queue & Outbox WAL\n(Non-blocking background persistence)"]
-            WebCrypto["Web Crypto API (crypto.subtle)\nAES-256-GCM + PBKDF2 (100k iters)\n(Strictly at the Network Boundary)"]
+            WebCrypto["Web Crypto API (crypto.subtle)\nAES-256-GCM + PBKDF2 (600k iters)\n(Strictly at the Network Boundary)"]
             KeyStorage["OS Secure Storage (Electron safeStorage)\nmacOS Keychain / Windows DPAPI"]
         end
     end
@@ -77,7 +77,9 @@ Secretary's cloud sync is built from the ground up on the principle of **Zero-Kn
 
 3. **Client-Side Key Derivation (PBKDF2-HMAC-SHA-256)**:
    - Your master passphrase is **never transmitted across the network** and **never stored in the cloud**.
-   - A 256-bit encryption key is derived entirely on your device using **PBKDF2 with HMAC-SHA-256** and **100,000 iterations** combined with a cryptographically secure 128-bit random salt.
+   - Your data is encrypted with a random 256-bit key. That key is itself encrypted on your device with one derived from your passphrase, using **PBKDF2 with HMAC-SHA-256** and **600,000 iterations** combined with a cryptographically secure 128-bit random salt.
+   - Each record is bound to its kind, id and version, so whoever controls the cloud cannot pass one off as another. Your device warns you if the cloud goes back to an older version than it has seen.
+   - Vaults created with version 5.0 or earlier get this once you change the passphrase with a new key (see 8).
 
 4. **Exit Confirmation & Ephemeral Session Purge (Shared/Work PCs)**:
    - When closing Secretary in Cloud Mode, users are presented with an exit confirmation dialog:
@@ -97,7 +99,7 @@ Secretary's cloud sync is built from the ground up on the principle of **Zero-Kn
    - **Sensitive AI API keys (`ai.apiKey`), local LLM tokens, vault passphrase tokens, and hardware window coordinates are strictly excluded from cloud synchronization** and remain stored purely on your local machine.
 
 8. **Passphrase Rotation & Re-Encryption**:
-   - Easily rotate your master passphrase at any time with one click. Only the key data is replaced, so nothing has to be encrypted again and an interrupted change loses no data.
+   - Easily rotate your master passphrase at any time with one click. Either only the key data is replaced, or everything is also encrypted again with a new key, in the background. An interrupted change loses no data and continues later.
 
 9. **No Vendor Lock-In**:
    - You can export your entire encrypted cloud vault back to standard `.html` files and JSON manifests on your local disk at any time.
