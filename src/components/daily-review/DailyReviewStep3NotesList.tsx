@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { useDrStep3NotesList } from '../../store/dailyReviewStore';
+import { DocIcon, LinkIcon, MonitorIcon, SparklesIcon, TargetIcon } from '../ui/Icons';
 
 /**
  * Renders `#dr-notes-to-review-list` (today's reviewable notes + unassociated planner blocks)
@@ -58,12 +59,12 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
                   className="dr-note-has-summary-badge"
                   title={t('dailyreview.hasSummaryTooltip', 'This note has a summary')}
                 >
-                  {`📝 ${t('dailyreview.hasSummaryBadge', 'Summary')}`}
+                  <DocIcon size={13} /> {t('dailyreview.hasSummaryBadge', 'Summary')}
                 </span>
               )}
               {note.isOpenInWindow && (
                 <span className="dr-note-open-window-badge" title={noteOpenTooltip}>
-                  {`🪟 ${noteOpenLabel}`}
+                  <MonitorIcon size={13} /> {noteOpenLabel}
                 </span>
               )}
               {status && status !== 'idle' && (
@@ -99,9 +100,9 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
                       {t('dailyreview.statusProcessing', 'Processing...')}
                     </>
                   ) : status === 'ready' ? (
-                    `✨ ${t('dailyreview.statusReady', 'Ready')}`
+                    <><SparklesIcon size={13} /> {t('dailyreview.statusReady', 'Ready')}</>
                   ) : (
-                    '⚠️ Error'
+                    'Error'
                   )}
                 </span>
               )}
@@ -129,7 +130,7 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
             padding: '16px 8px',
             textAlign: 'center',
             color: 'var(--text-muted)',
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-ui)',
           }}
         >
           {t('dailyreview.noNotesToReview', 'No notes to review for this day.')}
@@ -143,7 +144,7 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
             style={{
               margin: '16px 0 8px 0',
               padding: '0 8px',
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               fontWeight: 600,
               color: 'var(--text-muted)',
             }}
@@ -163,14 +164,14 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
                     {ev.context && (
                       <div
                         style={{
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           color: 'var(--text-muted)',
                           marginTop: '2px',
                           lineHeight: 1.3,
                           fontWeight: 'normal',
                         }}
                       >
-                        {`🎯 ${ev.context}`}
+                        <TargetIcon size={13} /> {ev.context}
                       </div>
                     )}
                   </div>
@@ -192,8 +193,8 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
                     <>
                       <span
                         style={{
-                          fontSize: '0.75rem',
-                          color: 'var(--accent)',
+                          fontSize: 'var(--font-size-caption)',
+                          color: 'var(--accent-text)',
                           textDecoration: 'underline',
                           cursor: 'pointer',
                           fontWeight: 500,
@@ -204,12 +205,12 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
                           void window.DailyReviewController?.openAssociatedBlockNote?.(ev.id)
                         }
                       >
-                        {`🔗 ${ev.linkedNoteTitle || t('planner.noteLinked', 'Note linked')}`}
+                        <LinkIcon size={13} /> {ev.linkedNoteTitle || t('planner.noteLinked', 'Note linked')}
                       </span>
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        style={{ padding: '2px 8px', fontSize: '0.7rem', marginLeft: '8px' }}
+                        style={{ padding: '2px 8px', fontSize: 'var(--font-size-micro)', marginLeft: '8px' }}
                         title={t('planner.unlinkNote', 'Unlink note')}
                         onClick={() =>
                           void window.DailyReviewController?.associateNoteToBlock?.(ev.id, '')
@@ -222,7 +223,7 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
                     <>
                       <span
                         style={{
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           color: 'var(--text-muted)',
                           fontStyle: 'italic',
                           flex: 1,
@@ -233,7 +234,7 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        style={{ padding: '2px 8px', fontSize: '0.7rem' }}
+                        style={{ padding: '2px 8px', fontSize: 'var(--font-size-micro)' }}
                         title={t('dailyreview.changeBtnTooltip', 'Re-enable note linking for this block')}
                         onClick={() => window.DailyReviewController?.toggleBlockIgnored?.(ev.id)}
                       >
@@ -244,10 +245,10 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
                     <>
                       <button
                         type="button"
-                        className="btn btn-primary"
+                        className="btn"
                         style={{
                           padding: '4px 10px',
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           fontWeight: 600,
                           flex: 1,
                         }}

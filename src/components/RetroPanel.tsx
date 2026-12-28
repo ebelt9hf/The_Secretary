@@ -96,6 +96,7 @@ function getRuntimeSnapshot(): RetroRuntimeSnapshot {
 
 import { toLocalDateStr as formatLocalDateFallback } from '../services/dateTime';
 import { sanitizeHtml as sanitizeSummaryHtml } from '../services/richText';
+import { AlertTriangleIcon, DocIcon, LogOutIcon, StarIcon, ZapIcon } from './ui/Icons';
 
 function isSummaryCandidate(n: RetroNoteEntry): boolean {
   if (Array.isArray(n.major_topic_tags) && n.major_topic_tags.includes('Daily Summary')) return true;
@@ -539,7 +540,7 @@ export function RetroPanel(): React.ReactElement {
         <div className="retro-summaries-section" id="retro-summaries-section">
           <div className="retro-summaries-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <span style={{ fontSize: '1.2rem' }} aria-hidden="true">📝</span>
+              <span style={{ color: 'var(--accent-text)', display: 'inline-flex' }}><DocIcon size={18} /></span>
               <h3 className="retro-col-title">{t('retro.columnSummaries', 'Daily Summaries')}</h3>
               <span className="retro-col-badge" id="badge-summaries">
                 {view?.summariesCount ?? 0}
@@ -549,7 +550,7 @@ export function RetroPanel(): React.ReactElement {
               id="retro-checklist-trophy"
               style={{
                 display: view?.allReviewed ? 'block' : 'none',
-                fontSize: '1.2rem',
+                fontSize: 'var(--font-size-lg)',
                 cursor: 'help',
               }}
               title={t(
@@ -562,7 +563,7 @@ export function RetroPanel(): React.ReactElement {
                 },
               )}
             >
-              🏆
+              <StarIcon size={13} />
             </div>
           </div>
 
@@ -677,7 +678,7 @@ export function RetroPanel(): React.ReactElement {
                           {row.isFuture
                             ? `${t('retro.plannedLabel', 'Planned')}: ${row.plannedTotal.toFixed(1)}h`
                             : row.coveringOoo
-                              ? `🏖️ ${row.coveringOoo.title || t('retro.oooLabel', 'OOO')}`
+                              ? <><LogOutIcon size={13} /> {row.coveringOoo.title || t('retro.oooLabel', 'OOO')}</>
                               : formatTaskCount(row.completedCount)}
                         </div>
                       </div>
@@ -697,7 +698,7 @@ export function RetroPanel(): React.ReactElement {
                               onClick={() => snap.openNoteOverlay?.(row.summaryNote!.path)}
                               title={t('editor.openNoteTooltip', 'Open this note in reading view')}
                             >
-                              <span className="retro-day-summary-icon" aria-hidden="true">📄</span>
+                              <span className="retro-day-summary-icon" aria-hidden="true"><DocIcon size={14} /></span>
                               <strong className="retro-day-summary-title">
                                 {row.summaryNote.title || row.dayName}
                               </strong>
@@ -730,7 +731,7 @@ export function RetroPanel(): React.ReactElement {
                         >
                           <div className="retro-ooo-summary-content">
                             <div className="retro-ooo-badge-row">
-                              <span className="retro-ooo-icon" aria-hidden="true">🏖️</span>
+                              <span className="retro-ooo-icon" aria-hidden="true"><LogOutIcon size={14} /></span>
                               <strong className="retro-ooo-title">
                                 {row.coveringOoo.title || t('planner.ooo', 'Out of Office (OOO)')}
                               </strong>
@@ -751,7 +752,7 @@ export function RetroPanel(): React.ReactElement {
                           <div className="retro-day-summary-empty-inner">
                             <div
                               style={{
-                                fontSize: '0.88rem',
+                                fontSize: 'var(--font-size-ui)',
                                 color: 'var(--text-muted)',
                                 fontStyle: 'italic',
                               }}
@@ -782,7 +783,7 @@ export function RetroPanel(): React.ReactElement {
         <div className="retro-bottom-grid">
           <div className="retro-col" id="retro-col-debt">
             <div className="retro-col-header">
-              <h3 className="retro-col-title">{`⚠️ ${t('retro.columnDebt', 'Debt')}`}</h3>
+              <h3 className="retro-col-title"><AlertTriangleIcon size={13} /> {t('retro.columnDebt', 'Debt')}</h3>
               <span className="retro-col-badge" id="badge-debt">
                 {debtTodos.length}
               </span>
@@ -813,9 +814,9 @@ export function RetroPanel(): React.ReactElement {
                         </strong>
                         <span
                           style={{
-                            fontSize: '0.7rem',
+                            fontSize: 'var(--font-size-micro)',
                             padding: '1px 5px',
-                            borderRadius: '3px',
+                            borderRadius: 'var(--radius-xs)',
                             background: `color-mix(in srgb, ${qBg} 15%, var(--card-bg))`,
                             color: qBg,
                             border: `1px solid color-mix(in srgb, ${qBg} 40%, transparent)`,
@@ -833,7 +834,7 @@ export function RetroPanel(): React.ReactElement {
                 })}
               </div>
             ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.88rem', textAlign: 'center', padding: '2rem' }}>
+              <div style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-ui)', textAlign: 'center', padding: '2rem' }}>
                 {isLoading && !view
                   ? t('retro.loadDebtProgress', 'Loading debt...')
                   : t('retro.noDebt', 'No active debt.')}
@@ -843,7 +844,7 @@ export function RetroPanel(): React.ReactElement {
 
           <div className="retro-col" id="retro-col-velocity">
             <div className="retro-col-header">
-              <h3 className="retro-col-title">{`⚡ ${t('retro.columnVelocity', 'Velocity')}`}</h3>
+              <h3 className="retro-col-title"><ZapIcon size={13} /> {t('retro.columnVelocity', 'Velocity')}</h3>
               <span className="retro-col-badge" id="badge-velocity">
                 {completedTodos.length}
               </span>
@@ -877,9 +878,9 @@ export function RetroPanel(): React.ReactElement {
                         </strong>
                         <span
                           style={{
-                            fontSize: '0.7rem',
+                            fontSize: 'var(--font-size-micro)',
                             padding: '1px 5px',
-                            borderRadius: '3px',
+                            borderRadius: 'var(--radius-xs)',
                             background: `color-mix(in srgb, ${qBg} 15%, var(--card-bg))`,
                             color: qBg,
                             border: `1px solid color-mix(in srgb, ${qBg} 40%, transparent)`,
@@ -897,7 +898,7 @@ export function RetroPanel(): React.ReactElement {
                 })}
               </div>
             ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.88rem', textAlign: 'center', padding: '2rem' }}>
+              <div style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-ui)', textAlign: 'center', padding: '2rem' }}>
                 {isLoading && !view
                   ? t('retro.loadCompletedProgress', 'Loading completed tasks...')
                   : t('retro.noVelocity', 'No tasks completed this week.')}

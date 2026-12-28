@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { useDrStep5Suggestions } from '../../store/dailyReviewStore';
+import { CalendarIcon, CheckSquareIcon, ClockIcon, EditIcon, FolderIcon, StarIcon, TagIcon } from '../ui/Icons';
 
 /**
  * Renders `#dr-ai-suggestions-list` contents (suggested new workstreams + extracted action cards
@@ -18,7 +19,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
     return (
       <div
         style={{
-          fontSize: '0.82rem',
+          fontSize: 'var(--font-size-small)',
           color: 'var(--text-muted)',
           textAlign: 'center',
           padding: '1rem',
@@ -36,7 +37,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
     return (
       <div
         style={{
-          fontSize: '0.82rem',
+          fontSize: 'var(--font-size-small)',
           color: 'var(--text-muted)',
           textAlign: 'center',
           padding: '1rem',
@@ -63,9 +64,9 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
         >
           <div
             style={{
-              fontSize: '0.8rem',
+              fontSize: 'var(--font-size-small)',
               fontWeight: 700,
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
               display: 'flex',
               alignItems: 'center',
               gap: '0.4rem',
@@ -121,7 +122,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                     >
                       <div
                         style={{
-                          fontSize: '0.85rem',
+                          fontSize: 'var(--font-size-ui)',
                           fontWeight: 700,
                           color: 'var(--text)',
                           lineHeight: 1.3,
@@ -135,17 +136,17 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                           'Click to open this workstream dossier',
                         )}
                       >
-                        <span style={{ color: 'var(--accent)' }}>📂</span> {displayTopic}
+                        <span style={{ color: 'var(--accent-text)' }}><FolderIcon size={14} /></span> {displayTopic}
                       </div>
                       <span
                         className="badge"
                         style={{
-                          fontSize: '0.65rem',
+                          fontSize: 'var(--font-size-micro)',
                           background: 'rgba(34, 197, 94, 0.15)',
                           color: '#22c55e',
                           border: '1px solid rgba(34, 197, 94, 0.4)',
                           padding: '2px 6px',
-                          borderRadius: '3px',
+                          borderRadius: 'var(--radius-xs)',
                           fontWeight: 600,
                           whiteSpace: 'nowrap',
                         }}
@@ -156,7 +157,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                     {wsItem.scope && (
                       <div
                         style={{
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           color: 'var(--text-muted)',
                           lineHeight: 1.3,
                         }}
@@ -181,7 +182,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                         }
                         style={{
                           padding: '3px 8px',
-                          fontSize: '0.72rem',
+                          fontSize: 'var(--font-size-caption)',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '0.25rem',
@@ -191,7 +192,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                           'Create a task linked to this workstream',
                         )}
                       >
-                        {`+ 📋 ${t('dailyreview.aiSuggestionBoardBtn', 'Task')}`}
+                        + <CheckSquareIcon size={13} /> {t('dailyreview.aiSuggestionBoardBtn', 'Task')}
                       </button>
                       <button
                         type="button"
@@ -201,7 +202,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                         }
                         style={{
                           padding: '3px 8px',
-                          fontSize: '0.72rem',
+                          fontSize: 'var(--font-size-caption)',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '0.25rem',
@@ -211,7 +212,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                           'Plan a time block in the planner for this workstream',
                         )}
                       >
-                        {`+ 📅 ${t('dailyreview.aiSuggestionPlannerBtn', 'Plan')}`}
+                        + <CalendarIcon size={13} /> {t('dailyreview.aiSuggestionPlannerBtn', 'Plan')}
                       </button>
                     </div>
                   </>
@@ -227,7 +228,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                     >
                       <div
                         style={{
-                          fontSize: '0.85rem',
+                          fontSize: 'var(--font-size-ui)',
                           fontWeight: 700,
                           color: 'var(--text)',
                           lineHeight: 1.3,
@@ -238,12 +239,12 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                       <span
                         className="badge"
                         style={{
-                          fontSize: '0.65rem',
+                          fontSize: 'var(--font-size-micro)',
                           background: 'rgba(245, 158, 11, 0.15)',
-                          color: '#f59e0b',
+                          color: 'var(--color-warning-text)',
                           border: '1px solid rgba(245, 158, 11, 0.4)',
                           padding: '2px 6px',
-                          borderRadius: '3px',
+                          borderRadius: 'var(--radius-xs)',
                           textTransform: 'uppercase',
                           fontWeight: 600,
                           whiteSpace: 'nowrap',
@@ -255,7 +256,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                     {wsItem.reason && (
                       <div
                         style={{
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           color: 'var(--text-muted)',
                           fontStyle: 'italic',
                           lineHeight: 1.3,
@@ -267,12 +268,12 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                     {wsItem.scope && (
                       <div
                         style={{
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           color: 'var(--text)',
                           lineHeight: 1.3,
                           background: 'var(--card-bg)',
                           padding: '4px 6px',
-                          borderRadius: '4px',
+                          borderRadius: 'var(--radius-xs)',
                           border: '1px solid var(--card-border)',
                         }}
                       >
@@ -282,12 +283,12 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                     {wsItem.tagDisplay && (
                       <div
                         style={{
-                          fontSize: '0.7rem',
-                          color: 'var(--accent)',
+                          fontSize: 'var(--font-size-micro)',
+                          color: 'var(--accent-text)',
                           fontWeight: 600,
                         }}
                       >
-                        {`🏷️ ${wsItem.tagDisplay}`}
+                        <TagIcon size={13} /> {wsItem.tagDisplay}
                       </div>
                     )}
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.2rem' }}>
@@ -300,7 +301,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                         }
                         style={{
                           padding: '4px 10px',
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '0.3rem',
@@ -330,7 +331,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
               : 'var(--color-medium, #f59e0b)';
         const btnLabel = item.isUpdate
           ? t('dailyreview.updateTaskBtn', 'Update Task')
-          : `📋 ${t('dailyreview.aiSuggestionBoardBtn', 'Board')}`;
+          : <><CheckSquareIcon size={13} /> {t('dailyreview.aiSuggestionBoardBtn', 'Board')}</>;
         const btnTooltip = item.isUpdate
           ? t(
               'dailyreview.updateTaskTooltip',
@@ -340,7 +341,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
               'dailyreview.aiSuggestionBoardTooltip',
               'Create a task on your board from this suggestion',
             );
-        const plannerBtnLabel = `📅 ${t('dailyreview.aiSuggestionPlannerBtn', 'Planner')}`;
+        const plannerBtnLabel = <><CalendarIcon size={13} /> {t('dailyreview.aiSuggestionPlannerBtn', 'Planner')}</>;
         const plannerBtnTooltip = t(
           'dailyreview.aiSuggestionPlannerTooltip',
           'Schedule a planner work block for this suggestion',
@@ -373,7 +374,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
             >
               <div
                 style={{
-                  fontSize: '0.85rem',
+                  fontSize: 'var(--font-size-ui)',
                   fontWeight: 600,
                   color: 'var(--text)',
                   lineHeight: 1.3,
@@ -386,12 +387,12 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                 <span
                   className="badge"
                   style={{
-                    fontSize: '0.65rem',
+                    fontSize: 'var(--font-size-micro)',
                     background: 'rgba(99, 102, 241, 0.15)',
                     color: 'var(--accent, #6366f1)',
                     border: '1px solid rgba(99, 102, 241, 0.35)',
                     padding: '2px 6px',
-                    borderRadius: '3px',
+                    borderRadius: 'var(--radius-xs)',
                     textTransform: 'uppercase',
                     fontWeight: 700,
                     whiteSpace: 'nowrap',
@@ -402,14 +403,14 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
               )}
             </div>
             {item.dependsOn && (
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                 {t('dailyreview.dependsOnLabel', 'Depends on:')} <code>{item.dependsOn}</code>
               </div>
             )}
             {item.reason && (
               <div
                 style={{
-                  fontSize: '0.72rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text-muted)',
                   fontStyle: 'italic',
                 }}
@@ -419,22 +420,22 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
             )}
             <div
               style={{
-                fontSize: '0.75rem',
+                fontSize: 'var(--font-size-caption)',
                 color: 'var(--text-muted)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
               }}
             >
-              <span>{`⏱ ${item.duration} min`}</span>
+              <span><ClockIcon size={13} /> {`${item.duration} min`}</span>
               <span
                 style={{
                   color: priorityBadgeColor,
                   fontWeight: 'bold',
-                  fontSize: '0.7rem',
+                  fontSize: 'var(--font-size-micro)',
                   border: `1px solid ${priorityBadgeColor}`,
                   padding: '2px 6px',
-                  borderRadius: '3px',
+                  borderRadius: 'var(--radius-xs)',
                   textTransform: 'uppercase',
                 }}
               >
@@ -458,7 +459,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                       borderRadius: 'var(--radius-sm)',
                       padding: '5px 8px',
                       cursor: 'pointer',
-                      fontSize: '0.78rem',
+                      fontSize: 'var(--font-size-small)',
                     }}
                     title={t('dailyreview.aiSuggestionOpenBlock', 'Click to edit planned block')}
                     role="button"
@@ -471,7 +472,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                       )
                     }
                   >
-                    <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                    <span style={{ color: 'var(--accent-text)', fontWeight: 600 }}>
                       {item.actionState.label}
                     </span>
                     <span
@@ -484,10 +485,10 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                         flex: 1,
                       }}
                     >
-                      {`📅 ${item.actionState.displayText}`}
+                      <CalendarIcon size={13} /> {item.actionState.displayText}
                     </span>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', flexShrink: 0 }}>
-                      ✏️
+                    <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', flexShrink: 0 }}>
+                      <EditIcon size={13} />
                     </span>
                   </div>
                 ) : (
@@ -502,7 +503,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                       borderRadius: 'var(--radius-sm)',
                       padding: '5px 8px',
                       cursor: 'pointer',
-                      fontSize: '0.78rem',
+                      fontSize: 'var(--font-size-small)',
                     }}
                     title={t('dailyreview.aiSuggestionOpenTask', 'Click to open task')}
                     role="button"
@@ -534,12 +535,12 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                       }}
                     >
                       {item.actionState.kind === 'todo-elevated'
-                        ? `⭐ 📋 ${item.actionState.displayText}`
-                        : `📋 ${item.actionState.displayText}`}
+                        ? <><StarIcon size={13} /> <CheckSquareIcon size={13} /> {item.actionState.displayText}</>
+                        : <><CheckSquareIcon size={13} /> {item.actionState.displayText}</>}
                     </span>
                     <span
                       style={{
-                        fontSize: '0.65rem',
+                        fontSize: 'var(--font-size-micro)',
                         color: 'var(--text-muted)',
                         flexShrink: 0,
                       }}
@@ -559,7 +560,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                     }
                     style={{
                       padding: '4px 8px',
-                      fontSize: '0.72rem',
+                      fontSize: 'var(--font-size-caption)',
                       flex: 1,
                       display: 'flex',
                       alignItems: 'center',
@@ -579,7 +580,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                     }
                     style={{
                       padding: '4px 8px',
-                      fontSize: '0.72rem',
+                      fontSize: 'var(--font-size-caption)',
                       flex: 1,
                       display: 'flex',
                       alignItems: 'center',

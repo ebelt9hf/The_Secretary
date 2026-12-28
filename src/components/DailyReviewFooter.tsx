@@ -165,7 +165,7 @@ export function DailyReviewFooter({
                 width: '280px',
                 background: 'var(--card-bg-alt)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '8px',
+                borderRadius: 'var(--radius-md)',
                 boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
                 padding: '10px',
                 zIndex: 100,
@@ -177,7 +177,7 @@ export function DailyReviewFooter({
                 id="dr-ai-regenerate-label"
                 htmlFor="dr-ai-regenerate-context"
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   fontWeight: 600,
                   color: 'var(--text)',
                   marginBottom: '2px',
@@ -196,11 +196,11 @@ export function DailyReviewFooter({
                 style={{
                   width: '100%',
                   height: '60px',
-                  fontSize: '0.8rem',
+                  fontSize: 'var(--font-size-small)',
                   padding: '6px',
                   resize: 'none',
                   border: '1px solid var(--card-border)',
-                  borderRadius: '4px',
+                  borderRadius: 'var(--radius-xs)',
                   outline: 'none',
                   background: 'var(--card-bg)',
                   color: 'var(--text)',
@@ -216,7 +216,7 @@ export function DailyReviewFooter({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   color: 'var(--text)',
                   cursor: 'pointer',
                 }}
@@ -246,7 +246,7 @@ export function DailyReviewFooter({
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                  style={{ padding: '4px 8px', fontSize: 'var(--font-size-caption)' }}
                   onClick={() => window.DailyReviewController?.hideRegeneratePopover?.()}
                   title={t('common.cancelTooltip', 'Cancel without saving changes')}
                 >
@@ -255,7 +255,7 @@ export function DailyReviewFooter({
                 <button
                   type="button"
                   className="btn btn-primary"
-                  style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                  style={{ padding: '4px 8px', fontSize: 'var(--font-size-caption)' }}
                   onClick={() => void window.DailyReviewController?.submitRegenerateWithContext?.()}
                   title={t(
                     'dailyreview.regenerateBtnTooltip',

@@ -21,6 +21,7 @@ import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import { overlaysRepository } from '../store/ui/overlaysRepository';
 import type { DailyReviewSuggestionActionState } from '../types/secretary';
+import { iconHtml } from '../services/iconHtml';
 
 'use strict';
 
@@ -454,6 +455,13 @@ function _stripHtml(html: unknown): string {
     str = str.replace(/<[^>]*>/g, '');
   } while (str !== prev);
   return str.replace(/[<>]/g, '');
+}
+
+/** Text without tags, and with `&amp;` as `&`: the caller escapes it again when writing HTML. */
+function _plainText(html: unknown): string {
+  const decoder = document.createElement('textarea');
+  decoder.innerHTML = _stripHtml(html);
+  return decoder.value;
 }
 
 const DailyReviewController = {
@@ -1131,17 +1139,17 @@ const DailyReviewController = {
     } else {
       html += `<ul>\n`;
       for (const n of notes) {
-        let plainSummary = _stripHtml(n.summary).trim();
+        let plainSummary = _plainText(n.summary).trim();
         let parsed: DailyReviewParsedNote | null = null;
         if (!plainSummary && n.path && typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
           try {
             const rawHtml = await StorageAPI.readNoteContent(n.path);
             parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(rawHtml) : null;
             if (parsed && parsed.summary) {
-              plainSummary = _stripHtml(parsed.summary).trim();
+              plainSummary = _plainText(parsed.summary).trim();
             }
             if (!plainSummary && parsed && parsed.mainHTML) {
-              const text = _stripHtml(parsed.mainHTML).trim();
+              const text = _plainText(parsed.mainHTML).trim();
               if (text) plainSummary = text.slice(0, 300) + (text.length > 300 ? '...' : '');
             }
           } catch (e) {
@@ -1265,15 +1273,15 @@ const DailyReviewController = {
       (typeof manifest !== 'undefined' && Array.isArray(manifest) ? manifest.find(n => n.path === notePath) : null);
     if (!note) return;
 
-    let summaryText = _stripHtml(note.summary).trim();
+    let summaryText = _plainText(note.summary).trim();
     let parsed: DailyReviewParsedNote | null = null;
     if (!summaryText && note.path && typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
       try {
         const raw = await StorageAPI.readNoteContent(note.path);
         parsed = (typeof parseNoteHTML === 'function') ? parseNoteHTML(raw) : null;
-        if (parsed?.summary) summaryText = _stripHtml(parsed.summary).trim();
+        if (parsed?.summary) summaryText = _plainText(parsed.summary).trim();
         else if (parsed?.mainHTML) {
-          const textVal = _stripHtml(parsed.mainHTML).trim();
+          const textVal = _plainText(parsed.mainHTML).trim();
           if (textVal) summaryText = textVal.slice(0, 300) + (textVal.length > 300 ? '...' : '');
         }
       } catch (e) {}
@@ -2322,13 +2330,13 @@ const DailyReviewController = {
     
     const titleEl = document.createElement('h3');
     titleEl.style.margin = '0';
-    titleEl.style.fontSize = '1.1rem';
+    titleEl.style.fontSize = 'var(--font-size-lg)';
     titleEl.style.fontWeight = '600';
     titleEl.textContent = t('dailyreview.assocModalTitle', { title: event.title || 'Session' }) || `Link note: ${event.title || 'Session'}`;
     box.appendChild(titleEl);
     
     const subtext = document.createElement('div');
-    subtext.style.fontSize = '0.8rem';
+    subtext.style.fontSize = 'var(--font-size-small)';
     subtext.style.color = 'var(--text-muted)';
     subtext.textContent = `${this.getReviewDateDisplay()} | ${event.startTime || ''} - ${event.endTime || ''}`;
     box.appendChild(subtext);
@@ -2342,7 +2350,7 @@ const DailyReviewController = {
     createBtn.style.justifyContent = 'center';
     createBtn.style.alignItems = 'center';
     createBtn.style.gap = '8px';
-    createBtn.innerHTML = `📝 ${t('dailyreview.assocModalCreateBtn') || 'Create a new note'}`;
+    createBtn.innerHTML = `${iconHtml('doc')} ${t('dailyreview.assocModalCreateBtn') || 'Create a new note'}`;
     createBtn.onclick = async () => {
       overlay.remove();
       await this.createNoteForUnassociatedBlock(event.id);
@@ -2358,7 +2366,7 @@ const DailyReviewController = {
     ignoreBtn.style.justifyContent = 'center';
     ignoreBtn.style.alignItems = 'center';
     ignoreBtn.style.gap = '8px';
-    ignoreBtn.innerHTML = `🚫 ${t('dailyreview.assocModalIgnoreBtn') || 'Ignore (No note needed)'}`;
+    ignoreBtn.innerHTML = `${iconHtml('slash')} ${t('dailyreview.assocModalIgnoreBtn') || 'Ignore (No note needed)'}`;
     ignoreBtn.onclick = () => {
       this.ignoredBlockIds.add(event.id);
       this.saveIgnoredBlocks();
@@ -2377,7 +2385,7 @@ const DailyReviewController = {
     const searchLabel = document.createElement('label');
     searchLabel.id = 'dr-modal-search-label';
     searchLabel.htmlFor = 'dr-modal-note-search';
-    searchLabel.style.fontSize = '0.8rem';
+    searchLabel.style.fontSize = 'var(--font-size-small)';
     searchLabel.style.fontWeight = '600';
     searchLabel.style.color = 'var(--text-muted)';
     searchLabel.textContent = t('dailyreview.assocModalSearchLabel') || 'Associate an existing note:';
@@ -2511,14 +2519,14 @@ const DailyReviewController = {
         badge.className = 'badge';
         badge.textContent = t('planner.linkedNote') || 'Linked';
         badge.title = `Linked to: ${ownerEvent?.title || ownerEvent?.id || ''}`;
-        badge.style.cssText = 'background:var(--warning-bg,#fef3c7); color:var(--warning-text,#d97706); padding:2px 6px; border-radius:4px; font-size:0.7rem; font-weight:600; margin-left:8px; flex-shrink:0;';
+        badge.style.cssText = 'background:var(--color-warning-bg); color:var(--color-warning-text); padding:2px 6px; border-radius:var(--radius-xs); font-size:var(--font-size-micro); font-weight:600; margin-left:8px; flex-shrink:0;';
         rowDiv.appendChild(badge);
         item.classList.add('linked');
       }
       item.appendChild(rowDiv);
 
       const dSpan = document.createElement('span');
-      dSpan.style.fontSize = '0.7rem';
+      dSpan.style.fontSize = 'var(--font-size-micro)';
       dSpan.style.color = 'var(--text-muted)';
       dSpan.textContent = note.date || '';
       item.appendChild(dSpan);
@@ -2554,7 +2562,7 @@ const DailyReviewController = {
 
       if (allNotes.length === 0) {
         const empty = document.createElement('div');
-        empty.style.cssText = 'padding:8px 12px; font-size:0.8rem; color:var(--text-muted);';
+        empty.style.cssText = 'padding:8px 12px; font-size:var(--font-size-small); color:var(--text-muted);';
         empty.textContent = t('common.noResults') || 'No results';
         resultsList.appendChild(empty);
         resultsList.style.display = 'block';
@@ -3329,16 +3337,16 @@ const DailyReviewController = {
       proposal.scratchpadLog.forEach(log => {
         if (!log) return;
         markup += `
-          <div class="scratchpad-log-entry" style="margin-bottom:8px; padding:8px; border:1px solid var(--card-border); border-radius:6px; background:var(--card-bg);">
-            <div style="font-weight:600; font-size:0.84rem; color:var(--accent);">Step ${log.step}: ${escH(log.title || '')}</div>
-            <div style="color:var(--text); font-size:0.82rem; white-space:pre-wrap;">${escH(typeof log.content === 'string' ? log.content : JSON.stringify(log.content, null, 2))}</div>
+          <div class="scratchpad-log-entry" style="margin-bottom:8px; padding:8px; border:1px solid var(--card-border); border-radius:var(--radius-sm); background:var(--card-bg);">
+            <div style="font-weight:600; font-size:var(--font-size-small); color:var(--accent);">Step ${log.step}: ${escH(log.title || '')}</div>
+            <div style="color:var(--text); font-size:var(--font-size-small); white-space:pre-wrap;">${escH(typeof log.content === 'string' ? log.content : JSON.stringify(log.content, null, 2))}</div>
           </div>
         `;
       });
     }
 
     this.setView({
-      integratedScratchpadHtml: markup || '<div style="color:var(--text-muted); font-size:0.85rem;">No scratchpad details.</div>'
+      integratedScratchpadHtml: markup || '<div style="color:var(--text-muted); font-size:var(--font-size-ui);">No scratchpad details.</div>'
     });
   },
 
@@ -3473,7 +3481,7 @@ const DailyReviewController = {
     }
     this.renderStep3ListBadges();
 
-    toast(`🎉 ${(typeof t === 'function' ? t('refactor.successToast') : null) || 'Note successfully refactored!'}`);
+    toast(`${(typeof t === 'function' ? t('refactor.successToast') : null) || 'Note successfully refactored!'}`);
 
     // Advance to next note
     this.advanceToNextNote();

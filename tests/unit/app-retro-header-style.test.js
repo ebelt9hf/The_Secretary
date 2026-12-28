@@ -36,7 +36,7 @@ describe('Retrospective Header & Week Navigation Styling Parity', () => {
     expect(retroRule).toContain('box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);');
     expect(plannerRule).toContain('box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);');
     expect(retroRule).toContain('background: var(--card-bg);');
-    expect(retroRule).toContain('border-radius: var(--radius-md, 8px);');
+    expect(retroRule).toContain('border-radius: var(--radius-md);');
   });
 
   it('retro-nav-btn and retro-nav-group styling match planner-nav-btn and planner-nav-group', () => {
@@ -45,7 +45,7 @@ describe('Retrospective Header & Week Navigation Styling Parity', () => {
     const retroNavBtnRule = retroNavBtnMatch[1];
 
     expect(retroNavBtnRule).toContain('border-radius: var(--radius-sm);');
-    expect(retroNavBtnRule).toContain('font-size: 0.8rem;');
+    expect(retroNavBtnRule).toContain('font-size: var(--font-size-small);');
     expect(retroNavBtnRule).toContain('padding: 0.25rem 0.75rem;');
 
     const retroNavGroupMatch = collabCss.match(/\.retro-nav-group\s*\{([^}]+)\}/);

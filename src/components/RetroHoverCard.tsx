@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { useRetroHoverState } from '../store/retroHoverStore';
+import { DocIcon, MoonIcon } from './ui/Icons';
 
 /**
  * React hover tooltip card rendered under `#tab-retro-wrapper` (`#retro-hover-card`).
@@ -51,7 +52,7 @@ export function RetroHoverCard(): React.ReactElement {
         <>
           <div className="retro-hover-header">
             <div className="retro-hover-title">
-              <span>🌙</span>
+              <span><MoonIcon size={14} /></span>
               <span>{titleText}</span>
             </div>
             {showEstimate && (
@@ -63,7 +64,7 @@ export function RetroHoverCard(): React.ReactElement {
           <div className="retro-hover-desc">{descText}</div>
           <div className="retro-hover-meta">
             <span className="retro-hover-badge" title={notesText}>
-              {`📝 ${notesText}`}
+              <DocIcon size={12} /> {notesText}
             </span>
           </div>
           <button

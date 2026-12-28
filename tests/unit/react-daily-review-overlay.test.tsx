@@ -613,7 +613,7 @@ describe('React DailyReviewOverlay', () => {
     // Unassociated block card buttons
     const blockCards = listEl.querySelectorAll('.dr-unassociated-block-card');
     expect(blockCards.length).toBe(2);
-    fireEvent.click(blockCards[0].querySelector('button.btn-primary')!);
+    fireEvent.click(blockCards[0].querySelector('button.btn:not(.btn-dr-direct-ignore)')!);
     expect(openBlockAssociationModal).toHaveBeenCalledWith('ev-unlinked');
     fireEvent.click(blockCards[0].querySelector('.btn-dr-direct-ignore')!);
     expect(toggleBlockIgnored).toHaveBeenCalledWith('ev-unlinked');

@@ -22,12 +22,21 @@ import {
 } from '../../store/dailyReviewStore';
 import { FormatToolbar } from '../ui/FormatToolbar';
 import {
+  AlertTriangleIcon,
+  BarChartIcon,
   CalendarIcon,
+  CheckSquareIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ClockIcon,
   CloseIcon,
   DocIcon,
   GitBranchIcon,
   HelpCircleIcon,
+  ScaleIcon,
+  SlashCircleIcon,
   SparklesIcon,
+  TargetIcon,
   ZapIcon,
 } from '../ui/Icons';
 
@@ -209,7 +218,7 @@ export function DailyReviewOverlay(): React.ReactElement {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span
                 style={{
-                  fontSize: '1.15rem',
+                  fontSize: 'var(--font-size-lg)',
                   fontWeight: 700,
                   color: 'var(--text)',
                   display: 'flex',
@@ -289,7 +298,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                 </h2>
                 <p
                   id="dr-start-desc"
-                  style={{ color: 'var(--text-muted)', fontSize: '0.95rem', marginBottom: '1.5rem' }}
+                  style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-body)', marginBottom: '1.5rem' }}
                 >
                   {t(
                     'dailyreview.startDesc',
@@ -303,7 +312,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   <label
                     htmlFor="dr-target-date"
                     id="dr-start-date-label"
-                    style={{ fontWeight: 500, fontSize: '0.9rem' }}
+                    style={{ fontWeight: 500, fontSize: 'var(--font-size-ui)', whiteSpace: 'nowrap' }}
                   >
                     {t('dailyreview.startDateLabel', 'Day to review:')}
                   </label>
@@ -312,7 +321,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     name="dr-target-date"
                     type="date"
                     className="dr-review-date-input"
-                    style={{ padding: '6px 12px', fontSize: '0.95rem', fontFamily: 'inherit' }}
+                    style={{ padding: '6px 12px', fontSize: 'var(--font-size-body)', fontFamily: 'inherit' }}
                     title={t('dailyreview.reviewDateTitle', 'Choose the date to review')}
                     aria-label={t('dailyreview.reviewDateAria', 'Review date')}
                     value={reviewDateValue}
@@ -328,7 +337,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   className="btn btn-primary"
                   id="btn-dr-start"
                   onClick={() => window.startDailyReviewForSelectedDate?.()}
-                  style={{ padding: '10px 24px', fontSize: '1.05rem', fontWeight: 600 }}
+                  style={{ padding: '10px 24px', fontSize: 'var(--font-size-body)', fontWeight: 600 }}
                   title={t(
                     'dailyreview.startBtnTooltip',
                     'Start the Daily Review for the selected date',
@@ -358,18 +367,6 @@ export function DailyReviewOverlay(): React.ReactElement {
                 minHeight: 0,
               }}
             >
-              <h3 id="dr-step1-title" style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text)' }}>
-                {t('dailyreview.step1Title', 'Inbox Triage (Stash)')}
-              </h3>
-              <p
-                id="dr-step1-desc"
-                style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}
-              >
-                {t(
-                  'dailyreview.step1Desc',
-                  'Review quick stash notes and turn them into tasks, meeting notes, calendar blocks, or discard them.',
-                )}
-              </p>
               <div
                 id="stash-routing-grid"
                 className="stash-routing-grid"
@@ -442,18 +439,6 @@ export function DailyReviewOverlay(): React.ReactElement {
                 minHeight: 0,
               }}
             >
-              <h3 id="dr-step2-title" style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text)' }}>
-                {t('dailyreview.step2Title', 'Planner Review & Schedule Quality')}
-              </h3>
-              <p
-                id="dr-step2-desc"
-                style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}
-              >
-                {t(
-                  'dailyreview.step2Desc',
-                  "Adjust today's schedule to match reality, validate completed meetings, and plan next steps.",
-                )}
-              </p>
               <div
                 ref={registerPlannerQaContentRef}
                 id="dr-planner-qa-content"
@@ -490,36 +475,17 @@ export function DailyReviewOverlay(): React.ReactElement {
               <div
                 style={{
                   display: 'flex',
-                  justifyContent: 'space-between',
+                  justifyContent: 'flex-end',
                   alignItems: 'flex-start',
                   gap: '1rem',
                   flexWrap: 'wrap',
                 }}
               >
-                <div>
-                  <h3
-                    id="dr-step3-title"
-                    style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text)' }}
-                    data-i18n="dailyreview.step3Title"
-                  >
-                    {t('dailyreview.step3Title', 'Notes & Decisions Review')}
-                  </h3>
-                  <p
-                    id="dr-step3-desc"
-                    style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}
-                    data-i18n="dailyreview.step3Desc"
-                  >
-                    {t(
-                      'dailyreview.step3Desc',
-                      "Review today's notes, link planner blocks as needed, and extract decisions.",
-                    )}
-                  </p>
-                </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <button
                     type="button"
                     className={
-                      view.batchRunning ? 'btn btn-primary dr-batch-btn loading' : 'btn btn-primary dr-batch-btn'
+                      view.batchRunning ? 'btn dr-batch-btn loading' : 'btn dr-batch-btn'
                     }
                     id="btn-dr-batch-perfect"
                     disabled={view.batchRunning}
@@ -554,6 +520,8 @@ export function DailyReviewOverlay(): React.ReactElement {
                   type="button"
                   className="dr-step3-toggle-btn"
                   id="btn-dr-step3-note-toggle"
+                  aria-controls="dr-step3-notes-pane"
+                  aria-expanded={view.step3NotePaneVisible}
                   onClick={() => window.DailyReviewController?.toggleStep3EditorPane?.()}
                   title={
                     view.step3NotePaneVisible
@@ -561,7 +529,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                       : t('dailyreview.step3EditorExpandTitle')
                   }
                 >
-                  {view.step3NotePaneVisible ? '-' : '+'}
+                  {view.step3NotePaneVisible ? <ChevronLeftIcon size={14} /> : <ChevronRightIcon size={14} />}
                 </button>
                 <div
                   ref={registerStep3NotesPaneRef}
@@ -588,7 +556,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                       margin: '0.6rem 0.6rem 0 0.6rem',
                       background: 'var(--card-bg-alt)',
                       border: '1px solid var(--card-border)',
-                      borderRadius: '8px',
+                      borderRadius: 'var(--radius-md)',
                     }}
                   >
                     <div
@@ -597,7 +565,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         marginBottom: '6px',
-                        fontSize: '0.82rem',
+                        fontSize: 'var(--font-size-small)',
                       }}
                     >
                       <span
@@ -611,7 +579,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         type="button"
                         className="btn btn-secondary"
                         id="btn-dr-cancel-batch"
-                        style={{ padding: '2px 8px', fontSize: '0.75rem' }}
+                        style={{ padding: '2px 8px', fontSize: 'var(--font-size-caption)' }}
                         onClick={() => window.DailyReviewController?.cancelBatchPerfectNotes?.()}
                         data-i18n-title="dailyreview.cancelBatchTooltip"
                         title={t('dailyreview.cancelBatchTooltip', 'Cancel batch conversion')}
@@ -626,7 +594,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         width: '100%',
                         height: '6px',
                         background: 'var(--card-border)',
-                        borderRadius: '3px',
+                        borderRadius: 'var(--radius-xs)',
                         overflow: 'hidden',
                       }}
                     >
@@ -707,17 +675,17 @@ export function DailyReviewOverlay(): React.ReactElement {
                           justifyContent: 'space-between',
                           alignItems: 'center',
                           gap: '8px',
-                          fontSize: '0.84rem',
+                          fontSize: 'var(--font-size-small)',
                           fontWeight: 600,
                         }}
                       >
-                        <span style={{ color: 'var(--accent)' }}>
-                          {`✨ ${t('dailyreview.statusReady', 'Perfect Note proposal ready')}`}
+                        <span style={{ color: 'var(--accent-text)' }}>
+                          <SparklesIcon size={13} /> {t('dailyreview.statusReady', 'Perfect Note proposal ready')}
                         </span>
                         <button
                           type="button"
                           className="btn btn-primary"
-                          style={{ fontSize: '0.75rem', padding: '3px 10px' }}
+                          style={{ fontSize: 'var(--font-size-caption)', padding: '3px 10px' }}
                           onClick={() => controller()?.showActiveNoteProposal?.()}
                           data-i18n-title="dailyreview.viewProposalTooltip"
                           title={t(
@@ -737,7 +705,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                           alignItems: 'center',
                           justifyContent: 'center',
                           color: 'var(--text-muted)',
-                          fontSize: '1.1rem',
+                          fontSize: 'var(--font-size-lg)',
                           padding: '24px',
                           textAlign: 'center',
                         }}
@@ -779,7 +747,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                           gap: '6px',
                           background: 'color-mix(in srgb, var(--card-bg-alt) 80%, var(--card-bg))',
                           padding: '4px',
-                          borderRadius: '10px',
+                          borderRadius: 'var(--radius-md)',
                           border: '1px solid var(--card-border)',
                         }}
                       >
@@ -861,10 +829,10 @@ export function DailyReviewOverlay(): React.ReactElement {
                     <div
                       id="dr-integrated-tab-desc"
                       style={{
-                        fontSize: '0.82rem',
+                        fontSize: 'var(--font-size-small)',
                         color: 'var(--text-muted)',
                         padding: '3px 8px',
-                        borderRadius: '6px',
+                        borderRadius: 'var(--radius-sm)',
                         background: 'var(--card-bg-alt)',
                         flexShrink: 0,
                       }}
@@ -879,16 +847,16 @@ export function DailyReviewOverlay(): React.ReactElement {
                               alignItems: 'center',
                               gap: '6px',
                               marginLeft: '8px',
-                              fontSize: '0.78rem',
+                              fontSize: 'var(--font-size-small)',
                               fontWeight: 600,
                               opacity: 0.85,
                             }}
                           >
                             <span>
-                              {`📊 ${t('refactor.metricWords', '{count} words ({change}%)', { count: metrics.words, change: `${metrics.diffPercent > 0 ? '+' : ''}${metrics.diffPercent}` })}`}
+                              <BarChartIcon size={13} /> {`${t('refactor.metricWords', '{count} words ({change}%)', { count: metrics.words, change: `${metrics.diffPercent > 0 ? '+' : ''}${metrics.diffPercent}` })}`}
                             </span>
                             {' • '}
-                            <span>{`⏱ ${t('refactor.metricReadTime', '~{minutes} min read', { minutes: metrics.readMin })}`}</span>
+                            <span><ClockIcon size={13} /> {t('refactor.metricReadTime', '~{minutes} min read', { minutes: metrics.readMin })}</span>
                           </span>
                         </>
                       )}
@@ -902,7 +870,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         flexShrink: 0,
                         background: 'rgba(99,102,241,0.08)',
                         border: '1px solid rgba(99,102,241,0.3)',
-                        borderRadius: '8px',
+                        borderRadius: 'var(--radius-md)',
                         padding: '8px 12px',
                       }}
                     />
@@ -914,7 +882,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         flexShrink: 0,
                         background: 'rgba(245, 158, 11, 0.1)',
                         border: '1px solid rgba(245, 158, 11, 0.35)',
-                        borderRadius: '8px',
+                        borderRadius: 'var(--radius-md)',
                         padding: '8px 12px',
                       }}
                     >
@@ -924,17 +892,17 @@ export function DailyReviewOverlay(): React.ReactElement {
                             style={{
                               fontWeight: 700,
                               color: '#b45309',
-                              fontSize: '0.85rem',
+                              fontSize: 'var(--font-size-ui)',
                               marginBottom: '4px',
                             }}
                           >
-                            {`⚠️ ${t('refactor.clarificationTitle', 'Points of Clarification')}:`}
+                            <AlertTriangleIcon size={13} /> {`${t('refactor.clarificationTitle', 'Points of Clarification')}:`}
                           </div>
                           <ul
                             style={{
                               margin: 0,
                               paddingLeft: '18px',
-                              fontSize: '0.82rem',
+                              fontSize: 'var(--font-size-small)',
                               color: 'var(--text)',
                             }}
                           >
@@ -957,7 +925,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                       style={{
                         margin: 0,
                         padding: '2px 6px',
-                        borderRadius: '8px',
+                        borderRadius: 'var(--radius-md)',
                         background: 'var(--card-bg-alt)',
                         border: '1px solid var(--card-border)',
                         display: isScratchpad ? 'none' : 'flex',
@@ -1001,7 +969,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                           padding: '1.2rem',
                           background: 'var(--card-bg)',
                           border: '1px solid var(--card-border)',
-                          borderRadius: '8px',
+                          borderRadius: 'var(--radius-md)',
                           lineHeight: 1.6,
                           color: 'var(--text)',
                         }}
@@ -1038,15 +1006,15 @@ export function DailyReviewOverlay(): React.ReactElement {
                                 style={{
                                   background: 'var(--card-bg-alt)',
                                   border: '1px solid var(--card-border)',
-                                  borderRadius: '10px',
+                                  borderRadius: 'var(--radius-md)',
                                   padding: '12px 14px',
                                 }}
                               >
                                 <div
                                   style={{
                                     fontWeight: 700,
-                                    fontSize: '0.88rem',
-                                    color: 'var(--accent)',
+                                    fontSize: 'var(--font-size-ui)',
+                                    color: 'var(--accent-text)',
                                     marginBottom: '10px',
                                     display: 'flex',
                                     justifyContent: 'space-between',
@@ -1054,7 +1022,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                                   }}
                                 >
                                   <span>
-                                    {`⚡ ${t('refactor.proposedActionsHeader', 'Proposed Actions & Decisions')}`}
+                                    <ZapIcon size={13} /> {t('refactor.proposedActionsHeader', 'Proposed Actions & Decisions')}
                                   </span>
                                 </div>
 
@@ -1063,12 +1031,12 @@ export function DailyReviewOverlay(): React.ReactElement {
                                     <div
                                       style={{
                                         fontWeight: 700,
-                                        fontSize: '0.8rem',
+                                        fontSize: 'var(--font-size-small)',
                                         color: 'var(--text)',
                                         marginBottom: '6px',
                                       }}
                                     >
-                                      {`🎯 ${t('refactor.proposedDecisions', 'Decisions')} (${step3Actions.decisions.length})`}
+                                      <TargetIcon size={13} /> {`${t('refactor.proposedDecisions', 'Decisions')} (${step3Actions.decisions.length})`}
                                     </div>
                                     <div
                                       style={{
@@ -1086,7 +1054,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                                             gap: '8px',
                                             background: 'var(--card-bg)',
                                             border: '1px solid var(--card-border)',
-                                            borderRadius: '6px',
+                                            borderRadius: 'var(--radius-sm)',
                                             padding: '6px 10px',
                                           }}
                                         >
@@ -1105,9 +1073,9 @@ export function DailyReviewOverlay(): React.ReactElement {
                                           />
                                           <span
                                             className="note-decision-badge"
-                                            style={{ fontSize: '0.68rem' }}
+                                            style={{ fontSize: 'var(--font-size-micro)' }}
                                           >
-                                            🎯 Decision
+                                            <TargetIcon size={13} /> Decision
                                           </span>
                                           <input
                                             type="text"
@@ -1118,10 +1086,10 @@ export function DailyReviewOverlay(): React.ReactElement {
                                             defaultValue={dec.text}
                                             style={{
                                               flex: 1,
-                                              fontSize: '0.82rem',
+                                              fontSize: 'var(--font-size-small)',
                                               padding: '2px 6px',
                                               border: '1px solid var(--card-border)',
-                                              borderRadius: '4px',
+                                              borderRadius: 'var(--radius-xs)',
                                               background: 'var(--card-bg-alt)',
                                               color: 'var(--text)',
                                             }}
@@ -1138,12 +1106,12 @@ export function DailyReviewOverlay(): React.ReactElement {
                                     <div
                                       style={{
                                         fontWeight: 700,
-                                        fontSize: '0.8rem',
+                                        fontSize: 'var(--font-size-small)',
                                         color: 'var(--text)',
                                         marginBottom: '6px',
                                       }}
                                     >
-                                      {`📋 ${t('refactor.proposedTodos', 'Todos & Tasks')} (${step3Actions.todos.length})`}
+                                      <CheckSquareIcon size={13} /> {`${t('refactor.proposedTodos', 'Todos & Tasks')} (${step3Actions.todos.length})`}
                                     </div>
                                     <div
                                       style={{
@@ -1161,7 +1129,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                                             gap: '8px',
                                             background: 'var(--card-bg)',
                                             border: '1px solid var(--card-border)',
-                                            borderRadius: '6px',
+                                            borderRadius: 'var(--radius-sm)',
                                             padding: '6px 10px',
                                           }}
                                         >
@@ -1187,10 +1155,10 @@ export function DailyReviewOverlay(): React.ReactElement {
                                             defaultValue={todo.title}
                                             style={{
                                               flex: 1,
-                                              fontSize: '0.82rem',
+                                              fontSize: 'var(--font-size-small)',
                                               padding: '2px 6px',
                                               border: '1px solid var(--card-border)',
-                                              borderRadius: '4px',
+                                              borderRadius: 'var(--radius-xs)',
                                               background: 'var(--card-bg-alt)',
                                               color: 'var(--text)',
                                             }}
@@ -1215,10 +1183,10 @@ export function DailyReviewOverlay(): React.ReactElement {
                           padding: '1.2rem',
                           background: 'var(--card-bg-alt)',
                           border: '1px solid var(--card-border)',
-                          borderRadius: '8px',
+                          borderRadius: 'var(--radius-md)',
                           lineHeight: 1.5,
                           color: 'var(--text)',
-                          fontSize: '0.88rem',
+                          fontSize: 'var(--font-size-ui)',
                         }}
                       >
                         <div
@@ -1311,7 +1279,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         padding: '10px 12px',
                         border: '1px solid var(--card-border)',
                         background: 'var(--card-bg-alt)',
-                        borderRadius: '8px',
+                        borderRadius: 'var(--radius-md)',
                         flexDirection: 'column',
                         gap: '8px',
                       }}
@@ -1325,7 +1293,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         }}
                       >
                         <span
-                          style={{ fontSize: '0.83rem', fontWeight: 600, color: 'var(--text)' }}
+                          style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text)' }}
                           data-i18n="refactor.feedbackTitle"
                         >
                           {t('refactor.feedbackTitle', 'Option C Instructions:')}
@@ -1333,7 +1301,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         <button
                           type="button"
                           className="btn"
-                          style={{ padding: '2px 6px', fontSize: '0.75rem' }}
+                          style={{ padding: '2px 6px', fontSize: 'var(--font-size-caption)' }}
                           onClick={() =>
                             window.DailyReviewController?.toggleIntegratedFeedbackDrawer?.(false)
                           }
@@ -1354,9 +1322,9 @@ export function DailyReviewOverlay(): React.ReactElement {
                           style={{
                             flex: 1,
                             padding: '6px 10px',
-                            fontSize: '0.84rem',
+                            fontSize: 'var(--font-size-small)',
                             border: '1px solid var(--card-border)',
-                            borderRadius: '6px',
+                            borderRadius: 'var(--radius-sm)',
                             background: 'var(--card-bg)',
                             color: 'var(--text)',
                           }}
@@ -1427,7 +1395,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                 <div>
                   <h3
                     id="dr-step5-title"
-                    style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text)' }}
+                    style={{ margin: 0, fontSize: 'var(--font-size-lg)', color: 'var(--text)' }}
                   >
                     {aiEnabled
                       ? t('dailyreview.stepAITitle', 'Daily AI Synthesis')
@@ -1435,7 +1403,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   </h3>
                   <p
                     id="dr-step5-desc"
-                    style={{ margin: '2px 0 0 0', color: 'var(--text-muted)', fontSize: '0.82rem' }}
+                    style={{ margin: '2px 0 0 0', color: 'var(--text-muted)', fontSize: 'var(--font-size-small)' }}
                   >
                     {aiEnabled
                       ? t(
@@ -1465,7 +1433,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                 <span
                   id="dr-ai-loading-title"
                   style={{
-                    fontSize: '1.05rem',
+                    fontSize: 'var(--font-size-body)',
                     fontWeight: 600,
                     color: 'var(--text)',
                     marginBottom: '0.5rem',
@@ -1480,7 +1448,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     maxWidth: '380px',
                     height: '8px',
                     background: 'var(--card-border)',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--radius-xs)',
                     overflow: 'hidden',
                     marginBottom: '0.6rem',
                   }}
@@ -1497,7 +1465,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                 </div>
                 <div
                   style={{
-                    fontSize: '0.8rem',
+                    fontSize: 'var(--font-size-small)',
                     color: 'var(--text-muted)',
                     minHeight: '1.2rem',
                     textAlign: 'center',
@@ -1511,7 +1479,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   className="btn btn-secondary"
                   id="btn-dr-ai-cancel"
                   onClick={() => window.DailyReviewController?.cancelAISummaryGeneration?.()}
-                  style={{ marginTop: '0.5rem', padding: '6px 16px', fontSize: '0.85rem' }}
+                  style={{ marginTop: '0.5rem', padding: '6px 16px', fontSize: 'var(--font-size-ui)' }}
                   title={t('dailyreview.cancelAISummaryTooltip', 'Cancel daily summary generation')}
                   data-i18n-title="dailyreview.cancelAISummaryTooltip"
                 >
@@ -1603,7 +1571,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     gap: '6px',
                     background: 'color-mix(in srgb, var(--card-bg-alt) 80%, var(--card-bg))',
                     padding: '3px 6px',
-                    borderRadius: '8px',
+                    borderRadius: 'var(--radius-md)',
                     border: '1px solid var(--card-border)',
                     flexShrink: 0,
                   }}
@@ -1707,7 +1675,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   <div
                     id="dr-ai-meeting-summaries-label"
                     style={{
-                      fontSize: '0.85rem',
+                      fontSize: 'var(--font-size-ui)',
                       fontWeight: 600,
                       color: 'var(--text-muted)',
                       display: 'block',
@@ -1795,7 +1763,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                                 )
                               }
                             >
-                              {`📖 ${t('dailyreview.readNoteBtn', 'Read note')}`}
+                              <DocIcon size={13} /> {t('dailyreview.readNoteBtn', 'Read note')}
                             </button>
                             <button
                               type="button"
@@ -1810,7 +1778,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                                 )
                               }
                             >
-                              {`+ 📝 ${t('dailyreview.insertIntoSummaryBtn', 'Insert into summary')}`}
+                              + <DocIcon size={13} /> {t('dailyreview.insertIntoSummaryBtn', 'Insert into summary')}
                             </button>
                           </div>
                         </div>
@@ -1833,7 +1801,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   <div
                     id="dr-ai-workstream-updates-label"
                     style={{
-                      fontSize: '0.85rem',
+                      fontSize: 'var(--font-size-ui)',
                       fontWeight: 600,
                       color: 'var(--text-muted)',
                       display: 'block',
@@ -1862,7 +1830,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                       0 ? (
                       <div
                         style={{
-                          fontSize: '0.82rem',
+                          fontSize: 'var(--font-size-small)',
                           color: 'var(--text-muted)',
                           textAlign: 'center',
                           padding: '1.5rem',
@@ -1898,7 +1866,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                           >
                             <div
                               style={{
-                                fontSize: '0.9rem',
+                                fontSize: 'var(--font-size-ui)',
                                 fontWeight: 700,
                                 color: 'var(--text)',
                                 display: 'flex',
@@ -1906,16 +1874,16 @@ export function DailyReviewOverlay(): React.ReactElement {
                                 gap: '6px',
                               }}
                             >
-                              <span>{`⚖️ ${item.workstream}`}</span>
+                              <span><ScaleIcon size={13} /> {item.workstream}</span>
                             </div>
                             {item.isUntaggedSource && (
                               <span
                                 style={{
-                                  fontSize: '0.7rem',
+                                  fontSize: 'var(--font-size-micro)',
                                   background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
-                                  color: 'var(--accent)',
+                                  color: 'var(--accent-text)',
                                   padding: '2px 6px',
-                                  borderRadius: '4px',
+                                  borderRadius: 'var(--radius-xs)',
                                   fontWeight: 600,
                                   display: 'inline-flex',
                                   alignItems: 'center',
@@ -1938,8 +1906,8 @@ export function DailyReviewOverlay(): React.ReactElement {
                           </div>
                           <div
                             style={{
-                              fontSize: '0.83rem',
-                              color: 'var(--text-secondary)',
+                              fontSize: 'var(--font-size-small)',
+                              color: 'var(--text-muted)',
                               lineHeight: 1.4,
                               whiteSpace: 'pre-wrap',
                             }}
@@ -1957,7 +1925,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                             {item.status === 'syncing' ? (
                               <span
                                 style={{
-                                  fontSize: '0.75rem',
+                                  fontSize: 'var(--font-size-caption)',
                                   color: 'var(--text-muted)',
                                   display: 'flex',
                                   alignItems: 'center',
@@ -1976,7 +1944,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                             ) : item.status === 'synced' ? (
                               <span
                                 style={{
-                                  fontSize: '0.75rem',
+                                  fontSize: 'var(--font-size-caption)',
                                   color: 'var(--color-low, #10b981)',
                                   fontWeight: 600,
                                 }}
@@ -1984,14 +1952,14 @@ export function DailyReviewOverlay(): React.ReactElement {
                                 {`✓ ${t('dailyreview.workstreamAgentSynced', 'Synced with Workstream Agent')}`}
                               </span>
                             ) : item.status === 'cancelled' ? (
-                              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                {`🚫 ${t('dailyreview.workstreamAgentCancelled', 'Sync cancelled')}`}
+                              <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
+                                <SlashCircleIcon size={13} /> {t('dailyreview.workstreamAgentCancelled', 'Sync cancelled')}
                               </span>
                             ) : (
                               <span
-                                style={{ fontSize: '0.75rem', color: 'var(--color-high, #ef4444)' }}
+                                style={{ fontSize: 'var(--font-size-caption)', color: 'var(--color-high, #ef4444)' }}
                               >
-                                ⚠️ Sync error
+                                <AlertTriangleIcon size={13} /> Sync error
                               </span>
                             )}
                             <button
@@ -2002,7 +1970,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                                   item.workstream,
                                 )
                               }
-                              style={{ padding: '3px 8px', fontSize: '0.73rem' }}
+                              style={{ padding: '3px 8px', fontSize: 'var(--font-size-caption)' }}
                               title={t(
                                 'dailyreview.openCreatedWorkstreamTooltip',
                                 'Click to open this workstream dossier',
@@ -2038,7 +2006,7 @@ export function DailyReviewOverlay(): React.ReactElement {
               <h4
                 style={{
                   margin: 0,
-                  fontSize: '0.95rem',
+                  fontSize: 'var(--font-size-body)',
                   fontWeight: 600,
                   color: 'var(--text)',
                   display: 'flex',
@@ -2049,7 +2017,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                 }}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <ZapIcon size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                  <ZapIcon size={15} style={{ color: 'var(--accent-text)', flexShrink: 0 }} />
                   <span id="dr-ai-suggestions-title">
                     {t('dailyreview.aiSuggestionsTitle', 'AI Suggested Actions')}
                   </span>
@@ -2060,7 +2028,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '4px',
-                    fontSize: '0.75rem',
+                    fontSize: 'var(--font-size-caption)',
                     fontWeight: 'normal',
                     cursor: 'pointer',
                     color: 'var(--text-muted)',
@@ -2093,7 +2061,7 @@ export function DailyReviewOverlay(): React.ReactElement {
               </h4>
               <p
                 id="dr-ai-suggestions-desc"
-                style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, flexShrink: 0 }}
+                style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', margin: 0, flexShrink: 0 }}
               >
                 {t(
                   'dailyreview.aiSuggestionsDesc',

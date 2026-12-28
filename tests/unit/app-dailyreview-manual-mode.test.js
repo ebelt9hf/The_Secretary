@@ -333,4 +333,17 @@ describe('Daily Review Manual Mode (When AI is disabled)', () => {
     expect(tabWs.title).toBe('Afficher les mises à jour des Workstreams extraites des notes');
     expect(document.getElementById('dr-tab-workstream-updates-label').textContent).toBe('Workstreams');
   });
+
+  it('writes "&" once into the summary, not as "&amp;amp;"', async () => {
+    global.manifest[0].summary = '<p>Roadmap &amp; milestones, a &lt; b.</p>';
+    DailyReviewController.reviewDateValue = '2026-09-07';
+    DailyReviewController.reviewDate = new Date('2026-09-07T00:00:00');
+    DailyReviewController.todayNotes = global.manifest.slice();
+
+    const box = document.createElement('div');
+    box.innerHTML = await DailyReviewController.compileManualDailySummary();
+
+    expect(box.textContent).toContain('Roadmap & milestones, a < b.');
+    expect(box.textContent).not.toContain('&amp;');
+  });
 });

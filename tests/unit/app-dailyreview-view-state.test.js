@@ -46,7 +46,7 @@ describe('Daily Review view state (app-dailyreview.js to DailyReviewOverlay)', (
     expect(el('dr-step3-notes-pane').style.display).toBe('none');
     expect(el('dr-step3-notes-pane').classList.contains('collapsed')).toBe(true);
     expect(split.classList.contains('left-collapsed')).toBe(true);
-    expect(el('btn-dr-step3-note-toggle').textContent).toBe('+');
+    expect(el('btn-dr-step3-note-toggle').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('resizes the notes pane by dragging and saves the width', () => {
