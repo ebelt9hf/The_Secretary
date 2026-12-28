@@ -297,7 +297,7 @@ export function ConnectScreen(): React.ReactElement {
                       <span>A) {t('landing.optionChromeTitle', 'Google Chrome / Desktop App')}</span>
                     </h4>
                     <span className="browser-option-badge badge-free">
-                      {t('landing.badgeFree', 'Free')} · Local Disk
+                      {t('landing.badgeFree', 'Free')} · {t('landing.localOptionTitle', 'Local Folder')}
                     </span>
                   </div>
                   <p className="browser-option-text">

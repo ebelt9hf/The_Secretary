@@ -386,7 +386,7 @@ export function PrefsSystemSection({
                       ? isFirebase
                         ? t('landing.cloudBadge', 'E2EE Cloud')
                         : t('sync.localFolderStorage', 'Local Folder')
-                      : 'Filesystem Mode'}
+                      : t('sync.localFolderStorage', 'Local Folder')}
                   </span>
                 </div>
                 <div
@@ -699,7 +699,7 @@ export function PrefsSystemSection({
                 whiteSpace: 'nowrap',
               }}
             >
-              Cloud Pairing
+              {t('prefs.cloudPairing', 'Cloud pairing')}
             </span>
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', width: '100%' }}>

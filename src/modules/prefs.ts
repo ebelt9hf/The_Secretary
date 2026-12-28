@@ -801,7 +801,7 @@ async function addCalendarFeedFromPrefs(feed: { url?: string; name?: string } = 
   const name = (feed.name || '').trim() || 'Work Calendar';
 
   if (!url) {
-    if (typeof toast === 'function') toast('Please enter a valid calendar URL', true);
+    if (typeof toast === 'function') toast(t('prefs.invalidCalendarUrl'), true);
     return false;
   }
 
@@ -814,7 +814,7 @@ async function addCalendarFeedFromPrefs(feed: { url?: string; name?: string } = 
     }
   } catch (err) {
     console.error('Failed to add calendar feed:', err);
-    if (typeof toast === 'function') toast(getErrMsg(err) || 'Failed to add calendar feed', true);
+    if (typeof toast === 'function') toast(getErrMsg(err) || t('prefs.calendarFeedAddFailed'), true);
   }
   return false;
 }
@@ -840,7 +840,7 @@ async function syncCalendarFeedFromPrefs(feedId: string): Promise<void> {
     if (typeof toast === 'function') toast(msg);
   } catch (err) {
     renderCalendarSyncPrefs();
-    if (typeof toast === 'function') toast(getErrMsg(err) || 'Sync failed', true);
+    if (typeof toast === 'function') toast(getErrMsg(err) || t('planner.calendarSyncFailed'), true);
   }
 }
 

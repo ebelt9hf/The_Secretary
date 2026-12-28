@@ -1136,7 +1136,7 @@ export const StorageMigration = {
     }
 
     if (typeof onProgress === 'function') {
-      onProgress({ stage: 'scanning', percent: 10, message: 'Scanning migration backup for notes and documents…' });
+      onProgress({ stage: 'scanning', percent: 10, message: typeof t === 'function' ? t('sync.scanningBackup') : '' });
     }
 
     const manifestFromDisk = await readJSON<MigrationNoteEntry[]>('notes/manifest.json', []);
@@ -1220,7 +1220,7 @@ export const StorageMigration = {
     for (let i = 0; i < candidates.length; i++) {
       const item = candidates[i];
       if (typeof onProgress === 'function' && (i % 3 === 0 || i === candidates.length - 1)) {
-        onProgress({ stage: 'reconciling_notes', done: i + 1, total: candidates.length, message: `Reconciling notes (${i + 1}/${candidates.length})` });
+        onProgress({ stage: 'reconciling_notes', done: i + 1, total: candidates.length, message: typeof t === 'function' ? t('sync.reconcilingNotes', { done: i + 1, total: candidates.length }) : `${i + 1}/${candidates.length}` });
       }
       const cleanId = sync._normalizeId(item.id || item.path);
       const vaultNote = await sync.getNote(cleanId);

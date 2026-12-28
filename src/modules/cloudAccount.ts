@@ -1880,7 +1880,7 @@ export async function reconcileMigrationBackupUI(): Promise<void> {
     const restored = (res && (res.restoredNotesCount || res.restoredCount)) || 0;
     const merged = (res && (res.mergedNotesCount || res.mergedCount)) || 0;
     if (typeof showToast === 'function') {
-      showToast(`${typeof t === 'function' ? t('sync.reconciledToast') : 'Backup reconciliation complete'}: ${restored} restored, ${merged} merged`);
+      showToast(`${typeof t === 'function' ? t('sync.reconciledToast') : 'Backup reconciliation complete'}${typeof t === 'function' ? `: ${t('sync.reconciledCounts', { restored, merged })}` : ''}`);
     }
   } catch (e: unknown) {
     if (typeof showToast === 'function') {

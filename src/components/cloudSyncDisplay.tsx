@@ -30,10 +30,10 @@ export function buildCloudSyncVisual(
 ): CloudSyncVisualDescriptor {
   const isFirebase = snapshot?.engine === 'firebase';
   const status = snapshot?.status || 'disconnected';
-  const folderName = snapshot?.folderName || 'Local Notes Folder';
+  const folderName = snapshot?.folderName || t('sync.localFolderStorage', 'Local Folder');
 
   if (status === 'error' || snapshot?.error) {
-    const errInfo = snapshot?.error || { type: 'disk', message: 'Storage error' };
+    const errInfo = snapshot?.error || { type: 'disk', message: t('sync.statusError', 'Storage Error') };
     const label =
       errInfo.type === 'permission'
         ? t('sync.statusPermissionDenied', 'Permission Denied')
@@ -59,7 +59,7 @@ export function buildCloudSyncVisual(
                 'sync.statusQuotaTooltip',
                 'Storage is full. Please free up space on disk or cloud.',
               )
-            : errInfo.message || 'Storage connector error. Click to review.';
+            : errInfo.message || t('sync.statusError', 'Storage Error');
 
     return {
       isFirebase,

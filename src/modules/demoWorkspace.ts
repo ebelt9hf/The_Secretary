@@ -448,7 +448,7 @@ window.startDemoWorkspaceFromLanding = async function() {
     }
   } catch (err) {
     console.error('Failed to launch demo workspace:', err);
-    if (typeof toast === 'function') toast('Failed to launch demo workspace', true);
+    if (typeof toast === 'function') toast(typeof t === 'function' ? t('demo.launchFailed') : 'The demo workspace could not be opened.', true);
   }
 };
 

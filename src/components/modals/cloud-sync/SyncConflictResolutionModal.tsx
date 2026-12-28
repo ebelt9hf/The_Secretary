@@ -136,7 +136,7 @@ export function SyncConflictResolutionModal(): React.ReactElement {
         <span id="sync-conflict-summary-text">
           {info
             ? `${info.sharedNotesCount || 0} ${t('sync.conflictSummaryShared', 'Shared Notes')} (${info.differingNotesCount || 0} ${t('sync.conflictSummaryDiffering', 'modified in both')}) • ${info.onlyLocalNotesCount || 0} ${t('sync.conflictSummaryOnlyLocal', 'Local only')} • ${info.onlyRemoteNotesCount || 0} ${t('sync.conflictSummaryOnlyRemote', 'Cloud only')}`
-            : 'Analyzing differences...'}
+            : t('sync.analyzingDifferences', 'Comparing both versions...')}
         </span>
       </div>
 
@@ -144,7 +144,7 @@ export function SyncConflictResolutionModal(): React.ReactElement {
       <div
         className="sync-conflict-strategy-list"
         role="radiogroup"
-        aria-label="Conflict Resolution Strategies"
+        aria-label={t('sync.conflictStrategiesLabel', 'Ways to resolve the conflict')}
       >
         <label
           className={cardClass('merge')}

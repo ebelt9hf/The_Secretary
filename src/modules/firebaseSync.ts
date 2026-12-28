@@ -5492,7 +5492,7 @@ export const FirebaseSyncService = {
           current: i + 1,
           total,
           percent: Math.round(((i + 1) / Math.max(1, total)) * 100),
-          message: `Reconciling note ${i + 1}/${total}`
+          message: typeof t === 'function' ? t('sync.reconcilingNotes', { done: i + 1, total }) : `${i + 1}/${total}`
         });
       }
     }

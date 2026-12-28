@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { appLocale } from '../../services/dateNames';
 import type { CalendarExternalStatus, CalendarGuideTabId, CalendarSyncTabId } from '../../types/secretary';
 import {
   patchPrefsForm,
@@ -707,7 +708,7 @@ export function PrefsScheduleSection(): React.ReactElement {
             ) : (
               feeds.map((feed) => {
                 const syncTimeStr = feed.lastSynced
-                  ? new Date(feed.lastSynced).toLocaleTimeString([], {
+                  ? new Date(feed.lastSynced).toLocaleTimeString(appLocale(), {
                       hour: '2-digit',
                       minute: '2-digit',
                     })
@@ -764,7 +765,7 @@ export function PrefsScheduleSection(): React.ReactElement {
                             textOverflow: 'ellipsis',
                           }}
                         >
-                          <span>{lastSyncLabel}</span> · <span>{feed.eventCount || 0} events</span>
+                          <span>{lastSyncLabel}</span> · <span>{feed.eventCount || 0} {t('sync.eventsCached', 'events')}</span>
                           {feed.lastError ? (
                             <span
                               style={{
