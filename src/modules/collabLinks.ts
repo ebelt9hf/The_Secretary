@@ -37,17 +37,17 @@ interface TodoRecord {
 }
 
 interface PlannerEventRecord {
-  id?: string;
-  title?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  type?: string;
-  recurrenceId?: string;
-  collaboratorName?: string;
-  collaborators?: string[];
-  collaboratorIds?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly type?: string;
+  readonly recurrenceId?: string;
+  readonly collaboratorName?: string;
+  readonly collaborators?: readonly string[];
+  readonly collaboratorIds?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface ColleagueRecord {

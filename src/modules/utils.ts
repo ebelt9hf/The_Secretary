@@ -70,26 +70,26 @@ export interface UtilsTodoRecord {
 }
 
 export interface UtilsPlannerEventRecord {
-  id?: string;
-  title?: string;
-  type?: string;
-  date?: string;
-  endDate?: string;
-  startTime?: string;
-  endTime?: string;
-  duration?: number | null;
-  allDay?: boolean;
-  description?: string;
-  withWhom?: unknown;
-  todoId?: string;
-  linkedTodoIds?: string[];
-  noteId?: string;
-  linkedNoteIds?: string[];
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  tags?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly title?: string;
+  readonly type?: string;
+  readonly date?: string;
+  readonly endDate?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly duration?: number | null;
+  readonly allDay?: boolean;
+  readonly description?: string;
+  readonly withWhom?: unknown;
+  readonly todoId?: string;
+  readonly linkedTodoIds?: readonly string[];
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 export interface UtilsTopicMemoryTagGroup {

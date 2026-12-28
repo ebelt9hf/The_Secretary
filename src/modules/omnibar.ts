@@ -65,13 +65,13 @@ interface OmniTodoRecord {
 }
 
 interface OmniPlannerEvent {
-  id: string;
-  type?: string;
-  title: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  noteId?: string;
+  readonly id: string;
+  readonly type?: string;
+  readonly title: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly noteId?: string;
 }
 
 interface OmniSearchResult extends OmnibarResultItem {

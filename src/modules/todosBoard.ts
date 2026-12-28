@@ -166,15 +166,15 @@ interface BoardColleagueRecord {
 }
 
 interface BoardPlannerEvent {
-  id?: string;
-  title?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  type?: string;
-  todoId?: string;
-  linkedTodoIds?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly type?: string;
+  readonly todoId?: string;
+  readonly linkedTodoIds?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface TodoDueDateInfo {

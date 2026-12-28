@@ -63,22 +63,22 @@ import { iconHtml } from '../services/iconHtml';
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
 
 interface BoardPlannerEvent {
-  id: string;
-  type?: string;
-  title?: string;
-  noteTitle?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  noteId?: string;
-  notePath?: string;
-  linkedNoteIds?: string[];
-  recurrenceId?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  workstream?: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly type?: string;
+  readonly title?: string;
+  readonly noteTitle?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly noteId?: string;
+  readonly notePath?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly recurrenceId?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly workstream?: string;
+  readonly [key: string]: unknown;
 }
 
 interface BoardNoteRecord {

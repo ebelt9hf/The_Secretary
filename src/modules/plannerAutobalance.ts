@@ -28,28 +28,28 @@ interface PlannerRecurrenceRule {
 }
 
 interface PlannerEventItem {
-  id: string;
-  title?: string;
-  date: string;
-  startTime?: string;
-  endTime?: string;
-  type?: string;
-  description?: string;
-  context?: string;
-  location?: string;
-  allDay?: boolean;
-  todoId?: string;
-  linkedTodoIds?: string[];
-  noteId?: string;
-  linkedNoteIds?: string[];
-  prepForEventId?: string;
-  recurrenceId?: string;
-  recurrenceRule?: PlannerRecurrenceRule;
-  recurrenceExceptions?: string[];
-  color?: string;
-  icsUid?: string;
-  timezone?: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly date: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly type?: string;
+  readonly description?: string;
+  readonly context?: string;
+  readonly location?: string;
+  readonly allDay?: boolean;
+  readonly todoId?: string;
+  readonly linkedTodoIds?: readonly string[];
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly prepForEventId?: string;
+  readonly recurrenceId?: string;
+  readonly recurrenceRule?: Readonly<PlannerRecurrenceRule>;
+  readonly recurrenceExceptions?: readonly string[];
+  readonly color?: string;
+  readonly icsUid?: string;
+  readonly timezone?: string;
+  readonly [key: string]: unknown;
 }
 
 interface PlannerTodoItem {

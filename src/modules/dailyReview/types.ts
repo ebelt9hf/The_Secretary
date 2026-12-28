@@ -25,25 +25,25 @@ export interface DailyReviewNoteItem {
 }
 
 export interface DailyReviewPlannerEvent {
-  id: string;
-  title?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  duration?: number | string;
-  type?: string;
-  description?: string;
-  context?: string;
-  collaborators?: string[];
-  todoId?: string;
-  noteId?: string;
-  linkedNoteIds?: string[];
-  prepForEventId?: string;
-  recurrenceId?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly duration?: number | string;
+  readonly type?: string;
+  readonly description?: string;
+  readonly context?: string;
+  readonly collaborators?: readonly string[];
+  readonly todoId?: string;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly prepForEventId?: string;
+  readonly recurrenceId?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 export interface DailyReviewTodoItem {

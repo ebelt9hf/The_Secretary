@@ -119,26 +119,26 @@ interface OverlayTodoRecord {
 }
 
 interface OverlayPlannerEvent {
-  id: string;
-  title?: string;
-  type?: string;
-  date?: string;
-  endDate?: string;
-  startTime?: string;
-  endTime?: string;
-  allDay?: boolean;
-  todoId?: string;
-  noteId?: string;
-  linkedNoteIds?: string[];
-  recurrenceId?: string;
-  recurrenceRule?: unknown;
-  prepForEventId?: string;
-  tags?: string[];
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  collaborators?: string[];
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly type?: string;
+  readonly date?: string;
+  readonly endDate?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly allDay?: boolean;
+  readonly todoId?: string;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly recurrenceId?: string;
+  readonly recurrenceRule?: unknown;
+  readonly prepForEventId?: string;
+  readonly tags?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly collaborators?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface OverlayColleagueRecord {

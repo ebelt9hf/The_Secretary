@@ -86,19 +86,19 @@ interface LLMTodoRecord {
 }
 
 interface LLMPlannerEventRecord {
-  id?: string;
-  type?: string;
-  title?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  workstream?: string;
-  noteId?: string;
-  linkedNoteIds?: string[];
-  collaborators?: string[];
-  description?: string;
-  context?: string;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly type?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly workstream?: string;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly collaborators?: readonly string[];
+  readonly description?: string;
+  readonly context?: string;
+  readonly [key: string]: unknown;
 }
 
 interface LLMDecisionRecord {

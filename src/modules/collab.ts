@@ -198,30 +198,30 @@ interface CollabTodoRecord {
 }
 
 interface CollabPlannerEventRecord {
-  id: string;
-  title?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  type?: string;
-  description?: string;
-  notes?: string;
-  summary?: string;
-  noteId?: string;
-  notePath?: string;
-  linkedNoteIds?: string[];
-  prepNoteId?: string;
-  prepForEventId?: string;
-  linkedPrepEventId?: string;
-  agenda?: string[];
-  workstream?: string;
-  major_topic_tags?: string[];
-  allDay?: boolean;
-  collaborators?: string[];
-  collaboratorIds?: string[];
-  collaboratorName?: string;
-  recurrenceId?: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly type?: string;
+  readonly description?: string;
+  readonly notes?: string;
+  readonly summary?: string;
+  readonly noteId?: string;
+  readonly notePath?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly prepNoteId?: string;
+  readonly prepForEventId?: string;
+  readonly linkedPrepEventId?: string;
+  readonly agenda?: readonly string[];
+  readonly workstream?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly allDay?: boolean;
+  readonly collaborators?: readonly string[];
+  readonly collaboratorIds?: readonly string[];
+  readonly collaboratorName?: string;
+  readonly recurrenceId?: string;
+  readonly [key: string]: unknown;
 }
 
 interface CollabColleagueRecord {

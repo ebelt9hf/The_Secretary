@@ -143,24 +143,24 @@ interface NoteEditsInput {
 }
 
 interface NotesPlannerEvent {
-  id: string;
-  type?: string;
-  title?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  todoId?: string;
-  prepForEventId?: string;
-  noteId?: string;
-  linkedNoteIds?: string[];
-  linkedTodoIds?: string[];
-  workstream?: string;
-  workstreams?: string[];
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  [key: string]: unknown;
+  readonly id: string;
+  readonly type?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly todoId?: string;
+  readonly prepForEventId?: string;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly linkedTodoIds?: readonly string[];
+  readonly workstream?: string;
+  readonly workstreams?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface MetadataShardMeta {

@@ -77,14 +77,14 @@ interface ChatTodoEntry extends RetroTodoEntry {
 }
 
 interface ChatPlannerEvent extends RetroPlannerEvent {
-  time?: string;
-  duration?: number | string;
-  description?: string;
-  noteId?: string;
-  linkedNoteIds?: string[];
-  collaboratorIds?: string[];
-  workstream?: string;
-  [key: string]: unknown;
+  readonly time?: string;
+  readonly duration?: number | string;
+  readonly description?: string;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly collaboratorIds?: readonly string[];
+  readonly workstream?: string;
+  readonly [key: string]: unknown;
 }
 
 interface ChatColleagueRecord {

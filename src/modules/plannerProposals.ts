@@ -35,9 +35,9 @@ export interface PlannerProposal {
 }
 
 interface PlannerEventLike {
-  id?: string;
-  proposalId?: string;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly proposalId?: string;
+  readonly [key: string]: unknown;
 }
 
 declare let plannerProposals: PlannerProposal[];

@@ -37,12 +37,12 @@ interface SyncNoteItem {
 }
 
 interface SyncPlannerEvent {
-  noteId?: string;
-  linkedNoteIds?: string[];
-  todoId?: string;
-  linkedTodoIds?: string[];
-  type?: string;
-  [key: string]: unknown;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly todoId?: string;
+  readonly linkedTodoIds?: readonly string[];
+  readonly type?: string;
+  readonly [key: string]: unknown;
 }
 
 interface SyncTodoItem {
