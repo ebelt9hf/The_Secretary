@@ -1,3 +1,5 @@
+import { EVENT, SELF, STOP, onAction } from '../services/inlineActions';
+import { sanitizeAiHtml } from '../services/htmlSanitizer';
 import {
   getMainEditorElement,
   getNoteEditOverlayElement,
@@ -1124,7 +1126,7 @@ const _defaultLLMService = {
           </div>
         </summary>
         <div class="chat-thinking-actions">
-          <button type="button" class="chat-thinking-copy-btn" onclick="LLMService.copyThinkingText(this, event)" title="${escAttr(copyLabel)}">
+          <button type="button" class="chat-thinking-copy-btn"${onAction('click', ['LLMService.copyThinkingText', SELF, EVENT])} title="${escAttr(copyLabel)}">
             ${copySvg}
           </button>
         </div>
@@ -4747,10 +4749,10 @@ function formatPostCallNoteBlock(card: LLMSuggestionCard | null | undefined): st
     const text = String(props.text || '').trim();
     if (!text) return '';
     const status = 'active';
-    const badgeHTML = `<strong class="pill-decision pill-decision-${status}" contenteditable="false">!decision:${status}</strong>`;
+    const badgeHTML = `<strong class="pill-decision pill-decision-${escA(status)}" contenteditable="false">!decision:${escH(status)}</strong>`;
     // Exact structure matching the editor's own decision insertion (app-collab.js)
     return (
-      `<span class="note-decision-wrapper note-decision-draft" data-decision-status="${status}" data-decision-text="" contenteditable="false">` +
+      `<span class="note-decision-wrapper note-decision-draft" data-decision-status="${escA(status)}" data-decision-text="" contenteditable="false">` +
       `${badgeHTML} <span class="note-decision-text" contenteditable="true">${escH(text)}</span>` +
       `</span>`
     );
@@ -4791,7 +4793,7 @@ function sanitizeLLMHTML(html: string): string {
   const ALLOWED_HREF_SCHEMES = /^https?:\/\//i;
 
   try {
-    const doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+    const doc = new DOMParser().parseFromString('<body>' + sanitizeAiHtml(html) + '</body>', 'text/html');
 
     function walkAndClean(node: Element): void {
       const children = Array.from(node.childNodes);
@@ -4804,7 +4806,9 @@ function sanitizeLLMHTML(html: string): string {
         const childEl = child as Element;
         const tag = childEl.tagName.toLowerCase();
         if (!ALLOWED_TAGS.has(tag)) {
-          // Replace disallowed element with its children (unwrap, don't remove text)
+          // Replace disallowed element with its children (unwrap, don't remove text).
+          // Clean them first: this loop does not see them once they have moved up.
+          walkAndClean(childEl);
           while (childEl.firstChild) childEl.before(childEl.firstChild);
           childEl.remove();
           continue;
@@ -6265,8 +6269,8 @@ function applyInlineDiffsToMarkdown(md: string, note: LLMNoteRecord | null | und
   <span class="inline-correction-del-line">${originalHTML}</span>
   <span class="inline-correction-ins-line">${replacementHTML}</span>
   <span class="inline-correction-hover-actions">
-    <button class="inline-hover-btn btn-accept" onclick="event.stopPropagation(); window.applyInlineCorrectionFromMenu(${m.idx})">✓ ${escH(llmText('chat.accept', 'Accept'))}</button>
-    <button class="inline-hover-btn btn-reject" onclick="event.stopPropagation(); window.rejectInlineCorrectionFromMenu(${m.idx})">✕ ${escH(llmText('llm.reject', 'Reject'))}</button>
+    <button class="inline-hover-btn btn-accept">✓ ${escH(llmText('chat.accept', 'Accept'))}</button>
+    <button class="inline-hover-btn btn-reject">✕ ${escH(llmText('llm.reject', 'Reject'))}</button>
   </span>
 </span>`.replace(/\n/g, ' ').trim();
 
@@ -6287,17 +6291,17 @@ function applyInlineDiffsToMarkdown(md: string, note: LLMNoteRecord | null | und
         const ownerLabel = owner === 'me' ? '@me' : `@${owner.replace(/^@/, '')}`;
         const reassignTooltip = typeof t === 'function' ? (t('todo.reassignColleagueTooltip') || 'Click to reassign colleague') : 'Click to reassign colleague';
         const todoId = String(card.todoId || card.properties?.id || 'proposed-' + idx);
-        const optionsHTML = `<span class="todo-urgency-options"><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'High')">High</span><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'Medium')">Medium</span><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'Low')">Low</span></span>`;
-        const todoHTML = `<span class="note-todo note-todo-proposed" data-todo-id="${todoId}" data-todo-priority="${priority}" data-owner="${escA(owner)}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${priority}</span>${optionsHTML}</span></span> <span class="note-todo-badge owner-tag inline-reassign-owner" contenteditable="false" title="${escA(reassignTooltip)}">👤 ${escH(ownerLabel)}</span> <span class="note-todo-text" contenteditable="false">${text}</span></span>`;
+        const optionsHTML = `<span class="todo-urgency-options"><span class="todo-urgency-opt">High</span><span class="todo-urgency-opt">Medium</span><span class="todo-urgency-opt">Low</span></span>`;
+        const todoHTML = `<span class="note-todo note-todo-proposed" data-todo-id="${escA(todoId)}" data-todo-priority="${escA(priority)}" data-owner="${escA(owner)}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${escH(priority)}</span>${optionsHTML}</span></span> <span class="note-todo-badge owner-tag inline-reassign-owner" contenteditable="false" title="${escA(reassignTooltip)}">👤 ${escH(ownerLabel)}</span> <span class="note-todo-text" contenteditable="false">${text}</span></span>`;
 
-        additions += `\n\n<span class="inline-proposal-wrapper inline-proposal-todo inline-todo-proposal" data-proposal-type="todo" data-todo-title="${escA(text)}" data-todo-priority="${escA(priority)}" data-todo-owner="${escA(owner)}" data-card-index="${idx}" contenteditable="false">${todoHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
+        additions += `\n\n<span class="inline-proposal-wrapper inline-proposal-todo inline-todo-proposal" data-proposal-type="todo" data-todo-title="${escA(text)}" data-todo-priority="${escA(priority)}" data-todo-owner="${escA(owner)}" data-card-index="${idx}" contenteditable="false">${todoHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
       } else if (card.action === 'log_decision') {
         const text = String(card.properties?.text || card.properties?.title || 'Decision');
         const status = String(card.properties?.status || 'active');
-        const badgeHTML = `<strong class="pill-decision pill-decision-${status}" contenteditable="false">!decision:${status}</strong>`;
-        const decisionHTML = `<span class="note-decision-wrapper note-decision-proposed" data-decision-status="${status}" data-decision-text="" contenteditable="false">${badgeHTML} <span class="note-decision-text" contenteditable="false">${text}</span></span>`;
+        const badgeHTML = `<strong class="pill-decision pill-decision-${escA(status)}" contenteditable="false">!decision:${escH(status)}</strong>`;
+        const decisionHTML = `<span class="note-decision-wrapper note-decision-proposed" data-decision-status="${escA(status)}" data-decision-text="" contenteditable="false">${badgeHTML} <span class="note-decision-text" contenteditable="false">${escH(text)}</span></span>`;
 
-        additions += `\n\n<span class="inline-proposal-wrapper inline-proposal-decision inline-decision-proposal" data-proposal-type="decision" data-decision-title="${escA(text)}" data-decision-status="${escA(status)}" data-card-index="${idx}" contenteditable="false">${decisionHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
+        additions += `\n\n<span class="inline-proposal-wrapper inline-proposal-decision inline-decision-proposal" data-proposal-type="decision" data-decision-title="${escA(text)}" data-decision-status="${escA(status)}" data-card-index="${idx}" contenteditable="false">${decisionHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
       }
     }
   });
@@ -6406,8 +6410,8 @@ function refreshEditorAndPreviewWithCorrections(note: LLMNoteRecord | null | und
         <span class="inline-correction-del-line">${originalHTML}</span>
         <span class="inline-correction-ins-line">${replacementHTML}</span>
         <span class="inline-correction-hover-actions">
-          <button class="inline-hover-btn btn-accept" onclick="event.stopPropagation(); window.applyInlineCorrectionFromMenu(${m.idx})">✓ ${escH(llmText('chat.accept', 'Accept'))}</button>
-          <button class="inline-hover-btn btn-reject" onclick="event.stopPropagation(); window.rejectInlineCorrectionFromMenu(${m.idx})">✕ ${escH(llmText('llm.reject', 'Reject'))}</button>
+          <button class="inline-hover-btn btn-accept">✓ ${escH(llmText('chat.accept', 'Accept'))}</button>
+          <button class="inline-hover-btn btn-reject">✕ ${escH(llmText('llm.reject', 'Reject'))}</button>
         </span>
       `;
 
@@ -6439,18 +6443,18 @@ function refreshEditorAndPreviewWithCorrections(note: LLMNoteRecord | null | und
           const ownerLabel = owner === 'me' ? '@me' : `@${owner.replace(/^@/, '')}`;
           const reassignTooltip = typeof t === 'function' ? (t('todo.reassignColleagueTooltip') || 'Click to reassign colleague') : 'Click to reassign colleague';
           const todoId = String(card.todoId || card.properties?.id || 'proposed-' + idx);
-          const optionsHTML = `<span class="todo-urgency-options"><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'High')">High</span><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'Medium')">Medium</span><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'Low')">Low</span></span>`;
-          const todoHTML = `<span class="note-todo note-todo-proposed" data-todo-id="${todoId}" data-todo-priority="${priority}" data-owner="${escA(owner)}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${priority}</span>${optionsHTML}</span></span> <span class="note-todo-badge owner-tag inline-reassign-owner" contenteditable="false" title="${escA(reassignTooltip)}">👤 ${escH(ownerLabel)}</span> <span class="note-todo-text" contenteditable="false">${escH(text)}</span></span>`;
+          const optionsHTML = `<span class="todo-urgency-options"><span class="todo-urgency-opt">High</span><span class="todo-urgency-opt">Medium</span><span class="todo-urgency-opt">Low</span></span>`;
+          const todoHTML = `<span class="note-todo note-todo-proposed" data-todo-id="${escA(todoId)}" data-todo-priority="${escA(priority)}" data-owner="${escA(owner)}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${escH(priority)}</span>${optionsHTML}</span></span> <span class="note-todo-badge owner-tag inline-reassign-owner" contenteditable="false" title="${escA(reassignTooltip)}">👤 ${escH(ownerLabel)}</span> <span class="note-todo-text" contenteditable="false">${escH(text)}</span></span>`;
 
-          const additions = `\n\n<span class="inline-proposal-wrapper inline-proposal-todo inline-todo-proposal" data-proposal-type="todo" data-todo-title="${escA(text)}" data-todo-priority="${escA(priority)}" data-todo-owner="${escA(owner)}" data-card-index="${idx}" contenteditable="false">${todoHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
+          const additions = `\n\n<span class="inline-proposal-wrapper inline-proposal-todo inline-todo-proposal" data-proposal-type="todo" data-todo-title="${escA(text)}" data-todo-priority="${escA(priority)}" data-todo-owner="${escA(owner)}" data-card-index="${idx}" contenteditable="false">${todoHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
           ta.insertAdjacentHTML('beforeend', additions);
         } else if (card.action === 'log_decision') {
           const text = String(card.properties?.text || card.properties?.title || 'Decision');
           const status = String(card.properties?.status || 'active');
-          const badgeHTML = `<strong class="pill-decision pill-decision-${status}" contenteditable="false">!decision:${status}</strong>`;
-          const decisionHTML = `<span class="note-decision-wrapper note-decision-proposed" data-decision-status="${status}" data-decision-text="" contenteditable="false">${badgeHTML} <span class="note-decision-text" contenteditable="false">${escH(text)}</span></span>`;
+          const badgeHTML = `<strong class="pill-decision pill-decision-${escA(status)}" contenteditable="false">!decision:${escH(status)}</strong>`;
+          const decisionHTML = `<span class="note-decision-wrapper note-decision-proposed" data-decision-status="${escA(status)}" data-decision-text="" contenteditable="false">${badgeHTML} <span class="note-decision-text" contenteditable="false">${escH(text)}</span></span>`;
 
-          const additions = `\n\n<span class="inline-proposal-wrapper inline-proposal-decision inline-decision-proposal" data-proposal-type="decision" data-decision-title="${escA(text)}" data-decision-status="${escA(status)}" data-card-index="${idx}" contenteditable="false">${decisionHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
+          const additions = `\n\n<span class="inline-proposal-wrapper inline-proposal-decision inline-decision-proposal" data-proposal-type="decision" data-decision-title="${escA(text)}" data-decision-status="${escA(status)}" data-card-index="${idx}" contenteditable="false">${decisionHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
           ta.insertAdjacentHTML('beforeend', additions);
         }
       }
@@ -6480,7 +6484,7 @@ function renderInlineAdditionsHTML(note: LLMNoteRecord | null | undefined = curr
 
       // block is already HTML — render it directly
       html += `
-<div class="inline-addition-simple" data-card-index="${idx}" onclick="event.stopPropagation(); window.showInlineCorrectionMenu(this, event)">
+<div class="inline-addition-simple" data-card-index="${idx}"${onAction('click', STOP, ['showInlineCorrectionMenu', SELF, EVENT])}>
   ${block}
 </div>
       `;
@@ -7653,8 +7657,8 @@ function insertInlineProposals(note: LLMNoteRecord | null | undefined = currentN
       const actionsSpan = document.createElement('span');
       actionsSpan.className = 'inline-correction-hover-actions';
       actionsSpan.innerHTML = `
-        <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); if (typeof window.acceptInlineProposal === 'function') window.acceptInlineProposal(${idx});">✓ ${escH(llmText('chat.accept', 'Accept'))}</button>
-        <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); if (typeof window.rejectInlineProposal === 'function') window.rejectInlineProposal(${idx});">✕ ${escH(llmText('llm.reject', 'Reject'))}</button>
+        <button class="inline-hover-btn btn-accept" type="button">✓ ${escH(llmText('chat.accept', 'Accept'))}</button>
+        <button class="inline-hover-btn btn-reject" type="button">✕ ${escH(llmText('llm.reject', 'Reject'))}</button>
       `;
       wrapper.appendChild(actionsSpan);
       
@@ -7723,8 +7727,8 @@ function insertInlineProposals(note: LLMNoteRecord | null | undefined = currentN
         <div class="inline-proposal-header">${escH(label)}</div>
         <div class="inline-proposal-body" style="font-size: var(--font-size-small); margin: 4px 0;">${bodyHTML}</div>
         <div class="inline-proposal-hover-actions">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);">${escH(llmText('llm.accept', 'Accept'))}</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);">${escH(llmText('llm.reject', 'Reject'))}</button>
+          <button class="inline-hover-btn btn-accept" type="button">${escH(llmText('llm.accept', 'Accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button">${escH(llmText('llm.reject', 'Reject'))}</button>
         </div>
       `;
 

@@ -1,3 +1,5 @@
+import { sanitizeAiHtml, sanitizeUntrustedHtml } from './htmlSanitizer';
+
 export function escapeHtml(text: string): string {
   return String(text || '')
     .replace(/&/g, '&amp;')
@@ -6,24 +8,20 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-/**
- * Sanitize user- or AI-written HTML with the app's shared policy before rendering it.
- * Shows the markup as plain text if the sanitizer is missing, rather than trusting it.
- */
+/** Sanitize user- or AI-written HTML with the app's shared policy before rendering it. */
 export function sanitizeHtml(raw: string): string {
-  if (!raw) return '';
-  return typeof window.sanitizeHTML === 'function' ? window.sanitizeHTML(raw) : escapeHtml(raw);
+  return sanitizeUntrustedHtml(raw);
 }
 
-/** Render Markdown to sanitized HTML, or escaped text with line breaks without a parser. */
+/** Render Markdown from an AI to sanitized HTML, or escaped text with line breaks without a parser. */
 export function markdownToHtml(markdown: string): string {
   if (typeof window.marked?.parse === 'function') {
-    return sanitizeHtml(String(window.marked.parse(markdown)));
+    return sanitizeAiHtml(String(window.marked.parse(markdown)));
   }
   return escapeHtml(markdown).replace(/\n/g, '<br>');
 }
 
-/** Render Markdown (with optional LaTeX preprocessing) to HTML using `marked.parse` if loaded. */
+/** Render an AI answer (Markdown with optional LaTeX) to sanitized HTML using `marked.parse` if loaded. */
 export function renderMarkdownWithLatex(markdown: string): string {
   const raw = String(markdown || '');
   const w = typeof window !== 'undefined'
@@ -31,7 +29,7 @@ export function renderMarkdownWithLatex(markdown: string): string {
     : undefined;
   const pre = typeof w?.preprocessLatexMath === 'function' ? w.preprocessLatexMath(raw) : raw;
   if (typeof window !== 'undefined' && typeof window.marked?.parse === 'function') {
-    return String(window.marked.parse(pre));
+    return sanitizeAiHtml(String(window.marked.parse(pre)));
   }
   return escapeHtml(pre).replace(/\n/g, '<br>');
 }

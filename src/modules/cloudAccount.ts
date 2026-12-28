@@ -124,7 +124,7 @@ interface CloudFirebaseSyncService {
   unlinkEmail: () => Promise<void>;
   unlinkProvider: (providerId: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
-  rotatePassphrase: (oldPass: string, newPass: string) => Promise<void>;
+  rotatePassphrase: (oldPass: string, newPass: string, options?: { isNewKey?: boolean }) => Promise<void>;
   isAwaitingDownload?: () => boolean;
   deleteRemoteVault: () => Promise<void>;
 }
@@ -228,6 +228,8 @@ interface CloudAccountWindow {
   askForChangedPassphrase?: typeof askForChangedPassphrase;
   askAboutDeletedCloudData?: typeof askAboutDeletedCloudData;
   noticeDeletedCloudData?: (message: string) => void;
+  noticeKeyReplaced?: () => void;
+  noticeOlderCloudVersion?: () => void;
   finalizeCloudSyncSessionUI?: typeof finalizeCloudSyncSessionUI;
   submitCloudSyncSetup?: typeof submitCloudSyncSetup;
   submitCloudSyncGoogle?: typeof submitCloudSyncGoogle;
@@ -1819,8 +1821,9 @@ let _isRotatingPassphrase = false;
 export async function submitCloudSyncPasswordRotate({
   currentPassphrase,
   newPassphrase,
-  confirmedPassphrase
-}: { currentPassphrase?: string; newPassphrase?: string; confirmedPassphrase?: string } = {}): Promise<void> {
+  confirmedPassphrase,
+  isNewKey = false
+}: { currentPassphrase?: string; newPassphrase?: string; confirmedPassphrase?: string; isNewKey?: boolean } = {}): Promise<void> {
   const clean = (s?: string): string => (cloudWin().CryptoEngine?.cleanPassphrase ? cloudWin().CryptoEngine!.cleanPassphrase(s || '') : (typeof s === 'string' ? s.trim() : ''));
   const oldPass = clean(currentPassphrase || '');
   const newPass = clean(newPassphrase || '');
@@ -1856,7 +1859,7 @@ export async function submitCloudSyncPasswordRotate({
   _isRotatingPassphrase = true;
   updateCloudDialog('rotate', { isBusy: true, error: '' });
   try {
-    await cloudWin().FirebaseSyncService.rotatePassphrase(oldPass, newPass);
+    await cloudWin().FirebaseSyncService.rotatePassphrase(oldPass, newPass, { isNewKey });
     closeAppModal('modal-cloud-sync-password-rotate');
     updateCloudSyncUI();
     if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.passwordRotatedToast') : 'Passphrase changed');
@@ -1868,6 +1871,15 @@ export async function submitCloudSyncPasswordRotate({
   }
 }
 cloudWin().submitCloudSyncPasswordRotate = submitCloudSyncPasswordRotate;
+
+cloudWin().noticeKeyReplaced = (): void => showToast(t('sync.keyReplacedToast'));
+
+let _isOlderVersionNoticed = false;
+cloudWin().noticeOlderCloudVersion = (): void => {
+  if (_isOlderVersionNoticed) return; // once is enough until the next start
+  _isOlderVersionNoticed = true;
+  showToast(t('sync.olderCloudVersion'), true);
+};
 
 export async function reconcileMigrationBackupUI(): Promise<void> {
   setCloudSyncValue('reconcileProgress', typeof t === 'function' ? t('sync.reconcileRunning') : 'Reconciling...');

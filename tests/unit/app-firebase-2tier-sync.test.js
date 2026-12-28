@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
+import { setupLegacyVault } from '../helpers/legacy-vault.js';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 
 describe('Clean 2-Tier Firebase Delta Sync (tests/unit/app-firebase-2tier-sync.test.js)', () => {
@@ -200,6 +201,7 @@ describe('Clean 2-Tier Firebase Delta Sync (tests/unit/app-firebase-2tier-sync.t
   });
 
   it('seamlessly reads legacy Schema v1 monolithic notes alongside Schema v2 2-tier notes', async () => {
+    vi.spyOn(window.CryptoEngine, 'setupVault').mockImplementationOnce(setupLegacyVault);
     await window.FirebaseSyncService.setupVault('strong-test-pass');
     const key = window.FirebaseSyncService.state.masterKey;
 

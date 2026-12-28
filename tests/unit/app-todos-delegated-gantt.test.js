@@ -502,11 +502,15 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
       global.ganttTaskScope = 'all';
 
       const html = renderDelegatedTasksGanttHtml();
-      expect(html).toContain('onclick="setGanttTimeScale(\'8w\')"');
-      expect(html).toContain('onclick="setGanttTaskScope(\'all\')"');
+      const actions = (selector) => {
+        const page = new DOMParser().parseFromString(html, 'text/html');
+        return [...page.querySelectorAll(selector)].map((el) => el.getAttribute('data-on-click') || el.getAttribute('data-on-mouseenter'));
+      };
+      expect(actions('.gantt-seg-btn')).toContain('[["setGanttTimeScale","8w"]]');
+      expect(actions('.gantt-seg-btn')).toContain('[["setGanttTaskScope","all"]]');
       expect(html).toContain('gantt-resize-handle handle-start');
       expect(html).toContain('gantt-resize-handle handle-end');
-      expect(html).toContain('showGanttHoverCard(event, \'t-gantt-render\')');
+      expect(actions('[data-on-mouseenter]')).toContain('[["showGanttHoverCard",{"$":"event"},"t-gantt-render"]]');
     });
 
     it('shows and hides Gantt hover card in DOM dynamically', () => {
@@ -608,8 +612,7 @@ describe('Delegated Tasks & Gantt Timeline View', () => {
 
       const doneBtn = card.querySelector('.ghc-btn');
       expect(doneBtn).not.toBeNull();
-      expect(doneBtn.getAttribute('onclick')).toContain('hideGanttHoverCard(true)');
-      hideGanttHoverCard(true);
+      doneBtn.click();
       expect(document.getElementById('gantt-hover-card')).toBeNull();
     });
 

@@ -71,7 +71,10 @@ describe('Board Workstream Filter, Redesigned Note Ships & Planned Notes', () =>
         title: 'Regular Note'
       };
       const html = renderNoteCard(note);
-      expect(html).toContain('ondblclick="openNoteOverlay');
+      document.body.innerHTML = html;
+      window.openNoteOverlay = vi.fn();
+      document.querySelector('.sl-card').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(window.openNoteOverlay).toHaveBeenCalledWith('notes/regular.html');
     });
 
     it('suppresses all tag rendering when hideTags: true is passed (Tree view)', () => {
@@ -107,7 +110,10 @@ describe('Board Workstream Filter, Redesigned Note Ships & Planned Notes', () =>
       };
       const html = renderNoteCard(note);
       expect(html).toContain('planned-note-card');
-      expect(html).toContain('openNoteForEvent');
+      document.body.innerHTML = html;
+      window.openNoteForPlannedEvent = vi.fn();
+      document.querySelector('.sl-card').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(window.openNoteForPlannedEvent).toHaveBeenCalledWith(note.event);
     });
 
     it('renders typeOhneNotiz preview text for past blocs without notes', () => {

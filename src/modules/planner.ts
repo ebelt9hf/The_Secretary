@@ -1,5 +1,6 @@
 // ── Secretary: Planner Mode ──
 // Replaces legacy `js/app-planner.js`.
+import { EVENT, STOP, onAction } from '../services/inlineActions';
 import { getPlannerPanelWidthStore, plannerStoreBridge } from '../store/plannerStore';
 import { parseTimeToMinutes as timeToMinutes } from '../services/dateTime';
 import { plannerDialogsStoreBridge } from '../store/plannerDialogsStore';
@@ -254,7 +255,6 @@ interface PlannerWindow {
   _plannerSetRightPaneWidth?: (w: number) => void;
   _plannerSetSidePriority?: (p: string) => void;
   _renderPlannerSvgIcon?: typeof _renderPlannerSvgIcon;
-  _renderPlannerTypeSegmentedControl?: typeof _renderPlannerTypeSegmentedControl;
   _startPlannerEventResize?: typeof _startPlannerEventResize;
   assignPlannerEventToWorkstream?: typeof assignPlannerEventToWorkstream;
   clearPlannerCurrentTimeLineRefresh?: typeof clearPlannerCurrentTimeLineRefresh;
@@ -417,7 +417,6 @@ declare const PlannerScheduler: {
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function escH(s: string): string;
 declare function escA(s: string): string;
-declare function jq(val: unknown): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function showConfirmDialog(msg: string, opts?: Record<string, unknown>): Promise<boolean>;
 declare function showUnsavedChangesDialog(...args: unknown[]): Promise<string>;
@@ -758,7 +757,7 @@ function _plannerTodoCardHTML(todo: PlannerTodoItem, { scheduledTodoIds = null, 
   const displayTitle = typeof getCleanTaskTitle === 'function' ? getCleanTaskTitle(todo) : (todo.title || todo.id);
 
   const dragAttrs = draggable
-    ? `draggable="true" ondragstart="handlePlannerTodoDragStart(event, ${jq(todo.id)}, ${jq(displayTitle)})"`
+    ? `draggable="true"${onAction('dragstart', ['handlePlannerTodoDragStart', EVENT, todo.id, displayTitle])}`
     : '';
 
   const qIcons: Record<string, string> = {
@@ -779,14 +778,14 @@ function _plannerTodoCardHTML(todo: PlannerTodoItem, { scheduledTodoIds = null, 
   const actionHtml = hideWhenScheduled && isScheduled
     ? `<span class="planner-todo-pill scheduled">${escH(_plannerText('planner.assigned', 'Assigned'))}</span>`
     : `
-      <button class="planner-todo-card-btn btn-plan-work" onclick="event.stopPropagation(); quickScheduleTodo(${jq(todo.id)}, ${jq(displayTitle)})" title="${escA(t('todo.scheduleWorkSession'))}">+ ${escH(t('planner.workShort'))}</button>
-      <button class="planner-todo-card-btn btn-plan-sync" onclick="event.stopPropagation(); openPlanSyncModalForTodo(${jq(todo.id)})" title="${escA(t('todo.scheduleSyncCall'))}">+ ${escH(t('team.syncButton'))}</button>
+      <button class="planner-todo-card-btn btn-plan-work"${onAction('click', STOP, ['quickScheduleTodo', todo.id, displayTitle])} title="${escA(t('todo.scheduleWorkSession'))}">+ ${escH(t('planner.workShort'))}</button>
+      <button class="planner-todo-card-btn btn-plan-sync"${onAction('click', STOP, ['openPlanSyncModalForTodo', todo.id])} title="${escA(t('todo.scheduleSyncCall'))}">+ ${escH(t('team.syncButton'))}</button>
     `;
 
   return `
     <div class="planner-todo-card${isHighStar ? ' todo-high-priority' : ''}${hasWorkSession || hasMeeting ? ' todo-commitment-ring' : ''}${dueInfo ? ` ${dueInfo.urgencyClass || ''}` : ''}" ${dragAttrs}
-      onclick="openTodoOverlay(${jq(todo.id)})"
-      oncontextmenu="return showTodoCardContextMenu(event, ${jq(todo.id)})"
+      ${onAction('click', ['openTodoOverlay', todo.id])}
+      ${onAction('contextmenu', ['showTodoCardContextMenu', EVENT, todo.id])}
       title="${escA(t('todo.clickToOpen'))}">
       <div class="planner-todo-card-title">${isHighStar ? '<span class="planner-star-icon" title="Priority"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span> ' : ''}${escH(displayTitle)}</div>
       ${isManagerTask ? `<div style="font-size:var(--font-size-micro); color:#92400e; font-weight:700; margin-top:2px;">${escH(t('todo.fromManager') || 'Manager Requested')}</div>` : ''}
@@ -1905,16 +1904,16 @@ function renderPlannerEventsForDayHTML(dateStr: string): string {
 
       const quickActionsHtml = isDraft
         ? `
-          <div class="planner-event-quick-actions" onclick="event.stopPropagation()">
-            <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); openPlanEventModalFromProposal(${jq(event.id)})" title="${escA(t('planner.editDraftTooltip') || 'Edit draft')}">${_renderPlannerSvgIcon('pencil', 12)}</button>
-            <button type="button" class="planner-event-act-btn planner-event-act-btn--danger" onclick="event.stopPropagation(); dismissPlannerProposal(${jq(event.id)})" title="${escA(t('planner.discardDraftTooltip') || 'Discard draft')}">${_renderPlannerSvgIcon('trash', 12)}</button>
+          <div class="planner-event-quick-actions"${onAction('click', STOP)}>
+            <button type="button" class="planner-event-act-btn"${onAction('click', STOP, ['openPlanEventModalFromProposal', event.id])} title="${escA(t('planner.editDraftTooltip') || 'Edit draft')}">${_renderPlannerSvgIcon('pencil', 12)}</button>
+            <button type="button" class="planner-event-act-btn planner-event-act-btn--danger"${onAction('click', STOP, ['dismissPlannerProposal', event.id])} title="${escA(t('planner.discardDraftTooltip') || 'Discard draft')}">${_renderPlannerSvgIcon('trash', 12)}</button>
           </div>
         `
         : `
-          <div class="planner-event-quick-actions" onclick="event.stopPropagation()">
-            <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); openPlanEventModalFromProposal(${jq(event.id)})" title="${escA(t('planner.acceptProposalTooltip'))}">${_renderPlannerSvgIcon('pencil', 12)}</button>
-            <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); quickAcceptPlannerProposal(${jq(event.id)})" title="${escA(t('planner.quickAcceptProposalTooltip'))}">${_renderPlannerSvgIcon('check', 12)}</button>
-            <button type="button" class="planner-event-act-btn planner-event-act-btn--danger" onclick="event.stopPropagation(); dismissPlannerProposal(${jq(event.id)})" title="${escA(t('planner.dismissProposalTooltip'))}">${_renderPlannerSvgIcon('close', 12)}</button>
+          <div class="planner-event-quick-actions"${onAction('click', STOP)}>
+            <button type="button" class="planner-event-act-btn"${onAction('click', STOP, ['openPlanEventModalFromProposal', event.id])} title="${escA(t('planner.acceptProposalTooltip'))}">${_renderPlannerSvgIcon('pencil', 12)}</button>
+            <button type="button" class="planner-event-act-btn"${onAction('click', STOP, ['quickAcceptPlannerProposal', event.id])} title="${escA(t('planner.quickAcceptProposalTooltip'))}">${_renderPlannerSvgIcon('check', 12)}</button>
+            <button type="button" class="planner-event-act-btn planner-event-act-btn--danger"${onAction('click', STOP, ['dismissPlannerProposal', event.id])} title="${escA(t('planner.dismissProposalTooltip'))}">${_renderPlannerSvgIcon('close', 12)}</button>
           </div>
         `;
 
@@ -1938,8 +1937,8 @@ function renderPlannerEventsForDayHTML(dateStr: string): string {
           data-event-id="${escA(event.id)}"
           data-is-proposed="true"
           ${isDraft ? 'data-is-draft="true"' : ''}
-          onmousedown="event.stopPropagation()"
-          onclick="event.stopPropagation(); openPlanEventModalFromProposal(${jq(event.id)})"
+          ${onAction('mousedown', STOP)}
+          ${onAction('click', STOP, ['openPlanEventModalFromProposal', event.id])}
           title="${escA(isDraft ? (t('planner.editDraftTooltip') || 'Edit draft') : (t('planner.clickToReviewProposalTooltip')))}"
           role="button"
           tabindex="0"
@@ -1983,21 +1982,21 @@ function renderPlannerEventsForDayHTML(dateStr: string): string {
         style="top: ${top}px; height: ${height}px; left: ${leftVal}; width: ${widthVal};"
         draggable="true"
         data-event-id="${escA(event.id)}"
-        ondragstart="handlePlannerEventDragStart(event, ${jq(event.id)})"
-        onmousedown="event.stopPropagation()"
-        onclick="event.stopPropagation(); selectPlannerEvent(${jq(event.id)})"
-        ondblclick="event.stopPropagation(); openPlanEventModal(plannerEvents.find(e => e.id === ${jq(event.id)}) || {})"
-        oncontextmenu="return showPlannerEventContextMenu(event, ${jq(event.id)})"
+        ${onAction('dragstart', ['handlePlannerEventDragStart', EVENT, event.id])}
+        ${onAction('mousedown', STOP)}
+        ${onAction('click', STOP, ['selectPlannerEvent', event.id])}
+        ${onAction('dblclick', STOP, ['openPlanEventModalById', event.id])}
+        ${onAction('contextmenu', ['showPlannerEventContextMenu', EVENT, event.id])}
         role="button"
         tabindex="0"
         aria-label="${escA(item.ariaLabel)}"
       >
-        <div class="planner-event-quick-actions" onclick="event.stopPropagation()">
-          <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); openPlanEventModal(plannerEvents.find(e => e.id === ${jq(event.id)}) || {})" title="${escA(t('planner.editBlockTooltip') || t('planner.quickEdit') || 'Edit')}">${_renderPlannerSvgIcon('pencil', 12)}</button>
-          ${event.recurrenceId ? `<button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); openPlannerSeriesModal(${jq(event.recurrenceId)}, ${jq(event.id)})" title="${escA(t('planner.editSeriesTooltip') || 'Edit entire recurring series')}">${_renderPlannerSvgIcon('repeat', 12)}</button>` : ''}
-          <button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); duplicatePlannerEventById(${jq(event.id)})" title="${escA(t('planner.quickDuplicate') || 'Duplicate')}">${_renderPlannerSvgIcon('copy', 12)}</button>
-          ${event.noteId ? `<button type="button" class="planner-event-act-btn" onclick="event.stopPropagation(); openPlannerLinkedNote(${jq(event.noteId)})" title="${escA(t('planner.quickOpenNote') || 'Open Note')}">${_renderPlannerSvgIcon('fileText', 12)}</button>` : ''}
-          <button type="button" class="planner-event-act-btn planner-event-act-btn--danger" onclick="event.stopPropagation(); deletePlannerEventWithDissolve(${jq(event.id)})" title="${escA(t('planner.quickDelete') || 'Delete')}">${_renderPlannerSvgIcon('trash', 12)}</button>
+        <div class="planner-event-quick-actions"${onAction('click', STOP)}>
+          <button type="button" class="planner-event-act-btn"${onAction('click', STOP, ['openPlanEventModalById', event.id])} title="${escA(t('planner.editBlockTooltip') || t('planner.quickEdit') || 'Edit')}">${_renderPlannerSvgIcon('pencil', 12)}</button>
+          ${event.recurrenceId ? `<button type="button" class="planner-event-act-btn"${onAction('click', STOP, ['openPlannerSeriesModal', event.recurrenceId, event.id])} title="${escA(t('planner.editSeriesTooltip') || 'Edit entire recurring series')}">${_renderPlannerSvgIcon('repeat', 12)}</button>` : ''}
+          <button type="button" class="planner-event-act-btn"${onAction('click', STOP, ['duplicatePlannerEventById', event.id])} title="${escA(t('planner.quickDuplicate') || 'Duplicate')}">${_renderPlannerSvgIcon('copy', 12)}</button>
+          ${event.noteId ? `<button type="button" class="planner-event-act-btn"${onAction('click', STOP, ['openPlannerLinkedNote', event.noteId])} title="${escA(t('planner.quickOpenNote') || 'Open Note')}">${_renderPlannerSvgIcon('fileText', 12)}</button>` : ''}
+          <button type="button" class="planner-event-act-btn planner-event-act-btn--danger"${onAction('click', STOP, ['deletePlannerEventWithDissolve', event.id])} title="${escA(t('planner.quickDelete') || 'Delete')}">${_renderPlannerSvgIcon('trash', 12)}</button>
         </div>
         <div class="planner-event-main-col">
           <div class="planner-event-title">
@@ -2584,7 +2583,7 @@ function renderPlannerInspector() {
   if (plannerEventSupportsNoteAction(event)) {
     const noteActionLabel = getPlannerEventNoteActionLabel(event);
     btnContainer += `
-      <button class="planner-inspector-action-btn primary" onclick="openNoteForEvent(plannerEvents.find(e => e.id === ${jq(event.id)}))" title="${escA(noteActionLabel)}">
+      <button class="planner-inspector-action-btn primary"${onAction('click', ['openNoteForEventById', event.id])} title="${escA(noteActionLabel)}">
         ${escH(noteActionLabel)}
       </button>
     `;
@@ -5333,37 +5332,6 @@ function getPlannerEventsForNote(noteId: string): PlannerEventItem[] {
   });
 }
 
-function _plannerInspectorAssocRowHtml({ title, subtitle = '', onClick = '', onDblClick = '', onRemove = '', removeTitle = '', dummy = false, selected = false, rowTitle = '' }: {
-  title: string;
-  subtitle?: string;
-  onClick?: string;
-  onDblClick?: string;
-  onRemove?: string;
-  removeTitle?: string;
-  dummy?: boolean;
-  selected?: boolean;
-  rowTitle?: string;
-}): string {
-  const classes = ['planner-assoc-row'];
-  if (dummy) classes.push('dummy');
-  if (selected) classes.push('selected');
-  const subtitleHtml = subtitle ? `<div class="planner-assoc-row-subtitle">${escH(subtitle)}</div>` : '';
-  const removeHtml = onRemove ? `<button type="button" class="planner-assoc-row-remove" title="${escA(removeTitle || (t('editor.cancel') || 'Remove'))}" onclick="event.stopPropagation(); ${onRemove}">×</button>` : '';
-  const clickAttr = onClick ? `onclick="${onClick}"` : '';
-  const dblClickAction = onDblClick || onClick;
-  const dblClickAttr = dblClickAction ? `ondblclick="event.stopPropagation(); ${dblClickAction}"` : '';
-  const titleAttr = rowTitle ? `title="${escA(rowTitle)}"` : '';
-  return `
-    <div class="${classes.join(' ')}" ${clickAttr} ${dblClickAttr} ${titleAttr}>
-      <div class="planner-assoc-row-main">
-        <div class="planner-assoc-row-title">${escH(title)}</div>
-        ${subtitleHtml}
-      </div>
-      ${removeHtml}
-    </div>
-  `;
-}
-
 function _plannerNoteSubtitle(note: PlannerNoteItem | null | undefined, currentEvent: PlannerEventItem | null = null): string {
   const parts: string[] = [];
   if (note?.date) parts.push(note.date);
@@ -6332,27 +6300,6 @@ function _getPlannerEventTypeSvg(type: string, size = 13): string {
 }
 plWin()._getPlannerEventTypeSvg = _getPlannerEventTypeSvg;
 
-function _renderPlannerTypeSegmentedControl(currentType: string): string {
-  const types = ['call', 'sync', 'prep', 'work', 'todo', 'personal', 'ooo', 'custom'];
-  return types.map(t_val => {
-    const isSel = t_val === currentType;
-    const label = t('planner.' + t_val) || t_val;
-    const iconSvg = _getPlannerEventTypeSvg(t_val, 13);
-    return `
-      <button type="button" 
-        class="pe-type-segment-btn pe-segment-${t_val}${isSel ? ' active' : ''}" 
-        data-type="${t_val}" 
-        role="radio" 
-        aria-checked="${isSel ? 'true' : 'false'}"
-        title="${escA(label)}" 
-        onclick="_selectPlannerSegmentType('${t_val}')">
-        <span class="pe-segment-icon">${iconSvg}</span>
-        <span class="pe-segment-label">${escH(label)}</span>
-      </button>
-    `;
-  }).join('');
-}
-plWin()._renderPlannerTypeSegmentedControl = _renderPlannerTypeSegmentedControl;
 
 const _PLANNER_WEEKDAY_DEFS = [
   { day: 1, key: 'setupWizard.dayMon', fullKey: 'setupWizard.dayMonFull', fallback: 'Mon', fallbackFull: 'Monday' },
@@ -6774,6 +6721,15 @@ function selectPlannerEventAndFocus(eventId: string): void {
 
   renderPlanner();
   _plannerBridge?.requestFocusEvent?.(eventId);
+}
+
+/** For planned-note cards: prefer the current event over the copy that the card was drawn with. */
+function openNoteForPlannedEvent(event: PlannerEventItem | null | undefined): Promise<void> {
+  return openNoteForEvent(plannerEvents.find(e => e.id === event?.id) || event);
+}
+
+function openNoteForEventById(eventId: string): Promise<void> {
+  return openNoteForEvent(plannerEvents.find(e => e.id === eventId));
 }
 
 async function openNoteForEvent(event: PlannerEventItem | null | undefined): Promise<void> {
@@ -7626,7 +7582,6 @@ export function installPlannerModule(): void {
     createNoteForPlannerTodo,
     associateNoteWithPlannerTodo,
     getPlannerEventsForNote,
-    _plannerInspectorAssocRowHtml,
     _plannerNoteSubtitle,
     _plannerTodoSubtitle,
     removePlannerInspectorNoteAssociation,
@@ -7654,7 +7609,6 @@ export function installPlannerModule(): void {
     _getDayCapacity,
     _renderPlannerSvgIcon,
     _getPlannerEventTypeSvg,
-    _renderPlannerTypeSegmentedControl,
     _isPlannerWorkday,
     _getNthWeekdayOfMonth,
     _getNthWorkdayOfMonth,
@@ -7670,6 +7624,8 @@ export function installPlannerModule(): void {
     openContinueWorkModal,
     selectPlannerEventAndFocus,
     openNoteForEvent,
+    openNoteForEventById,
+    openNoteForPlannedEvent,
     getPreviousSessionInfo,
     extractTodosFromMarkdown,
     generateEventNoteMarkdown,

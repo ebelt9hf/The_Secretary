@@ -44,6 +44,7 @@ const inFolder = (path) => (JSON.parse(files.get(path)).events || JSON.parse(fil
 
 let sync;
 let cloudMeta;
+let timers;
 const inVault = async (kind, id) => {
   const data = await sync.getDoc(kind, id);
   return (data.events || data.colleagues || data).map((entry) => entry.id);
@@ -90,6 +91,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  timers = vi.spyOn(globalThis, 'setTimeout');
   localStorage.clear();
   document.body.innerHTML = '<div id="screen-main" class="active"></div><div id="screen-connect" style="display:none"></div>';
   window._isFocusedMode = true;
@@ -121,7 +123,9 @@ beforeEach(async () => {
 afterEach(() => {
   resetModalStore();
   sync.lockVault();
-  clearTimeout(sync.state.syncTimer);
+  // Such as the delayed save of the settings: it would write them into the folder of the next test
+  timers.mock.results.forEach(({ value }) => clearTimeout(value));
+  timers.mockRestore();
   window.FirebaseBridge = globalThis.FirebaseBridge = undefined;
 });
 

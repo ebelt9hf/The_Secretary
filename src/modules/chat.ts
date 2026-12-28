@@ -1,3 +1,5 @@
+import { SELF, STOP, onAction } from '../services/inlineActions';
+import { sanitizeAiHtml } from '../services/htmlSanitizer';
 import { appLocale } from '../services/dateNames';
 import {
   chatPanelStoreBridge,
@@ -1141,8 +1143,8 @@ const AIChatController = {
 
     // Restore placeholders
     placeholders.forEach((htmlBlock, idx) => {
-      bodyHTML = bodyHTML.replace(`<p>__TOOL_CALL_PLACEHOLDER_${idx}__</p>`, htmlBlock);
-      bodyHTML = bodyHTML.replace(`__TOOL_CALL_PLACEHOLDER_${idx}__`, htmlBlock);
+      bodyHTML = bodyHTML.replace(`<p>__TOOL_CALL_PLACEHOLDER_${idx}__</p>`, () => htmlBlock);
+      bodyHTML = bodyHTML.replace(`__TOOL_CALL_PLACEHOLDER_${idx}__`, () => htmlBlock);
     });
 
     return thinkingHTML + bodyHTML;
@@ -1602,23 +1604,23 @@ const AIChatController = {
       let buttonsHTML = '';
       if (isAccepted) {
         buttonsHTML = `<span style="font-size:var(--font-size-caption); color:var(--success, #10b981); font-weight:600;">${escH(t('common.accepted') || 'Accepted')}</span>
-          <button class="btn btn-sm" style="padding:.2rem .5rem; font-size:var(--font-size-caption); margin-left:6px;" onclick="event.stopPropagation(); AIChatController.handleSuggestionDblClick(${msgIdx}, ${actIdx})" title="${escA(t('chat.openNoteTooltip') || 'Open created item')}">👁️ ${escH(t('common.open') || 'Open')}</button>`;
+          <button class="btn btn-sm" style="padding:.2rem .5rem; font-size:var(--font-size-caption); margin-left:6px;"${onAction('click', STOP, ['AIChatController.handleSuggestionDblClick', msgIdx, actIdx])} title="${escA(t('chat.openNoteTooltip') || 'Open created item')}">👁️ ${escH(t('common.open') || 'Open')}</button>`;
       } else if (isDismissed) {
         buttonsHTML = `<span style="font-size:var(--font-size-caption); color:var(--text-muted); font-weight:600;">${escH(t('chat.dismissed') || 'Dismissed')}</span>`;
       } else {
         const acceptLabel = actionType === 'ask_questions' ? (t('chat.answer') || 'Answer') : (t('chat.accept') || 'Accept');
         buttonsHTML = `
-          <button class="btn btn-primary" style="padding:.2rem .6rem; font-size:var(--font-size-caption);" onclick="event.stopPropagation(); AIChatController.acceptSuggestion(${msgIdx}, ${actIdx})">
+          <button class="btn btn-primary" style="padding:.2rem .6rem; font-size:var(--font-size-caption);"${onAction('click', STOP, ['AIChatController.acceptSuggestion', msgIdx, actIdx])}>
             ${escH(acceptLabel)}
           </button>
-          <button class="btn" style="padding:.2rem .6rem; font-size:var(--font-size-caption);" onclick="event.stopPropagation(); AIChatController.dismissSuggestion(${msgIdx}, ${actIdx})">
+          <button class="btn" style="padding:.2rem .6rem; font-size:var(--font-size-caption);"${onAction('click', STOP, ['AIChatController.dismissSuggestion', msgIdx, actIdx])}>
             ${escH(t('chat.dismiss') || 'Dismiss')}
           </button>
         `;
       }
 
       html += `
-        <div class="chat-suggestion-card" id="sugg-${msgIdx}-${actIdx}"${cardStyle} ondblclick="AIChatController.handleSuggestionDblClick(${msgIdx}, ${actIdx})">
+        <div class="chat-suggestion-card" id="sugg-${msgIdx}-${actIdx}"${cardStyle}${onAction('dblclick', ['AIChatController.handleSuggestionDblClick', msgIdx, actIdx])}>
           <div class="chat-suggestion-header">
             <span class="chat-suggestion-type">${icon} ${escH(title)}</span>
           </div>
@@ -2395,9 +2397,9 @@ const AIChatController = {
         if (ta && target) {
           const rawHTML = ta.innerHTML;
           const rawText = ta.innerText || ta.textContent || '';
-          let formattedReplacement = (typeof convertMentionsToPills === 'function')
+          let formattedReplacement = sanitizeAiHtml((typeof convertMentionsToPills === 'function')
             ? convertMentionsToPills(replacement)
-            : replacement;
+            : replacement);
           formattedReplacement = formattedReplacement.replace(/\[\[([^\]]+)\]\]/g, (_m: string, rawTitle: string) => {
             const trimmed = rawTitle.trim();
             let nEntry: ChatNoteEntry | undefined;
@@ -2412,11 +2414,11 @@ const AIChatController = {
           });
 
           if (rawHTML.includes(target)) {
-            ta.innerHTML = rawHTML.replace(target, formattedReplacement);
+            ta.innerHTML = rawHTML.replace(target, () => formattedReplacement);
             applied = true;
           } else if (rawText.includes(target)) {
             const escapedTarget = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            ta.innerHTML = rawHTML.replace(new RegExp(escapedTarget, 'g'), formattedReplacement);
+            ta.innerHTML = rawHTML.replace(new RegExp(escapedTarget, 'g'), () => formattedReplacement);
             applied = true;
           }
         }
@@ -2424,9 +2426,9 @@ const AIChatController = {
         if (!applied && typeof currentNote !== 'undefined' && currentNote) {
           let mainHTML = currentNote.mainHTML || '';
           if (mainHTML && target && mainHTML.includes(target)) {
-            let formattedReplacement = (typeof convertMentionsToPills === 'function')
+            let formattedReplacement = sanitizeAiHtml((typeof convertMentionsToPills === 'function')
               ? convertMentionsToPills(replacement)
-              : replacement;
+              : replacement);
             formattedReplacement = formattedReplacement.replace(/\[\[([^\]]+)\]\]/g, (_m: string, rawTitle: string) => {
               const trimmed = rawTitle.trim();
               let nEntry: ChatNoteEntry | undefined;
@@ -2439,7 +2441,7 @@ const AIChatController = {
               const tooltip = (typeof t === 'function' ? t('editor.openNoteLinkTooltip') || 'Open note' : 'Open note') + ': ' + dTitle;
               return `<a href="#" class="note-link wiki-link" data-note-id="${escA(nId)}" data-note-path="${escA(nPath)}" title="${escA(tooltip)}">📝 ${escH(dTitle)}</a>&nbsp;`;
             });
-            currentNote.mainHTML = mainHTML.replace(target, formattedReplacement);
+            currentNote.mainHTML = mainHTML.replace(target, () => formattedReplacement);
             applied = true;
             if (ta) ta.innerHTML = currentNote.mainHTML;
           }
@@ -4957,7 +4959,7 @@ ${noteSection}`;
       let copyButtonHTML = '';
       if (!isUser) {
         copyButtonHTML = `
-          <button class="chat-msg-copy-btn" onclick="AIChatController.copyNoteMessageText(this, ${idx})" title="${escA(t('common.copy') || 'Copy response')}">
+          <button class="chat-msg-copy-btn"${onAction('click', ['AIChatController.copyNoteMessageText', SELF, idx])} title="${escA(t('common.copy') || 'Copy response')}">
             ${iconHtml('copy')}
           </button>
         `;
@@ -5070,10 +5072,10 @@ ${noteSection}`;
         buttonsHTML = `<span style="font-size:var(--font-size-caption); color:var(--text-muted); font-weight:600;">${escH(t('chat.dismissed') || 'Dismissed')}</span>`;
       } else {
         buttonsHTML = `
-          <button class="btn btn-primary" style="padding:.2rem .6rem; font-size:var(--font-size-caption);" onclick="AIChatController.acceptNoteSuggestion(${msgIdx}, ${actIdx})">
+          <button class="btn btn-primary" style="padding:.2rem .6rem; font-size:var(--font-size-caption);"${onAction('click', ['AIChatController.acceptNoteSuggestion', msgIdx, actIdx])}>
             ${escH(t('chat.accept') || 'Accept')}
           </button>
-          <button class="btn" style="padding:.2rem .6rem; font-size:var(--font-size-caption);" onclick="AIChatController.dismissNoteSuggestion(${msgIdx}, ${actIdx})">
+          <button class="btn" style="padding:.2rem .6rem; font-size:var(--font-size-caption);"${onAction('click', ['AIChatController.dismissNoteSuggestion', msgIdx, actIdx])}>
             ${escH(t('chat.dismiss') || 'Dismiss')}
           </button>
         `;
@@ -5135,13 +5137,13 @@ ${noteSection}`;
       html += `
         <span class="chat-attachment-chip">
           ${iconHtml('doc', 12)} ${escH(title)}
-          <button onclick="AIChatController.toggleAttachNoteToNoteChat('${escA(path)}')" style="border:none; background:none; cursor:pointer; color:var(--text-muted); padding:0 2px; font-size:var(--font-size-caption); font-weight:bold;">&times;</button>
+          <button${onAction('click', ['AIChatController.toggleAttachNoteToNoteChat', path])} style="border:none; background:none; cursor:pointer; color:var(--text-muted); padding:0 2px; font-size:var(--font-size-caption); font-weight:bold;">&times;</button>
         </span>
       `;
     });
 
     html += `
-      <button id="btn-inspector-attach-note" class="inspector-chat-attach-btn" onclick="AIChatController.pickNoteToAttachToNoteChat(this)">
+      <button id="btn-inspector-attach-note" class="inspector-chat-attach-btn"${onAction('click', ['AIChatController.pickNoteToAttachToNoteChat', SELF])}>
         ${iconHtml('plus', 12)} ${escH(t('chat.attachNote') || 'Attach Note')}
       </button>
     `;

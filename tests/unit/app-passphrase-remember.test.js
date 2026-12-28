@@ -149,8 +149,13 @@ describe('Passphrase Autofill & Remember Integration', () => {
       const box = document.getElementById('sync-unlock-remember-pass');
       if (box.checked !== isRemembered) fireEvent.click(box);
       fireEvent.change(document.getElementById('sync-unlock-passphrase'), { target: { value: passphrase } });
-      await act(async () => document.getElementById(buttonId).click());
-      await vi.waitFor(() => expect(window.FirebaseSyncService.state.isUnlocked).toBe(true));
+      const submit = vi.spyOn(window, 'submitCloudSyncUnlock');
+      await act(async () => {
+        document.getElementById(buttonId).click();
+        await submit.mock.results[0].value; // it saves the passphrase after unlocking
+      });
+      submit.mockRestore();
+      expect(window.FirebaseSyncService.state.isUnlocked).toBe(true);
     };
 
     beforeEach(() => {

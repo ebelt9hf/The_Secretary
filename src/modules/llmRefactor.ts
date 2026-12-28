@@ -1,3 +1,5 @@
+import { SELF, onAction, type ActionName } from '../services/inlineActions';
+import { sanitizeAiHtml, sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import {
   getUncertaintyPopoverElement,
   uncertaintyPopoverStoreBridge,
@@ -459,14 +461,14 @@ const RefactorModalController = {
       note?: RefactorNoteItem | null;
       proposal?: RefactorTagsBannerProposal;
       accepted?: boolean;
-      onToggle?: string | ((btn: HTMLElement, e: MouseEvent) => void);
+      onToggle?: ActionName | ((btn: HTMLElement, e: MouseEvent) => void);
     } = {},
   ): void {
     if (!container) return;
     const note = options.note || this.activeNote || (typeof currentNote !== 'undefined' ? currentNote : null);
     const proposal = options.proposal || this;
     const isAccepted = !!(options.accepted ?? proposal.acceptedTagChanges ?? this.acceptedTagChanges);
-    const onToggle = options.onToggle || 'RefactorModalController.toggleAcceptTags(this)';
+    const onToggle = options.onToggle || 'RefactorModalController.toggleAcceptTags';
 
     const proposedWorkstreams = Array.isArray(proposal.proposedWorkstreams) ? proposal.proposedWorkstreams : [];
     const proposedGroup = proposal.proposedGroup || null;
@@ -514,7 +516,7 @@ const RefactorModalController = {
     if (proposedTopic) proposedMetaParts.push(`${escH(topicLabel)}: <strong>${escH(proposedTopic)}</strong>`);
     const proposedMetaHtml = proposedMetaParts.join(' • ');
 
-    const toggleHandlerAttr = typeof onToggle === 'function' ? '' : `onclick="${onToggle}"`;
+    const toggleHandlerAttr = typeof onToggle === 'function' ? '' : onAction('click', [onToggle, SELF]);
 
     container.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
@@ -1262,6 +1264,7 @@ const RefactorModalController = {
       // Populate HTML into container
       const htmlContainer = getRefactorProposalHtmlElement();
       if (htmlContainer) {
+        html = sanitizeAiHtml(html, this.originalHtmlSnapshot || '');
         const syncResolved = (typeof resolveNoteImagesSync === 'function') ? resolveNoteImagesSync(html) : html;
         htmlContainer.innerHTML = (typeof sanitizeHTML === 'function') ? sanitizeHTML(syncResolved) : syncResolved;
 
@@ -1565,7 +1568,7 @@ const RefactorModalController = {
       }
 
       if (this.activeTab === 'original') {
-        editor.innerHTML = sanitizeHTML(chosenHtml);
+        editor.innerHTML = sanitizeAiHtml(chosenHtml, this.originalHtmlSnapshot || '');
         editor.dispatchEvent(new Event('input', { bubbles: true }));
 
         if (typeof autoSaveNote === 'function') {
@@ -1584,7 +1587,7 @@ const RefactorModalController = {
       }
 
       // Convert decisions and todos into interactive DOM elements inside chosenHtml
-      const safeChosenHtml = sanitizeHTML(chosenHtml);
+      const safeChosenHtml = sanitizeAiHtml(chosenHtml, this.originalHtmlSnapshot || '');
       const parser = new DOMParser();
       const doc = parser.parseFromString(`<div>${safeChosenHtml}</div>`, 'text/html');
       const rootDiv = doc.body.firstElementChild || doc.body;
@@ -1753,7 +1756,7 @@ const RefactorModalController = {
       // Unroll any lingering uncertainty spans before saving so note stays clean
       chosenHtml = rootDiv.innerHTML.replace(/<span class="inline-uncertain-text"[^>]*>(.*?)<\/span>/gi, '$1');
 
-      editor.innerHTML = sanitizeHTML(chosenHtml);
+      editor.innerHTML = sanitizeAiHtml(chosenHtml, this.originalHtmlSnapshot || '');
       editor.dispatchEvent(new Event('input', { bubbles: true }));
 
       // Populate meeting summary in the respective field directly from the perfect note agent
@@ -1764,7 +1767,7 @@ const RefactorModalController = {
         } else {
           const summaryEl = getSummaryEditorElement();
           if (summaryEl) {
-            summaryEl.innerHTML = sanitizeHTML(chosenSummary);
+            summaryEl.innerHTML = sanitizeAiHtml(chosenSummary);
             summaryEl.dispatchEvent(new Event('input', { bubbles: true }));
           }
         }
@@ -1835,7 +1838,7 @@ const RefactorModalController = {
 
     const editor = getMainEditorElement();
     if (editor) {
-      editor.innerHTML = this.lastAppliedSnapshot.html;
+      editor.innerHTML = sanitizeUntrustedHtml(this.lastAppliedSnapshot.html);
       editor.dispatchEvent(new Event('input', { bubbles: true }));
       if (typeof autoSaveNote === 'function') autoSaveNote({ silent: false });
       if (typeof syncPreview === 'function') syncPreview();

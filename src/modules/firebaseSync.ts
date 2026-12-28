@@ -76,6 +76,7 @@ interface FirebaseEncryptedBlock {
   ciphertext: string;
   updatedAt?: number;
   deleted?: boolean;
+  keyId?: string;
   schemaVersion?: number;
   appVersion?: string;
 }
@@ -98,6 +99,7 @@ interface FirebaseNoteRecord {
   modified?: number | string;
   deleted?: boolean;
   schemaVersion?: number;
+  keyId?: string;
   appVersion?: string;
   origin?: string;
   iv?: string;
@@ -162,6 +164,7 @@ interface FirebaseDocRecord {
   ciphertext?: string;
   updatedAt?: number;
   deleted?: boolean;
+  keyId?: string;
   schemaVersion?: number;
   appVersion?: string;
   origin?: string;
@@ -175,6 +178,7 @@ interface FirebaseAssetRecord {
   ciphertext?: string;
   updatedAt?: number;
   deleted?: boolean;
+  keyId?: string;
   schemaVersion?: number;
   appVersion?: string;
 }
@@ -292,13 +296,24 @@ interface FirebaseBridgeApi {
   deleteAsset?: (userId: string, assetId: string) => Promise<void>;
   getVaultMeta: (userId: string) => Promise<FirebaseVaultMeta | null>;
   createVaultMeta: (userId: string, vaultMeta: FirebaseVaultMeta) => Promise<boolean>;
-  saveVaultMeta: (userId: string, vaultMeta: FirebaseVaultMeta) => Promise<boolean>;
+  saveVaultMeta: (userId: string, vaultMeta: FirebaseVaultMeta, knownSalt?: string) => Promise<boolean>;
+  removePreviousKey?: (userId: string, salt: string) => Promise<boolean>;
+  getPage?: (userId: string, part: 'vault' | 'docs' | 'assets', afterKey: string | null, count: number) => Promise<StoredEntry[]>;
+  replaceRecord?: (userId: string, part: 'vault' | 'docs', key: string, seen: unknown, record: unknown) => Promise<boolean>;
+  getDoc?: (userId: string, docId: string) => Promise<FirebaseDocRecord | null>;
   deleteUserData: (userId: string) => Promise<boolean>;
   deleteCurrentUser: () => Promise<boolean>;
   hasRecentSignIn: () => Promise<boolean>;
 }
 
+type RecordKind = 'note-meta' | 'note-body' | 'doc' | 'asset';
+type EncryptedRecord = { iv?: string; ciphertext?: string; updatedAt?: number; schemaVersion?: number; keyId?: string };
+/** As stored in the cloud: `key` is the name there, `id` the one in the app. */
+interface StoredEntry { key: string; id: string; value: FirebaseNoteRecord }
+
 interface FirebaseGlobalScope {
+  noticeOlderCloudVersion?: () => void;
+  noticeKeyReplaced?: () => void;
   __secretaryEventBus?: { emit?: (eventName: string, payload?: unknown) => void };
   __SECRETARY_APP_VERSION__?: string;
   DEFAULT_FIREBASE_CONFIG?: FirebaseConfigShape | null;
@@ -460,6 +475,9 @@ export const SyncBroadcastBus = {
     } else if (msg.type === 'PASSPHRASE_CHANGED') {
       if (msg.vaultMeta?.canaryCiphertext === syncService.state.vaultMeta?.canaryCiphertext) {
         syncService.state.vaultMeta = msg.vaultMeta ?? null; // same key
+        if (!msg.vaultMeta?.previousKey) syncService._previousKey = null;
+      } else if (syncService.state.isUnlocked && msg.vaultMeta) {
+        syncService._lockIfPassphraseChanged(msg.vaultMeta);
       }
     } else if (msg.type === 'NOTE_DELETED') {
       if (msg.cleanId) {
@@ -494,7 +512,8 @@ export const FirebaseSyncService = {
     ERROR: 'error'
   },
 
-  SCHEMA_VERSION: 2,
+  SCHEMA_VERSION: 3,
+  UNBOUND_SCHEMA_VERSION: 2, // records of vaults whose key was not replaced yet; older app versions read them, too
   // Whole lists in one document: edits of several devices are merged instead of the last one winning
   MERGED_DOCS: new Set(['todos__manifest', 'planner__events', 'planner__proposals', 'colleagues__database', 'chat__history', 'trash__manifest']),
   DEFAULT_CLOUD_SYNC_DEBOUNCE_MS: 5000,
@@ -1582,6 +1601,7 @@ export const FirebaseSyncService = {
 
             if ((localDoc || existingManifest) && localMetaUpdated >= remoteMetaUpdated) {
               if (localMetaUpdated === remoteMetaUpdated) this._cloudVersions.set(cleanId, [remoteMetaUpdated]);
+              else if (!metaNode.deleted) this._checkVersion('note-meta', cleanId, Number(remoteMetaUpdated));
               continue;
             }
 
@@ -1598,10 +1618,7 @@ export const FirebaseSyncService = {
 
             if (metaNode.ciphertext && metaNode.iv && this.state.masterKey) {
               try {
-                const decMeta = await CryptoEngine.decryptData<FirebaseNoteRecord>(this.state.masterKey, {
-                  iv: metaNode.iv,
-                  ciphertext: metaNode.ciphertext
-                });
+                const decMeta = await this._open<FirebaseNoteRecord>('note-meta', cleanId, metaNode);
                 if (!decMeta) continue;
                 const finalMeta: FirebaseNoteRecord = decMeta;
 
@@ -1622,10 +1639,7 @@ export const FirebaseSyncService = {
                     try {
                       const remoteBody = await bridge.getNoteBody(this.state.userId, cleanId);
                       if (remoteBody && remoteBody.ciphertext) {
-                        const decBody = await CryptoEngine.decryptData<{ contentHtml?: string; html?: string }>(this.state.masterKey, {
-                          iv: remoteBody.iv,
-                          ciphertext: remoteBody.ciphertext
-                        });
+                        const decBody = await this._open<{ contentHtml?: string; html?: string }>('note-body', cleanId, remoteBody);
                         if (decBody) {
                           remoteContentHtml = decBody.contentHtml !== undefined ? decBody.contentHtml : (decBody.html || '');
                           hasRemoteBody = true;
@@ -1756,14 +1770,13 @@ export const FirebaseSyncService = {
     }
     if (!remoteMeta.ciphertext || !remoteMeta.iv || !this.state.masterKey) return 'send';
 
-    const { masterKey } = this.state;
     let details: FirebaseNoteRecord;
     let remoteHtml: string | null = null;
     const body = typeof bridge.getNoteBody === 'function' ? await bridge.getNoteBody(this.state.userId, cleanId) : null;
     try {
-      details = await CryptoEngine.decryptData<FirebaseNoteRecord>(masterKey, { iv: remoteMeta.iv, ciphertext: remoteMeta.ciphertext });
+      details = await this._open<FirebaseNoteRecord>('note-meta', cleanId, remoteMeta);
       if (body?.ciphertext) {
-        const text = await CryptoEngine.decryptData<{ contentHtml?: string; html?: string }>(masterKey, { iv: body.iv, ciphertext: body.ciphertext });
+        const text = await this._open<{ contentHtml?: string; html?: string }>('note-body', cleanId, body);
         remoteHtml = text.contentHtml ?? text.html ?? '';
       }
     } catch (e) {
@@ -1844,7 +1857,7 @@ export const FirebaseSyncService = {
     let base = pending.base;
     if (this.MERGED_DOCS.has(docKey) && !pending.deleted && !remoteDoc.deleted && remoteDoc.ciphertext && remoteDoc.iv && this.state.masterKey) {
       try {
-        const decrypted = await CryptoEngine.decryptData<{ data?: unknown }>(this.state.masterKey, { iv: remoteDoc.iv, ciphertext: remoteDoc.ciphertext });
+        const decrypted = await this._open<{ data?: unknown }>('doc', docKey, remoteDoc);
         const remote = decrypted.data !== undefined ? decrypted.data : decrypted;
         if (this.state.pendingDocsQueue.get(docKey) !== pending) return await this._reconcilePendingDoc(docKey, remoteDoc);
         merged = docKey === 'planner__proposals'
@@ -2025,10 +2038,7 @@ export const FirebaseSyncService = {
               hasChanges = true;
             } else if (remoteDoc.meta.ciphertext && remoteDoc.meta.iv && this.state.masterKey) {
               try {
-                const decMeta = await CryptoEngine.decryptData<FirebaseNoteRecord>(this.state.masterKey, {
-                  iv: remoteDoc.meta.iv,
-                  ciphertext: remoteDoc.meta.ciphertext
-                });
+                const decMeta = await this._open<FirebaseNoteRecord>('note-meta', cleanId, remoteDoc.meta);
                 if (decMeta) {
                   let finalMeta: FirebaseNoteRecord = decMeta;
                   if (isPendingLocal && localDoc) {
@@ -2036,7 +2046,7 @@ export const FirebaseSyncService = {
                       const localMetaDec = localDoc.contentHtml !== undefined
                         ? localDoc
                         : (localDoc.meta?.ciphertext && localDoc.meta.iv
-                          ? await CryptoEngine.decryptData<FirebaseNoteRecord>(this.state.masterKey, { iv: localDoc.meta.iv, ciphertext: localDoc.meta.ciphertext })
+                          ? await this._open<FirebaseNoteRecord>('note-meta', cleanId, localDoc.meta)
                           : null);
                       if (localMetaDec) {
                         finalMeta = this._mergeMeta(localMetaDec, decMeta) || decMeta;
@@ -2049,10 +2059,7 @@ export const FirebaseSyncService = {
                   let isBodyUnreadable = false;
                   if (remoteDoc.body && remoteDoc.body.ciphertext) {
                     try {
-                      const decBody = await CryptoEngine.decryptData<{ contentHtml?: string; html?: string }>(this.state.masterKey, {
-                        iv: remoteDoc.body.iv,
-                        ciphertext: remoteDoc.body.ciphertext
-                      });
+                      const decBody = await this._open<{ contentHtml?: string; html?: string }>('note-body', cleanId, remoteDoc.body);
                       if (decBody) {
                         remoteContentHtml = decBody.contentHtml !== undefined ? decBody.contentHtml : (decBody.html || '');
                         hasRemoteBody = true;
@@ -2122,10 +2129,7 @@ export const FirebaseSyncService = {
             hasChanges = true;
           } else if (remoteDoc.ciphertext && remoteDoc.iv && this.state.masterKey) {
             try {
-              const decrypted = await CryptoEngine.decryptData<FirebaseNoteRecord>(this.state.masterKey, {
-                iv: remoteDoc.iv,
-                ciphertext: remoteDoc.ciphertext
-              });
+              const decrypted = await this._open<FirebaseNoteRecord>('note-meta', cleanId, remoteDoc);
               if (decrypted) {
                 const fullPlain: FirebaseNoteRecord = {
                   ...decrypted,
@@ -2191,6 +2195,7 @@ export const FirebaseSyncService = {
             const localDoc = await VaultIDBStorage.getRecord<FirebaseDocRecord>('docs', docKey);
             if (localDoc && (localDoc.updatedAt || 0) >= (remoteDoc.updatedAt || 0)) {
               if (localDoc.updatedAt === remoteDoc.updatedAt) this._cloudVersions.set(`doc:${docKey}`, [remoteDoc.updatedAt]);
+              else if (!remoteDoc.deleted) this._checkVersion('doc', docKey, Number(remoteDoc.updatedAt));
               if (this._takeStoredDoc(docKey, localDoc)) hasNewLists = true;
               return;
             }
@@ -2202,10 +2207,7 @@ export const FirebaseSyncService = {
               try { await VaultIDBStorage.putRecord('docs', delDoc as unknown as Record<string, unknown>); } catch (e) {}
             } else if (remoteDoc.ciphertext && remoteDoc.iv && this.state.masterKey) {
               try {
-                const decrypted = await CryptoEngine.decryptData<{ data?: unknown }>(this.state.masterKey, {
-                  iv: remoteDoc.iv,
-                  ciphertext: remoteDoc.ciphertext
-                });
+                const decrypted = await this._open<{ data?: unknown }>('doc', docKey, remoteDoc);
                 if (decrypted) {
                   const val = decrypted.data !== undefined ? decrypted.data : decrypted;
                   if (!this.state.docsCache) this.state.docsCache = new Map();
@@ -2623,6 +2625,7 @@ export const FirebaseSyncService = {
     await this._openAccountData(remoteMeta, { linkedCode: cleanCode });
     this.state.vaultMeta = remoteMeta;
     this.state.masterKey = check.key;
+    this._previousKey = check.previousKey || null;
     this.state.isUnlocked = true;
     this.setActivePassphrase(passphrase);
     this.setSyncCode(cleanCode);
@@ -2659,14 +2662,13 @@ export const FirebaseSyncService = {
           try { await VaultIDBStorage.putNote(rDoc); } catch (e) {}
         } else if (rDoc.ciphertext && rDoc.iv) {
           try {
-            const dec = await CryptoEngine.decryptData<Record<string, unknown>>(check.key, {
-              iv: rDoc.iv,
-              ciphertext: rDoc.ciphertext
-            });
+            const dec = await this._open<Record<string, unknown>>('note-meta', cleanId, rDoc);
             if (dec) {
-              this.state.localCache.set(cleanId, rDoc);
+              const html = String(dec.contentHtml ?? dec.html ?? '');
+              const note: FirebaseNoteRecord = { ...dec, id: cleanId, contentHtml: html, html, updatedAt: rDoc.updatedAt, deleted: false };
+              this.state.localCache.set(cleanId, note);
               this._updateManifestCache(cleanId, dec);
-              try { await VaultIDBStorage.putNote(rDoc); } catch (e) {}
+              try { await VaultIDBStorage.putNote(note); } catch (e) {}
               linkedCount++;
             }
           } catch (e) {
@@ -3165,10 +3167,10 @@ export const FirebaseSyncService = {
     await this._rememberCloudVault(userId);
   },
 
-  async _saveCloudVaultMeta(userId: string, vaultMeta: FirebaseVaultMeta): Promise<void> {
+  async _saveCloudVaultMeta(userId: string, vaultMeta: FirebaseVaultMeta, knownSalt: string): Promise<void> {
     try {
       const bridge = this._getBridge();
-      if (!bridge || (await bridge.saveVaultMeta(userId, vaultMeta)) === false) throw new Error('Firebase is not connected');
+      if (!bridge || (await bridge.saveVaultMeta(userId, vaultMeta, knownSalt)) === false) throw new Error('Firebase is not connected');
     } catch (e) {
       throw this._vaultError('vault-not-saved', 'sync.vaultCheckFailed', e);
     }
@@ -3228,6 +3230,7 @@ export const FirebaseSyncService = {
     if (config.apiKey) this.state.config = config;
     this.state.vaultMeta = vaultMeta;
     this.state.masterKey = key;
+    this._previousKey = null;
     this.state.isUnlocked = true;
     this.setActivePassphrase(passphrase);
     this.state.status = this.STATUS.SYNCED;
@@ -3325,7 +3328,12 @@ export const FirebaseSyncService = {
     // Nothing to compare with if it was changed or locked here in the meantime
     if (!this.state.isUnlocked || this.state.vaultMeta?.salt !== salt) return !this.state.isUnlocked;
     await this._assertVaultNotDeleted(this.state.userId, cloudMeta);
-    return this._lockIfPassphraseChanged(cloudMeta);
+    if (this._lockIfPassphraseChanged(cloudMeta)) return true;
+    if (this._previousKey && cloudMeta && !cloudMeta.previousKey) {
+      await this._decryptLocalNotes();
+      await this._forgetPreviousKey();
+    }
+    return false;
   },
 
   async unlockVault(passphrase: string, vaultMeta: FirebaseVaultMeta | null = null, config: FirebaseConfigShape | null = null): Promise<boolean> {
@@ -3339,10 +3347,11 @@ export const FirebaseSyncService = {
     if (!vaultMeta && !this.state.vaultMeta) await this.loadPersistedVaultMeta();
     await this.ensureBridgeInitialized(config);
     await this._openAccountData();
-    const meta = vaultMeta || await this._findVaultMeta();
-    if (!meta) {
+    const foundMeta = vaultMeta || await this._findVaultMeta();
+    if (!foundMeta) {
       throw new Error('No vault metadata found');
     }
+    const meta = this._withoutFinishedKey(foundMeta, await this._readOwnVaultMeta());
 
     const check = await CryptoEngine.verifyPassphrase(passphrase, meta);
     if (!check.valid || !check.key) {
@@ -3361,6 +3370,7 @@ export const FirebaseSyncService = {
     this.state.isPassphraseChanged = false;
     this.state.vaultMeta = meta;
     this.state.masterKey = check.key;
+    this._previousKey = check.previousKey || null;
     this.state.isUnlocked = true;
     this.setActivePassphrase(passphrase);
     this.state.status = this.STATUS.SYNCED;
@@ -3400,10 +3410,7 @@ export const FirebaseSyncService = {
           for (const [id, docRecord] of this.state.localCache.entries()) {
             if (docRecord && !docRecord.deleted && docRecord.ciphertext && docRecord.iv && !this.state.manifestCache.has(id)) {
               try {
-                const dec = await CryptoEngine.decryptData<Record<string, unknown>>(check.key, {
-                  iv: docRecord.iv,
-                  ciphertext: docRecord.ciphertext
-                });
+                const dec = await this._open<Record<string, unknown>>('note-meta', id, docRecord);
                 this._updateManifestCache(id, dec);
               } catch (e) {}
             }
@@ -3438,6 +3445,7 @@ export const FirebaseSyncService = {
     if (isRestoring && !this.isAwaitingDownload()) await this._uploadAllLocalData();
     else if (this.hasPendingCloudWrites()) await this.flushQueue();
     else await this._checkForChangedPassphrase();
+    if (_isMainWindow()) await this._convertToNewKey();
   },
 
   lockVault(): void {
@@ -3464,6 +3472,10 @@ export const FirebaseSyncService = {
     this._arrivedDownloads.clear();
     this._unreadableRecords.clear();
     this.state.masterKey = null;
+    this._previousKey = null;
+    this._olderRecords.clear();
+    if (this._olderRecordsTimer) clearTimeout(this._olderRecordsTimer);
+    this._olderRecordsTimer = null;
     this.state.isUnlocked = false;
     this.setActivePassphrase(null);
     if (this.state.docsCache) this.state.docsCache.clear();
@@ -3473,16 +3485,17 @@ export const FirebaseSyncService = {
   },
 
   /**
-   * Changes the passphrase by replacing the key data, in a single write. The data keeps its key, so it
-   * stays readable whether or not that write arrives.
+   * Changes the passphrase by replacing the key data, in a single write. Everything stays readable whether or
+   * not that write arrives: the data keeps its key or, with `isNewKey`, is encrypted again afterwards.
    */
-  async rotatePassphrase(oldPass: string, newPass: string): Promise<FirebaseVaultMeta> {
+  async rotatePassphrase(oldPass: string, newPass: string, { isNewKey = false } = {}): Promise<FirebaseVaultMeta> {
     if (!this.state.isUnlocked || !this.state.masterKey) {
       throw new Error('Vault must be unlocked to rotate passphrase');
     }
     const { userId } = this.state;
     const isInCloud = this._isCloudVault();
     let vaultMeta = this.state.vaultMeta;
+    if (isNewKey && !isInCloud && VaultIDBStorage.getAccount?.()) throw this._vaultError('vault-unreadable', 'sync.vaultCheckFailed');
     if (isInCloud) {
       if (!this._isOnline()) throw this._vaultError('vault-unreadable', 'sync.vaultCheckFailed');
       if (this.hasPendingCloudWrites()) await this.flushQueue();
@@ -3492,18 +3505,28 @@ export const FirebaseSyncService = {
         throw this._vaultError('passphrase-changed', 'sync.passphraseChangedElsewhere');
       }
       await this._assertVaultNotDeleted(userId, cloudMeta);
-      vaultMeta = cloudMeta || vaultMeta;
+      vaultMeta = cloudMeta ? this._withoutFinishedKey(cloudMeta, vaultMeta) : vaultMeta;
     }
     if (!vaultMeta || !(await CryptoEngine.verifyPassphrase(oldPass, vaultMeta)).valid) {
       throw this._vaultError('wrong-passphrase', 'sync.incorrectPassphrase');
     }
 
-    const newVaultMeta: FirebaseVaultMeta = await CryptoEngine.changePassphrase(oldPass, newPass, vaultMeta);
+    if (isNewKey && vaultMeta.previousKey) throw this._vaultError('key-change-running', 'sync.keyChangeRunning');
+
+    if (isNewKey) await this._decryptLocalNotes();
+    const replaced = isNewKey ? await CryptoEngine.replaceDataKey(oldPass, newPass, vaultMeta) : null;
+    const newVaultMeta: FirebaseVaultMeta = replaced
+      ? { ...replaced.vaultMeta, schemaVersion: this.SCHEMA_VERSION }
+      : await CryptoEngine.changePassphrase(oldPass, newPass, vaultMeta);
     newVaultMeta.appVersion = this.getCurrentVersion();
     this._saltBeingSaved = newVaultMeta.salt;
     try {
-      if (isInCloud) await this._replaceCloudVaultMeta(userId, newVaultMeta);
+      if (isInCloud) await this._replaceCloudVaultMeta(userId, newVaultMeta, vaultMeta.salt);
       this.state.vaultMeta = newVaultMeta;
+      if (replaced) {
+        this.state.masterKey = replaced.key;
+        this._previousKey = replaced.previousKey;
+      }
     } finally {
       this._saltBeingSaved = null;
     }
@@ -3521,18 +3544,19 @@ export const FirebaseSyncService = {
       await this.clearSavedPassphrase();
     }
     this._notifyStatus('Passphrase rotated');
+    if (replaced) this._convertToNewKey().catch(() => {});
     return newVaultMeta;
   },
 
   /** Succeeds only if the cloud has the new key data. An error says whether the old passphrase still applies. */
-  async _replaceCloudVaultMeta(userId: string, newVaultMeta: FirebaseVaultMeta): Promise<void> {
+  async _replaceCloudVaultMeta(userId: string, newVaultMeta: FirebaseVaultMeta, knownSalt: string): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let isTimeout = false;
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => { isTimeout = true; reject(new Error('Timeout')); }, this.KEY_DATA_TIMEOUT_MS);
     });
     try {
-      await Promise.race([this._saveCloudVaultMeta(userId, newVaultMeta), timeout]);
+      await Promise.race([this._saveCloudVaultMeta(userId, newVaultMeta, knownSalt), timeout]);
     } catch (e) {
       const cloudMeta = await this._readCloudVaultMeta(userId).catch(() => null);
       if (cloudMeta?.salt === newVaultMeta.salt) return; // only the answer was lost
@@ -3541,6 +3565,221 @@ export const FirebaseSyncService = {
       throw this._vaultError('passphrase-unconfirmed', 'sync.passphraseChangeUnconfirmed', e);
     } finally {
       if (timer) clearTimeout(timer);
+    }
+  },
+
+  // ── Encryption of records ──
+  // Each record is bound to its kind, id and version. Whoever controls the cloud can neither pass one off as
+  // another nor give an old one a new date. Vaults from before that get it together with a new key.
+  _previousKey: null as CryptoKey | null, // while the data is being encrypted again
+
+  _contextOf(kind: RecordKind, id: string, version: unknown): string {
+    return JSON.stringify(['secretary', kind, kind === 'asset' ? id.split('/').pop() : id, Number(version) || 0]);
+  },
+
+  async _seal(kind: RecordKind, id: string, data: unknown, version: unknown): Promise<{ iv: string; ciphertext: string; schemaVersion: number; keyId?: string }> {
+    const { masterKey, vaultMeta } = this.state;
+    const isBound = Number(vaultMeta?.dataFormat) >= 2;
+    return {
+      ...await CryptoEngine.encryptData(masterKey!, data, isBound ? this._contextOf(kind, id, version) : ''),
+      schemaVersion: isBound ? this.SCHEMA_VERSION : this.UNBOUND_SCHEMA_VERSION,
+      ...(isBound ? { keyId: vaultMeta!.keyId } : {}),
+    };
+  },
+
+  async _open<T>(kind: RecordKind, id: string, record: EncryptedRecord): Promise<T> {
+    const data = await this._decryptRecord<T>(kind, id, record);
+    if (kind !== 'asset') this._checkVersion(kind, id, Number(record.updatedAt) || 0);
+    return data;
+  },
+
+  /** What the record says about its key only chooses the key. If it was changed, decrypting fails. */
+  _hasCurrentKey({ keyId }: EncryptedRecord): boolean {
+    return (keyId || '') === (this.state.vaultMeta?.keyId || '');
+  },
+
+  async _decryptRecord<T>(kind: RecordKind, id: string, record: EncryptedRecord): Promise<T> {
+    const isCurrent = this._hasCurrentKey(record);
+    const isPrevious = (record.keyId || '') === (this.state.vaultMeta?.previousKey?.keyId || '');
+    const key = isCurrent ? this.state.masterKey : isPrevious ? this._previousKey : null;
+    if (!key) throw new Error('The record has an outdated key');
+    return CryptoEngine.decryptData<T>(
+      key,
+      { iv: record.iv!, ciphertext: record.ciphertext! },
+      record.keyId ? this._contextOf(kind, id, record.updatedAt) : '',
+    );
+  },
+
+  _versionKey(kind: RecordKind, id: string): string {
+    return { 'note-meta': id, 'note-body': `body:${id}`, doc: `doc:${id}`, asset: `asset:${id}` }[kind];
+  },
+
+  // ── Old versions from the cloud ──
+  _olderRecords: new Map<string, [RecordKind, string]>(),
+  _olderRecordsTimer: null as ReturnType<typeof setTimeout> | null,
+  OLDER_VERSION_DELAY_MS: 3000,
+
+  /** The cloud must not go back to a version from before the newest one that this device has seen. */
+  _checkVersion(kind: RecordKind, id: string, version: number): void {
+    const key = this._versionKey(kind, id);
+    const newest = Math.max(0, ...(this._cloudVersions.get(key) || []));
+    if (kind === 'note-body' && version > newest) this._cloudVersions.set(key, [version]);
+    if (!version || version >= newest) return;
+    this._olderRecords.set(key, [kind, id]);
+    // The message of an earlier change can arrive after this device's own, so look again
+    this._olderRecordsTimer ??= setTimeout(() => {
+      this._olderRecordsTimer = null;
+      this._confirmOlderRecords().catch(() => {});
+    }, this.OLDER_VERSION_DELAY_MS);
+  },
+
+  async _confirmOlderRecords(): Promise<void> {
+    const suspects = [...this._olderRecords];
+    this._olderRecords.clear();
+    const bridge = this._getBridge();
+    const { userId } = this.state;
+    if (!bridge || !this._isCloudVault()) return;
+    for (const [key, [kind, id]] of suspects) {
+      const current = kind === 'doc' ? await bridge.getDoc?.(userId, id)
+        : kind === 'note-body' ? await bridge.getNoteBody?.(userId, id) : await bridge.getNoteMeta?.(userId, id);
+      if (!this.state.isUnlocked || this.state.userId !== userId) return;
+      const isPending = kind === 'doc' ? this.state.pendingDocsQueue?.has(id) : this.state.pendingQueue.has(id);
+      const newest = Math.max(0, ...(this._cloudVersions.get(key) || []));
+      if (!current?.updatedAt || current.deleted || isPending || current.updatedAt >= newest) continue;
+      console.warn(`[FirebaseSyncService] The cloud has an older version of ${kind} ${id} than this device has seen`);
+      _getGlobalScope().noticeOlderCloudVersion?.();
+      return;
+    }
+  },
+
+  // ── A new key ──
+  _isConverting: false,
+  KEY_CHANGE_RETRY_MS: 60000,
+
+  /**
+   * Encrypts everything in the cloud again after the key was replaced. Until that is done, the key data holds
+   * the previous key, so everything stays readable, and it continues after an interruption, on any device.
+   */
+  async _convertToNewKey(): Promise<void> {
+    const bridge = this._getBridge();
+    if (this._isConverting || !this._previousKey || !this.state.isUnlocked) return;
+    this._isConverting = true;
+    const { userId, vaultMeta } = this.state;
+    const salt = vaultMeta!.salt;
+    const isCurrent = () => this.state.isUnlocked && this.state.userId === userId && Boolean(this._previousKey);
+    try {
+      await this._activeFlushPromise?.catch(() => {}); // can have begun with the old key
+      await this._decryptLocalNotes();
+      if (this._isCloudVault()) {
+        if (!bridge?.getPage || !bridge.replaceRecord || !bridge.removePreviousKey) throw new Error('Firebase is not connected');
+        await this._forEachStored(bridge, 'assets', 1, isCurrent, async ({ id }) => {
+          const record = await bridge.getAsset(userId, id);
+          const renewed = await this._renew('asset', id, record);
+          if (renewed && isCurrent()) await bridge.saveAsset!(userId, id, renewed);
+        });
+        // A device that had not noticed the new key can still have written with the old one meanwhile
+        let hasChanged = true;
+        for (let round = 1; hasChanged && isCurrent(); round += 1) {
+          if (round > 10) throw new Error('Records keep changing');
+          hasChanged = false;
+          for (const part of ['vault', 'docs'] as const) {
+            await this._forEachStored(bridge, part, 25, isCurrent, async ({ key, id, value }) => {
+              for (const [path, name, record] of this._recordsOf(part, key, id, value)) {
+                const renewed = await this._renewRecord(part, name, record);
+                if (!renewed || !isCurrent()) continue;
+                await bridge.replaceRecord!(userId, part, path, record, renewed);
+                hasChanged = true;
+              }
+            });
+          }
+        }
+        if (!isCurrent()) return;
+        if (!(await bridge.removePreviousKey(userId, salt))) return; // the passphrase was changed again
+      }
+      if (!isCurrent() || this.state.vaultMeta?.salt !== salt) return;
+      await this._forgetPreviousKey();
+      SyncBroadcastBus.broadcast('PASSPHRASE_CHANGED', { vaultMeta: this.state.vaultMeta });
+      _getGlobalScope().noticeKeyReplaced?.();
+    } catch (e) {
+      console.warn('[FirebaseSyncService] Encrypting with the new key will continue later', e);
+      setTimeout(() => { this._convertToNewKey().catch(() => {}); }, this.KEY_CHANGE_RETRY_MS);
+    } finally {
+      this._isConverting = false;
+    }
+  },
+
+  /** Once one device has finished, no device accepts records with the previous key any more. */
+  async _forgetPreviousKey(): Promise<void> {
+    const { previousKey, ...vaultMeta } = this.state.vaultMeta!;
+    this._previousKey = null;
+    this.state.vaultMeta = vaultMeta;
+    await this._keepVaultMeta(vaultMeta);
+  },
+
+  /** Nor does it accept that the cloud brings the previous key back. */
+  _withoutFinishedKey(meta: FirebaseVaultMeta, ownMeta: FirebaseVaultMeta | null): FirebaseVaultMeta {
+    if (!meta.previousKey || !ownMeta || ownMeta.previousKey || ownMeta.canaryCiphertext !== meta.canaryCiphertext) return meta;
+    const { previousKey, ...finished } = meta;
+    return finished;
+  },
+
+  async _forEachStored(
+    bridge: FirebaseBridgeApi,
+    part: 'vault' | 'docs' | 'assets',
+    count: number,
+    isCurrent: () => boolean,
+    action: (entry: StoredEntry) => Promise<void>,
+  ): Promise<void> {
+    let after: string | null = null;
+    while (isCurrent()) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const page: StoredEntry[] = await Promise.race([
+        bridge.getPage!(this.state.userId, part, after, count),
+        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Timeout')), 60000); }),
+      ]).finally(() => clearTimeout(timer));
+      for (const entry of page) {
+        if (!isCurrent()) return;
+        await action(entry);
+      }
+      if (page.length < count) return;
+      after = page[page.length - 1].key;
+    }
+  },
+
+  /** An entry of the documents can also be a group with one document per item. */
+  _recordsOf(part: 'vault' | 'docs', key: string, id: string, value: FirebaseNoteRecord): Array<[string, string, FirebaseNoteRecord]> {
+    if (!value || typeof value !== 'object') return [];
+    if (part === 'vault') return [[key, this._normalizeId(id), value]];
+    if (value.updatedAt !== undefined || value.ciphertext !== undefined) return [[key, id, value]];
+    return Object.entries(value)
+      .filter(([, item]) => item && typeof item === 'object')
+      .map(([itemKey, item]) => [`${key}/${itemKey}`, `${id}__${itemKey}`, item as FirebaseNoteRecord]);
+  },
+
+  async _renew<T extends EncryptedRecord>(kind: RecordKind, id: string, record: T | null | undefined): Promise<T | null> {
+    if (!record?.ciphertext || !record.iv || this._hasCurrentKey(record) || !this._previousKey) return null;
+    let data: unknown;
+    try {
+      data = await this._decryptRecord(kind, id, record);
+    } catch (e) {
+      return null; // was not readable before either, and stays as it is
+    }
+    return { ...record, ...await this._seal(kind, id, data, record.updatedAt) };
+  },
+
+  async _renewRecord(part: 'vault' | 'docs', id: string, record: FirebaseNoteRecord): Promise<FirebaseNoteRecord | null> {
+    const whole = await this._renew(part === 'docs' ? 'doc' : 'note-meta', id, record);
+    if (part === 'docs') return whole;
+    const meta = await this._renew('note-meta', id, record.meta);
+    const body = await this._renew('note-body', id, record.body);
+    if (!whole && !meta && !body) return null;
+    return { ...(whole || record), ...(meta ? { meta } : {}), ...(body ? { body } : {}) };
+  },
+
+  /** Notes that this device keeps encrypted, as earlier versions did, could not be read without the previous key. */
+  async _decryptLocalNotes(): Promise<void> {
+    for (const note of await VaultIDBStorage.getAllNotes().catch(() => [])) {
+      if (note?.id && !note.deleted && (note.ciphertext || note.meta?.ciphertext)) await this.getNote(note.id);
     }
   },
 
@@ -3732,10 +3971,7 @@ export const FirebaseSyncService = {
     const encCiphertext = existingRecord.meta?.ciphertext || existingRecord.ciphertext;
     if (encIv && encCiphertext) {
       try {
-        const dec = await CryptoEngine.decryptData<FirebaseNoteRecord>(this.state.masterKey, {
-          iv: encIv,
-          ciphertext: encCiphertext
-        });
+        const dec = await this._open<FirebaseNoteRecord>('note-meta', cleanId, existingRecord.meta?.ciphertext ? existingRecord.meta : existingRecord);
         if (dec) existingMeta = dec;
       } catch (e) {}
     }
@@ -3931,19 +4167,13 @@ export const FirebaseSyncService = {
     // Schema v2: 2-Tier note (legacy or remote encrypted)
     if (docRecord.meta && docRecord.meta.ciphertext && docRecord.meta.iv) {
       try {
-        const decryptedMeta = await CryptoEngine.decryptData<FirebaseNoteRecord>(this.state.masterKey, {
-          iv: docRecord.meta.iv,
-          ciphertext: docRecord.meta.ciphertext
-        });
+        const decryptedMeta = await this._open<FirebaseNoteRecord>('note-meta', cleanId, docRecord.meta);
         if (!decryptedMeta) return null;
 
         let contentHtml = '';
         if (docRecord.body && docRecord.body.ciphertext && docRecord.body.iv) {
           try {
-            const decryptedBody = await CryptoEngine.decryptData<{ contentHtml?: string; html?: string }>(this.state.masterKey, {
-              iv: docRecord.body.iv,
-              ciphertext: docRecord.body.ciphertext
-            });
+            const decryptedBody = await this._open<{ contentHtml?: string; html?: string }>('note-body', cleanId, docRecord.body);
             if (decryptedBody) {
               contentHtml = decryptedBody.contentHtml !== undefined ? decryptedBody.contentHtml : (decryptedBody.html || '');
             }
@@ -3959,10 +4189,7 @@ export const FirebaseSyncService = {
             try {
               const remoteBody = await bridge.getNoteBody(this.state.userId, cleanId);
               if (remoteBody && remoteBody.ciphertext) {
-                const decBody = await CryptoEngine.decryptData<{ contentHtml?: string; html?: string }>(this.state.masterKey, {
-                  iv: remoteBody.iv,
-                  ciphertext: remoteBody.ciphertext
-                });
+                const decBody = await this._open<{ contentHtml?: string; html?: string }>('note-body', cleanId, remoteBody);
                 if (decBody) {
                   contentHtml = decBody.contentHtml !== undefined ? decBody.contentHtml : (decBody.html || '');
                 }
@@ -3996,10 +4223,7 @@ export const FirebaseSyncService = {
     // Schema v1 legacy note
     if (docRecord.ciphertext && docRecord.iv) {
       try {
-        const decrypted = await CryptoEngine.decryptData<FirebaseNoteRecord>(this.state.masterKey, {
-          iv: docRecord.iv,
-          ciphertext: docRecord.ciphertext
-        });
+        const decrypted = await this._open<FirebaseNoteRecord>('note-meta', cleanId, docRecord);
         if (decrypted) {
           const fullNote: FirebaseNoteRecord = {
             ...decrypted,
@@ -4093,7 +4317,7 @@ export const FirebaseSyncService = {
               results.push(d.data);
             } else if (d.ciphertext && d.iv) {
               try {
-                const dec = await CryptoEngine.decryptData<{ data?: unknown }>(this.state.masterKey, { iv: d.iv, ciphertext: d.ciphertext });
+                const dec = await this._open<{ data?: unknown }>('doc', d.id, d);
                 if (dec) {
                   const val = dec.data !== undefined ? dec.data : dec;
                   this.state.docsCache.set(d.id, val);
@@ -4203,10 +4427,7 @@ export const FirebaseSyncService = {
 
     if (docRecord.ciphertext && docRecord.iv) {
       try {
-        const decrypted = await CryptoEngine.decryptData<{ data?: unknown }>(this.state.masterKey, {
-          iv: docRecord.iv,
-          ciphertext: docRecord.ciphertext
-        });
+        const decrypted = await this._open<{ data?: unknown }>('doc', docKey, docRecord);
         if (decrypted) {
           const val = decrypted.data !== undefined ? decrypted.data : decrypted;
           this.state.docsCache.set(docKey, val);
@@ -4305,10 +4526,7 @@ export const FirebaseSyncService = {
       }
       if (r.ciphertext && r.iv) {
         try {
-          const decrypted = await CryptoEngine.decryptData<{ data?: unknown }>(this.state.masterKey, {
-            iv: r.iv,
-            ciphertext: r.ciphertext
-          });
+          const decrypted = await this._open<{ data?: unknown }>('doc', docKey, r);
           if (decrypted) {
             const val = decrypted.data !== undefined ? decrypted.data : decrypted;
             this.state.docsCache.set(docKey, val);
@@ -4474,10 +4692,7 @@ export const FirebaseSyncService = {
                 return null;
               }
               if (remoteRec.ciphertext && remoteRec.iv) {
-                const decData = await CryptoEngine.decryptData<string>(this.state.masterKey, {
-                  iv: remoteRec.iv,
-                  ciphertext: remoteRec.ciphertext
-                });
+                const decData = await this._open<string>('asset', fileName, remoteRec);
                 if (decData) {
                   rec = {
                     id: fileName,
@@ -4507,10 +4722,7 @@ export const FirebaseSyncService = {
 
     if (rec.ciphertext && rec.iv) {
       try {
-        const decrypted = await CryptoEngine.decryptData<string>(this.state.masterKey, {
-          iv: rec.iv,
-          ciphertext: rec.ciphertext
-        });
+        const decrypted = await this._open<string>('asset', fileName, rec);
         if (decrypted) {
           for (const k of candidateKeys) {
             this.state.assetsCache.set(k, decrypted);
@@ -4661,7 +4873,6 @@ export const FirebaseSyncService = {
 
       // Vault is locked; retain pending queue and wait for unlock before cloud sync
       if (!this.state.isUnlocked || !this.state.masterKey) return;
-      const masterKey = this.state.masterKey;
 
       const hasCloudBackend = this._isCloudVault();
       if (!hasCloudBackend && VaultIDBStorage.getAccount?.()) return; // signed out: sent once the account is back
@@ -4709,14 +4920,15 @@ export const FirebaseSyncService = {
 
                   let encMeta = flushedRecord.meta;
                   if (!encMeta || !encMeta.ciphertext) {
-                    const enc = await CryptoEngine.encryptData(masterKey, metaPayload);
+                    const enc = await this._seal('note-meta', id, metaPayload, metaPayload.updatedAt);
                     encMeta = {
                       id,
                       iv: enc.iv,
                       ciphertext: enc.ciphertext,
                       updatedAt: metaPayload.updatedAt as number,
                       deleted: false,
-                      schemaVersion: this.SCHEMA_VERSION,
+                      schemaVersion: enc.schemaVersion,
+                      ...(enc.keyId ? { keyId: enc.keyId } : {}),
                       appVersion: this.getCurrentVersion()
                     };
                   }
@@ -4732,13 +4944,14 @@ export const FirebaseSyncService = {
                       schemaVersion: this.SCHEMA_VERSION,
                       appVersion: this.getCurrentVersion()
                     };
-                    const encB = await CryptoEngine.encryptData(masterKey, bodyPayload);
+                    const encB = await this._seal('note-body', id, bodyPayload, metaPayload.updatedAt);
                     encBody = {
                       id,
                       iv: encB.iv,
                       ciphertext: encB.ciphertext,
                       updatedAt: metaPayload.updatedAt as number,
-                      schemaVersion: this.SCHEMA_VERSION,
+                      schemaVersion: encB.schemaVersion,
+                      ...(encB.keyId ? { keyId: encB.keyId } : {}),
                       appVersion: this.getCurrentVersion()
                     };
                   }
@@ -4747,6 +4960,7 @@ export const FirebaseSyncService = {
                     // Other devices load the text once the details arrive, so it must be there before
                     if (encBody && typeof bridge.saveNoteBody === 'function') {
                       await bridge.saveNoteBody(this.state.userId, id, encBody);
+                      this._cloudVersions.set(`body:${id}`, [Number(encBody.updatedAt)]);
                     }
                     if (encMeta) {
                       await bridge.saveNoteMeta(this.state.userId, id, encMeta);
@@ -4761,7 +4975,8 @@ export const FirebaseSyncService = {
                       body: encBody || null,
                       updatedAt: metaPayload.updatedAt,
                       deleted: false,
-                      schemaVersion: this.SCHEMA_VERSION,
+                      schemaVersion: encMeta.schemaVersion,
+                      ...(encMeta.keyId ? { keyId: encMeta.keyId } : {}),
                       appVersion: this.getCurrentVersion()
                     };
                     await bridge.saveNote(this.state.userId, id, combinedWireRecord);
@@ -4779,8 +4994,10 @@ export const FirebaseSyncService = {
 
             // Two-Phase Commit: Only delete from pending queue once bridge acknowledges success!
             sentVersions.set(`note:${id}`, Number(flushedRecord.updatedAt));
-            if (flushedRecord.deleted) this._cloudVersions.delete(id);
-            else {
+            if (flushedRecord.deleted) {
+              this._cloudVersions.delete(id);
+              this._cloudVersions.delete(`body:${id}`);
+            } else {
               // Another device's version can have been added while this one was sent, so the last one is not enough
               const known = this._cloudVersions.get(id) || [];
               const sentAt = known.lastIndexOf(Number(flushedRecord.metaPayload?.updatedAt || flushedRecord.updatedAt));
@@ -4819,7 +5036,7 @@ export const FirebaseSyncService = {
                       data: flushedRecord.data,
                       updatedAt: flushedRecord.updatedAt || Date.now()
                     };
-                    const enc = await CryptoEngine.encryptData(masterKey, payload);
+                    const enc = await this._seal('doc', id, payload, payload.updatedAt);
                     encDoc = {
                       id: flushedRecord.id,
                       kind: flushedRecord.kind,
@@ -4828,7 +5045,8 @@ export const FirebaseSyncService = {
                       ciphertext: enc.ciphertext,
                       updatedAt: payload.updatedAt,
                       deleted: false,
-                      schemaVersion: this.SCHEMA_VERSION,
+                      schemaVersion: enc.schemaVersion,
+                      ...(enc.keyId ? { keyId: enc.keyId } : {}),
                       appVersion: this.getCurrentVersion()
                     };
                   }
@@ -4880,15 +5098,17 @@ export const FirebaseSyncService = {
                 } else {
                   let encAsset = flushedRecord;
                   if (!encAsset.ciphertext) {
-                    const enc = await CryptoEngine.encryptData(masterKey, String(flushedRecord.data));
+                    const updatedAt = flushedRecord.updatedAt || Date.now();
+                    const enc = await this._seal('asset', id, String(flushedRecord.data), updatedAt);
                     encAsset = {
                       id: flushedRecord.id,
                       iv: enc.iv,
                       ciphertext: enc.ciphertext,
                       mimeType: flushedRecord.mimeType || 'image/webp',
-                      updatedAt: flushedRecord.updatedAt || Date.now(),
+                      updatedAt,
                       deleted: false,
-                      schemaVersion: this.SCHEMA_VERSION,
+                      schemaVersion: enc.schemaVersion,
+                      ...(enc.keyId ? { keyId: enc.keyId } : {}),
                       appVersion: this.getCurrentVersion()
                     };
                   }

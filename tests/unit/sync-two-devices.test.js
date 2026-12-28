@@ -44,21 +44,22 @@ const makeCloudLive = () => {
 
 /** Another device of the same account has saved the note. */
 const saveElsewhere = async (id, contentHtml, { updatedAt = Date.now(), ...details } = {}) => {
-  const encrypt = async (data) => ({ id, updatedAt, schemaVersion: 2, ...await CryptoEngine.encryptData(sync.state.masterKey, data) });
+  const encrypt = async (kind, data) => ({ id, updatedAt, ...await sync._seal(kind, id, data, updatedAt) });
   vault.notes[id] = {
-    meta: { ...await encrypt({ id, path: `notes/${id}.html`, title: 'Note', tags: [], updatedAt, ...details }), deleted: false },
-    body: await encrypt({ id, contentHtml }),
+    meta: { ...await encrypt('note-meta', { id, path: `notes/${id}.html`, title: 'Note', tags: [], updatedAt, ...details }), deleted: false },
+    body: await encrypt('note-body', { id, contentHtml }),
   };
 };
 const saveListElsewhere = async (kind, id, data, updatedAt = Date.now()) => {
   const key = `${kind}__${id}`;
-  vault.docs[key] = { id: key, kind, docId: id, updatedAt, deleted: false, ...await CryptoEngine.encryptData(sync.state.masterKey, { data }) };
+  vault.docs[key] = { id: key, kind, docId: id, updatedAt, deleted: false, ...await sync._seal('doc', key, { data }, updatedAt) };
 };
-const readCloudList = async (key) => (await CryptoEngine.decryptData(sync.state.masterKey, vault.docs[key])).data;
+const decrypt = (kind, id, record) => CryptoEngine.decryptData(sync.state.masterKey, record, sync._contextOf(kind, id, record.updatedAt));
+const readCloudList = async (key) => (await decrypt('doc', key, vault.docs[key])).data;
 const idsOf = (list) => list.map(({ id }) => id).sort();
 const tellListeners = async () => { listeners.forEach((listener) => listener()); await settle(); };
-const readCloudText = async (id) => (await CryptoEngine.decryptData(sync.state.masterKey, vault.notes[id].body)).contentHtml;
-const readCloudDetails = async (id) => CryptoEngine.decryptData(sync.state.masterKey, vault.notes[id].meta);
+const readCloudText = async (id) => (await decrypt('note-body', id, vault.notes[id].body)).contentHtml;
+const readCloudDetails = async (id) => decrypt('note-meta', id, vault.notes[id].meta);
 const edit = (id, contentHtml, delay = LATER) => sync.queueSyncNote({ id, title: 'Note', contentHtml }, delay);
 
 beforeAll(() => {
@@ -486,12 +487,13 @@ describe('A list changed on several devices', () => {
 
   let saveListElsewhereLocked;
   beforeEach(() => {
-    const { masterKey } = sync.state;
+    const unlocked = { ...sync, state: { ...sync.state } };
     saveListElsewhereLocked = async () => {
       const data = [task('a'), task('b'), task('d')];
+      const updatedAt = Date.now() + 10;
       vault.docs.todos__manifest = {
-        id: 'todos__manifest', kind: 'todos', docId: 'manifest', updatedAt: Date.now() + 10, deleted: false,
-        ...await CryptoEngine.encryptData(masterKey, { data }),
+        id: 'todos__manifest', kind: 'todos', docId: 'manifest', updatedAt, deleted: false,
+        ...await unlocked._seal('doc', 'todos__manifest', { data }, updatedAt),
       };
     };
   });

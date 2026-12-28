@@ -19,12 +19,25 @@ import {
   getIdTokenResult,
   deleteUser
 } from 'firebase/auth';
-import { getDatabase, ref, set, get, onValue, remove, child, runTransaction, forceWebSockets } from 'firebase/database';
+import { getDatabase, ref, set, get, onValue, remove, runTransaction, forceWebSockets, query, orderByKey, startAfter, limitToFirst } from 'firebase/database';
 
 // Firebase rejects these characters in a key, but file names such as 'image.webp' have them.
 const toKey = (name) => String(name).replace(/[.#$[\]/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 const fromKey = (key) => key.replace(/%(2E|23|24|5B|5D|2F)/g, (_, code) => String.fromCharCode(parseInt(code, 16)));
 const withNames = (entries) => Object.fromEntries(Object.entries(entries).map(([key, value]) => [fromKey(key), value]));
+
+/** Changes a value in the cloud. `change` returns undefined to leave it. Resolves to whether it was changed. */
+async function changeExisting(target, change) {
+  // It first runs with null if this device has no copy, before the server is asked
+  const { committed, snapshot } = await runTransaction(target, (current) => (current === null ? null : change(current)), { applyLocally: false });
+  return committed && snapshot.val() !== null;
+}
+
+const isSameRecord = (a, b) => ['meta', 'body'].every((part) => a[part]?.iv === b[part]?.iv && a[part]?.updatedAt === b[part]?.updatedAt)
+  && a.iv === b.iv && a.updatedAt === b.updatedAt;
+
+/** Where the parts of an image are. Those of a new version do not replace the old ones, which stay readable until it is complete. */
+const chunkNodeOf = (meta) => meta?.chunkNode || 'chunks';
 
 export const FirebaseBridge = {
   app: null,
@@ -319,7 +332,8 @@ export const FirebaseBridge = {
     return data;
   },
 
-  async saveVaultMeta(userId, meta) {
+  /** With `knownSalt`, only if the cloud still has the key data with this salt. Otherwise another device's key would be lost. */
+  async saveVaultMeta(userId, meta, knownSalt) {
     if (!this.db || !userId || !meta) return false;
     const metaRef = ref(this.db, `users/${userId}/vault_meta`);
     const payload = {
@@ -327,8 +341,43 @@ export const FirebaseBridge = {
       schemaVersion: meta?.schemaVersion !== undefined ? meta.schemaVersion : 1,
       appVersion: meta?.appVersion || '4.0.0'
     };
+    if (knownSalt) {
+      return changeExisting(metaRef, (current) => (current.salt === knownSalt ? payload : undefined));
+    }
     await set(metaRef, payload);
     return true;
+  },
+
+  /** Everything is encrypted with the new key, so the previous one is no longer needed. */
+  async removePreviousKey(userId, salt) {
+    if (!this.db || !userId) return false;
+    return changeExisting(ref(this.db, `users/${userId}/vault_meta`), ({ previousKey, ...current }) => (current.salt === salt ? current : undefined));
+  },
+
+  /** Up to `count` entries of 'vault', 'docs' or 'assets' after a key, as stored. */
+  async getPage(userId, part, afterKey, count) {
+    if (!this.db || !userId) throw new Error('Firebase is not connected');
+    const start = afterKey === null ? [] : [startAfter(afterKey)];
+    const snapshot = await get(query(ref(this.db, `users/${userId}/${part}`), orderByKey(), ...start, limitToFirst(count)));
+    const entries = [];
+    snapshot.forEach((entry) => { entries.push({ key: entry.key, id: fromKey(entry.key), value: entry.val() }); });
+    return entries;
+  },
+
+  /** Replaces a note or document, unless it was changed since `seen` was read. */
+  async replaceRecord(userId, part, key, seen, record) {
+    if (!this.db || !userId) throw new Error('Firebase is not connected');
+    const isSaved = await changeExisting(ref(this.db, `users/${userId}/${part}/${key}`), (current) => (isSameRecord(current, seen) ? record : undefined));
+    if (isSaved && part === 'vault' && record.meta) {
+      await runTransaction(
+        ref(this.db, `users/${userId}/vault_index/${key}`),
+        (current) => (current?.meta?.iv && current.meta.iv !== seen.meta.iv ? undefined : {
+          id: fromKey(key), meta: record.meta, updatedAt: record.meta.updatedAt, deleted: !!record.meta.deleted, schemaVersion: record.meta.schemaVersion
+        }),
+        { applyLocally: false }
+      );
+    }
+    return isSaved;
   },
 
   /** Saves the key data of a new vault. Resolves to false if the account has some, also if another device is just saving it. */
@@ -516,6 +565,11 @@ export const FirebaseBridge = {
     return { isSaved: committed, current: snapshot.val() };
   },
 
+  async getDoc(userId, docId) {
+    if (!this.db || !userId || !docId) return null;
+    return (await get(ref(this.db, `users/${userId}/docs/${toKey(docId)}`))).val();
+  },
+
   async deleteDoc(userId, docId, appVersion = '4.0.0') {
     if (!this.db || !userId || !docId) return false;
     const docRef = ref(this.db, `users/${userId}/docs/${toKey(docId)}`);
@@ -549,19 +603,25 @@ export const FirebaseBridge = {
   async saveAsset(userId, assetId, record) {
     if (!this.db || !userId || !assetId || !record) return false;
     const { ciphertext = '', ...meta } = record;
+    const base = `users/${userId}/assets/${toKey(assetId)}`;
+    const earlier = (await get(ref(this.db, `${base}/meta`))).val();
+    // Versions of the app that need the fixed place cannot read schema 3 anyway
+    if (meta.schemaVersion >= 3) meta.chunkNode = `chunks-${toKey(meta.iv)}`;
+    const chunkNode = chunkNodeOf(meta);
     const chunks = [];
     for (let i = 0; i < ciphertext.length; i += this.ASSET_CHUNK_SIZE) {
       chunks.push(ciphertext.slice(i, i + this.ASSET_CHUNK_SIZE));
     }
     // Chunks first, meta last: readers never observe a half-written asset.
     for (let i = 0; i < chunks.length; i++) {
-      await set(ref(this.db, `users/${userId}/assets/${toKey(assetId)}/chunks/${i}`), chunks[i]);
+      await set(ref(this.db, `${base}/${chunkNode}/${i}`), chunks[i]);
     }
-    await set(ref(this.db, `users/${userId}/assets/${toKey(assetId)}/meta`), {
+    await set(ref(this.db, `${base}/meta`), {
       ...meta,
       chunkCount: chunks.length,
       schemaVersion: meta.schemaVersion !== undefined ? meta.schemaVersion : 1
     });
+    if (earlier && chunkNodeOf(earlier) !== chunkNode) await remove(ref(this.db, `${base}/${chunkNodeOf(earlier)}`)).catch(() => {});
     return true;
   },
 
@@ -573,7 +633,7 @@ export const FirebaseBridge = {
     if (meta.deleted) return null;
     let ciphertext = '';
     for (let i = 0; i < (meta.chunkCount || 0); i++) {
-      const snap = await get(ref(this.db, `users/${userId}/assets/${toKey(assetId)}/chunks/${i}`));
+      const snap = await get(ref(this.db, `users/${userId}/assets/${toKey(assetId)}/${chunkNodeOf(meta)}/${i}`));
       if (!snap.exists()) return null;
       ciphertext += snap.val();
     }

@@ -37,7 +37,30 @@ export function createFakeCloud() {
     signOut: async () => { cloud.user = null; },
     linkEmail: async () => { cloud.user = { ...cloud.user, isAnonymous: false }; return cloud.user; },
     getVaultMeta: async (uid) => copy(own(uid, 'getVaultMeta').meta),
-    saveVaultMeta: async (uid, meta) => { own(uid, 'saveVaultMeta').meta = copy(meta); return true; },
+    saveVaultMeta: async (uid, meta, knownSalt) => {
+      const target = own(uid, 'saveVaultMeta');
+      if (knownSalt && target.meta?.salt !== knownSalt) return false;
+      target.meta = copy(meta);
+      return true;
+    },
+    removePreviousKey: async (uid, salt) => {
+      const { meta } = own(uid, 'removePreviousKey');
+      if (meta?.salt !== salt) return false;
+      delete meta.previousKey;
+      return true;
+    },
+    getPage: async (uid, part, afterKey, count) => Object.entries(own(uid, 'getPage')[part === 'vault' ? 'notes' : part])
+      .sort(([a], [b]) => (a < b ? -1 : 1)).filter(([key]) => afterKey === null || key > afterKey).slice(0, count)
+      .map(([key, value]) => ({ key, id: key, value: copy(value) })),
+    replaceRecord: async (uid, part, key, seen, record) => {
+      const [name, item] = key.split('/'); // with an item in a group of documents
+      let store = own(uid, 'replaceRecord')[part === 'vault' ? 'notes' : part];
+      if (item) store = store[name];
+      if (JSON.stringify(store[item || name]) !== JSON.stringify(seen)) return false;
+      store[item || name] = copy(record);
+      return true;
+    },
+    getDoc: async (uid, key) => copy(own(uid, 'getDoc').docs[key] || null),
     createVaultMeta: async (uid, meta) => {
       if (own(uid, 'saveVaultMeta').meta) return false;
       cloud.vault(uid).meta = copy(meta);
@@ -71,7 +94,7 @@ export function createFakeCloud() {
       return true;
     },
     listenVaultIndex: (uid, onData, onError) => listen(uid, onData, onError, ({ notes }) => Object.fromEntries(
-      Object.entries(notes).map(([id, { meta }]) => [id, { id, meta, updatedAt: meta.updatedAt, deleted: !!meta.deleted }])
+      Object.entries(notes).filter(([, { meta }]) => meta).map(([id, { meta }]) => [id, { id, meta, updatedAt: meta.updatedAt, deleted: !!meta.deleted }])
     )),
     listenDocs: (uid, onData, onError) => listen(uid, onData, onError, ({ docs }) => docs),
   };

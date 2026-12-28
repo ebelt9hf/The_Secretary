@@ -14,6 +14,7 @@ export function CloudPasswordRotateModal(): React.ReactElement {
   const current = useSecretField(dialog.closeCount);
   const next = useSecretField(dialog.closeCount);
   const confirmed = useSecretField(dialog.closeCount);
+  const [isNewKey, setIsNewKey] = React.useState(true);
 
   return (
     <FormModal
@@ -29,7 +30,7 @@ export function CloudPasswordRotateModal(): React.ReactElement {
       }}
       description={t(
         'sync.rotatePasswordDesc',
-        'Your vault will then open only with the new passphrase. Your other devices will ask for it and need the current version of Secretary. The data itself is not encrypted again.',
+        'Your vault will then open only with the new passphrase. Your other devices will ask for it and need the current version of Secretary.',
       )}
       descriptionI18n="sync.rotatePasswordDesc"
       descriptionStyle={{ margin: '0.2rem 0 1rem 0', fontSize: 'var(--font-size-ui)', lineHeight: 1.5 }}
@@ -39,6 +40,7 @@ export function CloudPasswordRotateModal(): React.ReactElement {
           currentPassphrase: current.value,
           newPassphrase: next.value,
           confirmedPassphrase: confirmed.value,
+          isNewKey,
         })
       }
       actions={
@@ -125,6 +127,38 @@ export function CloudPasswordRotateModal(): React.ReactElement {
         >
           {dialog.error}
         </span>
+      </div>
+      <div style={{ marginBottom: '12px' }}>
+        <label
+          htmlFor="sync-rotate-new-key"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            cursor: 'pointer',
+            fontSize: 'var(--font-size-ui)',
+          }}
+        >
+          <input
+            type="checkbox"
+            id="sync-rotate-new-key"
+            name="new-key"
+            checked={isNewKey}
+            aria-describedby="sync-rotate-new-key-hint"
+            onChange={(e) => setIsNewKey(e.target.checked)}
+          />
+          <span data-i18n="sync.newKeyLabel">{t('sync.newKeyLabel', 'Encrypt all data again with a new key')}</span>
+        </label>
+        <p
+          id="sync-rotate-new-key-hint"
+          data-i18n="sync.newKeyHint"
+          style={{ margin: '4px 0 0 24px', fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', lineHeight: 1.5 }}
+        >
+          {t(
+            'sync.newKeyHint',
+            'Recommended if someone may know the old passphrase. It runs in the background, and first needs the current version of Secretary on all your devices.',
+          )}
+        </p>
       </div>
     </FormModal>
   );

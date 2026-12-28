@@ -1,3 +1,4 @@
+import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import { bindLiveGlobals } from './liveGlobals';
 import { noteEditorModalsStoreBridge } from '../store/noteEditorModalsStore';
 import {
@@ -2326,7 +2327,8 @@ function parseNoteHTML(html: string): ParsedNoteData {
     major_topic_tags: getMeta('major-topic-tags'),
     topic_tags: getMeta('topic-tags'),
     extra_tags: getMeta('extra-tags'),
-    mainHTML: mainHTML,
+    // A note can come from a colleague, an import or another program, so nothing in it may run code.
+    mainHTML: sanitizeUntrustedHtml(mainHTML),
     workstream: doc.querySelector('meta[name="workstream"]')?.getAttribute('content') || '',
     workstreams: (() => {
       const metas = [...doc.querySelectorAll('meta[name="workstream"], meta[name="workstreams"]')];
@@ -2341,7 +2343,7 @@ function parseNoteHTML(html: string): ParsedNoteData {
       return all;
     })(),
     reviewed: doc.querySelector('meta[name="reviewed"]')?.getAttribute('content') === 'true',
-    summary: summaryHTML,
+    summary: sanitizeUntrustedHtml(summaryHTML),
   };
 }
 

@@ -274,7 +274,7 @@ describe('Another device, unlocked with the old passphrase', () => {
 describe('A record that cannot be decrypted', () => {
   let foreign;
   beforeEach(async () => {
-    const { key } = await CryptoEngine.setupVault('some-other-passphrase', 1000);
+    const { key } = await CryptoEngine.setupVault('some-other-passphrase');
     foreign = { ...await CryptoEngine.encryptData(key, { data: 'secret' }), updatedAt: Date.now() + 1000 };
   });
 

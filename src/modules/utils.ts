@@ -4,6 +4,7 @@
  */
 import { showToast, showToastAction } from "../store/toastStore";
 import { toLocalDateStr } from "../services/dateTime";
+import { sanitizeAiHtml, sanitizeUntrustedHtml } from "../services/htmlSanitizer";
 import {
   openAlertDialog,
   openChoiceDialog,
@@ -132,10 +133,6 @@ interface UtilsOpenerWindow {
   manifest?: UtilsNoteRecord[];
 }
 
-interface DomPurifyLike {
-  sanitize(dirty: string, options?: Record<string, unknown>): string;
-}
-
 interface ProgressStep {
   label: string;
   percentage: number;
@@ -164,7 +161,6 @@ interface KnownTagsCacheMeta {
 type EisenhowerQuadrant = 'Q1' | 'Q2' | 'Q3' | 'Q4';
 
 declare const APP_LANGUAGE_NAMES: Record<string, string> | undefined;
-declare const DOMPurify: DomPurifyLike | undefined;
 declare const DailyReviewController: {
   currentStep: number;
   getReviewDateValue?: () => string | null;
@@ -735,8 +731,6 @@ export function toastAction(msg: string, actionLabel: string, actionFn: () => un
 // ═══ String helpers ═══
 export function escH(s: unknown): string  { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 export function escA(s: unknown): string  { return escH(s).replace(/'/g,'&#39;'); }
-// jq: JSON.stringify a value for safe use inside an HTML attribute (e.g. onclick="fn(jq(val))")
-export function jq(val: unknown): string  { return JSON.stringify(val).replace(/"/g,'&quot;'); }
 
 // Button label helpers: return HTML for vector icon + escaped label text
 export function btnLabel(icon: unknown, key: string, fallback?: string): string {
@@ -2622,76 +2616,21 @@ export function sanitizeGeneratedNoteMarkdown(md: unknown): string {
   return text;
 }
 
-/**
- * Global HTML Sanitizer using DOMPurify (with fallback).
- * Strips executable scripts, event handlers, and javascript: URIs while preserving rich text formatting,
- * math elements, note links, and todo checkboxes.
- */
-export function sanitizeHTML(dirty: unknown, options: Record<string, unknown> = {}): string {
-  if (typeof dirty !== 'string') return '';
-  if (!dirty) return '';
-
-  const winDomPurify = typeof window !== 'undefined' ? (utilsWinRec().DOMPurify as DomPurifyLike | undefined) : undefined;
-  const globalDomPurify = typeof globalThis !== 'undefined' ? (utilsGlobalRec().DOMPurify as DomPurifyLike | undefined) : undefined;
-  let purifyInstance: DomPurifyLike | null | undefined = typeof DOMPurify !== 'undefined'
-    ? DOMPurify
-    : (winDomPurify || globalDomPurify || null);
-
-  if (!purifyInstance && typeof require === 'function') {
-    try {
-      purifyInstance = require('./vendor/dompurify.min.js') as DomPurifyLike | null;
-    } catch (_) {}
-  }
-
-  if (purifyInstance && typeof purifyInstance.sanitize === 'function') {
-    return purifyInstance.sanitize(dirty, {
-      ADD_TAGS: ['span', 'input', 'button', 'mark', 'include', 'svg', 'path', 'details', 'summary'],
-      ADD_ATTR: [
-        'data-note-id', 'data-note-path', 'data-todo-id', 'data-latex',
-        'data-katex-rendered', 'contenteditable', 'spellcheck', 'target',
-        'checked', 'disabled', 'aria-label', 'aria-hidden', 'role', 'viewbox', 'fill'
-      ],
-      ...options
-    });
-  }
-
-  if (!dirty || typeof dirty !== 'string') return '';
-
-  if (typeof DOMParser !== 'undefined') {
-    const doc = new DOMParser().parseFromString(`<body>${dirty}</body>`, 'text/html');
-    doc.body.querySelectorAll('script, style, iframe, object, embed').forEach((node) => node.remove());
-    doc.body.querySelectorAll('*').forEach((node) => {
-      for (let i = node.attributes.length - 1; i >= 0; i--) {
-        const attr = node.attributes[i];
-        if (/^on/i.test(attr.name)) {
-          node.removeAttribute(attr.name);
-        } else if (/^(?:href|src|action)$/i.test(attr.name) && /^\s*(?:javascript|data|vbscript):/i.test(attr.value)) {
-          node.removeAttribute(attr.name);
-        }
-      }
-    });
-    return doc.body.innerHTML;
-  }
-
-  // Defensive fallback for non-DOM environments without DOMParser or DOMPurify
-  let str = dirty;
-  let prev: string;
-  do {
-    prev = str;
-    str = str.split(/<\/?(?:script|style)\b[^>]*>/i).join('');
-    str = str.split(/alert\([^)]*\)/i).join('');
-    str = str.split(/onerror\s*=\s*(["'])[\s\S]*?\1/i).join('');
-    str = str.split(/href=["']\s*javascript:[^"']*["']/i).join('href="#"');
-  } while (str !== prev);
-
-  return str;
+/** Remove everything from HTML that could run code; see services/htmlSanitizer. */
+export function sanitizeHTML(dirty: unknown): string {
+  return sanitizeUntrustedHtml(dirty);
 }
 
 /**
  * mdToPreviewHTML — minimal Markdown→HTML converter for LLM-generated and programmatic notes.
  * Converts markdown, cleans non-usable links, formats headers cleanly, and injects interactive pills.
  */
+/** Markdown to note HTML. The text usually comes from an AI, so it passes the stricter filter. */
 export function mdToPreviewHTML(md: string): string {
+  return sanitizeAiHtml(markdownToNoteHtml(md));
+}
+
+function markdownToNoteHtml(md: string): string {
   if (!md) return '';
   try {
     let cleanMd = sanitizeGeneratedNoteMarkdown(md);
@@ -3256,98 +3195,30 @@ export function formatPlannerEventContextForAI(event: UtilsPlannerEventRecord | 
   return `Événement planifié attaché: [${date}] ${time} "${title}"${type}${desc}\n\n`;
 }
 
+/** Like sanitizeHTML, and shows the note's own pictures from the cache where they are already loaded. */
 export function sanitizeHtmlContent(htmlString: unknown, _options: Record<string, unknown> = {}): string {
-  if (htmlString === null || htmlString === undefined || htmlString === '') return '';
+  if (htmlString === null || htmlString === undefined) return '';
   const rawStr = String(htmlString);
   if (!rawStr.trim()) return '';
 
-  const parser = typeof DOMParser !== 'undefined' ? new DOMParser() : null;
-  if (!parser) {
-    return stripHtmlTags(rawStr);
-  }
+  const clean = sanitizeUntrustedHtml(rawStr);
+  const winAssetCache = typeof window !== 'undefined' ? (utilsWinRec()._assetDataUrlCache as Map<string, string> | undefined) : undefined;
+  const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null) || winAssetCache || null;
+  if (!cache?.size || !/<img/i.test(clean)) return clean;
 
-  try {
-    const doc = parser.parseFromString(`<div>${rawStr}</div>`, 'text/html');
-    const container = doc.body.firstElementChild || doc.body;
-
-    const forbiddenTags = new Set([
-      'script', 'iframe', 'object', 'embed', 'applet', 'meta', 'base', 'form', 'frame', 'frameset'
-    ]);
-
-    const dangerousUriRegex = /^\s*(?:javascript|vbscript|data:\s*text\/html)/i;
-
-    const winAssetCache = typeof window !== 'undefined' ? (utilsWinRec()._assetDataUrlCache as Map<string, string> | undefined) : undefined;
-
-    function sanitizeNode(node: Node): Node | null {
-      if (node.nodeType === Node.TEXT_NODE) {
-        return node.cloneNode(true);
-      }
-
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        const sourceEl = node as Element;
-        const tagName = sourceEl.tagName.toLowerCase();
-        if (forbiddenTags.has(tagName)) {
-          return null;
-        }
-
-        const cleanEl = document.createElement(tagName);
-
-        for (const attr of Array.from(sourceEl.attributes)) {
-          const attrName = attr.name.toLowerCase();
-          const attrVal = attr.value;
-
-          if (attrName.startsWith('on')) {
-            continue;
-          }
-
-          if ((attrName === 'href' || attrName === 'src' || attrName === 'action' || attrName === 'formaction') && dangerousUriRegex.test(attrVal)) {
-            continue;
-          }
-
-          if (tagName === 'img' && attrName === 'src' && !attrVal.startsWith('data:') && !attrVal.startsWith('http://') && !attrVal.startsWith('https://')) {
-            const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null) || winAssetCache || null;
-            if (cache) {
-              const cleanPath = attrVal.replace(/^(\.\/|\.\.\/)+/, '');
-              const normPath = cleanPath.startsWith('notes/') ? cleanPath : `notes/${cleanPath}`;
-              const fileName = normPath.split('/').pop();
-              const cached = cache.get(normPath) || cache.get(normPath.replace(/^notes\//, '')) || (fileName ? cache.get(fileName) : null);
-              if (cached) {
-                cleanEl.setAttribute('src', cached);
-                cleanEl.setAttribute('data-asset-path', normPath);
-                continue;
-              }
-            }
-          }
-
-          cleanEl.setAttribute(attr.name, attrVal);
-        }
-
-        for (const child of Array.from(sourceEl.childNodes)) {
-          const cleanChild = sanitizeNode(child);
-          if (cleanChild) {
-            cleanEl.appendChild(cleanChild);
-          }
-        }
-
-        return cleanEl;
-      }
-
-      return null;
-    }
-
-    const fragment = document.createDocumentFragment();
-    for (const child of Array.from(container.childNodes)) {
-      const cleanChild = sanitizeNode(child);
-      if (cleanChild) fragment.appendChild(cleanChild);
-    }
-
-    const tempDiv = document.createElement('div');
-    tempDiv.appendChild(fragment);
-    return tempDiv.innerHTML;
-  } catch (err) {
-    console.warn('sanitizeHtmlContent failed', err);
-    return stripHtmlTags(rawStr);
-  }
+  const doc = new DOMParser().parseFromString(clean, 'text/html');
+  doc.querySelectorAll('img[src]').forEach((img) => {
+    const src = img.getAttribute('src') || '';
+    if (/^(?:data:|https?:\/\/)/.test(src)) return;
+    const cleanPath = src.replace(/^(\.\/|\.\.\/)+/, '');
+    const normPath = cleanPath.startsWith('notes/') ? cleanPath : `notes/${cleanPath}`;
+    const fileName = normPath.split('/').pop();
+    const cached = cache.get(normPath) || cache.get(normPath.replace(/^notes\//, '')) || (fileName ? cache.get(fileName) : null);
+    if (!cached) return;
+    img.setAttribute('src', cached);
+    img.setAttribute('data-asset-path', normPath);
+  });
+  return doc.body.innerHTML;
 }
 
 /**
@@ -3655,7 +3526,6 @@ export function installUtilsModule(): void {
     toastAction,
     escH,
     escA,
-    jq,
     btnLabel,
     newBtnLabel,
     parseLocalDateValue,

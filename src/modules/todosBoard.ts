@@ -1,4 +1,5 @@
 /* ── Secretary: Eisenhower Matrix & Todos Board ── */
+import { EVENT, STOP, onAction } from '../services/inlineActions';
 import { shortMonthName } from '../services/dateNames';
 import type React from 'react';
 import {
@@ -311,7 +312,6 @@ declare const AIChatController: {
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function escH(s: string): string;
 declare function escA(s: string): string;
-declare function jq(s: string): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function toastAction(msg: string, actionLabel: string, onAction: () => Promise<void> | void, duration?: number): void;
 declare function showConfirmDialog(message: string, opts?: { title?: string; confirmLabel?: string; cancelLabel?: string; isDanger?: boolean }): Promise<boolean>;
@@ -3356,15 +3356,15 @@ function showGanttHoverCard(event: MouseEvent, todoId: string, immediate = false
       ${checklistHtml}
       ${updatesHtml}
       <div class="ghc-actions-row">
-        <button type="button" class="ghc-btn" onclick="hideGanttHoverCard(true);toggleTodoDoneFromGantt('${escA(data.id)}')" title="${escA(t('todo.markDoneTooltip') || 'Mark completed')}">
+        <button type="button" class="ghc-btn"${onAction('click', ['hideGanttHoverCard', true], ['toggleTodoDoneFromGantt', data.id])} title="${escA(t('todo.markDoneTooltip') || 'Mark completed')}">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
           <span>${escH(t('todo.done') || 'Done')}</span>
         </button>
-        <button type="button" class="ghc-btn" onclick="hideGanttHoverCard(true);openQuickUpdatePopover('${escA(data.id)}', event)" title="${escA(t('todo.quickUpdateTooltip') || 'Log checkpoint')}">
+        <button type="button" class="ghc-btn"${onAction('click', ['hideGanttHoverCard', true], ['openQuickUpdatePopover', data.id, EVENT])} title="${escA(t('todo.quickUpdateTooltip') || 'Log checkpoint')}">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <span>${escH(t('todo.quickUpdateTitle') || 'Log Checkpoint')}</span>
         </button>
-        <button type="button" class="ghc-btn" onclick="hideGanttHoverCard(true);openTodoOverlay('${escA(data.id)}')" title="${escA(t('todo.editTodoTooltip') || 'Edit full details')}">
+        <button type="button" class="ghc-btn"${onAction('click', ['hideGanttHoverCard', true], ['openTodoOverlay', data.id])} title="${escA(t('todo.editTodoTooltip') || 'Edit full details')}">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           <span>${escH(t('common.edit') || 'Edit')}</span>
         </button>
@@ -3772,9 +3772,9 @@ function renderDelegatedTasksGanttHtml(): string {
               <div class="delegated-flag-pin ${flagClass}"
                    style="left:${flagPct.toFixed(2)}%;"
                    title="${flagTitle}"
-                   onmouseenter="showGanttMilestoneHoverCard(event, '${escA(todo.id)}', ${uIdx})"
-                   onmouseleave="hideGanttHoverCard()"
-                   onclick="event.stopPropagation();openTodoOverlay('${escA(todo.id)}');">
+                   ${onAction('mouseenter', ['showGanttMilestoneHoverCard', EVENT, todo.id, uIdx])}
+                   ${onAction('mouseleave', ['hideGanttHoverCard'])}
+                   ${onAction('click', STOP, ['openTodoOverlay', todo.id])}>
                 <span class="flag-icon">${svgIcon}</span>
               </div>
             `;
@@ -3800,14 +3800,14 @@ function renderDelegatedTasksGanttHtml(): string {
           <div class="delegated-week-grid-cell${w.isCurrentWeek ? ' is-current-week' : ''}"
                style="flex:1;"
                title="${escA(t('todo.ganttQuickSchedule') || 'Double-click to set due date for this week')}"
-               ondblclick="scheduleTodoAtDateFromGantt('${escA(todo.id)}', '${escA(w.startDateStr)}')"></div>
+               ${onAction('dblclick', ['scheduleTodoAtDateFromGantt', todo.id, w.startDateStr])}></div>
         `).join('');
 
         return `
-          <div class="delegated-task-row" data-todo-id="${escA(todo.id)}" ondblclick="openTodoOverlay('${escA(todo.id)}')">
+          <div class="delegated-task-row" data-todo-id="${escA(todo.id)}"${onAction('dblclick', ['openTodoOverlay', todo.id])}>
             <!-- Left: Task Info & Checkbox -->
             <div class="delegated-task-info-col">
-              <input type="checkbox" id="delegated-task-done-${escA(todo.id)}" name="delegated-task-done-${escA(todo.id)}" class="delegated-task-done-chk" title="${escA(t('todo.markDoneTooltip') || 'Mark task as completed')}" onchange="toggleTodoDoneFromGantt('${escA(todo.id)}')">
+              <input type="checkbox" id="delegated-task-done-${escA(todo.id)}" name="delegated-task-done-${escA(todo.id)}" class="delegated-task-done-chk" title="${escA(t('todo.markDoneTooltip') || 'Mark task as completed')}"${onAction('change', ['toggleTodoDoneFromGantt', todo.id])}>
               <span class="delegated-quad-badge" style="background:${meta.color};" title="${escA(meta.actionTitle)}">${escH(quad)}</span>
               <div class="delegated-task-title-group" title="${escA(cleanTitle)}">
                 <div class="delegated-task-title-text">${escH(cleanTitle)}</div>
@@ -3825,13 +3825,13 @@ function renderDelegatedTasksGanttHtml(): string {
                 </div>
               </div>
               <div class="delegated-task-actions">
-                <button type="button" class="btn-delegated-action" onclick="pushTodoTo1on1('${escA(todo.id)}')" title="${escA(t('todo.pushTo1on1Tooltip') || 'Add follow-up to 1-on-1 sync notes')}">
+                <button type="button" class="btn-delegated-action"${onAction('click', ['pushTodoTo1on1', todo.id])} title="${escA(t('todo.pushTo1on1Tooltip') || 'Add follow-up to 1-on-1 sync notes')}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                 </button>
-                <button type="button" class="btn-delegated-action" onclick="openQuickUpdatePopover('${escA(todo.id)}', event)" title="${escA(t('todo.quickUpdateTooltip') || 'Log a quick status update or checkpoint')}">
+                <button type="button" class="btn-delegated-action"${onAction('click', ['openQuickUpdatePopover', todo.id, EVENT])} title="${escA(t('todo.quickUpdateTooltip') || 'Log a quick status update or checkpoint')}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                 </button>
-                <button type="button" class="btn-delegated-action" onclick="openTodoOverlay('${escA(todo.id)}')" title="${escA(t('todo.editTodoTooltip') || 'Edit full task details')}">
+                <button type="button" class="btn-delegated-action"${onAction('click', ['openTodoOverlay', todo.id])} title="${escA(t('todo.editTodoTooltip') || 'Edit full task details')}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </button>
               </div>
@@ -3853,7 +3853,7 @@ function renderDelegatedTasksGanttHtml(): string {
                   <span class="date-val">${escH(dDue)}</span>
                 </div>
               ` : `
-                <button type="button" class="btn-set-ret-date" onclick="setDelegatedReturnDateInline('${escA(todo.id)}')" title="${escA(t('todo.setDueDateTooltip') || 'Set expected return date')}">+ ${escH(t('todo.setReturnDate') || 'Due Date')}</button>
+                <button type="button" class="btn-set-ret-date"${onAction('click', ['setDelegatedReturnDateInline', todo.id])} title="${escA(t('todo.setDueDateTooltip') || 'Set expected return date')}">+ ${escH(t('todo.setReturnDate') || 'Due Date')}</button>
               `}
             </div>
 
@@ -3868,8 +3868,8 @@ function renderDelegatedTasksGanttHtml(): string {
                    data-start-date="${escA(dDelegated)}"
                    data-due-date="${escA(dDue)}"
                    style="left:${barLeft.toFixed(2)}%; width:${barWidth.toFixed(2)}%; --bar-bg:${meta.color || 'var(--accent)'};"
-                   onmouseenter="showGanttHoverCard(event, '${escA(todo.id)}')"
-                   onmouseleave="hideGanttHoverCard()"
+                   ${onAction('mouseenter', ['showGanttHoverCard', EVENT, todo.id])}
+                   ${onAction('mouseleave', ['hideGanttHoverCard'])}
                    title="${escA(cleanTitle)} (${isBounded ? (isOverdue ? t('todo.overdue') || 'Overdue' : t('todo.inProgress') || 'In Progress') : `${daysDelegatedCount}d waiting`})">
                 <!-- Left duration resize handle -->
                 <div class="gantt-resize-handle handle-start" data-handle="start" title="${escA(t('todo.ganttResizeStartTooltip') || 'Drag to change start date')}"></div>
@@ -3891,14 +3891,14 @@ function renderDelegatedTasksGanttHtml(): string {
 
       groupsHtml += `
         <div class="delegated-workstream-group">
-          <div class="delegated-group-header" onclick="toggleDelegatedWorkstreamGroup(${jq(wsName)})" title="${escA(t('todo.toggleWorkstreamGroupTooltip') || 'Toggle workstream group')}">
+          <div class="delegated-group-header"${onAction('click', ['toggleDelegatedWorkstreamGroup', wsName])} title="${escA(t('todo.toggleWorkstreamGroupTooltip') || 'Toggle workstream group')}">
             <div class="delegated-group-header-left">
               <span class="delegated-group-swatch"></span>
               <span class="delegated-group-name">${escH(wsName)}</span>
               <span class="delegated-group-count">(${todos.length})</span>
             </div>
             <div class="delegated-group-header-right">
-              <button type="button" class="btn-add-ws-task" onclick="event.stopPropagation();addQuickTaskToWorkstream(${jq(wsName)})" title="${escA(t('todo.ganttAddTaskToWorkstreamTooltip') || 'Add task to workstream')}">+ ${escH(t('todo.ganttAddTaskToWorkstream') || 'Add task')}</button>
+              <button type="button" class="btn-add-ws-task"${onAction('click', STOP, ['addQuickTaskToWorkstream', wsName])} title="${escA(t('todo.ganttAddTaskToWorkstreamTooltip') || 'Add task to workstream')}">+ ${escH(t('todo.ganttAddTaskToWorkstream') || 'Add task')}</button>
               <span class="delegated-group-toggle-icon ${isCollapsed ? 'collapsed' : ''}">▼</span>
             </div>
           </div>
@@ -3921,16 +3921,16 @@ function renderDelegatedTasksGanttHtml(): string {
         <div class="delegated-section-header-right">
           <!-- Scope Segmented Switcher (Delegated vs All Scheduled) -->
           <div class="gantt-segmented-ctrl gantt-scope-segmented" title="${escA(t('todo.ganttScopeTooltip') || 'Filter Gantt view')}">
-            <button type="button" class="gantt-seg-btn${ganttTaskScope === 'delegated' ? ' active' : ''}" onclick="setGanttTaskScope('delegated')" title="${escA(t('todo.ganttScopeTooltip'))}">${escH(t('todo.ganttScopeDelegated') || 'Delegated')}</button>
-            <button type="button" class="gantt-seg-btn${ganttTaskScope === 'all' ? ' active' : ''}" onclick="setGanttTaskScope('all')" title="${escA(t('todo.ganttScopeTooltip'))}">${escH(t('todo.ganttScopeAll') || 'All Tasks')}</button>
+            <button type="button" class="gantt-seg-btn${ganttTaskScope === 'delegated' ? ' active' : ''}"${onAction('click', ['setGanttTaskScope', 'delegated'])} title="${escA(t('todo.ganttScopeTooltip'))}">${escH(t('todo.ganttScopeDelegated') || 'Delegated')}</button>
+            <button type="button" class="gantt-seg-btn${ganttTaskScope === 'all' ? ' active' : ''}"${onAction('click', ['setGanttTaskScope', 'all'])} title="${escA(t('todo.ganttScopeTooltip'))}">${escH(t('todo.ganttScopeAll') || 'All Tasks')}</button>
           </div>
 
           <!-- Scale / Zoom Segmented Switcher (4w / 8w / 12w / Fit) -->
           <div class="gantt-segmented-ctrl gantt-scale-segmented" title="${escA(t('todo.ganttScaleTooltip') || 'Timeline zoom and scale')}">
-            <button type="button" class="gantt-seg-btn${ganttTimeScale === '4w' ? ' active' : ''}" onclick="setGanttTimeScale('4w')" title="${escA(t('todo.ganttScaleTooltip'))}">${escH(t('todo.ganttScale4w') || '4w')}</button>
-            <button type="button" class="gantt-seg-btn${ganttTimeScale === '8w' ? ' active' : ''}" onclick="setGanttTimeScale('8w')" title="${escA(t('todo.ganttScaleTooltip'))}">${escH(t('todo.ganttScale8w') || '8w')}</button>
-            <button type="button" class="gantt-seg-btn${ganttTimeScale === '12w' ? ' active' : ''}" onclick="setGanttTimeScale('12w')" title="${escA(t('todo.ganttScaleTooltip'))}">${escH(t('todo.ganttScale12w') || '12w')}</button>
-            <button type="button" class="gantt-seg-btn${ganttTimeScale === 'fit' ? ' active' : ''}" onclick="setGanttTimeScale('fit')" title="${escA(t('todo.ganttScaleTooltip'))}">${escH(t('todo.ganttScaleFit') || 'Fit')}</button>
+            <button type="button" class="gantt-seg-btn${ganttTimeScale === '4w' ? ' active' : ''}"${onAction('click', ['setGanttTimeScale', '4w'])} title="${escA(t('todo.ganttScaleTooltip'))}">${escH(t('todo.ganttScale4w') || '4w')}</button>
+            <button type="button" class="gantt-seg-btn${ganttTimeScale === '8w' ? ' active' : ''}"${onAction('click', ['setGanttTimeScale', '8w'])} title="${escA(t('todo.ganttScaleTooltip'))}">${escH(t('todo.ganttScale8w') || '8w')}</button>
+            <button type="button" class="gantt-seg-btn${ganttTimeScale === '12w' ? ' active' : ''}"${onAction('click', ['setGanttTimeScale', '12w'])} title="${escA(t('todo.ganttScaleTooltip'))}">${escH(t('todo.ganttScale12w') || '12w')}</button>
+            <button type="button" class="gantt-seg-btn${ganttTimeScale === 'fit' ? ' active' : ''}"${onAction('click', ['setGanttTimeScale', 'fit'])} title="${escA(t('todo.ganttScaleTooltip'))}">${escH(t('todo.ganttScaleFit') || 'Fit')}</button>
           </div>
 
           <div class="delegated-kpi-chips">
@@ -3948,7 +3948,7 @@ function renderDelegatedTasksGanttHtml(): string {
               </span>
             ` : ''}
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="openNewTodoDialog({ ownerId: 'colleague' })" title="${escA(t('todo.newDelegatedTaskTooltip') || 'Create a new delegated task')}">+ ${escH(t('todo.newDelegatedTask') || 'New Delegated Task')}</button>
+          <button type="button" class="btn btn-secondary btn-sm"${onAction('click', ['openNewTodoDialog', { ownerId: 'colleague' }])} title="${escA(t('todo.newDelegatedTaskTooltip') || 'Create a new delegated task')}">+ ${escH(t('todo.newDelegatedTask') || 'New Delegated Task')}</button>
         </div>
       </div>
       <div class="delegated-timeline-canvas-card">

@@ -13,12 +13,11 @@ function createMainProcess() {
   const context = {
     ipcMain: { handle: (name, fn) => { handlers[name] = fn; } },
     isAuthorizedSender: () => true,
-    isSafeWorkspaceDirectory: () => true,
+    isApprovedWorkspace: () => true,
     BrowserWindow: { fromWebContents: (sender) => sender.win },
     mainWindow,
     path,
     currentWorkspacePath: '',
-    approvedWorkspacePaths: new Set(),
     isChangingWorkspace: false,
     workspaceAccess: createWorkspaceAccess(),
     windowsClosing: async () => {},

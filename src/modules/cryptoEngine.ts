@@ -16,10 +16,20 @@ export interface VaultMeta {
   algorithm: string;
   createdAt?: string;
   wrappedKey?: EncryptedPayload;
+  /** 2: the data key is random, and each record is bound to its id and version. */
+  dataFormat?: number;
+  /** Tells which records are encrypted with this data key. Not secret. */
+  keyId?: string;
+  /** While the data is being encrypted again: the key it had before, encrypted with the new one. */
+  previousKey?: EncryptedPayload & { keyId?: string };
 }
 
+const VAULT_CONTEXT = 'secretary:vault';
+const PREVIOUS_KEY_CONTEXT = 'secretary:previous-key';
+
 export const CryptoEngine = {
-  KDF_ITERATIONS: 100000,
+  KDF_ITERATIONS: 600000,
+  MIN_KDF_ITERATIONS: 100000, // that of the first vaults. Key data with less was tampered with.
   KDF_HASH: 'SHA-256',
   CIPHER_ALGO: 'AES-GCM',
   KEY_LENGTH: 256,
@@ -91,7 +101,7 @@ export const CryptoEngine = {
   async deriveKey(
     passphrase: string,
     saltBase64: string,
-    iterations = 100000,
+    iterations = 0,
     isExtractable = false,
   ): Promise<CryptoKey> {
     if (!passphrase || typeof passphrase !== 'string') {
@@ -131,7 +141,8 @@ export const CryptoEngine = {
     }
   },
 
-  async encryptData(key: CryptoKey, data: unknown): Promise<EncryptedPayload> {
+  /** The context is not secret and not stored. Decrypting needs the same one, so a record cannot pass for another. */
+  async encryptData(key: CryptoKey, data: unknown, context = ''): Promise<EncryptedPayload> {
     if (!key) throw new Error('CryptoKey is required for encryption');
     const cryptoObj = this._getCrypto();
     const ivBytes = this.generateRandomBytes(this.IV_LENGTH);
@@ -144,6 +155,7 @@ export const CryptoEngine = {
       {
         name: this.CIPHER_ALGO,
         iv: ivBytes as BufferSource,
+        ...(context ? { additionalData: enc.encode(context) } : {}),
       },
       key,
       plainBuffer,
@@ -155,7 +167,7 @@ export const CryptoEngine = {
     };
   },
 
-  async decryptData<T = unknown>(key: CryptoKey, payload: EncryptedPayload): Promise<T> {
+  async decryptData<T = unknown>(key: CryptoKey, payload: EncryptedPayload, context = ''): Promise<T> {
     if (!key) throw new Error('CryptoKey is required for decryption');
     if (!payload || !payload.iv || !payload.ciphertext) {
       throw new Error('Invalid encrypted payload: missing iv or ciphertext');
@@ -170,6 +182,7 @@ export const CryptoEngine = {
         {
           name: this.CIPHER_ALGO,
           iv: new Uint8Array(ivBuffer),
+          ...(context ? { additionalData: new TextEncoder().encode(context) } : {}),
         },
         key,
         cipherBuffer,
@@ -201,60 +214,73 @@ export const CryptoEngine = {
       .normalize('NFC');
   },
 
-  async setupVault(passphrase: string, iterations = 100000): Promise<{ vaultMeta: VaultMeta; key: CryptoKey }> {
-    const cleanPass = this.cleanPassphrase(passphrase) || (typeof passphrase === 'string' ? passphrase.trim() : '');
-    if (!cleanPass || cleanPass.length < 10) {
-      throw new Error('Passphrase must be at least 10 characters long');
-    }
+  async setupVault(passphrase: string): Promise<{ vaultMeta: VaultMeta; key: CryptoKey }> {
+    const { vaultMeta, key } = await this._createKey(this._requireNewPassphrase(passphrase));
+    return { vaultMeta, key };
+  },
 
-    const salt = this.generateSalt(this.SALT_LENGTH);
-    const key = await this.deriveKey(cleanPass, salt, iterations);
+  _requireNewPassphrase(passphrase: string): string {
+    const cleanPass = this.cleanPassphrase(passphrase);
+    if (cleanPass.length < 10) throw new Error('Passphrase must be at least 10 characters long');
+    return cleanPass;
+  },
 
-    const canaryPayload = {
-      tag: this.CANARY_PAYLOAD,
-      created: new Date().toISOString(),
-      version: 4,
-    };
-    const canaryEncrypted = await this.encryptData(key, canaryPayload);
-
+  /** A random data key, and the key data that opens it with the passphrase. */
+  async _createKey(passphrase: string, previous?: { rawKey: ArrayBuffer; keyId?: string }): Promise<{ vaultMeta: VaultMeta; key: CryptoKey }> {
+    const rawKey = this.generateRandomBytes(this.KEY_LENGTH / 8);
+    const key = await this._importDataKey(rawKey.buffer as ArrayBuffer);
+    const createdAt = new Date().toISOString();
+    // Versions of the app that do not know the format cannot read this, so they do not open the vault
+    const canary = await this.encryptData(key, { tag: this.CANARY_PAYLOAD, created: createdAt }, VAULT_CONTEXT);
     const vaultMeta: VaultMeta = {
-      salt,
-      canaryIv: canaryEncrypted.iv,
-      canaryCiphertext: canaryEncrypted.ciphertext,
-      kdfIterations: iterations || this.KDF_ITERATIONS,
+      ...(await this._wrapKey(passphrase, rawKey.buffer as ArrayBuffer)),
+      canaryIv: canary.iv,
+      canaryCiphertext: canary.ciphertext,
       algorithm: 'AES-GCM-256',
-      createdAt: new Date().toISOString(),
+      dataFormat: 2,
+      keyId: this.arrayBufferToBase64(this.generateRandomBytes(9).buffer),
+      createdAt,
     };
+    if (previous) {
+      vaultMeta.previousKey = {
+        ...(await this.encryptData(key, { key: this.arrayBufferToBase64(previous.rawKey) }, PREVIOUS_KEY_CONTEXT)),
+        ...(previous.keyId ? { keyId: previous.keyId } : {}),
+      };
+    }
+    rawKey.fill(0);
+    return { vaultMeta, key };
+  },
 
-    return {
-      vaultMeta,
-      key,
-    };
+  async _wrapKey(passphrase: string, rawKey: ArrayBuffer): Promise<Pick<VaultMeta, 'salt' | 'kdfIterations' | 'wrappedKey'>> {
+    const salt = this.generateSalt(this.SALT_LENGTH);
+    const kdfIterations = this.KDF_ITERATIONS;
+    const passphraseKey = await this.deriveKey(passphrase, salt, kdfIterations);
+    return { salt, kdfIterations, wrappedKey: await this.encryptData(passphraseKey, { key: this.arrayBufferToBase64(rawKey) }) };
+  },
+
+  _importDataKey(rawKey: ArrayBuffer, isExtractable = false): Promise<CryptoKey> {
+    return this._getCrypto().subtle.importKey('raw', rawKey, { name: this.CIPHER_ALGO }, isExtractable, ['encrypt', 'decrypt']);
   },
 
   async _openDataKey(passphrase: string, vaultMeta: VaultMeta, isExtractable = false): Promise<CryptoKey> {
     const { salt, kdfIterations, wrappedKey } = vaultMeta;
+    const iterations = kdfIterations || this.MIN_KDF_ITERATIONS;
+    if (iterations < this.MIN_KDF_ITERATIONS) throw new Error('The key data is too weak');
     const passphraseKey = await this.deriveKey(
       passphrase,
       salt,
-      kdfIterations || this.KDF_ITERATIONS,
+      iterations,
       isExtractable && !wrappedKey,
     );
     if (!wrappedKey) return passphraseKey;
     const { key } = await this.decryptData<{ key: string }>(passphraseKey, wrappedKey);
-    return await this._getCrypto().subtle.importKey(
-      'raw',
-      this.base64ToArrayBuffer(key),
-      { name: this.CIPHER_ALGO },
-      isExtractable,
-      ['encrypt', 'decrypt'],
-    );
+    return this._importDataKey(this.base64ToArrayBuffer(key), isExtractable);
   },
 
   async verifyPassphrase(
     passphrase: string,
     vaultMeta: VaultMeta,
-  ): Promise<{ valid: boolean; key?: CryptoKey; matchedPassphrase?: string; error?: string }> {
+  ): Promise<{ valid: boolean; key?: CryptoKey; previousKey?: CryptoKey | null; matchedPassphrase?: string; error?: string }> {
     if (!passphrase) {
       return { valid: false, error: 'Passphrase cannot be empty' };
     }
@@ -282,10 +308,10 @@ export const CryptoEngine = {
         const canaryData = await this.decryptData<{ tag?: string }>(key, {
           iv: vaultMeta.canaryIv,
           ciphertext: vaultMeta.canaryCiphertext,
-        });
+        }, this._isBound(vaultMeta) ? VAULT_CONTEXT : '');
 
         if (canaryData && canaryData.tag === this.CANARY_PAYLOAD) {
-          return { valid: true, key, matchedPassphrase: candidate };
+          return { valid: true, key, previousKey: await this._openPreviousKey(key, vaultMeta), matchedPassphrase: candidate };
         }
       } catch {
         // Continue to next candidate
@@ -295,102 +321,52 @@ export const CryptoEngine = {
     return { valid: false, error: 'Incorrect passphrase' };
   },
 
-  async changePassphrase(oldPassphrase: string, newPassphrase: string, vaultMeta: VaultMeta): Promise<VaultMeta> {
-    const check = await this.verifyPassphrase(oldPassphrase, vaultMeta);
+  _isBound({ dataFormat }: VaultMeta): boolean {
+    return Number(dataFormat) >= 2;
+  },
+
+  async _openPreviousKey(key: CryptoKey, { previousKey }: VaultMeta): Promise<CryptoKey | null> {
+    if (!previousKey) return null;
+    const opened = await this.decryptData<{ key: string }>(key, previousKey, PREVIOUS_KEY_CONTEXT);
+    return this._importDataKey(this.base64ToArrayBuffer(opened.key));
+  },
+
+  async _exportDataKey(passphrase: string, vaultMeta: VaultMeta): Promise<ArrayBuffer> {
+    const check = await this.verifyPassphrase(passphrase, vaultMeta);
     if (!check.valid || !check.matchedPassphrase) throw new Error('Current passphrase verification failed');
-    const newPass = this.cleanPassphrase(newPassphrase);
-    if (newPass.length < 10) throw new Error('Passphrase must be at least 10 characters long');
-
     const dataKey = await this._openDataKey(check.matchedPassphrase, vaultMeta, true);
-    const rawKey = await this._getCrypto().subtle.exportKey('raw', dataKey);
-    const salt = this.generateSalt(this.SALT_LENGTH);
-    const passphraseKey = await this.deriveKey(newPass, salt, vaultMeta.kdfIterations || this.KDF_ITERATIONS);
-    const wrappedKey = await this.encryptData(passphraseKey, { key: this.arrayBufferToBase64(rawKey) });
-    new Uint8Array(rawKey).fill(0);
+    return this._getCrypto().subtle.exportKey('raw', dataKey);
+  },
 
-    const newVaultMeta: VaultMeta = { ...vaultMeta, salt, wrappedKey };
+  /** The data keeps its key. */
+  async changePassphrase(oldPassphrase: string, newPassphrase: string, vaultMeta: VaultMeta): Promise<VaultMeta> {
+    const newPass = this._requireNewPassphrase(newPassphrase);
+    const rawKey = await this._exportDataKey(oldPassphrase, vaultMeta);
+    const newVaultMeta: VaultMeta = { ...vaultMeta, ...(await this._wrapKey(newPass, rawKey)) };
+    new Uint8Array(rawKey).fill(0);
     if (!(await this.verifyPassphrase(newPass, newVaultMeta)).valid) {
       throw new Error('The new passphrase does not open the vault');
     }
     return newVaultMeta;
   },
 
-  async rotateVaultPassphrase(
+  /**
+   * Key data with a new data key. It also holds the previous key, encrypted, so that everything stays
+   * readable until all data has been encrypted again.
+   */
+  async replaceDataKey(
     oldPassphrase: string,
     newPassphrase: string,
     vaultMeta: VaultMeta,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    encryptedNotesList: any[] = [],
-  ) {
-    const verification = await this.verifyPassphrase(oldPassphrase, vaultMeta);
-    if (!verification.valid || !verification.key) {
-      throw new Error('Current passphrase verification failed');
-    }
-    const oldKey = verification.key;
-
-    const { vaultMeta: newVaultMeta, key: newKey } = await this.setupVault(newPassphrase);
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const reEncryptedNotes: any[] = [];
-    for (let i = 0; i < encryptedNotesList.length; i++) {
-      const note = encryptedNotesList[i];
-      if (!note) continue;
-
-      if (i > 0 && i % 20 === 0) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      }
-
-      try {
-        if (note.meta && note.meta.ciphertext) {
-          const decMeta = await this.decryptData(oldKey, { iv: note.meta.iv, ciphertext: note.meta.ciphertext });
-          const encMeta = await this.encryptData(newKey, decMeta);
-          let newBody = null;
-          if (note.body && note.body.ciphertext) {
-            const decBody = await this.decryptData(oldKey, { iv: note.body.iv, ciphertext: note.body.ciphertext });
-            const encBody = await this.encryptData(newKey, decBody);
-            newBody = {
-              ...note.body,
-              iv: encBody.iv,
-              ciphertext: encBody.ciphertext,
-              updatedAt: Date.now(),
-            };
-          }
-          reEncryptedNotes.push({
-            ...note,
-            meta: {
-              ...note.meta,
-              iv: encMeta.iv,
-              ciphertext: encMeta.ciphertext,
-              updatedAt: Date.now(),
-            },
-            body: newBody,
-            updatedAt: Date.now(),
-          });
-        } else if (note.ciphertext && note.iv) {
-          const decryptedContent = await this.decryptData(oldKey, {
-            iv: note.iv,
-            ciphertext: note.ciphertext,
-          });
-          const newEncrypted = await this.encryptData(newKey, decryptedContent);
-          reEncryptedNotes.push({
-            ...note,
-            iv: newEncrypted.iv,
-            ciphertext: newEncrypted.ciphertext,
-            updatedAt: Date.now(),
-          });
-        }
-      } catch (err) {
-        throw new Error(
-          `Passphrase rotation aborted: failed to re-encrypt note "${note.id || note.path}": ${(err as Error).message}`,
-        );
-      }
-    }
-
-    return {
-      newVaultMeta,
-      newKey,
-      reEncryptedNotes,
-    };
+  ): Promise<{ vaultMeta: VaultMeta; key: CryptoKey; previousKey: CryptoKey }> {
+    if (vaultMeta.previousKey) throw new Error('The previous key is still in use');
+    const newPass = this._requireNewPassphrase(newPassphrase);
+    const rawKey = await this._exportDataKey(oldPassphrase, vaultMeta);
+    const { vaultMeta: created } = await this._createKey(newPass, { rawKey, keyId: vaultMeta.keyId });
+    new Uint8Array(rawKey).fill(0);
+    const { key, previousKey } = await this.verifyPassphrase(newPass, created);
+    if (!key || !previousKey) throw new Error('The new passphrase does not open the vault');
+    return { vaultMeta: created, key, previousKey };
   },
 };
 

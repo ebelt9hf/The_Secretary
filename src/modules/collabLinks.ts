@@ -713,7 +713,7 @@ function selectAutocompleteItem(idx: number): void {
     if (item.value.startsWith('{todo:')) {
       const priority = item.value.split(':')[1].split('|')[0] || 'Medium';
       todoId = typeof generateTodoId === 'function' ? generateTodoId() : 'todo-' + Math.random().toString(36).slice(2, 9);
-      htmlToInsert = `<span class="note-todo note-todo-draft" data-todo-id="${todoId}" data-todo-priority="${priority}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${priority}</span><span class="todo-urgency-options"><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'High')">High</span><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'Medium')">Medium</span><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'Low')">Low</span></span></span></span><span class="note-todo-text" contenteditable="true">Todo Title</span></span>`;
+      htmlToInsert = `<span class="note-todo note-todo-draft" data-todo-id="${todoId}" data-todo-priority="${priority}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${priority}</span><span class="todo-urgency-options"><span class="todo-urgency-opt">High</span><span class="todo-urgency-opt">Medium</span><span class="todo-urgency-opt">Low</span></span></span></span><span class="note-todo-text" contenteditable="true">Todo Title</span></span>`;
     } else if (item.value.startsWith('!decision')) {
       let status = 'active';
       if (item.value.includes(':')) {
@@ -1912,27 +1912,6 @@ async function updateCollaboratorInAllNotes(oldName: string, newName: string | n
         
         const parser = new DOMParser();
         const doc = parser.parseFromString(updatedHtml, 'text/html');
-
-        // 1. Update elements with onclick attribute referencing showCollaboratorModal('oldName')
-        const allElements = doc.querySelectorAll('*');
-        allElements.forEach(el => {
-          const onclick = el.getAttribute('onclick');
-          if (onclick) {
-            const pattern = new RegExp(`showCollaboratorModal\\s*\\(\\s*['"]${oldNameRegexStr}['"]\\s*\\)`, 'i');
-            if (pattern.test(onclick)) {
-              if (newName) {
-                const escapedName = newName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-                const newOnclick = onclick.replace(pattern, `showCollaboratorModal('${escapedName}')`);
-                el.setAttribute('onclick', newOnclick);
-              } else {
-                el.removeAttribute('onclick');
-                if (el.classList.contains('pill-mention')) {
-                  el.classList.remove('pill-mention');
-                }
-              }
-            }
-          }
-        });
 
         // Helper text node walker
         const walkTextNodes = (node: Node, fn: (textNode: Text) => void): void => {
