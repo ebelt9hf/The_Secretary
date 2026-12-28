@@ -1,3 +1,4 @@
+import { sanitizeAiHtml, sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import {
   getMainEditorElement,
   getNoteEditorHostContainer,
@@ -559,7 +560,7 @@ const DailyReviewController = {
   },
 
   setAISummaryContent(html: unknown): void {
-    this.aiSummaryHtml = typeof html === 'string' ? html : '';
+    this.aiSummaryHtml = sanitizeUntrustedHtml(html);
     this.setView({ aiSummaryHtml: this.aiSummaryHtml });
   },
 
@@ -3190,7 +3191,7 @@ const DailyReviewController = {
           note: activeNoteObj,
           proposal,
           accepted: proposal.acceptedTagChanges,
-          onToggle: 'DailyReviewController.toggleIntegratedAcceptTags(this)'
+          onToggle: 'DailyReviewController.toggleIntegratedAcceptTags'
         });
       }
     }
@@ -3302,6 +3303,7 @@ const DailyReviewController = {
 
       const htmlContainer = getDrElement('integratedProposalHtml');
       if (htmlContainer) {
+        html = sanitizeAiHtml(html, proposal.originalHtml);
         const syncResolved = (typeof resolveNoteImagesSync === 'function') ? resolveNoteImagesSync(html) : html;
         htmlContainer.innerHTML = syncResolved;
 
@@ -3432,6 +3434,7 @@ const DailyReviewController = {
 
     // Unroll any lingering uncertainty spans before saving so note stays clean
     chosenHtml = chosenHtml.replace(/<span class="inline-uncertain-text"[^>]*>(.*?)<\/span>/gi, '$1');
+    chosenHtml = sanitizeAiHtml(chosenHtml, proposal.originalHtml);
 
     const chosenSummary = (proposal.activeTab === 'A' ? proposal.meetingSummaryA : proposal.activeTab === 'B' ? proposal.meetingSummaryB : proposal.activeTab === 'C' ? proposal.meetingSummaryC : proposal.meetingSummary) || proposal.meetingSummary;
 
@@ -4963,7 +4966,7 @@ ${pcFinal.only}
     const typeLabelKeys: Record<string, string> = { workstream: 'todo.workstreamLabel', session: 'dailyreview.workSession' };
     const typeLabel = t(typeLabelKeys[type] || 'team.taskFallback');
 
-    const newListItemHtml = `<li><strong>${typeLabel}</strong> : ${title}</li>`;
+    const newListItemHtml = `<li><strong>${escH(typeLabel)}</strong> : ${escH(title)}</li>`;
 
     if (pendingHeading) {
       let nextSibling = pendingHeading.nextElementSibling;

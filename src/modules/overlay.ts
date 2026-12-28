@@ -1,3 +1,4 @@
+import { sanitizeAiHtml, sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import {
   getContainerElement,
   getDateInputElement,
@@ -371,9 +372,6 @@ declare const NoteShareFormatter: {
 };
 declare const WorkstreamMemoryEngine: {
   getMajorTopicMemory?: (wsName: string) => Promise<OverlayWorkstreamMemory | null>;
-} | undefined;
-declare const DOMPurify: {
-  sanitize: (html: string, opts?: Record<string, unknown>) => string;
 } | undefined;
 
 declare function t(key: string, params?: Record<string, unknown> | string): string;
@@ -1407,8 +1405,9 @@ async function processAndExternalizeImages(html: string): Promise<string> {
   }
 }
 
-function resolveNoteImagesSync(html: string): string {
-  if (!html || typeof html !== 'string') return html;
+function resolveNoteImagesSync(rawHtml: string): string {
+  if (!rawHtml || typeof rawHtml !== 'string') return rawHtml;
+  const html = sanitizeUntrustedHtml(rawHtml);
   if (!html.includes('_assets/')) return html;
   const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null)
     || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null)
@@ -1433,8 +1432,10 @@ function resolveNoteImagesSync(html: string): string {
   }
 }
 
-async function resolveNoteImages(html: string): Promise<string> {
-  if (!html || typeof html !== 'string') return html;
+/** Every note passes here just before it is shown, so this also filters out anything that could run code. */
+async function resolveNoteImages(rawHtml: string): Promise<string> {
+  if (!rawHtml || typeof rawHtml !== 'string') return rawHtml;
+  const html = sanitizeUntrustedHtml(rawHtml);
   if (!html.includes('_assets/')) return html;
   const cache = (typeof _assetDataUrlCache !== 'undefined' ? _assetDataUrlCache : null)
     || (typeof window !== 'undefined' && window._assetDataUrlCache ? window._assetDataUrlCache : null)
@@ -2466,7 +2467,7 @@ function switchShareTab(tab: string): void {
     _setUI('shareExport', { text: NoteShareFormatter.formatForSlack(data.title, data.mainHTML), emailPreview: '' });
   } else if (tab === 'email') {
     const emailHTML = NoteShareFormatter.formatForEmail(data.title, data.mainHTML);
-    _setUI('shareExport', { text: emailHTML, emailPreview: emailHTML });
+    _setUI('shareExport', { text: emailHTML, emailPreview: sanitizeUntrustedHtml(emailHTML) });
   } else if (tab === 'markdown') {
     _setUI('shareExport', { text: NoteShareFormatter.formatForMarkdown(data.title, data.mainHTML), emailPreview: '' });
   }
@@ -11834,7 +11835,7 @@ async function generateNoteSummaryWithAI(): Promise<void> {
 
   try {
     const mainHTML = ta.innerHTML;
-    const summaryResult = await LLMService.generateNoteSummary?.(targetNote, mainHTML);
+    const summaryResult = sanitizeAiHtml(await LLMService.generateNoteSummary?.(targetNote, mainHTML));
     if (summaryResult) {
       const isCurrent = typeof currentNote !== 'undefined' && currentNote && (currentNote.path === targetPath || (targetId && currentNote.id === targetId));
 
@@ -12187,7 +12188,7 @@ function acceptInlineCorrection(wrapper: Element | null): void {
       const origTag = wrapper.getAttribute('data-original-tag');
       const safeTag = origTag && /^[a-z0-9]+$/i.test(origTag) && ['p', 'div', 'span', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote'].includes(origTag.toLowerCase()) ? origTag.toLowerCase() : null;
       const mentionsPilled = convertMentionsToPills(temp.innerHTML);
-      const safePills = (typeof DOMPurify !== 'undefined' && DOMPurify.sanitize) ? DOMPurify.sanitize(mentionsPilled) : sanitizeHTML(mentionsPilled);
+      const safePills = sanitizeAiHtml(mentionsPilled);
       if (safeTag) {
         const elem = document.createElement(safeTag);
         elem.innerHTML = safePills;
@@ -12260,7 +12261,7 @@ function rejectInlineCorrection(wrapper: Element | null): void {
       const origTag = wrapper.getAttribute('data-original-tag');
       const safeTag = origTag && /^[a-z0-9]+$/i.test(origTag) && ['p', 'div', 'span', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote'].includes(origTag.toLowerCase()) ? origTag.toLowerCase() : null;
       const mentionsPilled = convertMentionsToPills(temp.innerHTML);
-      const safePills = (typeof DOMPurify !== 'undefined' && DOMPurify.sanitize) ? DOMPurify.sanitize(mentionsPilled) : sanitizeHTML(mentionsPilled);
+      const safePills = sanitizeAiHtml(mentionsPilled);
       if (safeTag) {
         const elem = document.createElement(safeTag);
         elem.innerHTML = safePills;
@@ -12366,8 +12367,8 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
 
       wrapper.innerHTML = `
         <div class="inline-correction-hover-actions" contenteditable="false">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
+          <button class="inline-hover-btn btn-accept" type="button" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
         </div>
         <div class="inline-correction-del-line" contenteditable="false">${redHTML}</div>
         <div class="inline-correction-ins-line" contenteditable="true">${greenHTML}</div>
@@ -12406,8 +12407,8 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
       wrapper.setAttribute('contenteditable', 'false');
       wrapper.innerHTML = `
         <div class="inline-proposal-hover-actions" contenteditable="false">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
+          <button class="inline-hover-btn btn-accept" type="button" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
         </div>
         <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(16,185,129,0.08)); border-left: 3px solid #10b981; border-radius: var(--radius-xs); margin: 4px 0;">
           <span style="font-weight:600; color:#059669;">${escH(t('editor.proposedTask'))}</span> <strong>${escH(title)}</strong> (${escH(/^(High|Medium|Low)$/.test(priority) ? t(`todo.priority${priority}`) : priority)}) <span class="note-todo-badge owner-tag inline-reassign-owner" data-owner="${escA(ownerName)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer; margin-left:6px;">👤 ${escH(ownerLabel)}</span>
@@ -12442,8 +12443,8 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
       wrapper.setAttribute('contenteditable', 'false');
       wrapper.innerHTML = `
         <div class="inline-proposal-hover-actions" contenteditable="false">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
+          <button class="inline-hover-btn btn-accept" type="button" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
         </div>
         <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(59,130,246,0.08)); border-left: 3px solid #3b82f6; border-radius: var(--radius-xs); margin: 4px 0;">
           <span style="font-weight:600; color:#2563eb;">${escH(t('editor.proposedDecision'))}</span> <strong>${escH(title)}</strong>
@@ -12480,8 +12481,8 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
 
       wrapper.innerHTML = `
         <div class="inline-proposal-hover-actions" contenteditable="false">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
+          <button class="inline-hover-btn btn-accept" type="button" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
         </div>
         <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(168,85,247,0.08)); border-left: 3px solid #a855f7; border-radius: var(--radius-xs); margin: 4px 0;">
           <span style="font-weight:600; color:#9333ea;">${escH(t('editor.proposedColleague'))}</span> <span class="note-todo-badge owner-tag pill-delegation inline-reassign-owner" data-owner="${escA(colleagueName)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer;">@${escH(colleagueName)}</span> <span style="font-size:var(--font-size-caption); opacity:0.8;">(${escH(taskText)})</span>
@@ -12530,8 +12531,8 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
 
       wrapper.innerHTML = `
         <div class="inline-proposal-hover-actions" contenteditable="false">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(acceptTooltip)}">✓ ${escH(t('chat.accept'))}</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(rejectTooltip)}">✕ ${escH(t('llm.reject'))}</button>
+          <button class="inline-hover-btn btn-accept" type="button" title="${escA(acceptTooltip)}">✓ ${escH(t('chat.accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" title="${escA(rejectTooltip)}">✕ ${escH(t('llm.reject'))}</button>
         </div>
         <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(59,130,246,0.08)); border-left: 3px solid #3b82f6; border-radius: var(--radius-xs); margin: 4px 0;">
           <span style="font-weight:600; color:#2563eb;">${escH(t('editor.proposedNoteLink'))}</span> <strong>${escH(finalTitle)}</strong>
@@ -12617,6 +12618,14 @@ overlayWin().applyInlineProposal = overlayWin().acceptInlineProposal;
 // Delegate Accept/Reject button clicks inside the editor (using capture phase for robust click handling)
 const handleInlineProposalButtonClick = (e: Event): void => {
   const targetEl = e.target as Element | null;
+  const urgencyOption = targetEl && typeof targetEl.closest === 'function' ? targetEl.closest<HTMLElement>('.todo-urgency-opt') : null;
+  if (urgencyOption) {
+    if (e.type === 'click') {
+      e.stopPropagation();
+      window.setTodoUrgencyInline?.(urgencyOption, (urgencyOption.textContent || '').trim());
+    }
+    return;
+  }
   const btn = targetEl && typeof targetEl.closest === 'function' ? targetEl.closest('.inline-hover-btn, .btn-accept, .btn-reject') : null;
   if (!btn) return;
 

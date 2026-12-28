@@ -245,8 +245,15 @@ describe('Planner Block Selection and Right-side Creation Gutter', () => {
 
     const html = renderFunc('2026-08-31');
     expect(html).toContain('planner-event-card');
-    expect(html).toContain('onmousedown="event.stopPropagation()"');
-    expect(html).toContain('selectPlannerEvent(');
+    document.body.innerHTML = html;
+    const card = document.querySelector('.planner-event-card');
+    const reachedSlot = vi.fn();
+    document.body.addEventListener('mousedown', reachedSlot, { once: true });
+    card.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(reachedSlot).not.toHaveBeenCalled();
+    window.selectPlannerEvent = vi.fn();
+    card.click();
+    expect(window.selectPlannerEvent).toHaveBeenCalledWith(card.dataset.eventId);
     // Ensure the card style reserves right-side space for creating new blocks (e.g. 100% - 28px)
     expect(html).toMatch(/width:\s*calc\(100%\s*-\s*2[4-8]px\)/);
   });
@@ -288,9 +295,8 @@ describe('Planner Block Selection and Right-side Creation Gutter', () => {
     const html = renderFunc('2026-08-31');
     expect(html).toContain('evt_1');
     expect(html).toContain('evt_2');
-    // Both cards must contain onmousedown="event.stopPropagation()"
-    const stopPropagationMatches = html.match(/onmousedown="event\.stopPropagation\(\)"/g);
-    expect(stopPropagationMatches).toHaveLength(2);
+    // Neither card lets mousedown through to the empty slot behind it
+    expect(html.match(/data-on-mousedown="\[&quot;stop&quot;\]"/g)).toHaveLength(2);
     // Overlapping cards should also reserve right space
     expect(html).toMatch(/width:\s*calc\(\(\(100%\s*-\s*28px\)\s*\/\s*2\)\s*-\s*3px\)/);
   });

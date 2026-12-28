@@ -2,6 +2,8 @@
  * Focus Lane Mode, inline focus editor, tag drag-and-drop, and Mini PiP HUD controller.
  * Replaces legacy `js/app-focus.js`.
  */
+import { EVENT, STOP, onAction } from '../services/inlineActions';
+import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import type React from 'react';
 import { getAppMainElement } from '../store/appChromeStore';
 import {
@@ -122,7 +124,6 @@ declare function getWeekLaneLabel(laneVal: string, currentWeekKey: string, lastW
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function escH(s: string): string;
 declare function escA(s: string): string;
-declare function jq(s: string): string;
 declare function openLabelManager(type: string, value: string): void;
 declare function toast(msg: string, isError?: boolean): void;
 declare function getFilteredNotes(): Promise<FocusNoteEntry[]>;
@@ -291,10 +292,10 @@ function buildFocusNotesTreeHTML(laneNotes: FocusNoteEntry[]): string {
     const gKey = 'group::' + g;
     const gOpen = focusTreeOpenNodes.has(gKey);
     html += `<div class="fl-tree-node fl-tree-node-group" data-type="group" data-value="${escA(g)}">
-      <div class="fl-tree-header" data-type="group" data-value="${escA(g)}" oncontextmenu="return onLabelNavContextMenu(event, ${jq('group')}, ${jq(g)})">
+      <div class="fl-tree-header" data-type="group" data-value="${escA(g)}"${onAction('contextmenu', ['onLabelNavContextMenu', EVENT, 'group', g])}>
         <button class="fl-tree-toggle" aria-expanded="${gOpen ? 'true' : 'false'}" title="${escA(t('focus.toggleSection'))}">▸</button>
         <span class="fl-tree-label" draggable="true" data-type="group" data-value="${escA(g)}">${escH(g)}</span>
-        <button class="fl-tree-check" onclick="event.stopPropagation(); focusToggleTreeNode('group', ${jq(g)})" title="${escA(t('focus.toggleAllNotesNode'))}">☑</button>
+        <button class="fl-tree-check"${onAction('click', STOP, ['focusToggleTreeNode', 'group', g])} title="${escA(t('focus.toggleAllNotesNode'))}">☑</button>
         <span class="fl-tree-count">${groupCount}</span>
       </div>
       <div class="fl-tree-children ${gOpen ? '' : 'collapsed'}">`;
@@ -304,10 +305,10 @@ function buildFocusNotesTreeHTML(laneNotes: FocusNoteEntry[]): string {
       const mKey = 'major::' + m;
       const mOpen = focusTreeOpenNodes.has(mKey);
       html += `<div class="fl-tree-node fl-tree-node-major" data-type="major" data-value="${escA(m)}">
-        <div class="fl-tree-header" data-type="major" data-value="${escA(m)}" oncontextmenu="return onLabelNavContextMenu(event, ${jq('major')}, ${jq(m)})">
+        <div class="fl-tree-header" data-type="major" data-value="${escA(m)}"${onAction('contextmenu', ['onLabelNavContextMenu', EVENT, 'major', m])}>
           <button class="fl-tree-toggle" aria-expanded="${mOpen ? 'true' : 'false'}" title="${escA(t('focus.toggleSection'))}">▸</button>
           <span class="fl-tree-label" draggable="true" data-type="major" data-value="${escA(m)}">${escH(m)}</span>
-          <button class="fl-tree-check" onclick="event.stopPropagation(); focusToggleTreeNode('major', ${jq(m)})" title="${escA(t('focus.toggleAllNotesNode'))}">☑</button>
+          <button class="fl-tree-check"${onAction('click', STOP, ['focusToggleTreeNode', 'major', m])} title="${escA(t('focus.toggleAllNotesNode'))}">☑</button>
           <span class="fl-tree-count">${majorCount}</span>
         </div>
         <div class="fl-tree-children ${mOpen ? '' : 'collapsed'}">`;
@@ -316,16 +317,16 @@ function buildFocusNotesTreeHTML(laneNotes: FocusNoteEntry[]): string {
         const ttKey = 'topic::' + tt;
         const ttOpen = focusTreeOpenNodes.has(ttKey);
         html += `<div class="fl-tree-node fl-tree-node-topic" data-type="topic" data-value="${escA(tt)}">
-          <div class="fl-tree-header" data-type="topic" data-value="${escA(tt)}" oncontextmenu="return onLabelNavContextMenu(event, ${jq('topic')}, ${jq(tt)})">
+          <div class="fl-tree-header" data-type="topic" data-value="${escA(tt)}"${onAction('contextmenu', ['onLabelNavContextMenu', EVENT, 'topic', tt])}>
             <button class="fl-tree-toggle" aria-expanded="${ttOpen ? 'true' : 'false'}" title="${escA(t('focus.toggleSection'))}">▸</button>
             <span class="fl-tree-label" draggable="true" data-type="topic" data-value="${escA(tt)}">${escH(tt)}</span>
-            <button class="fl-tree-check" onclick="event.stopPropagation(); focusToggleTreeNode('topic', ${jq(tt)})" title="${escA(t('focus.toggleAllNotesNode'))}">☑</button>
+            <button class="fl-tree-check"${onAction('click', STOP, ['focusToggleTreeNode', 'topic', tt])} title="${escA(t('focus.toggleAllNotesNode'))}">☑</button>
             <span class="fl-tree-count">${notes.length}</span>
           </div>
           <div class="fl-tree-children ${ttOpen ? '' : 'collapsed'}">`;
         for (const n of notes) {
           const checked = focusSelectedPaths ? focusSelectedPaths.has(n.path) : true;
-          html += `<div class="fl-tree-leaf${checked ? ' checked' : ''}" data-path="${escA(n.path)}" onclick="focusNoteToggle(${jq(n.path)})" oncontextmenu="onNoteCardContextMenu(event, ${jq(n.path)})"><span class="fl-note-item-title">${escH(n.title || n.path.split('/').pop() || '')}</span><span class="fl-note-item-date">${escH(n.date || '')}</span></div>`;
+          html += `<div class="fl-tree-leaf${checked ? ' checked' : ''}" data-path="${escA(n.path)}"${onAction('click', ['focusNoteToggle', n.path])}${onAction('contextmenu', ['onNoteCardContextMenu', EVENT, n.path])}><span class="fl-note-item-title">${escH(n.title || n.path.split('/').pop() || '')}</span><span class="fl-note-item-date">${escH(n.date || '')}</span></div>`;
         }
         html += `</div></div>`;
       }
@@ -813,7 +814,7 @@ function applyBoardCardPreviewData(card: HTMLElement | null, previewAreaEl: HTML
   if (n && n.summary) {
     if (highlightsContainer) highlightsContainer.innerHTML = '';
     if (previewTextEl) {
-      previewTextEl.innerHTML = n.summary;
+      previewTextEl.innerHTML = sanitizeUntrustedHtml(n.summary);
       previewTextEl.style.fontStyle = 'italic';
       previewTextEl.style.color = 'var(--text)';
     }
@@ -828,7 +829,7 @@ function applyBoardCardPreviewData(card: HTMLElement | null, previewAreaEl: HTML
   }
   const previewFallback = data?.text || n?.preview || '';
   if (previewTextEl) {
-    previewTextEl.innerHTML = previewFallback;
+    previewTextEl.textContent = previewFallback;
     previewTextEl.style.fontStyle = '';
     previewTextEl.style.color = '';
   }

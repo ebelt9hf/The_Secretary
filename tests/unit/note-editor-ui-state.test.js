@@ -112,7 +112,8 @@ describe('Note editor state published by src/modules/overlay.ts', () => {
     window._currentShareNoteData = { title: 'Weekly sync', mainHTML: '<p>Hello</p>' };
     switchShareTab('email');
     expect(ui('shareExport', 'emailPreview')).toContain('Hello');
-    expect(ui('shareExport', 'text')).toBe(ui('shareExport', 'emailPreview'));
+    expect(ui('shareExport', 'text')).toContain('<p>Hello</p>');
+    expect(ui('shareExport', 'text')).toContain('<!DOCTYPE html>');
     switchShareTab('markdown');
     expect(ui('shareExport', 'text')).toContain('Hello');
     expect(ui('shareExport', 'emailPreview')).toBe('');

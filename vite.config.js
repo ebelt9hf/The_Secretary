@@ -113,10 +113,25 @@ function devAppHtmlRewrite() {
   };
 }
 
-export default defineConfig({
+// Vite puts one script of its own into the page during development. This lets exactly that script
+// through, so development and the browser tests run under the same strict policy as the released app.
+const DEV_SCRIPT_NONCE = 'vite-dev';
+
+function allowViteDevScript() {
+  return {
+    name: 'allow-vite-dev-script',
+    apply: 'serve',
+    transformIndexHtml(html) {
+      return html.replace(/(script-src(?:-elem)? 'self')/g, `$1 'nonce-${DEV_SCRIPT_NONCE}'`);
+    }
+  };
+}
+
+export default defineConfig(({ command }) => ({
   root: '.',
   base: './',
-  plugins: [react(), cleanDistAssets(), ...preservePwaAssetsPlugin(), copyStaticAssets(), devAppHtmlRewrite()],
+  plugins: [react(), cleanDistAssets(), ...preservePwaAssetsPlugin(), copyStaticAssets(), devAppHtmlRewrite(), allowViteDevScript()],
+  html: command === 'serve' ? { cspNonce: DEV_SCRIPT_NONCE } : {},
   build: {
     outDir: 'dist',
     emptyOutDir: false,
@@ -143,4 +158,4 @@ export default defineConfig({
     port: 5173,
     open: '/app.html'
   }
-});
+}));

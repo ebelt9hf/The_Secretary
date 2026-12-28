@@ -1,3 +1,4 @@
+import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import type React from 'react';
 import {
   collabStoreBridge,
@@ -5675,7 +5676,7 @@ function _buildRegisterNoteWeekGroups(projectNotes: CollabNoteRecord[], manualAs
     }
     let summaryHtml = '';
     if (n.summary) {
-      summaryHtml = n.summary;
+      summaryHtml = sanitizeUntrustedHtml(n.summary);
     } else if (typeof cachedPreviews !== 'undefined' && cachedPreviews[n.path]) {
       summaryHtml = markdownToHtml(cachedPreviews[n.path]);
     }

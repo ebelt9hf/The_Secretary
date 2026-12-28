@@ -1,4 +1,6 @@
 // ── Secretary: Notes Board ──
+import { EVENT, STOP, onAction } from '../services/inlineActions';
+import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import { dayHeading } from '../services/dateNames';
 import type React from 'react';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
@@ -190,7 +192,6 @@ declare const StorageAPI: {
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function escH(s: string | null | undefined): string;
 declare function escA(s: string | null | undefined): string;
-declare function jq(s: unknown): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function word(nounKey: string, count: number): string;
 declare function slugify(text: string): string;
@@ -1527,9 +1528,9 @@ function _serializeNoteCardData(
     cardTitle,
     tintColor: opts.tintColor || null,
     typeOhneNotizText,
-    summaryHtml: (!isPlannedNote && n.summary) ? n.summary : '',
+    summaryHtml: (!isPlannedNote && n.summary) ? sanitizeUntrustedHtml(n.summary) : '',
     highlightsHtml: (!isPlannedNote && !n.summary && hasHighlights) ? buildNoteHighlightSectionHTML(highlights, { compact: true, showAll: false }) : '',
-    cachedPreviewHtml: (!isPlannedNote && !n.summary) ? (cachedPreview || '') : '',
+    cachedPreviewHtml: (!isPlannedNote && !n.summary) ? escH(cachedPreview || '') : '',
     plannerChips,
   };
 }
@@ -1629,7 +1630,7 @@ function renderNoteCard(n: BoardNoteRecord, laneVal: string | null | undefined, 
       : t('board.openNoteAction'));
 
   const dragHandleHTML = showDragHandle
-    ? `<span class="sl-card-drag-handle" draggable="true" ondblclick="event.stopPropagation()" title="${escA(t('board.dragToMoveTooltip'))}">⠿</span>`
+    ? `<span class="sl-card-drag-handle" draggable="true"${onAction('dblclick', STOP)} title="${escA(t('board.dragToMoveTooltip'))}">⠿</span>`
     : `<span class="sl-card-drag-handle" style="opacity:0;pointer-events:none;cursor:default">⠿</span>`;
 
   // Get scheduled planner blocks
@@ -1640,7 +1641,7 @@ function renderNoteCard(n: BoardNoteRecord, laneVal: string | null | undefined, 
   let blocksHTML = '';
   if (!opts.hideTimeBadge && linkedBlocks.length > 0) {
     blocksHTML = `
-      <div class="sl-card-planner-blocks" onclick="event.stopPropagation(); ${isPlannedNote ? `if(typeof openNoteForEvent === 'function') openNoteForEvent(plannerEvents?.find(e => e.id === ${jq(n.event?.id)}) || ${jq(n.event)});` : `openNoteOverlay(${jq(n.path)}, null, null, false, null, { collapseMetadata: true, fromBloc: true })`}">
+      <div class="sl-card-planner-blocks"${isPlannedNote ? onAction('click', STOP, ['openNoteForPlannedEvent', n.event]) : onAction('click', STOP, ['openNoteOverlay', n.path, null, null, false, null, { collapseMetadata: true, fromBloc: true }])}>
         ${linkedBlocks.map(ev => `
           <span class="sl-card-planner-chip sl-card-planner-chip-${ev.type}" title="${escA(ev.date)} ${ev.startTime || ''}–${ev.endTime || ''}">
             ${calendarIcon} <span>${ev.startTime || ev.date}${ev.type === 'prep' ? ' (prep)' : ''}${ev.recurrenceId ? ' (series)' : ''}</span>
@@ -1655,9 +1656,11 @@ function renderNoteCard(n: BoardNoteRecord, laneVal: string | null | undefined, 
     ? `<div class="sl-card-date" style="color: var(--text-muted); font-size: var(--font-size-caption); font-weight: 500; margin-top: 2px;">${escH(n.date)}</div>`
     : '';
 
-  const dblClickAction = isPlannedNote
-    ? `event.stopPropagation(); if (typeof openNoteForEvent === 'function') openNoteForEvent(plannerEvents?.find(e => e.id === ${jq(n.event?.id)}) || ${jq(n.event)});`
-    : `openNoteOverlay(${jq(n.path)})`;
+  const openActions = isPlannedNote
+    ? onAction('click', STOP, ['openNoteForPlannedEvent', n.event]) + onAction('dblclick', STOP, ['openNoteForPlannedEvent', n.event])
+    : onAction('click', ['onNoteCardClick', EVENT, n.path])
+      + onAction('auxclick', ['onNoteCardAuxClick', EVENT, n.path])
+      + onAction('dblclick', ['openNoteOverlay', n.path]);
 
   const cardClasses = `sl-card note-card${isSelected ? ' selected' : ''}${isPlannedNote ? ' planned-note-card' : ''}`;
 
@@ -1666,9 +1669,7 @@ function renderNoteCard(n: BoardNoteRecord, laneVal: string | null | undefined, 
     tintStyle = ` style="background: color-mix(in srgb, ${opts.tintColor} 6%, var(--card-bg)); border-color: color-mix(in srgb, ${opts.tintColor} 25%, var(--card-border));"`;
   }
 
-  return `<div class="${cardClasses}" data-path="${escA(n.path)}"${laneAttr}${tintStyle}
-    onclick="${isPlannedNote ? `event.stopPropagation(); if (typeof openNoteForEvent === 'function') openNoteForEvent(plannerEvents?.find(e => e.id === ${jq(n.event?.id)}) || ${jq(n.event)});` : `onNoteCardClick(event, ${jq(n.path)})`}" onauxclick="${isPlannedNote ? '' : `onNoteCardAuxClick(event, ${jq(n.path)})`}"
-    ondblclick="${dblClickAction}" oncontextmenu="onNoteCardContextMenu(event, ${jq(n.path)})" title="${escA(cardTitle)}">
+  return `<div class="${cardClasses}" data-path="${escA(n.path)}"${laneAttr}${tintStyle}${openActions}${onAction('contextmenu', ['onNoteCardContextMenu', EVENT, n.path])} title="${escA(cardTitle)}">
     ${dragHandleHTML}
     <div class="sl-card-content">
       <div class="sl-card-header">
@@ -1692,7 +1693,7 @@ function renderNoteCard(n: BoardNoteRecord, laneVal: string | null | undefined, 
               ${hasHighlights ? buildNoteHighlightSectionHTML(highlights, { compact: true, showAll: false }) : ''}
             </div>
             <div class="sl-card-preview-text" style="color: var(--text-muted); font-size:var(--font-size-small); line-height:1.45;">
-              ${cachedPreview || ''}
+              ${escH(cachedPreview || '')}
             </div>
           `)}
           <div class="sl-card-preview-fade"></div>
@@ -2007,7 +2008,7 @@ function buildGroupNavFiltersSection(): string {
 
   const open = getNotesNavFiltersOpen();
   const clearBtn = (activeFilter || activeGroup !== 'All')
-    ? `<button class="group-nav-filter-chip danger" onclick="clearFilter()" title="${escA(t('board.clearFilterTooltip'))}">${escH(t('board.clearFilter'))}</button>`
+    ? `<button class="group-nav-filter-chip danger"${onAction('click', ['clearFilter'])} title="${escA(t('board.clearFilterTooltip'))}">${escH(t('board.clearFilter'))}</button>`
     : '';
 
   const workstreamIcon = _boardIconSvg('workstream', 12);
@@ -2016,7 +2017,7 @@ function buildGroupNavFiltersSection(): string {
     ? `<div class="group-nav-filter-row">
         <span class="group-nav-filter-label">${escH(t('board.filterWorkstream') || 'Workstream')}</span>
         <div class="group-nav-filter-chips">
-          ${workstreams.map(ws => `<button class="group-nav-filter-chip${activeFilter?.type === 'workstream' && activeFilter?.value === ws ? ' active' : ''}" onclick="setFilter('workstream',${jq(ws)})" title="${escA(t('board.filterLane', { value: ws }))}">${workstreamIcon} <span>${escH(ws)}</span></button>`).join('')}
+          ${workstreams.map(ws => `<button class="group-nav-filter-chip${activeFilter?.type === 'workstream' && activeFilter?.value === ws ? ' active' : ''}"${onAction('click', ['setFilter', 'workstream', ws])} title="${escA(t('board.filterLane', { value: ws }))}">${workstreamIcon} <span>${escH(ws)}</span></button>`).join('')}
         </div>
       </div>`
     : '';
@@ -2025,7 +2026,7 @@ function buildGroupNavFiltersSection(): string {
     ? `<div class="group-nav-filter-row">
         <span class="group-nav-filter-label">${escH(t('axis.groups') || 'Group')}</span>
         <div class="group-nav-filter-chips">
-          ${groups.map(g => `<button class="group-nav-filter-chip${(activeFilter?.type === 'group' && activeFilter?.value === g) || (activeGroup === g && !activeFilter) ? ' active' : ''}" onclick="setFilter('group',${jq(g)})" title="${escA(t('board.filterLane', { value: g }))}">${escH(g)}</button>`).join('')}
+          ${groups.map(g => `<button class="group-nav-filter-chip${(activeFilter?.type === 'group' && activeFilter?.value === g) || (activeGroup === g && !activeFilter) ? ' active' : ''}"${onAction('click', ['setFilter', 'group', g])} title="${escA(t('board.filterLane', { value: g }))}">${escH(g)}</button>`).join('')}
         </div>
       </div>`
     : '';
@@ -2034,7 +2035,7 @@ function buildGroupNavFiltersSection(): string {
     ? `<div class="group-nav-filter-row">
         <span class="group-nav-filter-label">${escH(t('week.major'))}</span>
         <div class="group-nav-filter-chips">
-          ${majors.map(m => `<button class="group-nav-filter-chip${activeFilter?.type === 'major' && activeFilter?.value === m ? ' active' : ''}" onclick="setFilter('major',${jq(m)})" title="${escA(t('board.filterLane', { value: m }))}">${escH(m)}</button>`).join('')}
+          ${majors.map(m => `<button class="group-nav-filter-chip${activeFilter?.type === 'major' && activeFilter?.value === m ? ' active' : ''}"${onAction('click', ['setFilter', 'major', m])} title="${escA(t('board.filterLane', { value: m }))}">${escH(m)}</button>`).join('')}
         </div>
       </div>`
     : '';
@@ -2043,14 +2044,14 @@ function buildGroupNavFiltersSection(): string {
     ? `<div class="group-nav-filter-row">
         <span class="group-nav-filter-label">${escH(t('week.topic'))}</span>
         <div class="group-nav-filter-chips">
-          ${topics.map(topic => `<button class="group-nav-filter-chip${activeFilter?.type === 'topic' && activeFilter?.value === topic ? ' active' : ''}" onclick="setFilter('topic',${jq(topic)})" title="${escA(t('board.filterLane', { value: topic }))}">${escH(topic)}</button>`).join('')}
+          ${topics.map(topic => `<button class="group-nav-filter-chip${activeFilter?.type === 'topic' && activeFilter?.value === topic ? ' active' : ''}"${onAction('click', ['setFilter', 'topic', topic])} title="${escA(t('board.filterLane', { value: topic }))}">${escH(topic)}</button>`).join('')}
         </div>
       </div>`
     : '';
 
   return `
     <div class="group-nav-filters${open ? '' : ' collapsed'}">
-      <button class="group-nav-filters-header" onclick="toggleNotesNavFilters()" title="${escA(t('subrow.filterTooltip') || 'Toggle filters panel')}">
+      <button class="group-nav-filters-header"${onAction('click', ['toggleNotesNavFilters'])} title="${escA(t('subrow.filterTooltip') || 'Toggle filters panel')}">
         <span>${escH(t('subrow.filter') || 'Filter')}</span>
         <span class="group-nav-filters-chevron">▾</span>
       </button>
@@ -3178,7 +3179,7 @@ function renderMapMilestoneHTML(
 
     const dailySummaryBadge = dailySummaryNote ? `
       <span class="map-day-sep" style="opacity:0.4;font-weight:400">-</span>
-      <button type="button" class="map-day-daily-summary-badge" onclick="event.stopPropagation(); openNoteOverlay(${jq(dailySummaryNote.path)})" title="${escA(t('notes.openDailySummaryTooltip') || 'Open daily summary for this day')}">
+      <button type="button" class="map-day-daily-summary-badge"${onAction('click', STOP, ['openNoteOverlay', dailySummaryNote.path])} title="${escA(t('notes.openDailySummaryTooltip') || 'Open daily summary for this day')}">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         <span>${escH(t('notes.dailySummary') || 'Daily Summary')}</span>
       </button>
@@ -3214,7 +3215,7 @@ function renderMapMilestoneHTML(
           <span style="font-size:var(--font-size-body);font-weight:800;letter-spacing:-0.01em;color:${isFuture ? '#8b5cf6' : 'var(--text)'}">${escH(milestoneLabel)}</span>
           <span class="sl-lane-count" style="font-size:var(--font-size-small);background:var(--card-bg-alt);padding:2px 8px;border-radius:var(--radius-lg);color:var(--text-muted);font-weight:600">(${notes.length})</span>
         </div>
-        <button class="notes-action-btn" onclick="event.stopPropagation();reviewTreeNode('milestone', ${jq(milestoneKey)})" title="${escA(t('notes.reviewBranchTooltip'))}">
+        <button class="notes-action-btn"${onAction('click', STOP, ['reviewTreeNode', 'milestone', milestoneKey])} title="${escA(t('notes.reviewBranchTooltip'))}">
           ${iconRead} <span>${escH(t('notes.readerView'))}</span>
         </button>
       </div>
