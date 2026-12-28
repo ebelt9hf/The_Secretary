@@ -3,6 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { getContainerRefRegistrar } from '../../store/noteEditorHostStore';
 import { refactorRepository } from '../../store/ui/refactorRepository';
 import type { RefactorActionsReview as Review } from '../../types/secretary';
+import { CheckSquareIcon, DocIcon, TargetIcon, UserIcon, ZapIcon } from '../ui/Icons';
 
 const LEVELS = ['High', 'Medium', 'Low'];
 
@@ -52,10 +53,10 @@ function OwnerPicker({ id, idx, owner }: { id: string; idx: number; owner: strin
       data-idx={idx}
       style={{
         minWidth: '140px',
-        fontSize: '0.78rem',
+        fontSize: 'var(--font-size-small)',
         padding: '2px 4px',
         border: '1px solid var(--card-border)',
-        borderRadius: '4px',
+        borderRadius: 'var(--radius-xs)',
         background: 'var(--card-bg-alt)',
         color: 'var(--text)',
         display: 'inline-flex',
@@ -66,16 +67,16 @@ function OwnerPicker({ id, idx, owner }: { id: string; idx: number; owner: strin
 }
 
 const levelSelectStyle: React.CSSProperties = {
-  fontSize: '0.78rem',
+  fontSize: 'var(--font-size-small)',
   padding: '3px 6px',
-  borderRadius: '4px',
+  borderRadius: 'var(--radius-xs)',
   border: '1px solid var(--card-border)',
   background: 'var(--card-bg)',
   color: 'var(--text)',
 };
 
 const smallLabelStyle: React.CSSProperties = {
-  fontSize: '0.72rem',
+  fontSize: 'var(--font-size-caption)',
   color: 'var(--text-muted)',
   fontWeight: 600,
 };
@@ -95,31 +96,31 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
       style={{
         background: 'var(--card-bg-alt)',
         border: '1px solid var(--card-border)',
-        borderRadius: '10px',
+        borderRadius: 'var(--radius-md)',
         padding: '12px 14px',
       }}
     >
       <div
         style={{
           fontWeight: 700,
-          fontSize: '0.88rem',
-          color: 'var(--accent)',
+          fontSize: 'var(--font-size-ui)',
+          color: 'var(--accent-text)',
           marginBottom: '10px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
         }}
       >
-        <span>{`⚡ ${t('refactor.proposedActionsHeader', 'Proposed Actions & Decisions Review')}`}</span>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 'normal' }}>
+        <span><ZapIcon size={13} /> {t('refactor.proposedActionsHeader', 'Proposed Actions & Decisions Review')}</span>
+        <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', fontWeight: 'normal' }}>
           {t('refactor.reviewBeforeApplying', 'Review & edit before applying')}
         </span>
       </div>
 
       {decisions.length > 0 && (
         <div style={{ marginBottom: '12px' }}>
-          <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text)', marginBottom: '6px' }}>
-            {`🎯 ${t('refactor.proposedDecisions', 'Proposed Decisions')} (${decisions.length})`}
+          <div style={{ fontWeight: 700, fontSize: 'var(--font-size-small)', color: 'var(--text)', marginBottom: '6px' }}>
+            <TargetIcon size={13} /> {`${t('refactor.proposedDecisions', 'Proposed Decisions')} (${decisions.length})`}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {decisions.map((dec, idx) => (
@@ -131,7 +132,7 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                   gap: '8px',
                   background: 'var(--card-bg)',
                   border: '1px solid var(--card-border)',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--radius-sm)',
                   padding: '6px 10px',
                 }}
               >
@@ -144,8 +145,8 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                   onChange={(e) => updateDecision(idx, { checked: e.currentTarget.checked })}
                   style={{ cursor: 'pointer' }}
                 />
-                <span className="note-decision-badge" style={{ fontSize: '0.68rem' }}>
-                  🎯 Decision
+                <span className="note-decision-badge" style={{ fontSize: 'var(--font-size-micro)' }}>
+                  <TargetIcon size={13} /> Decision
                 </span>
                 <input
                   type="text"
@@ -157,10 +158,10 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                   onChange={(e) => updateDecision(idx, { text: e.currentTarget.value })}
                   style={{
                     flex: 1,
-                    fontSize: '0.82rem',
+                    fontSize: 'var(--font-size-small)',
                     padding: '2px 6px',
                     border: '1px solid var(--card-border)',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--radius-xs)',
                     background: 'var(--card-bg-alt)',
                     color: 'var(--text)',
                   }}
@@ -174,8 +175,8 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
 
       {todos.length > 0 && (
         <div style={{ marginBottom: '12px' }}>
-          <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text)', marginBottom: '6px' }}>
-            {`📋 ${t('refactor.proposedTodos', 'Proposed Todos & Action Items')} (${todos.length})`}
+          <div style={{ fontWeight: 700, fontSize: 'var(--font-size-small)', color: 'var(--text)', marginBottom: '6px' }}>
+            <CheckSquareIcon size={13} /> {`${t('refactor.proposedTodos', 'Proposed Todos & Action Items')} (${todos.length})`}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {todos.map((todo, idx) => (
@@ -188,7 +189,7 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                   gap: '8px',
                   background: 'var(--card-bg)',
                   border: '1px solid var(--card-border)',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   padding: '8px 10px',
                 }}
               >
@@ -213,10 +214,10 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                   style={{
                     flex: 2,
                     minWidth: '180px',
-                    fontSize: '0.82rem',
+                    fontSize: 'var(--font-size-small)',
                     padding: '4px 8px',
                     border: '1px solid var(--card-border)',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--radius-xs)',
                     background: 'var(--card-bg-alt)',
                     color: 'var(--text)',
                   }}
@@ -224,12 +225,12 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                 />
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={smallLabelStyle}>👤</span>
+                  <span style={smallLabelStyle}><UserIcon size={14} /></span>
                   <OwnerPicker id={`refactor-todo-owner-picker-${tabKey}-${idx}`} idx={idx} owner={todo.owner} />
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={smallLabelStyle}>⚡ Imp:</span>
+                  <span style={smallLabelStyle}>{t('refactor.importance', 'Importance')}:</span>
                   <select
                     id={`refactor-todo-imp-${tabKey}-${idx}`}
                     name={`refactor-todo-imp-${tabKey}-${idx}`}
@@ -249,7 +250,7 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={smallLabelStyle}>⏳ Urg:</span>
+                  <span style={smallLabelStyle}>{t('refactor.urgency', 'Urgency')}:</span>
                   <select
                     id={`refactor-todo-urg-${tabKey}-${idx}`}
                     name={`refactor-todo-urg-${tabKey}-${idx}`}
@@ -287,11 +288,11 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
         >
           {colleagues.length > 0 && (
             <>
-              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                {`👤 ${t('refactor.linkedColleagues', 'Colleagues')}:`}
+              <span style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)' }}>
+                <UserIcon size={13} /> {`${t('refactor.linkedColleagues', 'Colleagues')}:`}
               </span>
               {colleagues.map((name, idx) => (
-                <span key={`${name}-${idx}`} className="note-todo-badge owner-tag" style={{ fontSize: '0.72rem' }}>
+                <span key={`${name}-${idx}`} className="note-todo-badge owner-tag" style={{ fontSize: 'var(--font-size-caption)' }}>
                   {`@${name}`}
                 </span>
               ))}
@@ -300,19 +301,19 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
           {notes.length > 0 && (
             <>
               <span
-                style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', marginLeft: '8px' }}
+                style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-muted)', marginLeft: '8px' }}
               >
-                {`📝 ${t('refactor.linkedNotes', 'Notes')}:`}
+                <DocIcon size={13} /> {`${t('refactor.linkedNotes', 'Notes')}:`}
               </span>
               {notes.map((title, idx) => (
                 <span
                   key={`${title}-${idx}`}
                   className="badge"
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: 'var(--font-size-caption)',
                     background: 'var(--card-bg)',
                     border: '1px solid var(--card-border)',
-                    borderRadius: '10px',
+                    borderRadius: 'var(--radius-md)',
                     padding: '1px 7px',
                   }}
                 >

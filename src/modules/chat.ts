@@ -35,6 +35,7 @@ import type {
   RetroPlannerEvent,
   RetroTodoEntry,
 } from '../types/secretary';
+import { iconHtml } from '../services/iconHtml';
 
 interface ChatNoteEntry extends RetroNoteEntry {
   group?: string;
@@ -1115,18 +1116,18 @@ const AIChatController = {
     // Linkify Notes in HTML and markdown
     bodyHTML = bodyHTML.replace(/<a\s+([^>]*?)href=["'](notes\/[^"']+|note:[^"']+)["']([^>]*?)>(.*?)<\/a>/gi, (match, pre, href, post, text) => {
       const cleanPath = href.replace(/^note:/i, '');
-      return `<a href="#" class="chat-item-link chat-note-link" data-note-path="${escA(cleanPath)}" data-note-title="${escA(text)}" title="${escA(t('chat.openNoteTooltip') || 'Open note in editor')}">📝 ${text} ↗</a>`;
+      return `<a href="#" class="chat-item-link chat-note-link" data-note-path="${escA(cleanPath)}" data-note-title="${escA(text)}" title="${escA(t('chat.openNoteTooltip') || 'Open note in editor')}">${iconHtml('doc', 12)} ${text} ↗</a>`;
     });
     bodyHTML = bodyHTML.replace(/\[([^\]]+)\]\((?:notes\/|note:)([^\)\s]+)\)/g, (match, title, path) => {
       const fullPath = path.startsWith('notes/') ? path : `notes/${path}`;
-      return `<a href="#" class="chat-item-link chat-note-link" data-note-path="${escA(fullPath)}" data-note-title="${escA(title)}" title="${escA(t('chat.openNoteTooltip') || 'Open note in editor')}">📝 ${escH(title)} ↗</a>`;
+      return `<a href="#" class="chat-item-link chat-note-link" data-note-path="${escA(fullPath)}" data-note-title="${escA(title)}" title="${escA(t('chat.openNoteTooltip') || 'Open note in editor')}">${iconHtml('doc', 12)} ${escH(title)} ↗</a>`;
     });
 
     // Linkify Tasks / Todos
     bodyHTML = bodyHTML.replace(/(?:#todo:([a-zA-Z0-9_-]+)|todo-([a-zA-Z0-9_-]+))/g, (match, id1, id2) => {
       const id = id1 || id2;
       const todoId = `todo-${id.replace(/^todo-/, '')}`;
-      return `<a href="#" class="chat-item-link chat-todo-link" data-todo-id="${escA(todoId)}" title="${escA(t('chat.openTaskTooltip') || 'Open task details')}">📋 ${escH(match)} ↗</a>`;
+      return `<a href="#" class="chat-item-link chat-todo-link" data-todo-id="${escA(todoId)}" title="${escA(t('chat.openTaskTooltip') || 'Open task details')}">${iconHtml('task', 12)} ${escH(match)} ↗</a>`;
     });
 
     // Linkify Decisions: !decision:active ... or !decision:proposed ... or !decision:superseded ...
@@ -1446,7 +1447,7 @@ const AIChatController = {
         btn.style.color = 'var(--success, #10b981)';
         
         setTimeout(() => {
-          btn.textContent = '📋';
+          btn.innerHTML = iconHtml('copy');
           btn.style.color = '';
         }, 1800);
       }
@@ -1525,24 +1526,24 @@ const AIChatController = {
     let html = '<div class="chat-suggestion-cards">';
     actions.forEach((act, actIdx) => {
       const actionType = String(act.action || '').toLowerCase();
-      let icon = '💡';
+      let icon = iconHtml('lightbulb');
       let title = act.action;
       let bodyText = '';
       
       if (actionType === 'create_todo') {
-        icon = '📋';
+        icon = iconHtml('task');
         title = t('chat.suggCreateTodo') || 'Create Task';
         bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (Priority: ${escH(act.properties?.priority || 'Medium')})`;
       } else if (actionType === 'update_todo' || actionType === 'modify_todo') {
-        icon = '📋✏️';
+        icon = iconHtml('edit');
         title = t('chat.suggUpdateTodo') || 'Update Task';
         bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (Priority: ${escH(act.properties?.priority || '')})`;
       } else if (actionType === 'create_note') {
-        icon = '📝';
+        icon = iconHtml('doc');
         title = t('chat.suggCreateNote') || 'Create Note';
         bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (Group: ${escH(act.properties?.group || 'Daily')})`;
       } else if (actionType === 'create_event') {
-        icon = '📅';
+        icon = iconHtml('calendar');
         title = t('chat.suggCreateEvent') || 'Schedule Meeting';
         bodyText = `<strong>${escH(act.properties?.title || '')}</strong> on ${escH(act.properties?.date || '')} at ${escH(act.properties?.time || '')}`;
         const collabs = AIChatController.extractCollaboratorsFromProps(act.properties);
@@ -1550,10 +1551,10 @@ const AIChatController = {
           bodyText += ` with ${escH(collabs.collaborators.join(', '))}`;
         }
         if (act.properties?.noteTitle) {
-          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">📝 Note: "${escH(act.properties.noteTitle)}"</small>`;
+          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} Note: "${escH(act.properties.noteTitle)}"</small>`;
         }
       } else if (actionType === 'update_event' || actionType === 'modify_event' || actionType === 'update_block' || actionType === 'modify_block') {
-        icon = '📅✏️';
+        icon = iconHtml('edit');
         title = t('chat.suggUpdateEvent') || 'Update Event';
         bodyText = `<strong>${escH(act.properties?.title || '')}</strong> on ${escH(act.properties?.date || '')}`;
         const collabs = AIChatController.extractCollaboratorsFromProps(act.properties);
@@ -1561,29 +1562,29 @@ const AIChatController = {
           bodyText += ` with ${escH(collabs.collaborators.join(', '))}`;
         }
         if (act.properties?.noteTitle) {
-          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">📝 Note: "${escH(act.properties.noteTitle)}"</small>`;
+          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} Note: "${escH(act.properties.noteTitle)}"</small>`;
         }
       } else if (actionType === 'schedule_task') {
-        icon = '📅';
-        title = t('chat.suggScheduleTask') || 'Planifier Tâche';
-        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (Durée: ${escH(act.properties?.duration || 30)} min, Date: ${escH(act.properties?.date || 'tomorrow')})`;
+        icon = iconHtml('calendar');
+        title = t('chat.suggScheduleTask') || 'Schedule Task';
+        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (${escH(t('planner.durationLabel') || 'Duration')}: ${escH(act.properties?.duration || 30)} min, Date: ${escH(act.properties?.date || 'tomorrow')})`;
         const collabs = AIChatController.extractCollaboratorsFromProps(act.properties);
         if (collabs.collaborators && collabs.collaborators.length > 0) {
           bodyText += ` with ${escH(collabs.collaborators.join(', '))}`;
         }
         if (act.properties?.noteTitle) {
-          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">📝 Note: "${escH(act.properties.noteTitle)}"</small>`;
+          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} Note: "${escH(act.properties.noteTitle)}"</small>`;
         }
       } else if (actionType === 'create_colleague') {
-        icon = '👥';
+        icon = iconHtml('users');
         title = t('chat.suggCreateColleague') || 'Create Colleague';
         bodyText = `<strong>${escH(act.properties?.name || act.properties?.label || '')}</strong>`;
       } else if (actionType === 'update_colleague' || actionType === 'modify_colleague') {
-        icon = '👥✏️';
+        icon = iconHtml('edit');
         title = t('chat.suggUpdateColleague') || 'Update Colleague';
         bodyText = `<strong>${escH(act.properties?.name || act.properties?.label || '')}</strong>`;
       } else if (actionType === 'ask_questions') {
-        icon = '❓';
+        icon = iconHtml('help');
         title = 'Précisions requises';
         const numQ = Array.isArray(act.properties?.questions) ? act.properties.questions.length : 0;
         bodyText = `L'assistant a besoin de précisions (${numQ} question(s) en attente).`;
@@ -1598,18 +1599,18 @@ const AIChatController = {
       
       let buttonsHTML = '';
       if (isAccepted) {
-        buttonsHTML = `<span style="font-size:0.72rem; color:var(--success, #10b981); font-weight:600;">Status: Acceptée</span>
-          <button class="btn btn-sm" style="padding:.2rem .5rem; font-size:.72rem; margin-left:6px;" onclick="event.stopPropagation(); AIChatController.handleSuggestionDblClick(${msgIdx}, ${actIdx})" title="${escA(t('chat.openNoteTooltip') || 'Open created item')}">👁️ ${escH(t('common.open') || 'Open')}</button>`;
+        buttonsHTML = `<span style="font-size:var(--font-size-caption); color:var(--success, #10b981); font-weight:600;">${escH(t('common.accepted') || 'Accepted')}</span>
+          <button class="btn btn-sm" style="padding:.2rem .5rem; font-size:var(--font-size-caption); margin-left:6px;" onclick="event.stopPropagation(); AIChatController.handleSuggestionDblClick(${msgIdx}, ${actIdx})" title="${escA(t('chat.openNoteTooltip') || 'Open created item')}">👁️ ${escH(t('common.open') || 'Open')}</button>`;
       } else if (isDismissed) {
-        buttonsHTML = `<span style="font-size:0.72rem; color:var(--text-muted); font-weight:600;">Status: Ignorée</span>`;
+        buttonsHTML = `<span style="font-size:var(--font-size-caption); color:var(--text-muted); font-weight:600;">${escH(t('chat.dismissed') || 'Dismissed')}</span>`;
       } else {
-        const acceptLabel = actionType === 'ask_questions' ? '📝 Répondre' : `✅ ${t('chat.accept') || 'Accept'}`;
+        const acceptLabel = actionType === 'ask_questions' ? (t('chat.answer') || 'Answer') : (t('chat.accept') || 'Accept');
         buttonsHTML = `
-          <button class="btn btn-primary" style="padding:.2rem .6rem; font-size:.72rem;" onclick="event.stopPropagation(); AIChatController.acceptSuggestion(${msgIdx}, ${actIdx})">
+          <button class="btn btn-primary" style="padding:.2rem .6rem; font-size:var(--font-size-caption);" onclick="event.stopPropagation(); AIChatController.acceptSuggestion(${msgIdx}, ${actIdx})">
             ${escH(acceptLabel)}
           </button>
-          <button class="btn" style="padding:.2rem .6rem; font-size:.72rem;" onclick="event.stopPropagation(); AIChatController.dismissSuggestion(${msgIdx}, ${actIdx})">
-            ❌ ${escH(t('chat.dismiss') || 'Dismiss')}
+          <button class="btn" style="padding:.2rem .6rem; font-size:var(--font-size-caption);" onclick="event.stopPropagation(); AIChatController.dismissSuggestion(${msgIdx}, ${actIdx})">
+            ${escH(t('chat.dismiss') || 'Dismiss')}
           </button>
         `;
       }
@@ -3329,7 +3330,7 @@ const AIChatController = {
         console.error('Agent loop failed', e);
         this.messages.push({
           role: 'assistant',
-          content: `❌ ${t('chat.errorPrefix') || 'Error'}: ${errObj?.message || String(e)}`,
+          content: `${t('chat.errorPrefix') || 'Error'}: ${errObj?.message || String(e)}`,
           date: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
         });
       }
@@ -3967,7 +3968,7 @@ Directives importantes:
               if (!mem) {
                 resultText = `Échec de la synthèse IA de la mémoire de workstream pour "${wsName}".`;
               } else {
-                resultText = `✨ Mémoire de workstream pour "${mem.topicName}" synthétisée avec succès par l'agent IA !\n- Résumé exécutif: ${mem.summary}\n- Faits clés: ${(mem.keyFacts || []).length}\n- Jalons: ${(mem.activeMilestones || []).length}\n- Décisions: ${(mem.decisions || []).length}`;
+                resultText = `Mémoire de workstream pour "${mem.topicName}" synthétisée avec succès par l'agent IA !\n- Résumé exécutif: ${mem.summary}\n- Faits clés: ${(mem.keyFacts || []).length}\n- Jalons: ${(mem.activeMilestones || []).length}\n- Décisions: ${(mem.decisions || []).length}`;
               }
             } else {
               resultText = 'WorkstreamMemoryEngine indisponible.';
@@ -4736,7 +4737,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
         console.error('Agent loop failed for note chat', e);
         this.noteMessages.push({
           role: 'assistant',
-          content: `❌ Erreur: ${errObj?.message || String(e)}`,
+          content: `${t('chat.errorPrefix') || 'Error'}: ${errObj?.message || String(e)}`,
           date: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
         });
       }
@@ -4905,7 +4906,7 @@ ${noteSection}`;
     const timestamp = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
     this.noteMessages.push({
       role: 'assistant',
-      content: replyContent || (parsed ? '✅ Corrections proposées ci-dessus.' : response.reply || ''),
+      content: replyContent || (parsed ? (t('chat.correctionsAbove') || 'Corrections suggested above.') : response.reply || ''),
       parsed: parsed,
       date: timestamp
     });
@@ -4948,14 +4949,14 @@ ${noteSection}`;
       if (!isUser) {
         copyButtonHTML = `
           <button class="chat-msg-copy-btn" onclick="AIChatController.copyNoteMessageText(this, ${idx})" title="${escA(t('common.copy') || 'Copy response')}">
-            📋
+            ${iconHtml('copy')}
           </button>
         `;
       }
 
       html += `
         <div class="chat-message-bubble ${bubbleClass}">
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; font-weight:600; margin-bottom:6px; opacity:0.8;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:var(--font-size-caption); font-weight:600; margin-bottom:6px; opacity:0.8;">
             <span>${escH(senderName)}</span>
             ${copyButtonHTML}
           </div>
@@ -4969,7 +4970,7 @@ ${noteSection}`;
       html += `
         <div class="chat-thinking">
           <div class="chat-thinking-indicator">
-            <span>🤖 Assistant</span>
+            <span>${iconHtml('bot')} ${escH(t('chat.assistant') || 'Assistant')}</span>
             <div class="chat-thinking-dots">
               <span>.</span><span>.</span><span>.</span>
             </div>
@@ -4991,7 +4992,7 @@ ${noteSection}`;
       if (btn) {
         btn.textContent = '✓ ' + (t('common.copied') || 'Copied');
         btn.style.color = 'var(--success, #10b981)';
-        setTimeout(() => { btn.textContent = '📋'; btn.style.color = ''; }, 1800);
+        setTimeout(() => { btn.innerHTML = iconHtml('copy'); btn.style.color = ''; }, 1800);
       }
       toast(t('common.copied') || 'Copied to clipboard.');
     } catch (err) {
@@ -5010,20 +5011,20 @@ ${noteSection}`;
       }
       renderedCount++;
       
-      let icon = '💡';
+      let icon = iconHtml('lightbulb');
       let title = act.action;
       let bodyText = '';
       
       if (actionType === 'create_todo') {
-        icon = '📋';
+        icon = iconHtml('task');
         title = t('chat.suggCreateTodo') || 'Create Task';
         bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (Priority: ${escH(act.properties?.priority || 'Medium')})`;
       } else if (actionType === 'create_note') {
-        icon = '📝';
+        icon = iconHtml('doc');
         title = t('chat.suggCreateNote') || 'Create Note';
         bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (Group: ${escH(act.properties?.group || 'Daily')})`;
       } else if (actionType === 'create_event') {
-        icon = '📅';
+        icon = iconHtml('calendar');
         title = t('chat.suggCreateEvent') || 'Schedule Meeting';
         bodyText = `<strong>${escH(act.properties?.title || '')}</strong> on ${escH(act.properties?.date || '')} at ${escH(act.properties?.time || '')}`;
         const collabs = AIChatController.extractCollaboratorsFromProps(act.properties);
@@ -5031,18 +5032,18 @@ ${noteSection}`;
           bodyText += ` with ${escH(collabs.collaborators.join(', '))}`;
         }
         if (act.properties?.noteTitle) {
-          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">📝 Note: "${escH(act.properties.noteTitle)}"</small>`;
+          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} Note: "${escH(act.properties.noteTitle)}"</small>`;
         }
       } else if (actionType === 'schedule_task') {
-        icon = '📅';
-        title = t('chat.suggScheduleTask') || 'Planifier Tâche';
-        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (Durée: ${escH(act.properties?.duration || 30)} min, Date: ${escH(act.properties?.date || 'tomorrow')})`;
+        icon = iconHtml('calendar');
+        title = t('chat.suggScheduleTask') || 'Schedule Task';
+        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (${escH(t('planner.durationLabel') || 'Duration')}: ${escH(act.properties?.duration || 30)} min, Date: ${escH(act.properties?.date || 'tomorrow')})`;
         const collabs = AIChatController.extractCollaboratorsFromProps(act.properties);
         if (collabs.collaborators && collabs.collaborators.length > 0) {
           bodyText += ` with ${escH(collabs.collaborators.join(', '))}`;
         }
         if (act.properties?.noteTitle) {
-          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">📝 Note: "${escH(act.properties.noteTitle)}"</small>`;
+          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} Note: "${escH(act.properties.noteTitle)}"</small>`;
         }
       } else {
         bodyText = escH(JSON.stringify(act.properties));
@@ -5055,16 +5056,16 @@ ${noteSection}`;
       
       let buttonsHTML = '';
       if (isAccepted) {
-        buttonsHTML = `<span style="font-size:0.72rem; color:var(--success, #10b981); font-weight:600;">Status: Acceptée</span>`;
+        buttonsHTML = `<span style="font-size:var(--font-size-caption); color:var(--success, #10b981); font-weight:600;">${escH(t('common.accepted') || 'Accepted')}</span>`;
       } else if (isDismissed) {
-        buttonsHTML = `<span style="font-size:0.72rem; color:var(--text-muted); font-weight:600;">Status: Ignorée</span>`;
+        buttonsHTML = `<span style="font-size:var(--font-size-caption); color:var(--text-muted); font-weight:600;">${escH(t('chat.dismissed') || 'Dismissed')}</span>`;
       } else {
         buttonsHTML = `
-          <button class="btn btn-primary" style="padding:.2rem .6rem; font-size:.72rem;" onclick="AIChatController.acceptNoteSuggestion(${msgIdx}, ${actIdx})">
-            ✅ ${escH(t('chat.accept') || 'Accept')}
+          <button class="btn btn-primary" style="padding:.2rem .6rem; font-size:var(--font-size-caption);" onclick="AIChatController.acceptNoteSuggestion(${msgIdx}, ${actIdx})">
+            ${escH(t('chat.accept') || 'Accept')}
           </button>
-          <button class="btn" style="padding:.2rem .6rem; font-size:.72rem;" onclick="AIChatController.dismissNoteSuggestion(${msgIdx}, ${actIdx})">
-            ❌ ${escH(t('chat.dismiss') || 'Dismiss')}
+          <button class="btn" style="padding:.2rem .6rem; font-size:var(--font-size-caption);" onclick="AIChatController.dismissNoteSuggestion(${msgIdx}, ${actIdx})">
+            ${escH(t('chat.dismiss') || 'Dismiss')}
           </button>
         `;
       }
@@ -5113,9 +5114,9 @@ ${noteSection}`;
     if (!container) return;
 
     let html = `
-      <span class="inspector-chat-context-label">Context:</span>
+      <span class="inspector-chat-context-label">${escH(t('chat.addContext') || 'Context')}:</span>
       <span class="chat-attachment-chip">
-        📄 ${escH(typeof currentNote !== 'undefined' && currentNote ? currentNote.title : (typeof t === 'function' ? t('chat.currentNote') : 'Current Note'))}
+        ${iconHtml('doc', 12)} ${escH(typeof currentNote !== 'undefined' && currentNote ? currentNote.title : (typeof t === 'function' ? t('chat.currentNote') : 'Current Note'))}
       </span>
     `;
 
@@ -5124,15 +5125,15 @@ ${noteSection}`;
       const title = note ? note.title : path.split('/').pop();
       html += `
         <span class="chat-attachment-chip">
-          📝 ${escH(title)}
-          <button onclick="AIChatController.toggleAttachNoteToNoteChat('${escA(path)}')" style="border:none; background:none; cursor:pointer; color:var(--text-muted); padding:0 2px; font-size:0.75rem; font-weight:bold;">&times;</button>
+          ${iconHtml('doc', 12)} ${escH(title)}
+          <button onclick="AIChatController.toggleAttachNoteToNoteChat('${escA(path)}')" style="border:none; background:none; cursor:pointer; color:var(--text-muted); padding:0 2px; font-size:var(--font-size-caption); font-weight:bold;">&times;</button>
         </span>
       `;
     });
 
     html += `
       <button id="btn-inspector-attach-note" class="inspector-chat-attach-btn" onclick="AIChatController.pickNoteToAttachToNoteChat(this)">
-        ➕ Attacher note
+        ${iconHtml('plus', 12)} ${escH(t('chat.attachNote') || 'Attach Note')}
       </button>
     `;
 
@@ -5465,23 +5466,24 @@ chatWin().mountAiConversationLaneInInspector = function(container: HTMLElement |
   const header = document.createElement('div');
   header.className = 'inspector-chat-header';
   const titleSpan = document.createElement('span');
-  titleSpan.textContent = '🤖 Secretary';
+  titleSpan.innerHTML = `${iconHtml('bot')} Secretary`;
   const actionsDiv = document.createElement('div');
   actionsDiv.style.display = 'flex';
   actionsDiv.style.gap = '6px';
 
   const reviewBtn = document.createElement('button');
   reviewBtn.className = 'btn btn-secondary';
-  reviewBtn.style.cssText = 'padding: 2px 6px; font-size: 0.7rem; border-radius: 4px; display: flex; align-items: center; gap: 2px;';
-  reviewBtn.title = "Demander à Secretary d'analyser cette note et d'extraire des tâches";
-  reviewBtn.textContent = '⚡ Revoir la note';
+  reviewBtn.style.cssText = 'padding: 2px 6px; font-size: var(--font-size-micro); border-radius: var(--radius-xs); display: flex; align-items: center; gap: 2px;';
+  reviewBtn.title = t('chat.reviewNoteTooltip') || 'Let Secretary read this note and suggest tasks';
+  reviewBtn.innerHTML = `${iconHtml('sparkles', 12)} ${escH(t('chat.reviewNote') || 'Review note')}`;
   reviewBtn.onclick = () => AIChatController.triggerNoteReview();
 
   const clearBtn = document.createElement('button');
   clearBtn.className = 'btn';
-  clearBtn.style.cssText = 'padding: 2px 4px; font-size: 0.7rem; border-radius: 4px;';
-  clearBtn.title = 'Effacer la conversation';
-  clearBtn.textContent = '🗑️';
+  clearBtn.style.cssText = 'padding: 2px 4px; font-size: var(--font-size-micro); border-radius: var(--radius-xs);';
+  clearBtn.title = t('chat.clearConversation') || 'Clear conversation';
+  clearBtn.setAttribute('aria-label', clearBtn.title);
+  clearBtn.innerHTML = iconHtml('trash', 12);
   clearBtn.onclick = () => AIChatController.clearNoteChat();
 
   actionsDiv.append(reviewBtn, clearBtn);
@@ -5500,7 +5502,7 @@ chatWin().mountAiConversationLaneInInspector = function(container: HTMLElement |
 
   const textareaEl = document.createElement('textarea');
   textareaEl.id = 'inspector-chat-textarea';
-  textareaEl.placeholder = 'Demander à Secretary...';
+  textareaEl.placeholder = t('chat.askPlaceholder') || 'Ask Secretary...';
   textareaEl.onkeydown = (e) => AIChatController.handleInspectorKeyDown(e);
 
   const bottomBar = document.createElement('div');
@@ -5528,7 +5530,8 @@ chatWin().mountAiConversationLaneInInspector = function(container: HTMLElement |
 
   const sendBtn = document.createElement('button');
   sendBtn.className = 'inspector-chat-send-btn';
-  sendBtn.textContent = '✈️';
+  sendBtn.innerHTML = iconHtml('send');
+  sendBtn.setAttribute('aria-label', t('chat.send') || 'Send');
   sendBtn.onclick = () => AIChatController.submitInspectorMessage();
 
   bottomBar.append(effortWrapEl, sendBtn);

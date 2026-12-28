@@ -16,6 +16,7 @@ import { getNoteWorkstreamNames } from '../services/collabService';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import { refactorRepository } from '../store/ui/refactorRepository';
 import type { RefactorTabKey, UiValues } from '../types/secretary';
+import { iconHtml } from '../services/iconHtml';
 
 interface RefactorNoteItem {
   id?: string;
@@ -495,8 +496,8 @@ const RefactorModalController = {
 
     // Current tags layout
     const currentWsHtml = currentWorkstreams.length > 0
-      ? currentWorkstreams.map(w => `<span class="workstream-chip" style="font-size:0.75rem; opacity:0.85;">${escH(w)}</span>`).join(' ')
-      : `<span style="color:var(--text-muted); font-size:0.78rem;">${escH(noneLabel)}</span>`;
+      ? currentWorkstreams.map(w => `<span class="workstream-chip" style="font-size:var(--font-size-caption); opacity:0.85;">${escH(w)}</span>`).join(' ')
+      : `<span style="color:var(--text-muted); font-size:var(--font-size-small);">${escH(noneLabel)}</span>`;
 
     const currentMetaParts: string[] = [];
     if (currentGroup) currentMetaParts.push(`${escH(groupLabel)}: <strong>${escH(currentGroup)}</strong>`);
@@ -505,8 +506,8 @@ const RefactorModalController = {
 
     // Proposed tags layout
     const proposedWsHtml = proposedWorkstreams.length > 0
-      ? proposedWorkstreams.map(w => `<span class="workstream-chip active-workstream-chip" style="font-size:0.78rem; font-weight:600;">${escH(w)}</span>`).join(' ')
-      : `<span style="color:var(--text-muted); font-size:0.78rem;">${escH(noneLabel)}</span>`;
+      ? proposedWorkstreams.map(w => `<span class="workstream-chip active-workstream-chip" style="font-size:var(--font-size-small); font-weight:600;">${escH(w)}</span>`).join(' ')
+      : `<span style="color:var(--text-muted); font-size:var(--font-size-small);">${escH(noneLabel)}</span>`;
 
     const proposedMetaParts: string[] = [];
     if (proposedGroup) proposedMetaParts.push(`${escH(groupLabel)}: <strong>${escH(proposedGroup)}</strong>`);
@@ -518,22 +519,22 @@ const RefactorModalController = {
     container.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
         <div style="flex:1; min-width:240px; display:flex; flex-direction:column; gap:4px;">
-          <div style="display:flex; align-items:center; gap:8px; font-size:0.82rem; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px; font-size:var(--font-size-small); flex-wrap:wrap;">
             <div style="display:inline-flex; align-items:center; gap:4px; color:var(--text-muted);">
               <span style="font-weight:600;">${escH(currentLabel)}:</span>
               <span style="display:inline-flex; gap:3px; align-items:center;">${currentWsHtml}</span>
-              ${currentMetaHtml ? `<span style="font-size:0.76rem;">(${currentMetaHtml})</span>` : ''}
+              ${currentMetaHtml ? `<span style="font-size:var(--font-size-caption);">(${currentMetaHtml})</span>` : ''}
             </div>
             <span style="color:var(--accent); font-weight:700; opacity:0.8;">➔</span>
             <div style="display:inline-flex; align-items:center; gap:4px;">
-              <span style="font-weight:700; color:var(--accent);">🏷️ ${escH(proposedLabel)}:</span>
+              <span style="font-weight:700; color:var(--accent);">${iconHtml('tag', 12)} ${escH(proposedLabel)}:</span>
               <span style="display:inline-flex; gap:3px; align-items:center;">${proposedWsHtml}</span>
-              ${proposedMetaHtml ? `<span style="font-size:0.78rem; color:var(--text-muted);">(${proposedMetaHtml})</span>` : ''}
+              ${proposedMetaHtml ? `<span style="font-size:var(--font-size-small); color:var(--text-muted);">(${proposedMetaHtml})</span>` : ''}
             </div>
           </div>
-          ${tagChangeReason ? `<div style="font-size:0.78rem; color:var(--text-muted); font-style:italic; line-height:1.3; margin-top:2px;">"${escH(tagChangeReason)}"</div>` : ''}
+          ${tagChangeReason ? `<div style="font-size:var(--font-size-small); color:var(--text-muted); font-style:italic; line-height:1.3; margin-top:2px;">"${escH(tagChangeReason)}"</div>` : ''}
         </div>
-        <button type="button" class="btn ${isAccepted ? 'btn-primary' : 'btn-secondary'} refactor-accept-tags-btn" style="font-size:0.75rem; padding:4px 10px; white-space:nowrap; align-self:center;" ${toggleHandlerAttr} title="${escA((typeof t === 'function' && t('dailyreview.acceptTagSuggestions')) || 'Accept Workstream & Tag suggestions')}">
+        <button type="button" class="btn ${isAccepted ? 'btn-primary' : 'btn-secondary'} refactor-accept-tags-btn" style="font-size:var(--font-size-caption); padding:4px 10px; white-space:nowrap; align-self:center;" ${toggleHandlerAttr} title="${escA((typeof t === 'function' && t('dailyreview.acceptTagSuggestions')) || 'Accept Workstream & Tag suggestions')}">
           ${isAccepted ? '✓ ' + ((typeof t === 'function' && t('common.accepted')) || 'Accepted') : '+ ' + ((typeof t === 'function' && t('dailyreview.acceptTagSuggestions')) || 'Accept Suggestions')}
         </button>
       </div>
@@ -751,7 +752,7 @@ const RefactorModalController = {
     this.updateRefactorProgress(15, t('refactor.stepIngest') || 'Analyse de la note et contexte...');
 
     try {
-      toast(`✨ ${t('refactor.refactoringInProgress') || 'Analyzing note...'}`);
+      toast(`${t('refactor.refactoringInProgress') || 'Analyzing note...'}`);
       const result = await LLMService.runRefactorAgentLoop(note, this.activeNoteContent, {
         noteHtml: this.originalHtmlSnapshot || note?.content || '',
         controller: this.currentAbortController,
@@ -891,7 +892,7 @@ const RefactorModalController = {
     });
 
     this.closeClarificationsModal();
-    toast(`✨ ${t('refactor.refactoringInProgress') || 'Refactoring with your answers...'}`);
+    toast(`${t('refactor.refactoringInProgress') || 'Refactoring with your answers...'}`);
 
     this.setRefactorLockState(true);
     if (typeof setAiActionState === 'function') {
@@ -945,7 +946,7 @@ const RefactorModalController = {
 
   async skipClarifications(): Promise<void> {
     this.closeClarificationsModal();
-    toast(`✨ ${t('refactor.refactoringInProgress') || 'Refactoring directly...'}`);
+    toast(`${t('refactor.refactoringInProgress') || 'Refactoring directly...'}`);
 
     this.setRefactorLockState(true);
     if (typeof setAiActionState === 'function') {
@@ -1077,7 +1078,7 @@ const RefactorModalController = {
       lastNoteId: this.activeNote?.id || '',
       lastNoteTitle: this.activeNote?.title || ''
     });
-    toast(`✨ ${t('refactor.topicMemoryCreated') || 'Workstream Memory created'}: "${topicName}"`);
+    toast(`${t('refactor.topicMemoryCreated') || 'Workstream Memory created'}: "${topicName}"`);
     this.proposedTopicSplits = (this.proposedTopicSplits || []).filter(s => s.topicName !== topicName);
     this.showProposalsModal();
   },
@@ -1094,7 +1095,7 @@ const RefactorModalController = {
 
     refactorUISet('busyAction', 'reperfect');
 
-    toast(`✨ ${t('refactor.refiningAmended') || 'Re-perfecting proposal with your edits...'}`);
+    toast(`${t('refactor.refiningAmended') || 'Re-perfecting proposal with your edits...'}`);
     this.setRefactorLockState(true);
     this.updateRefactorProgress(45, t('refactor.refiningAmended') || 'Re-perfecting proposal with your edits...');
 
@@ -1127,7 +1128,7 @@ const RefactorModalController = {
 
       this.toggleFeedbackDrawer(false);
       this.switchTab('C');
-      toast(t('refactor.reperfectReady') || '🎉 Proposal re-perfected with edits!');
+      toast(t('refactor.reperfectReady') || 'Proposal re-perfected with edits!');
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') return;
       console.error('Failed to re-perfect proposal', err);
@@ -1385,7 +1386,7 @@ const RefactorModalController = {
   copyScratchpadBuffer(): void {
     if (!this.scratchpad) return;
     navigator.clipboard.writeText(this.scratchpad).then(() => {
-      toast('📋 Scratchpad buffer copied to clipboard!');
+      toast('Scratchpad buffer copied to clipboard!');
     }).catch(err => {
       console.error('Failed copying scratchpad', err);
     });
@@ -1401,14 +1402,14 @@ const RefactorModalController = {
       const textBlob = new Blob([stripCaptionHtml(html)], { type: 'text/plain' });
       const item = new ClipboardItem({ 'text/html': blob, 'text/plain': textBlob });
       navigator.clipboard.write([item]).then(() => {
-        toast(t('common.copied') || '📋 Proposal copied to clipboard!');
+        toast(t('common.copied') || 'Proposal copied to clipboard!');
       }).catch(() => {
         void navigator.clipboard.writeText(html);
-        toast(t('common.copied') || '📋 Proposal copied to clipboard!');
+        toast(t('common.copied') || 'Proposal copied to clipboard!');
       });
     } else if (navigator.clipboard && navigator.clipboard.writeText) {
       void navigator.clipboard.writeText(html);
-      toast(t('common.copied') || '📋 Proposal copied to clipboard!');
+      toast(t('common.copied') || 'Proposal copied to clipboard!');
     }
   },
 
@@ -1446,7 +1447,7 @@ const RefactorModalController = {
 
     const currentUserName = (typeof settings !== 'undefined' && settings && settings.username) ? settings.username : (typeof getDefaultMeLabel === 'function' ? getDefaultMeLabel() : 'Me');
     try {
-      toast(`✨ ${t('refactor.refactoringInProgress') || 'Generating Option C...'}`);
+      toast(`${t('refactor.refactoringInProgress') || 'Generating Option C...'}`);
       const result = await LLMService.generateOptionCWithFeedback(
         this.activeNote,
         this.activeNoteContent,
@@ -1473,7 +1474,7 @@ const RefactorModalController = {
       this.toggleFeedbackDrawer(false);
       refactorUISet('feedbackText', '');
       this.switchTab('C');
-      toast('✨ Option C is ready!');
+      toast('Option C is ready!');
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') return;
       console.error('Failed generating Option C', err);
@@ -1577,7 +1578,7 @@ const RefactorModalController = {
           syncPreview();
         }
 
-        toast(`🎉 ${t('refactor.originalAppliedWithEdits') || 'Original note applied with edits!'}`);
+        toast(`${t('refactor.originalAppliedWithEdits') || 'Original note applied with edits!'}`);
         this.closeProposalsModal();
         return;
       }
@@ -1815,7 +1816,7 @@ const RefactorModalController = {
         }
       }
 
-      toast(`🎉 ${(typeof t === 'function' ? t('refactor.successToast') : null) || 'Note successfully refactored!'}${createdDecisionsCount > 0 || createdTodosCount > 0 ? ` (Created ${createdDecisionsCount} decisions, ${createdTodosCount} action items)` : ''}`);
+      toast(`${(typeof t === 'function' ? t('refactor.successToast') : null) || 'Note successfully refactored!'}${createdDecisionsCount > 0 || createdTodosCount > 0 ? ` (Created ${createdDecisionsCount} decisions, ${createdTodosCount} action items)` : ''}`);
     }
 
     this.closeProposalsModal();

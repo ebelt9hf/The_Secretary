@@ -1787,7 +1787,7 @@ const OmnibarController = {
         headerTag: { icon: typeIcons[data.type] || '🔷', label: data.type || 'work' },
         title: displayTitle,
         metaTags: [{ icon: '📁', label: data.workstream || 'General' }],
-        metaTexts: [`🕒 ${dateStr} · ${timeStr} (${durStr})`],
+        metaTexts: [`${dateStr} · ${timeStr} (${durStr})`],
         enterHint
       };
     } else if (action === 'note') {
@@ -1823,7 +1823,7 @@ const OmnibarController = {
           { icon: '👤', label: data.colleague || 'Team' },
           { icon: '📁', label: data.workstream || 'General' }
         ],
-        metaTexts: [`🕒 ${dateStr} · ${timeStr}`],
+        metaTexts: [`${dateStr} · ${timeStr}`],
         enterHint
       };
     } else {

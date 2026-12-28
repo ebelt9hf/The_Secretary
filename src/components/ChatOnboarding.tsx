@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { navigateTab } from '../hooks/useAppUI';
+import { MessageSquareIcon, SettingsIcon } from './ui/Icons';
 
 /** Explains how to set up a local AI model; shown wherever a chat needs one. */
 export function ChatOnboarding(): React.ReactElement {
@@ -8,7 +9,7 @@ export function ChatOnboarding(): React.ReactElement {
   return (
     <>
       <h2>
-        <span aria-hidden="true">💬</span> {t('chat.tabTitle', 'AI Chat')}
+        <MessageSquareIcon size={14} /> {t('chat.tabTitle', 'AI Chat')}
       </h2>
       <p>
         {t(
@@ -19,7 +20,7 @@ export function ChatOnboarding(): React.ReactElement {
 
       <div className="chat-onboarding-steps">
         <h3>
-          <span aria-hidden="true">🛠️</span>{' '}
+          <SettingsIcon size={14} />{' '}
           {t('chat.onboardingStepsTitle', 'How to setup your local AI Agent')}
         </h3>
         <ol>
@@ -71,7 +72,7 @@ export function ChatOnboarding(): React.ReactElement {
         title={t('chat.goToPreferencesTooltip', 'Open AI configuration settings')}
         style={{ marginTop: '1rem', padding: 'var(--space-3) var(--space-6)' }}
       >
-        <span aria-hidden="true">⚙️</span> {t('chat.goToPreferences', 'Go to Preferences')}
+        <SettingsIcon size={14} /> {t('chat.goToPreferences', 'Go to Preferences')}
       </button>
     </>
   );

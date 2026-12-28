@@ -29,6 +29,7 @@ import type {
   AiConnectionFormValues,
   NoteEditorAiActionState,
 } from '../types/secretary';
+import { iconHtml } from '../services/iconHtml';
 
 interface LLMNoteRecord {
   id?: string;
@@ -4564,7 +4565,7 @@ function renderLLMSuggestionCardBodyHTML(card: LLMSuggestionCard | null | undefi
     return `
       <style>
       .ai-summary-markdown-body h1 {
-        font-size: 0.95rem !important;
+        font-size: var(--font-size-body) !important;
         margin: 0.4rem 0 0.2rem 0 !important;
         color: var(--accent) !important;
         font-weight: 700 !important;
@@ -4572,7 +4573,7 @@ function renderLLMSuggestionCardBodyHTML(card: LLMSuggestionCard | null | undefi
         padding-bottom: 2px !important;
       }
       .ai-summary-markdown-body h2 {
-        font-size: 0.85rem !important;
+        font-size: var(--font-size-ui) !important;
         margin: 0.6rem 0 0.2rem 0 !important;
         color: var(--text) !important;
         font-weight: 600 !important;
@@ -4588,7 +4589,7 @@ function renderLLMSuggestionCardBodyHTML(card: LLMSuggestionCard | null | undefi
         margin: 0.15rem 0 !important;
       }
       </style>
-      <div class="ai-summary-markdown-body" style="font-size:.78rem;line-height:1.45;color:var(--text)">
+      <div class="ai-summary-markdown-body" style="font-size:var(--font-size-small);line-height:1.45;color:var(--text)">
         ${htmlContent}
       </div>
     `;
@@ -4610,7 +4611,7 @@ function renderLLMSuggestionCardBodyHTML(card: LLMSuggestionCard | null | undefi
       const oldPriority = existingTodo.priority || 'Medium';
       const oldAssignee = existingTodo.owner || 'Unassigned';
       return `
-        <div style="display:flex;flex-direction:column;gap:.5rem;font-size:.75rem;line-height:1.4">
+        <div style="display:flex;flex-direction:column;gap:.5rem;font-size:var(--font-size-caption);line-height:1.4">
           <div class="ai-suggestion-diff-box">
             <div class="ai-suggestion-diff-del">
               <strong>Existing Todo:</strong> "${escH(title)}" (${escH(oldPriority)}) - Assigned to: ${escH(oldAssignee)}
@@ -4624,7 +4625,7 @@ function renderLLMSuggestionCardBodyHTML(card: LLMSuggestionCard | null | undefi
     }
 
     return `
-      <div style="display:grid;grid-template-columns:auto 1fr;gap:.35rem .6rem;align-items:start;font-size:.75rem;line-height:1.4">
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:.35rem .6rem;align-items:start;font-size:var(--font-size-caption);line-height:1.4">
         <div style="color:var(--text-muted)">${escH(llmText('llm.fieldTitle', 'Title'))}</div><div style="color:var(--text);font-weight:500;">${escH(title)}</div>
         <div style="color:var(--text-muted)">${escH(llmText('llm.fieldPriority', 'Priority'))}</div><div style="color:var(--text)">${escH(priority)}</div>
         <div style="color:var(--text-muted)">${escH(llmText('llm.fieldAssignee', 'Assignee'))}</div><div style="color:var(--text)">${escH(assignee || llmText('llm.unassigned', 'Unassigned'))}</div>
@@ -4642,7 +4643,7 @@ function renderLLMSuggestionCardBodyHTML(card: LLMSuggestionCard | null | undefi
     if (supersedesText) {
       const { originalHTML, replacementHTML } = highlightWordDiff(supersedesText, text);
       return `
-        <div style="display:flex;flex-direction:column;gap:.5rem;font-size:.75rem;line-height:1.4">
+        <div style="display:flex;flex-direction:column;gap:.5rem;font-size:var(--font-size-caption);line-height:1.4">
           <div class="ai-suggestion-diff-box">
             <div class="ai-suggestion-diff-del">
               <strong>Replaced Decision:</strong> ${originalHTML}
@@ -4651,17 +4652,17 @@ function renderLLMSuggestionCardBodyHTML(card: LLMSuggestionCard | null | undefi
               <strong>Proposed Decision:</strong> ${replacementHTML}
             </div>
           </div>
-          ${majorTopic ? `<div style="font-size:.7rem;color:var(--text-muted)">Topic: <strong>${escH(majorTopic)}</strong></div>` : ''}
+          ${majorTopic ? `<div style="font-size:var(--font-size-micro);color:var(--text-muted)">Topic: <strong>${escH(majorTopic)}</strong></div>` : ''}
         </div>
       `;
     }
 
     return `
-      <div style="display:flex;flex-direction:column;gap:.35rem;font-size:.75rem;line-height:1.4">
-        <div style="color:var(--text);font-weight:500;">💡 ${escH(text || llmText('llm.emptyDecision', '(empty decision)'))}</div>
+      <div style="display:flex;flex-direction:column;gap:.35rem;font-size:var(--font-size-caption);line-height:1.4">
+        <div style="color:var(--text);font-weight:500;">${iconHtml('lightbulb')} ${escH(text || llmText('llm.emptyDecision', '(empty decision)'))}</div>
         <div style="display:flex;flex-wrap:wrap;gap:.35rem">
-          ${majorTopic ? `<span style="padding:.12rem .4rem;border:1px solid var(--card-border);border-radius:999px;color:var(--text-muted)">Topic: ${escH(majorTopic)}</span>` : ''}
-          ${supersedesRaw ? `<span style="padding:.12rem .4rem;border:1px solid var(--card-border);border-radius:999px;color:var(--text-muted)">Supersedes: ${escH(supersedesRaw)}</span>` : ''}
+          ${majorTopic ? `<span style="padding:.12rem .4rem;border:1px solid var(--card-border);border-radius:var(--radius-full);color:var(--text-muted)">Topic: ${escH(majorTopic)}</span>` : ''}
+          ${supersedesRaw ? `<span style="padding:.12rem .4rem;border:1px solid var(--card-border);border-radius:var(--radius-full);color:var(--text-muted)">Supersedes: ${escH(supersedesRaw)}</span>` : ''}
         </div>
       </div>
     `;
@@ -4669,10 +4670,10 @@ function renderLLMSuggestionCardBodyHTML(card: LLMSuggestionCard | null | undefi
 
   const entries = Object.entries(props);
   if (!entries.length) {
-    return `<div style="font-size:.75rem;color:var(--text-muted)">${escH(llmText('llm.noDetailsReturned', 'No details returned.'))}</div>`;
+    return `<div style="font-size:var(--font-size-caption);color:var(--text-muted)">${escH(llmText('llm.noDetailsReturned', 'No details returned.'))}</div>`;
   }
   return `
-    <div style="display:flex;flex-direction:column;gap:.25rem;font-size:.75rem;line-height:1.4">
+    <div style="display:flex;flex-direction:column;gap:.25rem;font-size:var(--font-size-caption);line-height:1.4">
       ${entries.map(([key, value]) => `
         <div style="display:grid;grid-template-columns:auto 1fr;gap:.35rem .6rem;align-items:start;">
           <div style="color:var(--text-muted)">${escH(key)}</div>
@@ -7720,7 +7721,7 @@ function insertInlineProposals(note: LLMNoteRecord | null | undefined = currentN
 
       wrapper.innerHTML = `
         <div class="inline-proposal-header">${label}</div>
-        <div class="inline-proposal-body" style="font-size: 0.8rem; margin: 4px 0;">${bodyHTML}</div>
+        <div class="inline-proposal-body" style="font-size: var(--font-size-small); margin: 4px 0;">${bodyHTML}</div>
         <div class="inline-proposal-hover-actions">
           <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);">✓ Accept</button>
           <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);">✕ Reject</button>
@@ -8136,7 +8137,7 @@ function restoreOriginalImagesToProposal(originalHtml: string | null | undefined
     } else if (match[2]) {
       const alt = match[1] || '';
       const src = match[2] || '';
-      tag = `<img src="${src}" alt="${typeof escH === 'function' ? escH(alt) : alt}" style="max-width: 100%; border-radius: 6px;" />`;
+      tag = `<img src="${src}" alt="${typeof escH === 'function' ? escH(alt) : alt}" style="max-width: 100%; border-radius: var(--radius-sm);" />`;
     }
 
     if (tag && !originalImageEntries.some(e => e.tag === tag)) {

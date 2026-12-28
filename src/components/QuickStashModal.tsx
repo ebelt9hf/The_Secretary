@@ -146,13 +146,13 @@ export function QuickStashModal(): React.ReactElement {
             width: '100%',
             height: '120px',
             padding: '10px',
-            borderRadius: '6px',
+            borderRadius: 'var(--radius-sm)',
             border: '1px solid var(--card-border)',
             background: 'var(--card-bg-alt)',
             color: 'var(--text)',
             resize: 'none',
             boxSizing: 'border-box',
-            fontSize: '0.9rem',
+            fontSize: 'var(--font-size-ui)',
           }}
         />
         {processed.tags.length > 0 && (
@@ -166,9 +166,9 @@ export function QuickStashModal(): React.ReactElement {
                 key={`${tag}-${idx}`}
                 className="tag-badge"
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   padding: '2px 8px',
-                  borderRadius: '999px',
+                  borderRadius: 'var(--radius-full)',
                   background: 'var(--accent-soft, rgba(99, 102, 241, 0.14))',
                   color: 'var(--accent, #6366f1)',
                   border: '1px solid var(--card-border)',
@@ -179,7 +179,7 @@ export function QuickStashModal(): React.ReactElement {
             ))}
           </div>
         )}
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+        <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', marginTop: '4px' }}>
           {t('stash.quickCaptureShortcutHint', 'Press Cmd/Ctrl + Enter to stash instantly')}
         </div>
       </div>

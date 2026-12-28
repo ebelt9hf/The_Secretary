@@ -25,6 +25,7 @@ import {
   useChatQuestionsPopupState,
   useChatThinkingControls,
 } from '../store/chatPanelStore';
+import { BarChartIcon, BrainIcon, CalendarIcon, CheckSquareIcon, DocIcon, EditIcon, HelpCircleIcon, HistoryIcon, MessageSquareIcon, PhoneIcon, PlusIcon, ScaleIcon, SearchIcon, SendIcon, TrashIcon, UsersIcon, WorkstreamIcon } from './ui/Icons';
 
 function MessageCopyButton({ msgIdx }: { msgIdx: number }): React.ReactElement {
   const { t } = useI18n();
@@ -96,7 +97,7 @@ function AgentGuideCard({ onClose }: { onClose: () => void }): React.ReactElemen
       <div className="agent-guide-header">
         <div>
           <h4 className="agent-guide-title">
-            {t('tutorial.agentGuide.title', '🤖 How to Use Your AI Assistant')}
+            {t('tutorial.agentGuide.title', 'How to Use Your AI Assistant')}
           </h4>
           <span className="agent-guide-sub">
             {t('tutorial.agentGuide.subtitle', 'Privacy-first intelligence in your workspace')}
@@ -116,19 +117,19 @@ function AgentGuideCard({ onClose }: { onClose: () => void }): React.ReactElemen
         <div className="agent-guide-tip">
           {t(
             'tutorial.agentGuide.tipContext',
-            '📎 Attach Context: Type "@" or click the attachment icon to include notes, tasks, or calendar events.',
+            'Attach Context: Type "@" or click the attachment icon to include notes, tasks, or calendar events.',
           )}
         </div>
         <div className="agent-guide-tip">
           {t(
             'tutorial.agentGuide.tipPrompts',
-            "⚡ Quick Prompts: Click prompt pills to summarize today's work, extract decisions, or write meeting notes.",
+            "Quick Prompts: Click prompt pills to summarize today's work, extract decisions, or write meeting notes.",
           )}
         </div>
         <div className="agent-guide-tip">
           {t(
             'tutorial.agentGuide.tipTools',
-            '🛠️ Agentic Actions: The assistant can search notes, create tasks, and schedule events directly on disk.',
+            'Agentic Actions: The assistant can search notes, create tasks, and schedule events directly on disk.',
           )}
         </div>
       </div>
@@ -326,7 +327,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
               onClick={() => window.AIChatController?.newConversation?.()}
               title={t('chat.clearTooltip', 'Open a new chat (current chat is saved to history)')}
             >
-              <span aria-hidden="true">➕</span> {t('chat.newConversation', 'New Chat')}
+              <PlusIcon size={14} /> {t('chat.newConversation', 'New Chat')}
             </button>
             <div className="chat-history-search-wrap">
               <input
@@ -380,7 +381,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                         }}
                         title={t('chat.renameChatTooltip', 'Rename')}
                       >
-                        ✏️
+                        <EditIcon size={13} />
                       </button>
                       <button
                         type="button"
@@ -391,7 +392,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                         }}
                         title={t('chat.deleteChatTooltip', 'Delete')}
                       >
-                        🗑️
+                        <TrashIcon size={13} />
                       </button>
                     </div>
                   </div>
@@ -426,7 +427,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 title={t('chat.historySidebarTitle', 'History')}
                 style={{ padding: '.2rem .4rem', marginRight: '4px' }}
               >
-                <span aria-hidden="true">📜</span>
+                <HistoryIcon size={14} />
               </button>
               <h2
                 style={{
@@ -437,7 +438,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 }}
                 title={state.convTitle}
               >
-                <span aria-hidden="true">💬</span> {state.convTitle}
+                <MessageSquareIcon size={14} /> {state.convTitle}
               </h2>
               <button
                 type="button"
@@ -447,17 +448,17 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 }
                 title={t('chat.renameChatTooltip', 'Rename')}
               >
-                <span aria-hidden="true">✏️</span>
+                <EditIcon size={14} />
               </button>
             </div>
             <button
               type="button"
               className="btn"
-              style={{ padding: '.3rem .7rem', fontSize: '.78rem' }}
+              style={{ padding: '.3rem .7rem', fontSize: 'var(--font-size-small)' }}
               onClick={() => window.AIChatController?.clearChat?.()}
               title={t('chat.clearTooltip', 'Open a new chat (current chat is saved to history)')}
             >
-              <span aria-hidden="true">➕</span> {t('chat.newConversation', 'New Chat')}
+              <PlusIcon size={14} /> {t('chat.newConversation', 'New Chat')}
             </button>
           </div>
 
@@ -495,7 +496,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        fontSize: '0.75rem',
+                        fontSize: 'var(--font-size-caption)',
                         fontWeight: 600,
                         marginBottom: '6px',
                         opacity: 0.8,
@@ -560,7 +561,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                     onClick={() => window.AIChatController?.selectAutocompleteItemIdx?.(idx)}
                     title={t('chat.openNoteTooltip', 'Open note')}
                   >
-                    <span>{`📝 ${item.title}`}</span>
+                    <span><DocIcon size={13} /> {item.title}</span>
                     <span className="chat-autocomplete-meta">{item.date || ''}</span>
                   </div>
                 ))}
@@ -574,7 +575,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 <>
                   <h4>
                     <span>
-                      <span aria-hidden="true">❓</span>{' '}
+                      <HelpCircleIcon size={14} />{' '}
                       {t('chat.questionsTitle', 'Clarifications / Questions')}
                     </span>
                     <button
@@ -692,13 +693,13 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                     title={t('chat.addContext', 'Add context')}
                   >
                     <option value="" disabled>
-                      ➕ Add
+                      Add
                     </option>
-                    <option value="notes">📝 {t('chat.attachNote', 'Attach Note')}</option>
-                    <option value="tasks">📋 {t('chat.attachTask', 'Attach Task')}</option>
-                    <option value="events">📅 {t('chat.attachEvent', 'Attach Event')}</option>
+                    <option value="notes">{t('chat.attachNote', 'Attach Note')}</option>
+                    <option value="tasks">{t('chat.attachTask', 'Attach Task')}</option>
+                    <option value="events">{t('chat.attachEvent', 'Attach Event')}</option>
                     <option value="decisions">
-                      ⚖️ {t('chat.attachDecision', 'Attach Decision')}
+                      {t('chat.attachDecision', 'Attach Decision')}
                     </option>
                   </select>
                 </div>
@@ -714,8 +715,8 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                   }
                 >
                   {attachmentChips?.map((chip) => {
-                    const icon =
-                      chip.kind === 'note' ? '📝' : chip.kind === 'task' ? '📋' : '📅';
+                    const ChipIcon =
+                      chip.kind === 'note' ? DocIcon : chip.kind === 'task' ? CheckSquareIcon : CalendarIcon;
                     const toggle = (e: React.MouseEvent) => {
                       if (chip.kind === 'note') {
                         window.AIChatController?.toggleAttachNote?.(chip.id, e);
@@ -734,7 +735,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                           style={{
                             border: '1px dashed var(--accent)',
                             background: 'rgba(59, 130, 246, 0.08)',
-                            color: 'var(--accent)',
+                            color: 'var(--accent-text)',
                             cursor: 'pointer',
                             fontWeight: 500,
                           }}
@@ -744,13 +745,13 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                               : t('chat.attachEvent', 'Attach selected block context')
                           }
                         >
-                          <span>{`➕ ${icon} ${chip.title}`}</span>
+                          <span><PlusIcon size={13} /> <ChipIcon size={13} /> {chip.title}</span>
                         </div>
                       );
                     }
                     return (
                       <div key={`${chip.kind}-${chip.id}`} className="chat-attachment-chip">
-                        <span>{`${icon} ${chip.title}`}</span>
+                        <span><ChipIcon size={13} /> {chip.title}</span>
                         <button
                           type="button"
                           onClick={toggle}
@@ -831,7 +832,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                       t('chat.send', 'Send')
                     )
                   ) : (
-                    <span aria-hidden="true">✈️</span>
+                    <SendIcon size={14} />
                   )}
                 </button>
               </div>
@@ -889,14 +890,14 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
             <div className="chat-sidebar-section">
               <h3
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
                   opacity: 0.75,
                   marginBottom: '6px',
                 }}
               >
-                📝 {t('chat.notesTab', 'Notes')} &amp; ⚖️ {t('chat.decisionsTab', 'Decisions')}
+                <DocIcon size={13} /> {t('chat.notesTab', 'Notes')} &amp; <ScaleIcon size={13} /> {t('chat.decisionsTab', 'Decisions')}
               </h3>
               <button
                 type="button"
@@ -905,7 +906,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('search-notes')}
                 title={t('chat.cmdSearchNotesTooltip', 'Search across notes')}
               >
-                <span aria-hidden="true">🔍</span> {t('chat.cmdSearchNotes', 'Search Notes')}
+                <SearchIcon size={14} /> {t('chat.cmdSearchNotes', 'Search Notes')}
               </button>
               <button
                 type="button"
@@ -914,7 +915,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('find-decisions')}
                 title={t('chat.cmdFindDecisionsTooltip', 'Find decisions')}
               >
-                <span aria-hidden="true">⚖️</span> {t('chat.cmdFindDecisions', 'Find Decisions')}
+                <ScaleIcon size={14} /> {t('chat.cmdFindDecisions', 'Find Decisions')}
               </button>
               <button
                 type="button"
@@ -923,21 +924,21 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('review-notes')}
                 title={t('chat.cmdReviewNotesTooltip', 'Review unreviewed notes')}
               >
-                <span aria-hidden="true">📋</span> {t('chat.cmdReviewNotes', 'Review Notes')}
+                <CheckSquareIcon size={14} /> {t('chat.cmdReviewNotes', 'Review Notes')}
               </button>
             </div>
 
             <div className="chat-sidebar-section">
               <h3
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
                   opacity: 0.75,
                   marginBottom: '6px',
                 }}
               >
-                📋 {t('chat.tasksTab', 'Tasks')} &amp; 📅 {t('chat.eventsTab', 'Events')}
+                <CheckSquareIcon size={13} /> {t('chat.tasksTab', 'Tasks')} &amp; <CalendarIcon size={13} /> {t('chat.eventsTab', 'Events')}
               </h3>
               <button
                 type="button"
@@ -946,7 +947,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('list-tasks')}
                 title={t('chat.cmdListTasksTooltip', 'List pending tasks')}
               >
-                <span aria-hidden="true">✅</span> {t('chat.cmdListTasks', 'Pending Tasks')}
+                <CheckSquareIcon size={14} /> {t('chat.cmdListTasks', 'Pending Tasks')}
               </button>
               <button
                 type="button"
@@ -955,7 +956,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('create-task')}
                 title={t('chat.cmdCreateTaskTooltip', 'Create new task')}
               >
-                <span aria-hidden="true">➕</span> {t('chat.cmdCreateTask', 'Create Task')}
+                <PlusIcon size={14} /> {t('chat.cmdCreateTask', 'Create Task')}
               </button>
               <button
                 type="button"
@@ -964,7 +965,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('check-schedule')}
                 title={t('chat.cmdCheckScheduleTooltip', 'Check schedule')}
               >
-                <span aria-hidden="true">📅</span> {t('chat.cmdCheckSchedule', 'Check Schedule')}
+                <CalendarIcon size={14} /> {t('chat.cmdCheckSchedule', 'Check Schedule')}
               </button>
               <button
                 type="button"
@@ -973,7 +974,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('schedule-meeting')}
                 title={t('chat.cmdScheduleMeetingTooltip', 'Schedule meeting')}
               >
-                <span aria-hidden="true">🤝</span>{' '}
+                <UsersIcon size={14} />{' '}
                 {t('chat.cmdScheduleMeeting', 'Schedule Meeting')}
               </button>
             </div>
@@ -981,14 +982,14 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
             <div className="chat-sidebar-section">
               <h3
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
                   opacity: 0.75,
                   marginBottom: '6px',
                 }}
               >
-                👥 {t('chat.cmdSearchColleagues', 'Team')} &amp; 🌊{' '}
+                <UsersIcon size={13} /> {t('chat.cmdSearchColleagues', 'Team')} &amp; <WorkstreamIcon size={13} />{' '}
                 {t('chat.cmdExploreWorkstreams', 'Workstreams')}
               </h3>
               <button
@@ -998,7 +999,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('search-colleagues')}
                 title={t('chat.cmdSearchColleaguesTooltip', 'Search colleagues and org')}
               >
-                <span aria-hidden="true">👥</span>{' '}
+                <UsersIcon size={14} />{' '}
                 {t('chat.cmdSearchColleagues', 'Colleagues & Org')}
               </button>
               <button
@@ -1010,7 +1011,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 }
                 title={t('chat.cmdExploreWorkstreamsTooltip', 'Explore active workstreams')}
               >
-                <span aria-hidden="true">🌊</span>{' '}
+                <WorkstreamIcon size={14} />{' '}
                 {t('chat.cmdExploreWorkstreams', 'Explore Workstreams')}
               </button>
               <button
@@ -1020,7 +1021,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('synthesize-memory')}
                 title={t('chat.cmdSynthesizeMemoryTooltip', 'Synthesize workstream memory')}
               >
-                <span aria-hidden="true">🧠</span>{' '}
+                <BrainIcon size={14} />{' '}
                 {t('chat.cmdSynthesizeMemory', 'Synthesize Memory')}
               </button>
             </div>
@@ -1028,14 +1029,14 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
             <div className="chat-sidebar-section">
               <h3
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
                   opacity: 0.75,
                   marginBottom: '6px',
                 }}
               >
-                📊 {t('chat.quickCommands', 'Reports')}
+                <BarChartIcon size={13} /> {t('chat.quickCommands', 'Reports')}
               </h3>
               <button
                 type="button"
@@ -1044,7 +1045,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('summarize-3')}
                 title={t('chat.cmdSummarize3', 'Summarize Last 3 Days')}
               >
-                <span aria-hidden="true">📅</span> {t('chat.cmdSummarize3', 'Summarize 3 Days')}
+                <CalendarIcon size={14} /> {t('chat.cmdSummarize3', 'Summarize 3 Days')}
               </button>
               <button
                 type="button"
@@ -1053,7 +1054,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('summarize-7')}
                 title={t('chat.cmdSummarize7', 'Summarize Last 7 Days')}
               >
-                <span aria-hidden="true">📅</span> {t('chat.cmdSummarize7', 'Summarize 7 Days')}
+                <CalendarIcon size={14} /> {t('chat.cmdSummarize7', 'Summarize 7 Days')}
               </button>
               <button
                 type="button"
@@ -1062,7 +1063,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('prep-call')}
                 title={t('chat.cmdPrepCall', 'Prepare Meeting Call')}
               >
-                <span aria-hidden="true">📞</span> {t('chat.cmdPrepCall', 'Prepare Call')}
+                <PhoneIcon size={14} /> {t('chat.cmdPrepCall', 'Prepare Call')}
               </button>
               <button
                 type="button"
@@ -1071,7 +1072,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                 onClick={() => window.AIChatController?.triggerQuickCommand?.('weekly-report')}
                 title={t('chat.cmdWeeklyReport', 'Draft Weekly Report')}
               >
-                <span aria-hidden="true">📊</span> {t('chat.cmdWeeklyReport', 'Weekly Report')}
+                <BarChartIcon size={14} /> {t('chat.cmdWeeklyReport', 'Weekly Report')}
               </button>
             </div>
           </div>

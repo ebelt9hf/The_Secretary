@@ -2,13 +2,22 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
 import {
+  ArchiveIcon,
   BarChartIcon,
+  BotIcon,
   CalendarIcon,
   CheckSquareIcon,
+  ChevronDownIcon,
+  ClockIcon,
   DocIcon,
+  FolderIcon,
   MoonIcon,
+  PhoneIcon,
+  ScaleIcon,
+  SearchIcon,
   SettingsIcon,
   SparklesIcon,
+  UserIcon,
   UsersIcon,
   WorkstreamIcon,
 } from './ui/Icons';
@@ -28,6 +37,27 @@ import {
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 const WEEKDAY_LABELS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const;
 const QUICK_TIMES = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '15:30', '16:00', '17:00'] as const;
+
+const ENTRY_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
+  '📥': ArchiveIcon,
+  '📅': CalendarIcon,
+  '📝': DocIcon,
+  '✅': CheckSquareIcon,
+  '📞': PhoneIcon,
+  '⚖️': ScaleIcon,
+  '🔍': SearchIcon,
+  '⏱️': ClockIcon,
+  '🕒': ClockIcon,
+  '👤': UserIcon,
+  '📁': FolderIcon,
+  '🤖': BotIcon,
+};
+
+/** Draws the app's own icon for an entry type; other marks (priority dots) stay as they are. */
+function renderEntryIcon(icon: string, size = 16): React.ReactNode {
+  const Icon = ENTRY_ICONS[icon];
+  return Icon ? <Icon size={size} /> : icon;
+}
 
 function renderOmnibarResultIcon(icon?: string): React.ReactNode {
   switch (icon) {
@@ -50,7 +80,7 @@ function renderOmnibarResultIcon(icon?: string): React.ReactNode {
     case 'prefs':
       return <SettingsIcon size={16} />;
     default:
-      return icon || '📝';
+      return icon ? renderEntryIcon(icon) : <DocIcon size={16} />;
   }
 }
 
@@ -136,7 +166,7 @@ function OmnibarDateTimePopover({
             window.OmnibarController?.setDateTimeDate?.('today');
           }}
         >
-          <span aria-hidden="true">📅</span> {todayLabel}
+          <CalendarIcon size={14} /> {todayLabel}
         </button>
         <button
           type="button"
@@ -147,13 +177,13 @@ function OmnibarDateTimePopover({
             window.OmnibarController?.setDateTimeDate?.('tomorrow');
           }}
         >
-          <span aria-hidden="true">📅</span> {tomorrowLabel}
+          <CalendarIcon size={14} /> {tomorrowLabel}
         </button>
       </div>
 
       <div className="omnibar-dt-time-row">
         <span className="omnibar-dt-time-label">
-          <span aria-hidden="true">🕒</span> {t('omnibar.sectionTime', 'Time')}:
+          <ClockIcon size={14} /> {t('omnibar.sectionTime', 'Time')}:
         </span>
         <input
           type="time"
@@ -287,7 +317,7 @@ function OmnibarSegmentedSection({
         {sec.icon ? (
           <>
             <span style={{ marginRight: '2px' }} aria-hidden="true">
-              {sec.icon}
+              {renderEntryIcon(sec.icon, 14)}
             </span>{' '}
           </>
         ) : null}
@@ -298,7 +328,7 @@ function OmnibarSegmentedSection({
         )}
       </span>
       <span className="omnibar-section-arrow" aria-hidden="true">
-        ▾
+        <ChevronDownIcon size={12} />
       </span>
       {isComboOpen ? (
         sec.type === 'datetime' ? (
@@ -333,7 +363,7 @@ function OmnibarPreviewCardView({ card }: { card: OmnibarPreviewCard }): React.R
     <div className="omnibar-preview-card" data-react-omnibar-preview="true">
       <div className="omnibar-preview-header">
         <span className="omnibar-preview-type">
-          <span aria-hidden="true">{card.typeIcon}</span> {card.typeLabel}
+          <span aria-hidden="true">{renderEntryIcon(card.typeIcon, 14)}</span> {card.typeLabel}
         </span>
         {card.urgencyBadge ? (
           <span className={`badge-urgency ${card.urgencyBadge.className}`}>
@@ -342,7 +372,7 @@ function OmnibarPreviewCardView({ card }: { card: OmnibarPreviewCard }): React.R
         ) : null}
         {card.headerTag ? (
           <span className="omnibar-preview-tag">
-            {card.headerTag.icon ? `${card.headerTag.icon} ` : ''}
+            {card.headerTag.icon ? <>{renderEntryIcon(card.headerTag.icon, 12)} </> : null}
             {card.headerTag.label}
           </span>
         ) : null}
@@ -351,7 +381,7 @@ function OmnibarPreviewCardView({ card }: { card: OmnibarPreviewCard }): React.R
       <div className="omnibar-preview-meta">
         {card.metaTags?.map((tag, idx) => (
           <span key={`tag-${idx}-${tag.label}`} className="omnibar-preview-tag">
-            {tag.icon ? `${tag.icon} ` : ''}
+            {tag.icon ? <>{renderEntryIcon(tag.icon, 12)} </> : null}
             {tag.label}
           </span>
         ))}
@@ -472,13 +502,13 @@ export function OmnibarModal(): React.ReactPortal | null {
               }}
             >
               <span className="omnibar-type-btn-icon" id="omnibar-type-btn-icon" aria-hidden="true">
-                {currentTypeMeta.icon}
+                {renderEntryIcon(currentTypeMeta.icon)}
               </span>
               <span className="omnibar-type-btn-label" id="omnibar-type-btn-label">
                 {currentTypeMeta.label}
               </span>
               <span className="omnibar-type-btn-arrow" aria-hidden="true">
-                ▾
+                <ChevronDownIcon size={12} />
               </span>
             </button>
             <div
@@ -503,7 +533,7 @@ export function OmnibarModal(): React.ReactPortal | null {
                       onClick={() => window.OmnibarController?.setType?.(item.id)}
                     >
                       <span className="omnibar-type-item-icon" aria-hidden="true">
-                        {item.icon}
+                        {renderEntryIcon(item.icon)}
                       </span>
                       <span className="omnibar-type-item-label">{item.label}</span>
                       <span className="omnibar-type-item-shortcut">{item.shortcut}</span>
@@ -600,7 +630,7 @@ export function OmnibarModal(): React.ReactPortal | null {
             ) : state.mode === 'results' && state.results.length === 0 ? (
               <div className="omnibar-empty-state">
                 <div className="omnibar-empty-state-icon" aria-hidden="true">
-                  🔍
+                  <SearchIcon size={22} />
                 </div>
                 <div>{t('omnibar.noResults', 'No matching notes or actions found')}</div>
               </div>

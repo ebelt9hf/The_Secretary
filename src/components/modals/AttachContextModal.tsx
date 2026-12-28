@@ -11,6 +11,7 @@ import { Modal } from '../ui/Modal';
 import { ModalHeader } from '../ui/ModalPrimitives';
 import { SearchableCombobox } from '../ui/SearchableCombobox';
 import { TabBar } from '../ui/TabBar';
+import { CalendarIcon, CheckSquareIcon, DocIcon, ScaleIcon } from '../ui/Icons';
 
 /**
  * React Attach Context Modal portaled into `#modal-attach-context`.
@@ -96,11 +97,11 @@ export function AttachContextModal(): React.ReactElement {
     }
   };
 
-  const tabs: Array<{ id: AttachContextTab; icon: string; label: string }> = [
-    { id: 'notes', icon: '📝', label: t('chat.notesTab', 'Notes') },
-    { id: 'tasks', icon: '📋', label: t('chat.tasksTab', 'Tasks') },
-    { id: 'events', icon: '📅', label: t('chat.eventsTab', 'Events') },
-    { id: 'decisions', icon: '⚖️', label: t('chat.decisionsTab', 'Decisions') },
+  const tabs: Array<{ id: AttachContextTab; icon: React.ReactNode; label: string }> = [
+    { id: 'notes', icon: <DocIcon size={14} />, label: t('chat.notesTab', 'Notes') },
+    { id: 'tasks', icon: <CheckSquareIcon size={14} />, label: t('chat.tasksTab', 'Tasks') },
+    { id: 'events', icon: <CalendarIcon size={14} />, label: t('chat.eventsTab', 'Events') },
+    { id: 'decisions', icon: <ScaleIcon size={14} />, label: t('chat.decisionsTab', 'Decisions') },
   ];
 
   const searchPlaceholder = t('chat.searchPlaceholder', 'Search notes, tasks, events, decisions...');
@@ -174,7 +175,8 @@ export function AttachContextModal(): React.ReactElement {
         <TabBar
           tabs={tabs.map((tabItem) => ({
             id: tabItem.id,
-            label: `${tabItem.icon} ${tabItem.label}`,
+            label: tabItem.label,
+            icon: tabItem.icon,
             tooltip: tabItem.label,
           }))}
           activeTab={state.tab}
@@ -336,9 +338,9 @@ export function AttachContextModal(): React.ReactElement {
                 onClick={() => window.AIChatController?.toggleAttachNote?.(item.notePath)}
               >
                 <div>
-                  <strong style={{ fontSize: 'var(--font-size-ui)' }}>{`⚖️ ${item.text}`}</strong>
+                  <strong style={{ fontSize: 'var(--font-size-ui)' }}><ScaleIcon size={13} /> {item.text}</strong>
                   <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
-                    {`📝 ${item.noteTitle || item.notePath}`}
+                    <DocIcon size={13} /> {item.noteTitle || item.notePath}
                   </div>
                 </div>
                 <input

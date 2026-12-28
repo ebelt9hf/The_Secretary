@@ -14,14 +14,17 @@ import { refactorRepository } from '../../store/ui/refactorRepository';
 import type { RefactorTabKey } from '../../types/secretary';
 import { RefactorActionsReview } from './RefactorActionsReview';
 import {
+  BarChartIcon,
   BrainIcon,
   CheckIcon,
+  ClockIcon,
   CloseIcon,
   CopyIcon,
   DocIcon,
   ExternalLinkIcon,
   HelpCircleIcon,
   SparklesIcon,
+  TagIcon,
 } from '../ui/Icons';
 import { FormatToolbar } from '../ui/FormatToolbar';
 import { Modal } from '../ui/Modal';
@@ -166,7 +169,7 @@ export function RefactorModals(): React.ReactElement {
               id="refactor-clarification-title"
               style={{
                 margin: 0,
-                fontSize: '1.15rem',
+                fontSize: 'var(--font-size-lg)',
                 fontWeight: 700,
                 color: 'var(--text)',
                 display: 'flex',
@@ -182,7 +185,7 @@ export function RefactorModals(): React.ReactElement {
             <p
               id="refactor-clarification-desc"
               data-i18n="refactor.clarificationSubtitle"
-              style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}
+              style={{ margin: '4px 0 0 0', fontSize: 'var(--font-size-ui)', color: 'var(--text-muted)' }}
             >
               {t(
                 'refactor.clarificationSubtitle',
@@ -193,7 +196,7 @@ export function RefactorModals(): React.ReactElement {
           <button
             type="button"
             className="btn"
-            style={{ padding: '4px 8px', fontSize: '0.85rem', lineHeight: 1 }}
+            style={{ padding: '4px 8px', fontSize: 'var(--font-size-ui)', lineHeight: 1 }}
             onClick={closeClarifications}
             data-i18n-title="common.closeTooltip"
             title={t('common.closeTooltip', 'Close dialog')}
@@ -217,7 +220,7 @@ export function RefactorModals(): React.ReactElement {
           {questions?.map((q, idx) => (
             <div key={q.id} className="refactor-question-card">
               <div className="refactor-question-title">
-                <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{`#${idx + 1}`}</span>
+                <span style={{ color: 'var(--accent-text)', fontWeight: 700 }}>{`#${idx + 1}`}</span>
                 <span>{q.question}</span>
               </div>
               {q.context && (
@@ -346,7 +349,7 @@ export function RefactorModals(): React.ReactElement {
               id="refactor-proposals-title"
               style={{
                 margin: 0,
-                fontSize: '1.2rem',
+                fontSize: 'var(--font-size-lg)',
                 fontWeight: 700,
                 color: 'var(--text)',
                 display: 'flex',
@@ -366,11 +369,11 @@ export function RefactorModals(): React.ReactElement {
                 display: topicMemoryNames ? 'inline-flex' : 'none',
                 alignItems: 'center',
                 gap: '4px',
-                fontSize: '0.75rem',
+                fontSize: 'var(--font-size-caption)',
                 background: 'rgba(99,102,241,0.12)',
                 color: '#6366f1',
                 border: '1px solid rgba(99,102,241,0.3)',
-                borderRadius: '12px',
+                borderRadius: 'var(--radius-lg)',
                 padding: '2px 8px',
               }}
               data-i18n-title="refactor.topicMemoryTooltip"
@@ -387,7 +390,7 @@ export function RefactorModals(): React.ReactElement {
             <span
               className="refactor-shortcuts-hint"
               style={{
-                fontSize: '0.75rem',
+                fontSize: 'var(--font-size-caption)',
                 color: 'var(--text-muted)',
                 opacity: 0.8,
                 userSelect: 'none',
@@ -400,7 +403,7 @@ export function RefactorModals(): React.ReactElement {
               className="btn"
               style={{
                 padding: '4px 8px',
-                fontSize: '0.85rem',
+                fontSize: 'var(--font-size-ui)',
                 lineHeight: 1,
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -416,7 +419,7 @@ export function RefactorModals(): React.ReactElement {
             <button
               type="button"
               className="btn"
-              style={{ padding: '4px 8px', fontSize: '0.85rem', lineHeight: 1 }}
+              style={{ padding: '4px 8px', fontSize: 'var(--font-size-ui)', lineHeight: 1 }}
               onClick={() => window.RefactorModalController?.closeProposalsModal?.()}
               data-i18n-title="refactor.closeProposalsTooltip"
               title={t('refactor.closeProposalsTooltip', 'Close proposals dialog')}
@@ -434,7 +437,7 @@ export function RefactorModals(): React.ReactElement {
             gap: '6px',
             background: 'color-mix(in srgb, var(--card-bg-alt) 80%, var(--card-bg))',
             padding: '4px',
-            borderRadius: '10px',
+            borderRadius: 'var(--radius-md)',
             border: '1px solid var(--card-border)',
             flexShrink: 0,
           }}
@@ -577,10 +580,10 @@ export function RefactorModals(): React.ReactElement {
         <div
           id="refactor-tab-desc"
           style={{
-            fontSize: '0.82rem',
+            fontSize: 'var(--font-size-small)',
             color: 'var(--text-muted)',
             padding: '3px 8px',
-            borderRadius: '6px',
+            borderRadius: 'var(--radius-sm)',
             background: 'var(--card-bg-alt)',
             flexShrink: 0,
           }}
@@ -595,16 +598,16 @@ export function RefactorModals(): React.ReactElement {
                   alignItems: 'center',
                   gap: '6px',
                   marginLeft: '8px',
-                  fontSize: '0.78rem',
+                  fontSize: 'var(--font-size-small)',
                   fontWeight: 600,
                   opacity: 0.85,
                 }}
               >
                 <span>
-                  {`📊 ${t('refactor.metricWords', '{count} words ({change}%)', { count: tabMetrics.words, change: `${tabMetrics.diffPercent > 0 ? '+' : ''}${tabMetrics.diffPercent}` })}`}
+                  <BarChartIcon size={13} /> {`${t('refactor.metricWords', '{count} words ({change}%)', { count: tabMetrics.words, change: `${tabMetrics.diffPercent > 0 ? '+' : ''}${tabMetrics.diffPercent}` })}`}
                 </span>
                 {' • '}
-                <span>{`⏱ ${t('refactor.metricReadTime', '~{minutes} min read', { minutes: tabMetrics.readMinutes })}`}</span>
+                <span><ClockIcon size={13} /> {t('refactor.metricReadTime', '~{minutes} min read', { minutes: tabMetrics.readMinutes })}</span>
               </span>
             </>
           )}
@@ -618,10 +621,10 @@ export function RefactorModals(): React.ReactElement {
             alignItems: 'center',
             gap: '10px',
             padding: '8px 12px',
-            borderRadius: '8px',
+            borderRadius: 'var(--radius-md)',
             background: 'rgba(99,102,241,0.1)',
             border: '1px solid rgba(99,102,241,0.3)',
-            fontSize: '0.84rem',
+            fontSize: 'var(--font-size-small)',
             fontWeight: 600,
             color: 'var(--text)',
             flexShrink: 0,
@@ -651,7 +654,7 @@ export function RefactorModals(): React.ReactElement {
               width: '120px',
               height: '6px',
               background: 'var(--card-border)',
-              borderRadius: '3px',
+              borderRadius: 'var(--radius-xs)',
               overflow: 'hidden',
               flexShrink: 0,
             }}
@@ -682,21 +685,21 @@ export function RefactorModals(): React.ReactElement {
               style={{
                 background: 'rgba(99,102,241,0.08)',
                 border: '1px solid rgba(99,102,241,0.3)',
-                borderRadius: '8px',
+                borderRadius: 'var(--radius-md)',
                 padding: '8px 12px',
                 marginBottom: '8px',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 gap: '8px',
-                fontSize: '0.83rem',
+                fontSize: 'var(--font-size-small)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span
                   style={{
                     fontWeight: 700,
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '4px',
@@ -724,7 +727,7 @@ export function RefactorModals(): React.ReactElement {
               <button
                 type="button"
                 className="btn btn-secondary"
-                style={{ fontSize: '0.75rem', padding: '3px 10px', whiteSpace: 'nowrap' }}
+                style={{ fontSize: 'var(--font-size-caption)', padding: '3px 10px', whiteSpace: 'nowrap' }}
                 onClick={() =>
                   window.RefactorModalController?.confirmCreateTopicSplit?.(
                     split.topicName,
@@ -748,7 +751,7 @@ export function RefactorModals(): React.ReactElement {
             flexShrink: 0,
             background: 'rgba(99,102,241,0.08)',
             border: '1px solid rgba(99,102,241,0.3)',
-            borderRadius: '8px',
+            borderRadius: 'var(--radius-md)',
             padding: '8px 12px',
             marginBottom: '8px',
           }}
@@ -777,7 +780,7 @@ export function RefactorModals(): React.ReactElement {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px',
-                    fontSize: '0.82rem',
+                    fontSize: 'var(--font-size-small)',
                     flexWrap: 'wrap',
                   }}
                 >
@@ -796,19 +799,19 @@ export function RefactorModals(): React.ReactElement {
                           <span
                             key={w}
                             className="workstream-chip"
-                            style={{ fontSize: '0.75rem', opacity: 0.85 }}
+                            style={{ fontSize: 'var(--font-size-caption)', opacity: 0.85 }}
                           >
                             {w}
                           </span>
                         ))
                       ) : (
-                        <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                        <span style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)' }}>
                           {noneLabel}
                         </span>
                       )}
                     </span>
                     {(tagsBanner.currentGroup || tagsBanner.currentTopic) && (
-                      <span style={{ fontSize: '0.76rem' }}>
+                      <span style={{ fontSize: 'var(--font-size-caption)' }}>
                         (
                         {tagsBanner.currentGroup && (
                           <>
@@ -827,10 +830,10 @@ export function RefactorModals(): React.ReactElement {
                       </span>
                     )}
                   </div>
-                  <span style={{ color: 'var(--accent)', fontWeight: 700, opacity: 0.8 }}>➔</span>
+                  <span style={{ color: 'var(--accent-text)', fontWeight: 700, opacity: 0.8 }}>➔</span>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <span style={{ fontWeight: 700, color: 'var(--accent)' }}>
-                      {`🏷️ ${proposedTagsLabel}:`}
+                    <span style={{ fontWeight: 700, color: 'var(--accent-text)' }}>
+                      <TagIcon size={13} /> {`${proposedTagsLabel}:`}
                     </span>
                     <span style={{ display: 'inline-flex', gap: '3px', alignItems: 'center' }}>
                       {tagsBanner.proposedWorkstreams.length > 0 ? (
@@ -838,19 +841,19 @@ export function RefactorModals(): React.ReactElement {
                           <span
                             key={w}
                             className="workstream-chip active-workstream-chip"
-                            style={{ fontSize: '0.78rem', fontWeight: 600 }}
+                            style={{ fontSize: 'var(--font-size-small)', fontWeight: 600 }}
                           >
                             {w}
                           </span>
                         ))
                       ) : (
-                        <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                        <span style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)' }}>
                           {noneLabel}
                         </span>
                       )}
                     </span>
                     {(tagsBanner.proposedGroup || tagsBanner.proposedTopic) && (
-                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      <span style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>
                         (
                         {tagsBanner.proposedGroup && (
                           <>
@@ -873,7 +876,7 @@ export function RefactorModals(): React.ReactElement {
                 {tagsBanner.tagChangeReason && (
                   <div
                     style={{
-                      fontSize: '0.78rem',
+                      fontSize: 'var(--font-size-small)',
                       color: 'var(--text-muted)',
                       fontStyle: 'italic',
                       lineHeight: 1.3,
@@ -888,7 +891,7 @@ export function RefactorModals(): React.ReactElement {
                 type="button"
                 className={`btn ${tagsBanner.accepted ? 'btn-primary' : 'btn-secondary'} refactor-accept-tags-btn`}
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: 'var(--font-size-caption)',
                   padding: '4px 10px',
                   whiteSpace: 'nowrap',
                   alignSelf: 'center',
@@ -911,7 +914,7 @@ export function RefactorModals(): React.ReactElement {
           style={{
             margin: 0,
             padding: '2px 6px',
-            borderRadius: '8px',
+            borderRadius: 'var(--radius-md)',
             background: 'var(--card-bg-alt)',
             border: '1px solid var(--card-border)',
             alignItems: 'center',
@@ -957,7 +960,7 @@ export function RefactorModals(): React.ReactElement {
               padding: '1.2rem',
               background: 'var(--card-bg)',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               lineHeight: 1.6,
               color: 'var(--text)',
             }}
@@ -993,10 +996,10 @@ export function RefactorModals(): React.ReactElement {
               padding: '1.2rem',
               background: 'var(--card-bg-alt)',
               border: '1px solid var(--card-border)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               lineHeight: 1.5,
               color: 'var(--text)',
-              fontSize: '0.88rem',
+              fontSize: 'var(--font-size-ui)',
             }}
           >
             <div id="refactor-scratchpad-content">
@@ -1010,9 +1013,9 @@ export function RefactorModals(): React.ReactElement {
                       <div
                         style={{
                           fontWeight: 700,
-                          color: 'var(--accent)',
+                          color: 'var(--accent-text)',
                           marginBottom: '4px',
-                          fontSize: '0.9rem',
+                          fontSize: 'var(--font-size-ui)',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '6px',
@@ -1021,11 +1024,11 @@ export function RefactorModals(): React.ReactElement {
                         <BrainIcon size={14} />{' '}
                         {`Persistent Major Topic Memory: "${tm.majorTopic}"`}
                       </div>
-                      <div style={{ marginBottom: '4px', fontSize: '0.84rem' }}>
+                      <div style={{ marginBottom: '4px', fontSize: 'var(--font-size-small)' }}>
                         <strong>Summary:</strong> {tm.summary || 'No summary recorded'}
                       </div>
                       {tm.keyFactsText && (
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>
                           <strong>Key Facts:</strong> {tm.keyFactsText}
                         </div>
                       )}
@@ -1039,7 +1042,7 @@ export function RefactorModals(): React.ReactElement {
                       <div
                         style={{
                           color: 'var(--text)',
-                          fontSize: '0.83rem',
+                          fontSize: 'var(--font-size-small)',
                           whiteSpace: 'pre-wrap',
                         }}
                       >
@@ -1053,7 +1056,7 @@ export function RefactorModals(): React.ReactElement {
                         marginTop: '12px',
                         padding: '10px',
                         background: 'var(--card-bg)',
-                        borderRadius: '6px',
+                        borderRadius: 'var(--radius-sm)',
                         border: '1px solid var(--card-border)',
                       }}
                     >
@@ -1068,7 +1071,7 @@ export function RefactorModals(): React.ReactElement {
                         <span
                           style={{
                             fontWeight: 700,
-                            fontSize: '0.82rem',
+                            fontSize: 'var(--font-size-small)',
                             color: 'var(--text-muted)',
                           }}
                         >
@@ -1079,7 +1082,7 @@ export function RefactorModals(): React.ReactElement {
                           className="btn"
                           style={{
                             padding: '2px 8px',
-                            fontSize: '0.75rem',
+                            fontSize: 'var(--font-size-caption)',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '4px',
@@ -1094,7 +1097,7 @@ export function RefactorModals(): React.ReactElement {
                         id="scratchpad-raw-buffer"
                         style={{
                           margin: 0,
-                          fontSize: '0.8rem',
+                          fontSize: 'var(--font-size-small)',
                           whiteSpace: 'pre-wrap',
                           color: 'var(--text)',
                           fontFamily: 'monospace',
@@ -1120,7 +1123,7 @@ export function RefactorModals(): React.ReactElement {
               padding: '10px 12px',
               border: '1px solid var(--card-border)',
               background: 'var(--card-bg-alt)',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               flexDirection: 'column',
               gap: '8px',
             }}
@@ -1139,7 +1142,7 @@ export function RefactorModals(): React.ReactElement {
                   id="refactor-feedback-label"
                   data-i18n="refactor.feedbackTitle"
                   style={{
-                    fontSize: '0.83rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 600,
                     color: 'var(--text)',
                     whiteSpace: 'nowrap',
@@ -1168,8 +1171,8 @@ export function RefactorModals(): React.ReactElement {
                     flex: 1,
                     maxWidth: '360px',
                     padding: '4px 8px',
-                    fontSize: '0.82rem',
-                    borderRadius: '6px',
+                    fontSize: 'var(--font-size-small)',
+                    borderRadius: 'var(--radius-sm)',
                     border: '1px solid var(--card-border)',
                     background: 'var(--card-bg)',
                     color: 'var(--text)',
@@ -1219,7 +1222,7 @@ export function RefactorModals(): React.ReactElement {
               <button
                 type="button"
                 className="btn"
-                style={{ padding: '2px 6px', fontSize: '0.75rem' }}
+                style={{ padding: '2px 6px', fontSize: 'var(--font-size-caption)' }}
                 onClick={() => window.RefactorModalController?.toggleFeedbackDrawer?.(false)}
                 data-i18n-title="refactor.closeFeedbackTooltip"
                 title={t('refactor.closeFeedbackTooltip', 'Close feedback panel')}
@@ -1245,9 +1248,9 @@ export function RefactorModals(): React.ReactElement {
                 style={{
                   flex: 1,
                   padding: '6px 10px',
-                  fontSize: '0.84rem',
+                  fontSize: 'var(--font-size-small)',
                   border: '1px solid var(--card-border)',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--radius-sm)',
                   background: 'var(--card-bg)',
                   color: 'var(--text)',
                 }}
@@ -1279,10 +1282,10 @@ export function RefactorModals(): React.ReactElement {
                         'Generate custom Option C according to your instructions',
                       )
                 }
-                style={{ whiteSpace: 'nowrap', padding: '6px 14px', fontSize: '0.84rem' }}
+                style={{ whiteSpace: 'nowrap', padding: '6px 14px', fontSize: 'var(--font-size-small)' }}
               >
                 {busyAction === 'optionC' ? (
-                  `⏳ ${t('refactor.generatingOptionC', 'Generating Option C...')}`
+                  <><ClockIcon size={13} /> {t('refactor.generatingOptionC', 'Generating Option C...')}</>
                 ) : (
                   <>
                     <span className="ui-icon-wrap">
