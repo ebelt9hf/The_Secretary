@@ -1,6 +1,6 @@
 {
   "name": "secretary",
-  "version": "5.0.9",
+  "version": "5.0.10",
   "description": "Private local-first personal note manager and task organizer",
   "main": "electron/main.js",
   "type": "module",
@@ -22,7 +22,7 @@
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
-    "test": "npm run check:translations && npm run check:version && npm run check:form-fields && npm run test:unit",
+    "test": "npm run typecheck && npm run check:translations && npm run check:version && npm run check:form-fields && npm run test:unit",
     "preview": "vite preview",
     "package": "npm run build && electron-builder --dir",
     "package:mac": "npm run build && electron-builder --mac --dir",

@@ -211,16 +211,16 @@ export interface RetroTodoEntry {
 }
 
 export interface RetroPlannerEvent {
-  id: string;
-  title?: string;
-  date?: string;
-  endDate?: string;
-  startTime?: string;
-  endTime?: string;
-  type?: string;
-  allDay?: boolean;
-  todoId?: string;
-  collaborators?: string[];
+  readonly id: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly endDate?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly type?: string;
+  readonly allDay?: boolean;
+  readonly todoId?: string;
+  readonly collaborators?: readonly string[];
 }
 
 export interface SecretarySettings {

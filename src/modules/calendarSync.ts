@@ -107,7 +107,7 @@ interface ExtendedAppBridge {
 
 declare let settings: CalendarSyncSettingsShape | undefined;
 declare let rootHandle: ExternalDirectoryHandle | null | undefined;
-declare let plannerEvents: Array<{ proposalId?: string; [key: string]: unknown }> | undefined;
+declare const plannerEvents: Array<{ proposalId?: string; [key: string]: unknown }> | undefined;
 declare const process: { platform?: string } | undefined;
 
 declare const StorageAPI: {

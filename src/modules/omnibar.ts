@@ -32,6 +32,7 @@ import type {
   OmnibarThemeClass,
   OmnibarTypeItem,
 } from '../types/secretary';
+import { addPlannerEvents } from '../store/domain/plannerDataStore';
 
 interface OmniNoteRecord {
   id: string;
@@ -64,13 +65,13 @@ interface OmniTodoRecord {
 }
 
 interface OmniPlannerEvent {
-  id: string;
-  type?: string;
-  title: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  noteId?: string;
+  readonly id: string;
+  readonly type?: string;
+  readonly title: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly noteId?: string;
 }
 
 interface OmniSearchResult extends OmnibarResultItem {
@@ -116,7 +117,7 @@ interface OmniSettingsShape {
 declare let rootHandle: unknown;
 declare let manifest: OmniNoteRecord[] | undefined;
 declare let todosManifest: OmniTodoRecord[];
-declare let plannerEvents: OmniPlannerEvent[];
+declare const plannerEvents: OmniPlannerEvent[];
 declare let settings: OmniSettingsShape | undefined;
 declare let activeTab: string | undefined;
 declare let activeGroup: string | undefined;
@@ -2703,7 +2704,7 @@ const OmnibarController = {
       noteId: ''
     };
 
-    plannerEvents = [...plannerEvents, newEvent];
+    addPlannerEvents(newEvent);
     if (typeof savePlanner === 'function') await savePlanner();
     if (typeof renderPlanner === 'function') renderPlanner();
     if (typeof renderFilterChips === 'function') renderFilterChips();

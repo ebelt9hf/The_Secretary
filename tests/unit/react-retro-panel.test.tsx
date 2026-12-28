@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react';
 import { RetroPanel } from '../../src/components/RetroPanel';
 import { resetRetroStore } from '../../src/store/retroStore';
-import { touchPlannerEvents } from '../../src/store/domain/plannerDataStore';
+import { changePlannerEvent } from '../../src/store/domain/plannerDataStore';
 import { touchTodos } from '../../src/store/domain/todosStore';
 import { navigationRepository } from '../../src/store/navigationStore';
 
@@ -167,8 +167,7 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
       window.todosManifest = window.todosManifest!.filter((todo) => todo.id !== 'todo-debt-1');
       window.todosManifest[0].title = 'Renamed Feature';
       touchTodos();
-      window.plannerEvents![0].endTime = '12:00';
-      touchPlannerEvents();
+      changePlannerEvent(window.plannerEvents![0], { endTime: '12:00' });
     });
 
     await waitFor(() => expect(screen.queryByText('Pending Refactor')).toBeNull());

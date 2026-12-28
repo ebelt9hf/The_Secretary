@@ -60,24 +60,25 @@ import type {
   NotesBoardViewState,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
+import { changePlannerEvent } from '../store/domain/plannerDataStore';
 
 interface BoardPlannerEvent {
-  id: string;
-  type?: string;
-  title?: string;
-  noteTitle?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  noteId?: string;
-  notePath?: string;
-  linkedNoteIds?: string[];
-  recurrenceId?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  workstream?: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly type?: string;
+  readonly title?: string;
+  readonly noteTitle?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly noteId?: string;
+  readonly notePath?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly recurrenceId?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly workstream?: string;
+  readonly [key: string]: unknown;
 }
 
 interface BoardNoteRecord {
@@ -144,7 +145,7 @@ interface BoardTopicMemoryEntry {
 
 declare let manifest: BoardNoteRecord[];
 declare let todosManifest: BoardTodoRecord[];
-declare let plannerEvents: BoardPlannerEvent[];
+declare const plannerEvents: BoardPlannerEvent[];
 declare let currentNote: BoardNoteRecord | null | undefined;
 declare let activeFilter: { type: string; value: string } | null;
 declare let activeGroup: string;
@@ -396,11 +397,11 @@ async function deleteNoteFromCard(path: string): Promise<void> {
       plannerEvents.forEach(pe => {
         if (!pe) return;
         if (String(pe.noteId || '').trim() === deletedNoteId) {
-          pe.noteId = '';
+          changePlannerEvent(pe, { noteId: '' });
           plannerChanged = true;
         }
         if (Array.isArray(pe.linkedNoteIds) && pe.linkedNoteIds.includes(deletedNoteId)) {
-          pe.linkedNoteIds = pe.linkedNoteIds.filter(id => id !== deletedNoteId);
+          changePlannerEvent(pe, { linkedNoteIds: pe.linkedNoteIds.filter(id => id !== deletedNoteId) });
           plannerChanged = true;
         }
       });
@@ -2731,9 +2732,9 @@ function getPlannedNotesFromBlocs(
       path: virtualPath,
       title: ev.noteTitle || ev.title || defaultTitle,
       date: ev.date,
-      group_tags: ev.group_tags || [],
-      major_topic_tags: ev.major_topic_tags || [],
-      topic_tags: ev.topic_tags || [],
+      group_tags: [...(ev.group_tags || [])],
+      major_topic_tags: [...(ev.major_topic_tags || [])],
+      topic_tags: [...(ev.topic_tags || [])],
       workstream: ev.workstream || '',
       summary: `${ev.date} ${ev.startTime || ''} – ${ev.title || ''}`,
       preview: `${defaultTitle} (${ev.date} ${ev.startTime || ''})`,

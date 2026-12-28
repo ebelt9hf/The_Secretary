@@ -20,6 +20,7 @@ import type {
   SetupWizardViewState,
   TutorialStepDescriptor,
 } from '../types/secretary';
+import { setPlannerEvents } from '../store/domain/plannerDataStore';
 
 // Legacy globals from unmigrated scripts (retired progressively in 3.8c-3.8h)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -309,7 +310,7 @@ export const TutorialController = {
         tags: ['General', 'Secretary', 'Tutorial'],
       };
 
-      w.plannerEvents = [...events, introEvent];
+      setPlannerEvents([...events, introEvent]);
       if (typeof w.savePlanner === 'function') {
         try {
           await w.savePlanner();

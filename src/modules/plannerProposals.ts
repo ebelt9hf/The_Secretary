@@ -1,3 +1,4 @@
+import { addPlannerEvents, type EventDraft } from '../store/domain/plannerDataStore';
 // Extracted companion module from js/app-planner.js (lines 1795-2346)
 // Replaces legacy `js/app-planner-proposals.js`.
 // ═══ External Agent Planner Proposals Engine ═══
@@ -34,15 +35,15 @@ export interface PlannerProposal {
 }
 
 interface PlannerEventLike {
-  id?: string;
-  proposalId?: string;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly proposalId?: string;
+  readonly [key: string]: unknown;
 }
 
 declare let plannerProposals: PlannerProposal[];
 declare let showPlannerProposals: boolean;
 declare let _lastProposalsJSON: string;
-declare let plannerEvents: PlannerEventLike[];
+declare const plannerEvents: PlannerEventLike[];
 
 declare const StorageAPI: {
   hasPlannerProposals?: () => Promise<boolean>;
@@ -595,7 +596,7 @@ async function savePlannerProposals(): Promise<void> {
 async function quickAcceptPlannerProposal(proposalId: string): Promise<void> {
   const proposal = getPlannerProposals().find(p => p.id === proposalId);
   if (!proposal) return;
-  const newEvent: PlannerEventLike = {
+  const newEvent: EventDraft<PlannerEventLike> = {
     id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
     proposalId: proposal.id,
     title: proposal.title || t('planner.event'),
@@ -617,7 +618,7 @@ async function quickAcceptPlannerProposal(proposalId: string): Promise<void> {
   if (proposal.originalTimezone) newEvent.originalTimezone = proposal.originalTimezone;
   if (proposal.originalStartTime) newEvent.originalStartTime = proposal.originalStartTime;
   if (proposal.originalDate) newEvent.originalDate = proposal.originalDate;
-  plannerEvents = [...plannerEvents, newEvent];
+  addPlannerEvents(newEvent);
   await savePlanner();
   await markPlannerProposalAccepted(proposal.id);
   _emitPlannerProposalEvent('planner:changed', {

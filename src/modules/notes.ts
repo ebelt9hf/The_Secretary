@@ -17,6 +17,7 @@ import {
 import { touchNotes } from '../store/domain/notesStore';
 import { touchTodos } from '../store/domain/todosStore';
 import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
+import { addPlannerEvents, changePlannerEvent } from '../store/domain/plannerDataStore';
 
 interface NotesTodoRecord {
   id: string;
@@ -142,24 +143,24 @@ interface NoteEditsInput {
 }
 
 interface NotesPlannerEvent {
-  id: string;
-  type?: string;
-  title?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  todoId?: string;
-  prepForEventId?: string;
-  noteId?: string;
-  linkedNoteIds?: string[];
-  linkedTodoIds?: string[];
-  workstream?: string;
-  workstreams?: string[];
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  [key: string]: unknown;
+  readonly id: string;
+  readonly type?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly todoId?: string;
+  readonly prepForEventId?: string;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly linkedTodoIds?: readonly string[];
+  readonly workstream?: string;
+  readonly workstreams?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface MetadataShardMeta {
@@ -218,7 +219,7 @@ declare let _manifestSaveInFlight: boolean;
 declare let _manifestSavePending: boolean;
 declare let _manifestSavePendingWaiters: Array<{ resolve: () => void; reject: (err: unknown) => void }>;
 declare let currentNote: NotesRecord | null | undefined;
-declare let plannerEvents: NotesPlannerEvent[];
+declare const plannerEvents: NotesPlannerEvent[];
 declare let noteGraphIndex: NoteGraphIndexState;
 
 declare const activeTab: string;
@@ -1991,7 +1992,7 @@ async function syncLabelRenameAcrossEntities(type: string, fromLabel: string, to
       if (!evt) return;
       const evtField = evt[field];
       if (Array.isArray(evtField) && evtField.includes(source)) {
-        evt[field] = normalizeLabelList(evtField.map(tag => tag === source ? target : tag));
+        changePlannerEvent(evt, { [field]: normalizeLabelList(evtField.map(tag => tag === source ? target : tag)) });
         plannerChanged = true;
       }
     });
@@ -2035,7 +2036,7 @@ async function syncLabelRemovalAcrossEntities(type: string, label: string): Prom
       if (!evt) return;
       const evtField = evt[field];
       if (Array.isArray(evtField) && evtField.includes(source)) {
-        evt[field] = normalizeLabelList(evtField.filter(tag => tag !== source));
+        changePlannerEvent(evt, { [field]: normalizeLabelList(evtField.filter(tag => tag !== source)) });
         plannerChanged = true;
       }
     });
@@ -2079,8 +2080,8 @@ async function syncLabelPromotionAcrossEntities(sourceType: string, label: strin
       if (!evt) return;
       const evtSourceField = evt[sourceField];
       if (Array.isArray(evtSourceField) && evtSourceField.includes(source)) {
-        evt[sourceField] = normalizeLabelList(evtSourceField.filter(tag => tag !== source));
-        evt[targetField] = normalizeLabelList([...((evt[targetField] as string[] | undefined) || []), target]);
+        changePlannerEvent(evt, { [sourceField]: normalizeLabelList(evtSourceField.filter(tag => tag !== source)) });
+        changePlannerEvent(evt, { [targetField]: normalizeLabelList([...((evt[targetField] as string[] | undefined) || []), target]) });
         plannerChanged = true;
       }
     });
@@ -2134,7 +2135,7 @@ async function syncLabelSplitAcrossEntities(sourceType: string, sourceLabel: str
       if (!evt) return;
       const evtField = evt[field];
       if (Array.isArray(evtField) && evtField.includes(source)) {
-        evt[field] = normalizeLabelList(evtField.map(tag => tag === source ? target : tag));
+        changePlannerEvent(evt, { [field]: normalizeLabelList(evtField.map(tag => tag === source ? target : tag)) });
         plannerChanged = true;
       }
     });
@@ -3255,23 +3256,23 @@ async function assignRecoveredNoteToBlocById(noteId: string, eventId: string, ro
   const note = await finalizeRecoveredNote(noteId, { save: false, silent: true, rowId });
   if (!note) return false;
 
-  event.noteId = note.id;
+  changePlannerEvent(event, { noteId: note.id });
   if (typeof normalizePlannerLinkedNoteIds === 'function') {
-    event.linkedNoteIds = normalizePlannerLinkedNoteIds([note.id, ...(event.linkedNoteIds || [])], note.id);
+    changePlannerEvent(event, { linkedNoteIds: normalizePlannerLinkedNoteIds([note.id, ...(event.linkedNoteIds || [])], note.id) });
   } else {
     const existing = Array.isArray(event.linkedNoteIds) ? event.linkedNoteIds : [];
-    event.linkedNoteIds = [note.id!, ...existing.filter(id => id !== note.id)];
+    changePlannerEvent(event, { linkedNoteIds: [note.id!, ...existing.filter(id => id !== note.id)] });
   }
 
   if (event.type === 'call' || event.type === 'sync') {
     events.forEach(pe => {
       if (pe && pe.type === 'prep' && pe.prepForEventId === event.id) {
-        pe.noteId = note.id;
+        changePlannerEvent(pe, { noteId: note.id });
         if (typeof normalizePlannerLinkedNoteIds === 'function') {
-          pe.linkedNoteIds = normalizePlannerLinkedNoteIds([note.id, ...(pe.linkedNoteIds || [])], note.id);
+          changePlannerEvent(pe, { linkedNoteIds: normalizePlannerLinkedNoteIds([note.id, ...(pe.linkedNoteIds || [])], note.id) });
         } else {
           const peExisting = Array.isArray(pe.linkedNoteIds) ? pe.linkedNoteIds : [];
-          pe.linkedNoteIds = [note.id!, ...peExisting.filter(id => id !== note.id)];
+          changePlannerEvent(pe, { linkedNoteIds: [note.id!, ...peExisting.filter(id => id !== note.id)] });
         }
       }
     });
@@ -3484,7 +3485,7 @@ async function handleTodoScheduling(todoId: string, todoTitle: string, scheduleO
         linkedNoteIds: [],
         linkedTodoIds: []
       };
-      plannerEvents = [...plannerEvents, newEvent];
+      addPlannerEvents(newEvent);
       if (typeof savePlanner === 'function') {
         await savePlanner();
       }

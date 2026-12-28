@@ -52,6 +52,7 @@ import type {
   TodosBoardViewState,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
+import { changePlannerEvent } from '../store/domain/plannerDataStore';
 
 // ─── File-Local Types & Legacy Global Declarations ──────────────────────────
 
@@ -165,15 +166,15 @@ interface BoardColleagueRecord {
 }
 
 interface BoardPlannerEvent {
-  id?: string;
-  title?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  type?: string;
-  todoId?: string;
-  linkedTodoIds?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly type?: string;
+  readonly todoId?: string;
+  readonly linkedTodoIds?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface TodoDueDateInfo {
@@ -1484,12 +1485,12 @@ async function deleteTodoById(todoId: string, { confirmDelete = true }: { confir
     plannerEvents.forEach(pe => {
       if (!pe) return;
       if (String(pe.todoId || '').trim() === String(todoId)) {
-        pe.todoId = '';
-        if (pe.type === 'todo') pe.type = 'work';
+        changePlannerEvent(pe, { todoId: '' });
+        if (pe.type === 'todo') changePlannerEvent(pe, { type: 'work' });
         plannerChanged = true;
       }
       if (Array.isArray(pe.linkedTodoIds) && pe.linkedTodoIds.includes(todoId)) {
-        pe.linkedTodoIds = pe.linkedTodoIds.filter(id => id !== todoId);
+        changePlannerEvent(pe, { linkedTodoIds: pe.linkedTodoIds.filter(id => id !== todoId) });
         plannerChanged = true;
       }
     });
@@ -2684,11 +2685,11 @@ async function confirmExecuteTodoMerge(): Promise<void> {
       let plannerChanged = false;
       plannerEvents.forEach(evt => {
         if (evt.todoId === secondaryId) {
-          evt.todoId = primaryId;
+          changePlannerEvent(evt, { todoId: primaryId });
           plannerChanged = true;
         }
         if (Array.isArray(evt.linkedTodoIds) && evt.linkedTodoIds.includes(secondaryId)) {
-          evt.linkedTodoIds = evt.linkedTodoIds.map(id => id === secondaryId ? primaryId : id);
+          changePlannerEvent(evt, { linkedTodoIds: evt.linkedTodoIds.map(id => id === secondaryId ? primaryId : id) });
           plannerChanged = true;
         }
       });

@@ -152,22 +152,22 @@ interface TopicTodoEntry {
 }
 
 interface TopicMeetingEvent {
-  id?: string;
-  title?: string;
-  type?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  description?: string;
-  workstream?: string;
-  major_topic_tags?: string[];
-  group_tags?: string[];
-  topic_tags?: string[];
-  noteId?: string;
-  linkedNoteIds?: string[];
-  collaborators?: string[];
-  collaboratorIds?: string[];
-  context?: string;
+  readonly id?: string;
+  readonly title?: string;
+  readonly type?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly description?: string;
+  readonly workstream?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly collaborators?: readonly string[];
+  readonly collaboratorIds?: readonly string[];
+  readonly context?: string;
 }
 
 interface WorkstreamChatData {
@@ -1100,7 +1100,7 @@ async function synthesizeWorkstreamMemoryWithAI(
     date: string;
     startTime: string;
     endTime: string;
-    collaborators: string[];
+    collaborators: readonly string[];
     context: string;
   }> = [];
   try {

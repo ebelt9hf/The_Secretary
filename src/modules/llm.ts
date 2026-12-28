@@ -32,6 +32,7 @@ import type {
   NoteEditorAiActionState,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
+import { addPlannerEvents, setPlannerEvents, type EventDraft } from '../store/domain/plannerDataStore';
 
 interface LLMNoteRecord {
   id?: string;
@@ -85,19 +86,19 @@ interface LLMTodoRecord {
 }
 
 interface LLMPlannerEventRecord {
-  id?: string;
-  type?: string;
-  title?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  workstream?: string;
-  noteId?: string;
-  linkedNoteIds?: string[];
-  collaborators?: string[];
-  description?: string;
-  context?: string;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly type?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly workstream?: string;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly collaborators?: readonly string[];
+  readonly description?: string;
+  readonly context?: string;
+  readonly [key: string]: unknown;
 }
 
 interface LLMDecisionRecord {
@@ -304,7 +305,7 @@ interface LLMDummyWeekOptions {
 declare let currentNote: LLMNoteRecord | null | undefined;
 declare let manifest: LLMNoteRecord[];
 declare let todosManifest: LLMTodoRecord[];
-declare let plannerEvents: LLMPlannerEventRecord[];
+declare const plannerEvents: LLMPlannerEventRecord[];
 declare let activeInspectorTab: string;
 
 declare const settings: {
@@ -7093,16 +7094,16 @@ Return ONLY a raw JSON object conforming exactly to this schema (no markdown wra
     'Agenda Structure Generation'
   );
 
-  const events: LLMPlannerEventRecord[] = agendaRes.parsed?.events || [];
+  const events: Array<EventDraft<LLMPlannerEventRecord>> = agendaRes.parsed?.events || [];
   console.log(`Step 3 complete. Generated ${events.length} events.`);
 
   const startLastWeekStr = formatDate(lastMon);
   const endNextWeekStr = formatDate(new Date(nextMon.getTime() + 6 * 24 * 60 * 60 * 1000));
 
   // Filter out existing events within this 3-week boundary to overwrite with the new simulation
-  plannerEvents = plannerEvents.filter(e => {
+  setPlannerEvents(plannerEvents.filter(e => {
     return !e || !e.date || e.date < startLastWeekStr || e.date > endNextWeekStr;
-  });
+  }));
 
   // Assign IDs to events upfront so they are ready for the planner array
   for (const event of events) {
@@ -7122,7 +7123,7 @@ Return ONLY a raw JSON object conforming exactly to this schema (no markdown wra
   // Step 4: Generate meeting notes for Last Week and Current Week ONLY (Next Week is future scheduled blocks only)
   console.log(`Step 4: Generating meeting notes for past/present events with concurrency ${concurrency}... (Next week events will only have calendar blocks)`);
 
-  const processEvent = async (event: LLMPlannerEventRecord, workerIdx: number): Promise<void> => {
+  const processEvent = async (event: EventDraft<LLMPlannerEventRecord>, workerIdx: number): Promise<void> => {
     // Only generate meeting notes for past/present days (Last Week & Current Week), never for Next Week
     const isFutureNextWeek = Boolean(event.date && event.date > endCurrentWeekStr);
 
@@ -7230,7 +7231,7 @@ Return ONLY the raw markdown content. Do not wrap the response in markdown block
       }
     }
 
-    plannerEvents = [...plannerEvents, event];
+    addPlannerEvents(event);
   };
 
   // Implement the worker queue (will process sequentially if concurrency === 1)

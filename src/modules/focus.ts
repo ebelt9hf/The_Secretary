@@ -69,11 +69,11 @@ interface FocusParsedNote {
 }
 
 interface FocusPlannerEvent {
-  type?: string;
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  recurrenceId?: string;
+  readonly type?: string;
+  readonly date?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly recurrenceId?: string;
 }
 
 interface FocusWindow {

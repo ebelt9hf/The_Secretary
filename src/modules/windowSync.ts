@@ -5,6 +5,7 @@ import {
   getSummaryEditorElement,
 } from '../store/noteEditorHostStore';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
+import { changePlannerEvent } from '../store/domain/plannerDataStore';
 
 /**
  * Cross-window sync broadcast and refresh.
@@ -36,12 +37,12 @@ interface SyncNoteItem {
 }
 
 interface SyncPlannerEvent {
-  noteId?: string;
-  linkedNoteIds?: string[];
-  todoId?: string;
-  linkedTodoIds?: string[];
-  type?: string;
-  [key: string]: unknown;
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly todoId?: string;
+  readonly linkedTodoIds?: readonly string[];
+  readonly type?: string;
+  readonly [key: string]: unknown;
 }
 
 interface SyncTodoItem {
@@ -413,11 +414,11 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
         plannerEvents.forEach(pe => {
           if (!pe) return;
           if (String(pe.noteId || '').trim() === noteId) {
-            pe.noteId = '';
+            changePlannerEvent(pe, { noteId: '' });
             plannerChanged = true;
           }
           if (Array.isArray(pe.linkedNoteIds) && pe.linkedNoteIds.includes(noteId)) {
-            pe.linkedNoteIds = pe.linkedNoteIds.filter(id => id !== noteId);
+            changePlannerEvent(pe, { linkedNoteIds: pe.linkedNoteIds.filter(id => id !== noteId) });
             plannerChanged = true;
           }
         });
@@ -476,12 +477,12 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
         plannerEvents.forEach(pe => {
           if (!pe) return;
           if (String(pe.todoId || '').trim() === String(todoId)) {
-            pe.todoId = '';
-            if (pe.type === 'todo') pe.type = 'work';
+            changePlannerEvent(pe, { todoId: '' });
+            if (pe.type === 'todo') changePlannerEvent(pe, { type: 'work' });
             plannerChanged = true;
           }
           if (Array.isArray(pe.linkedTodoIds) && pe.linkedTodoIds.includes(todoId)) {
-            pe.linkedTodoIds = pe.linkedTodoIds.filter(id => id !== todoId);
+            changePlannerEvent(pe, { linkedTodoIds: pe.linkedTodoIds.filter(id => id !== todoId) });
             plannerChanged = true;
           }
         });

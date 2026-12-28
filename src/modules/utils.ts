@@ -20,6 +20,7 @@ import { getDrElement } from "../store/dailyReviewStore";
 import { getContainerElement } from "../store/noteEditorHostStore";
 import { getTodoEditOverlayElement } from "../store/todosOverlaysStore";
 import { overlaysRepository } from "../store/ui/overlaysRepository";
+import { changePlannerEvent } from '../store/domain/plannerDataStore';
 
 export interface UtilsColleagueRecord {
   id?: string;
@@ -69,26 +70,26 @@ export interface UtilsTodoRecord {
 }
 
 export interface UtilsPlannerEventRecord {
-  id?: string;
-  title?: string;
-  type?: string;
-  date?: string;
-  endDate?: string;
-  startTime?: string;
-  endTime?: string;
-  duration?: number | null;
-  allDay?: boolean;
-  description?: string;
-  withWhom?: unknown;
-  todoId?: string;
-  linkedTodoIds?: string[];
-  noteId?: string;
-  linkedNoteIds?: string[];
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  tags?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly title?: string;
+  readonly type?: string;
+  readonly date?: string;
+  readonly endDate?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
+  readonly duration?: number | null;
+  readonly allDay?: boolean;
+  readonly description?: string;
+  readonly withWhom?: unknown;
+  readonly todoId?: string;
+  readonly linkedTodoIds?: readonly string[];
+  readonly noteId?: string;
+  readonly linkedNoteIds?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 export interface UtilsTopicMemoryTagGroup {
@@ -214,7 +215,7 @@ declare function openLaneFocus(lane: string): void;
 declare function openNoteOverlay(path: string, ...args: unknown[]): Promise<void>;
 declare const openTodoOverlay: ((file: string) => void) | undefined;
 declare const perfTelemetry: Record<string, Record<string, number>> | undefined;
-declare let plannerEvents: UtilsPlannerEventRecord[];
+declare const plannerEvents: UtilsPlannerEventRecord[];
 declare const populateTagEditor: ((id: string, tags: string[], type: string) => void) | undefined;
 declare const previewLRUCache: Map<unknown, unknown> | undefined;
 declare const renderBoard: (() => void) | undefined;
@@ -2748,14 +2749,16 @@ export async function syncTagsBetweenBlocAndNote(
   const mergedTopics = mergeTagLists(noteTopics, eventTopics);
 
   let eventChanged = false;
-  event.group_tags = [...mergedGroups];
-  event.major_topic_tags = [...mergedMajors];
-  event.topic_tags = [...mergedTopics];
+  changePlannerEvent(event, {
+    group_tags: [...mergedGroups],
+    major_topic_tags: [...mergedMajors],
+    topic_tags: [...mergedTopics],
+  });
   if (JSON.stringify(eventGroups) !== JSON.stringify(mergedGroups) ||
       JSON.stringify(eventMajors) !== JSON.stringify(mergedMajors) ||
       JSON.stringify(eventTopics) !== JSON.stringify(mergedTopics)) {
     eventChanged = true;
-    event.tags = [...new Set([...mergedGroups, ...mergedMajors, ...mergedTopics])];
+    changePlannerEvent(event, { tags: [...new Set([...mergedGroups, ...mergedMajors, ...mergedTopics])] });
   }
 
   // Also sync to any other plannerEvents linked to this note
@@ -2769,10 +2772,12 @@ export async function syncTagsBetweenBlocAndNote(
         if (JSON.stringify(peG) !== JSON.stringify(mergedGroups) ||
             JSON.stringify(peM) !== JSON.stringify(mergedMajors) ||
             JSON.stringify(peT) !== JSON.stringify(mergedTopics)) {
-          pe.group_tags = [...mergedGroups];
-          pe.major_topic_tags = [...mergedMajors];
-          pe.topic_tags = [...mergedTopics];
-          pe.tags = [...new Set([...mergedGroups, ...mergedMajors, ...mergedTopics])];
+          changePlannerEvent(pe, {
+            group_tags: [...mergedGroups],
+            major_topic_tags: [...mergedMajors],
+            topic_tags: [...mergedTopics],
+            tags: [...new Set([...mergedGroups, ...mergedMajors, ...mergedTopics])],
+          });
           eventChanged = true;
         }
       }
