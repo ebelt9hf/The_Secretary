@@ -10,6 +10,7 @@ import {
 } from '../store/appChromeStore';
 import { useScreen } from '../store/navigationStore';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
+import { AppUpdateBanner } from './AppUpdateBanner';
 import { AppVersionBanner } from './AppVersionBanner';
 import {
   AlertCircleIcon,
@@ -199,6 +200,7 @@ export function ConnectScreen(): React.ReactElement {
             {t('landing.description')}
           </p>
           <AppVersionBanner variant="landing" />
+          <AppUpdateBanner variant="landing" />
 
           <p className="connect-note-hint">{isNoteLinkDetected ? t('common.noteLinkDetected') : null}</p>
           <p className="connect-status-hint" id="connect-status-hint" aria-live="polite">

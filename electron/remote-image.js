@@ -5,6 +5,18 @@ function startsWith(bytes, signature, offset = 0) {
   return Buffer.from(bytes.subarray(offset, offset + signature.length)).toString('latin1') === signature;
 }
 
+/** One step at a time: a single pattern for all of it can take forever on a file that is made for that. */
+function isSvg(text) {
+  let rest = text.replace(/^\uFEFF/, '').trimStart();
+  for (;;) {
+    const end = rest.startsWith('<!--') ? '-->' : /^<(?:\?xml|!DOCTYPE)/i.test(rest) && '>';
+    if (!end) return /^<svg[\s>]/i.test(rest);
+    const at = rest.indexOf(end);
+    if (at < 0) return false;
+    rest = rest.slice(at + end.length).trimStart();
+  }
+}
+
 /** The real type, from the content itself. A login page that answers instead of the picture has none. */
 function imageType(bytes) {
   if (startsWith(bytes, '\x89PNG')) return 'image/png';
@@ -13,10 +25,7 @@ function imageType(bytes) {
   if (startsWith(bytes, 'RIFF') && startsWith(bytes, 'WEBP', 8)) return 'image/webp';
   if (startsWith(bytes, 'BM')) return 'image/bmp';
   if (startsWith(bytes, 'ftypavif', 4)) return 'image/avif';
-  if (/^\uFEFF?\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/i.test(Buffer.from(bytes.subarray(0, 4096)).toString('utf8'))) {
-    return 'image/svg+xml';
-  }
-  return null;
+  return isSvg(Buffer.from(bytes.subarray(0, 4096)).toString('utf8')) ? 'image/svg+xml' : null;
 }
 
 /** The content of an address, or null if it cannot be read or is too large. */

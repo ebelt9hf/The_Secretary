@@ -27,6 +27,14 @@ describe('The desktop app downloads pictures', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it('and recognizes a drawing after comments, also in a file made to keep the app busy', async () => {
+    const type = async (body) => (await downloadImage('https://a.example/x', answer(body)))?.slice(0, 18) ?? null;
+    expect(await type('\uFEFF<?xml version="1.0"?>\n<!-- a > b -->\n<!DOCTYPE svg>\n<!-- c --> <svg width="1"/>')).toBe('data:image/svg+xml');
+    const start = performance.now();
+    expect(await type(`<!--${'--><!--'.repeat(500)}`)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it('and stops at a size limit', async () => {
     let sent = 0;
     const endless = new ReadableStream({

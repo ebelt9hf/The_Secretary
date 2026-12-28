@@ -2449,6 +2449,8 @@ html.is-electron-linux:not(.is-fullscreen) body .topbar-main-row{margin-right:va
 
 .app-version-banner .version-banner-btn {
   display: inline-flex;
+  border: none;
+  font-family: inherit;
   align-items: center;
   gap: 5px;
   padding: 4px 10px;

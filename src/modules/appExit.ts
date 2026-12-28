@@ -80,7 +80,7 @@ type AppExitWindow = Window & {
   executeSaveAndExitWithProgressBar?: (options?: ExitProgressOptions) => Promise<boolean>;
   showAppCloseProgressDialog?: (message?: string) => CloseProgressController;
   resolveCloudExitDialog?: (choice?: string) => void;
-  handleMainWindowCloseRequest?: () => Promise<boolean>;
+  handleMainWindowCloseRequest?: (options?: { isConfirmed?: boolean }) => Promise<boolean>;
 };
 
 interface ExitProgressOptions {
@@ -242,7 +242,8 @@ export async function saveListsToQuit(): Promise<boolean> {
   return isSaved;
 }
 
-export async function handleMainWindowCloseRequest(): Promise<boolean> {
+/** With `isConfirmed`, it saves and quits without asking first, for example to restart with an update. */
+export async function handleMainWindowCloseRequest({ isConfirmed = false }: { isConfirmed?: boolean } = {}): Promise<boolean> {
   if (gExit._isExiting) return true;
   if (gExit._isClosePromptActive) {
     const isPromptVisible =
@@ -285,7 +286,9 @@ export async function handleMainWindowCloseRequest(): Promise<boolean> {
   gExit._isClosePromptActive = true;
   let exitAction = 'close';
   try {
-    if (isCloudMode) {
+    if (isConfirmed) {
+      exitAction = 'close';
+    } else if (isCloudMode) {
       const cloudDialogFn = typeof w.showCloudExitConfirmDialog === 'function' ? w.showCloudExitConfirmDialog : showCloudExitConfirmDialog;
       exitAction = await cloudDialogFn();
     } else {

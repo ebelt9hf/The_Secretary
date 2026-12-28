@@ -3,6 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { useCloudSyncUiState, usePwaInstallable, usePwaStandalone } from '../../store/appChromeStore';
 import { openAppModal } from '../../store/modalStore';
 import { useActivePrefsTab, usePrefsForm } from '../../store/prefsStore';
+import { CheckForUpdatesRow } from '../AppUpdateBanner';
 import { cloudSyncRepository } from '../../store/ui/cloudSyncRepository';
 import { CloudCheckIcon, FolderIcon, RefreshIcon, UserIcon } from '../ui/Icons';
 import { PasswordField } from '../ui/ModalPrimitives';
@@ -285,6 +286,7 @@ export function PrefsSystemSection({
             {appVersion}
           </span>
         </SettingRow>
+        <CheckForUpdatesRow />
       </PrefsSection>
 
       <PrefsSection id="prefs-sec-folder" style={systemStyle} title={t('prefs.folder', 'Folder')} titleI18n="prefs.folder">

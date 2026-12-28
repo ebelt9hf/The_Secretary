@@ -18,6 +18,7 @@ import {
   DownloadIcon,
   ExternalLinkIcon,
 } from './ui/Icons';
+import { useAppUpdate } from '../services/appUpdate';
 import { StatusBanner } from './ui/StatusBanner';
 
 /**
@@ -52,10 +53,13 @@ export function AppVersionBanner({
   const { t } = useI18n();
   const { versionBanner, versionBannerDismissed } = useAppChromeState();
 
+  const hasOwnUpdate = useAppUpdate().phase !== 'none';
+
   const status = versionBanner?.status || '';
   const isVisible =
     Boolean(versionBanner) &&
     !versionBannerDismissed &&
+    !(status === 'update_available' && hasOwnUpdate) && // offered in its own banner
     status !== 'up_to_date' &&
     status !== 'unknown';
 

@@ -79,6 +79,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('main-window-close-request', handler);
     return () => ipcRenderer.removeListener('main-window-close-request', handler);
   },
+  checkForUpdate: () => ipcRenderer.invoke('check-for-update'),
+  downloadUpdate: () => ipcRenderer.invoke('download-update'),
+  restartForUpdate: (isWanted) => ipcRenderer.invoke('restart-for-update', isWanted),
+  onUpdateProgress: (callback) => {
+    const handler = (event, percent) => callback(percent);
+    ipcRenderer.on('update-progress', handler);
+    return () => ipcRenderer.removeListener('update-progress', handler);
+  },
   closeAppConfirmed: () => ipcRenderer.send('app-close-confirmed'),
   closeOtherWindowsToQuit: (texts) => ipcRenderer.invoke('close-other-windows-to-quit', texts),
   onRequestSave: (callback) => {

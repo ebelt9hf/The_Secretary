@@ -27,6 +27,7 @@ import { TrashBinModal } from './components/TrashBinModal';
 import { RetroPanel } from './components/RetroPanel';
 import { TopbarNav } from './components/TopbarNav';
 import { FocusPipHud } from './components/FocusPipHud';
+import { AppUpdateBanner } from './components/AppUpdateBanner';
 import { AppChromeBridgeHost, AppVersionBanner } from './components/AppVersionBanner';
 import { TutorialOverlay } from './components/TutorialOverlay';
 import { ConnectScreen } from './components/ConnectScreen';
@@ -110,6 +111,7 @@ export function App({ appMode }: AppProps = {}): React.ReactElement {
               <NotesWorkstreamBar />
             </div>
             <AppVersionBanner variant="main" />
+            <AppUpdateBanner variant="main" />
             <FilterBar />
             <div className="app-body" id="app-body" ref={registerAppBodyElement}>
               <div

@@ -1,6 +1,7 @@
 import { getSettings } from '../store/domain/settingsStore';
 import { setFloatingChatOpenStore } from '../store/appChromeStore';
 import { getFloatingChatWindowEl } from '../store/chatPanelStore';
+import { startAppUpdateChecks } from './appUpdate';
 
 /**
  * Application startup & lifecycle bootstrap service (Step 3.5b).
@@ -129,6 +130,9 @@ export function startSecretaryApp(): void {
     });
     g.FirebaseSyncService.listenAppVersion?.();
   }
+
+  const isMainWindow = !['note-window-standalone', 'secretary-window-standalone'].some((name) => document.body.classList.contains(name));
+  if (isMainWindow) startAppUpdateChecks();
 
   const listenAction = g.AppBridge?.onAppAction || g.electronAPI?.onAppAction;
   if (listenAction) {

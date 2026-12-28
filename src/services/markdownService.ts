@@ -9,13 +9,7 @@ export function initMarkdownService(): TurndownServiceInstance | null {
 
   try {
     if (typeof window.marked?.setOptions === 'function') {
-      window.marked.setOptions({
-        gfm: true,
-        breaks: false,
-        headerIds: false,
-        mangle: false,
-        smartLists: true,
-      });
+      window.marked.setOptions({ gfm: true, breaks: false });
     }
   } catch (err) {
     console.warn('Could not set marked options', err);
