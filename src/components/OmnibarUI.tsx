@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
+import { shortMonthName, twoLetterDayNames } from '../services/dateNames';
 import {
   ArchiveIcon,
   BarChartIcon,
@@ -34,8 +35,6 @@ import {
   useOmnibarState,
 } from '../store/omnibarStore';
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
-const WEEKDAY_LABELS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const;
 const QUICK_TIMES = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '15:30', '16:00', '17:00'] as const;
 
 const ENTRY_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
@@ -226,7 +225,7 @@ function OmnibarDateTimePopover({
           ‹
         </button>
         <span>
-          {MONTH_NAMES[month] || MONTH_NAMES[0]} {year}
+          {shortMonthName(month)} {year}
         </span>
         <button
           type="button"
@@ -242,7 +241,7 @@ function OmnibarDateTimePopover({
       </div>
 
       <div className="omnibar-cal-grid">
-        {WEEKDAY_LABELS.map((day) => (
+        {twoLetterDayNames().map((day) => (
           <div key={day} className="omnibar-cal-day-label">
             {day}
           </div>

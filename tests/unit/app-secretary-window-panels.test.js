@@ -377,16 +377,16 @@ Agreed decision: !decision:active Adopt companion window for Secretary
       expect(textarea).toBeTruthy();
 
       AIChatController.triggerQuickCommand('find-decisions');
-      expect(textarea.value).toContain('decisions');
+      expect(textarea.value).toBe('chat.promptFindDecisions');
 
       AIChatController.triggerQuickCommand('create-task');
-      expect(textarea.value).toContain('task');
+      expect(textarea.value).toBe('chat.promptCreateTask');
 
       AIChatController.triggerQuickCommand('search-colleagues');
-      expect(textarea.value).toContain('colleague');
+      expect(textarea.value).toBe('chat.promptSearchColleagues');
 
       AIChatController.triggerQuickCommand('synthesize-memory');
-      expect(textarea.value).toContain('memory');
+      expect(textarea.value).toBe('chat.promptSynthesizeMemory');
     });
   });
 });

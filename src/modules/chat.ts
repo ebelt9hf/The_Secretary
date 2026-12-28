@@ -1,3 +1,4 @@
+import { appLocale } from '../services/dateNames';
 import {
   chatPanelStoreBridge,
   getChatBodyElement,
@@ -35,6 +36,7 @@ import type {
   RetroPlannerEvent,
   RetroTodoEntry,
 } from '../types/secretary';
+import { getLanguageName } from '../services/constants';
 import { iconHtml } from '../services/iconHtml';
 
 interface ChatNoteEntry extends RetroNoteEntry {
@@ -1545,13 +1547,13 @@ const AIChatController = {
       } else if (actionType === 'create_event') {
         icon = iconHtml('calendar');
         title = t('chat.suggCreateEvent') || 'Schedule Meeting';
-        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> on ${escH(act.properties?.date || '')} at ${escH(act.properties?.time || '')}`;
+        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> · ${escH(act.properties?.date || '')} · ${escH(act.properties?.time || '')}`;
         const collabs = AIChatController.extractCollaboratorsFromProps(act.properties);
         if (collabs.collaborators && collabs.collaborators.length > 0) {
-          bodyText += ` with ${escH(collabs.collaborators.join(', '))}`;
+          bodyText += ` · ${escH(collabs.collaborators.join(', '))}`;
         }
         if (act.properties?.noteTitle) {
-          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} Note: "${escH(act.properties.noteTitle)}"</small>`;
+          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} ${escH(t('common.note'))}: "${escH(act.properties.noteTitle)}"</small>`;
         }
       } else if (actionType === 'update_event' || actionType === 'modify_event' || actionType === 'update_block' || actionType === 'modify_block') {
         icon = iconHtml('edit');
@@ -1559,21 +1561,21 @@ const AIChatController = {
         bodyText = `<strong>${escH(act.properties?.title || '')}</strong> on ${escH(act.properties?.date || '')}`;
         const collabs = AIChatController.extractCollaboratorsFromProps(act.properties);
         if (collabs.collaborators && collabs.collaborators.length > 0) {
-          bodyText += ` with ${escH(collabs.collaborators.join(', '))}`;
+          bodyText += ` · ${escH(collabs.collaborators.join(', '))}`;
         }
         if (act.properties?.noteTitle) {
-          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} Note: "${escH(act.properties.noteTitle)}"</small>`;
+          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} ${escH(t('common.note'))}: "${escH(act.properties.noteTitle)}"</small>`;
         }
       } else if (actionType === 'schedule_task') {
         icon = iconHtml('calendar');
         title = t('chat.suggScheduleTask') || 'Schedule Task';
-        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (${escH(t('planner.durationLabel') || 'Duration')}: ${escH(act.properties?.duration || 30)} min, Date: ${escH(act.properties?.date || 'tomorrow')})`;
+        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (${escH(t('planner.durationLabel') || 'Duration')}: ${escH(act.properties?.duration || 30)} min, ${escH(act.properties?.date || t('planner.tomorrow'))})`;
         const collabs = AIChatController.extractCollaboratorsFromProps(act.properties);
         if (collabs.collaborators && collabs.collaborators.length > 0) {
-          bodyText += ` with ${escH(collabs.collaborators.join(', '))}`;
+          bodyText += ` · ${escH(collabs.collaborators.join(', '))}`;
         }
         if (act.properties?.noteTitle) {
-          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} Note: "${escH(act.properties.noteTitle)}"</small>`;
+          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} ${escH(t('common.note'))}: "${escH(act.properties.noteTitle)}"</small>`;
         }
       } else if (actionType === 'create_colleague') {
         icon = iconHtml('users');
@@ -1585,9 +1587,9 @@ const AIChatController = {
         bodyText = `<strong>${escH(act.properties?.name || act.properties?.label || '')}</strong>`;
       } else if (actionType === 'ask_questions') {
         icon = iconHtml('help');
-        title = 'Précisions requises';
+        title = t('chat.clarificationTitle');
         const numQ = Array.isArray(act.properties?.questions) ? act.properties.questions.length : 0;
-        bodyText = `L'assistant a besoin de précisions (${numQ} question(s) en attente).`;
+        bodyText = escH(t('chat.clarificationBody', { count: numQ }));
       } else {
         bodyText = escH(JSON.stringify(act.properties));
       }
@@ -1819,7 +1821,7 @@ const AIChatController = {
 
         const todo = {
           id: todoId,
-          title: String(props.title || 'Task from Chat').slice(0, 120),
+          title: String(props.title || t('chat.taskFromChat')).slice(0, 120),
           priority: priority,
           eisenhowerQuadrant: quadrant,
           eisenhowerX: Math.round(x * 10) / 10,
@@ -1854,7 +1856,7 @@ const AIChatController = {
         act.createdId = todoId;
         this.saveCurrentConversation();
         const toastMsg = isExternalAssignee
-          ? `${t('chat.suggTodoCreated') || 'Task created!'} (Pending Communication with ${todo.owner})`
+          ? `${t('chat.suggTodoCreated') || 'Task created!'} (${t('todo.pendingCommunication')}: ${todo.owner})`
           : (t('chat.suggTodoCreated') || 'Task created successfully!');
         toast(toastMsg);
       } 
@@ -1929,7 +1931,7 @@ const AIChatController = {
         const newNote = {
           id: noteId,
           path: path,
-          title: props.title || 'Note from Chat',
+          title: props.title || t('chat.noteFromChat'),
           date: todayStr,
           group_tags: [props.group || 'Daily'],
           major_topic_tags: [],
@@ -1972,7 +1974,7 @@ const AIChatController = {
           const newNote = {
             id: newNoteId,
             path: path,
-            title: props.noteTitle || props.note_title || (props.title ? `Note: ${props.title}` : 'Note from Chat'),
+            title: props.noteTitle || props.note_title || (props.title ? t('planner.deleteBlocNoteHint', { title: props.title }) : t('chat.noteFromChat')),
             date: props.date || todayStr,
             group_tags: ['Daily'],
             major_topic_tags: [],
@@ -1998,7 +2000,7 @@ const AIChatController = {
 
         const event = {
           id: eventId,
-          title: props.title || 'Meeting from Chat',
+          title: props.title || t('chat.meetingFromChat'),
           date: props.date || formatLocalDateValue(new Date()),
           startTime: startTime,
           endTime: endTime,
@@ -2074,7 +2076,7 @@ const AIChatController = {
             const newNote = {
               id: newNoteId,
               path: path,
-              title: props.noteTitle || props.note_title || `Note: ${event.title}`,
+              title: props.noteTitle || props.note_title || t('planner.deleteBlocNoteHint', { title: event.title }),
               date: props.date || event.date || todayStr,
               group_tags: ['Daily'],
               major_topic_tags: [],
@@ -2111,11 +2113,11 @@ const AIChatController = {
         }
       }
       else if (type === 'schedule_task') {
-        const title = String(props.title || 'Task from Chat').slice(0, 120);
+        const title = String(props.title || t('chat.taskFromChat')).slice(0, 120);
         const dateInput = props.date || 'tomorrow';
         const dateStr = this.resolveScheduleDate(dateInput);
         const duration = parseInt(String(props.duration ?? ''), 10) || 30;
-        const desc = props.description || 'Tâche planifiée via l\'assistant IA.';
+        const desc = props.description || t('chat.plannedByAssistant');
         
         // Support creating a note!
         let noteId = props.noteId || '';
@@ -2129,7 +2131,7 @@ const AIChatController = {
           const newNote = {
             id: newNoteId,
             path: path,
-            title: props.noteTitle || props.note_title || `Note: ${title}`,
+            title: props.noteTitle || props.note_title || t('planner.deleteBlocNoteHint', { title }),
             date: dateStr,
             group_tags: ['Daily'],
             major_topic_tags: [],
@@ -2155,16 +2157,16 @@ const AIChatController = {
         });
         act.createdId = result.id;
         this.saveCurrentConversation();
-        toast(`Planifié le ${result.date} de ${result.startTime} à ${result.endTime}`);
+        toast(t('chat.scheduledToast', { date: result.date, start: result.startTime, end: result.endTime }));
       }
       else if (type === 'create_colleague') {
         const name = props.name || props.label || 'New Colleague';
         const cleanName = name.trim();
-        if (!cleanName) throw new Error('Colleague name/label is required');
+        if (!cleanName) throw new Error(t('chat.colleagueNameMissing'));
         
         const normName = cleanName.toLowerCase();
         if (typeof colleaguesByNormLabel !== 'undefined' && colleaguesByNormLabel && colleaguesByNormLabel.has(normName)) {
-          throw new Error(`Colleague "${cleanName}" already exists`);
+          throw new Error(t('team.colleagueAlreadyExists', { name: cleanName }));
         }
 
         const id = (typeof resolveColleagueId === 'function') ? resolveColleagueId(cleanName, { allowCreate: true }) : '';
@@ -2250,7 +2252,7 @@ const AIChatController = {
       }
       else if (type === 'update_colleague' || type === 'modify_colleague') {
         const id = props.id || (typeof resolveColleagueId === 'function' ? resolveColleagueId(String(props.oldName || props.name || props.label || ''), { allowCreate: false, allowMe: false }) : '');
-        if (!id) throw new Error('Colleague not found');
+        if (!id) throw new Error(t('chat.colleagueNotFound'));
 
         if (typeof colleaguesDb === 'undefined' || !colleaguesDb) {
           throw new Error('Colleagues database not initialized');
@@ -2381,7 +2383,7 @@ const AIChatController = {
 
         act.createdId = id;
         this.saveCurrentConversation();
-        toast(t('chat.suggColleagueUpdated') || `Colleague "${activeName}" updated!`);
+        toast(t('chat.suggColleagueUpdated') || t('chat.colleagueUpdated', { name: activeName }));
       }
       else if (type === 'text_correction' || type === 'text_mutation' || type === 'correction') {
         const target = props.target_string || props.target || props.original || '';
@@ -2453,7 +2455,7 @@ const AIChatController = {
         toast(t('chat.suggCorrectionApplied') || 'Correction de texte appliquée !');
       }
       else if (type === 'log_decision' || type === 'create_decision' || type === 'decision') {
-        const title = String(props.title || props.text || props.decision || 'Décision').slice(0, 150);
+        const title = String(props.title || props.text || props.decision || t('llm.decision')).slice(0, 150);
         const status = props.status || 'active';
         const owner = props.owner || '';
         const reporter = props.reporter || '';
@@ -2581,7 +2583,7 @@ const AIChatController = {
       startTime: startTime,
       endTime: endTime,
       duration: durationMinutes,
-      description: description || 'Tâche planifiée via l\'assistant IA.',
+      description: description || t('chat.plannedByAssistant'),
       noteId: extra.noteId || '',
       linkedNoteIds: extra.noteId ? [extra.noteId] : [],
       collaboratorIds: extra.collaboratorIds || [],
@@ -2650,7 +2652,7 @@ const AIChatController = {
       // The suggestion was already accepted, open the created item's modal for editing
       const createdId = action.createdId;
       if (!createdId) {
-        toast("No created item ID found for this suggestion.", true);
+        toast(t('chat.actionUnavailable'), true);
         return;
       }
       if (type === 'create_todo' || type === 'update_todo' || type === 'modify_todo') {
@@ -2659,7 +2661,7 @@ const AIChatController = {
         if (typeof editPlannerEvent === 'function') {
           editPlannerEvent(createdId);
         } else {
-          toast("Planner event edit function not found.", true);
+          toast(t('chat.actionUnavailable'), true);
         }
       } else if (type === 'create_note') {
         const manifestList = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
@@ -2670,7 +2672,7 @@ const AIChatController = {
         if (name && typeof showCollaboratorModal === 'function') {
           showCollaboratorModal(name);
         } else {
-          toast("Colleague details modal not found or name invalid.", true);
+          toast(t('chat.actionUnavailable'), true);
         }
       }
     } else {
@@ -2687,7 +2689,7 @@ const AIChatController = {
             onCreated: (todo: ChatTodoEntry) => this.markSuggestionAccepted(msgIdx, actIdx, todo.id)
           });
         } else {
-          toast("New todo dialog function not found.", true);
+          toast(t('chat.actionUnavailable'), true);
         }
       } else if (type === 'create_event' || type === 'schedule_task') {
         if (typeof openPlanEventModal === 'function') {
@@ -2712,7 +2714,7 @@ const AIChatController = {
               : (typeof inferPlannerEventType === 'function' ? inferPlannerEventType(props.title, props.description || props.details) : 'call');
 
             prefill = {
-              title: props.title || 'Meeting from Chat',
+              title: props.title || t('chat.meetingFromChat'),
               date: props.date || formatLocalDateValue(new Date()),
               startTime: startTime,
               endTime: endTime,
@@ -2724,11 +2726,11 @@ const AIChatController = {
               noteId: props.noteId || ''
             };
           } else { // schedule_task
-            const title = String(props.title || 'Task from Chat').slice(0, 120);
+            const title = String(props.title || t('chat.taskFromChat')).slice(0, 120);
             const dateInput = props.date || 'tomorrow';
             const dateStr = this.resolveScheduleDate(dateInput);
             const duration = parseInt(String(props.duration ?? ''), 10) || 30;
-            const desc = props.description || props.details || 'Tâche planifiée via l\'assistant IA.';
+            const desc = props.description || props.details || t('chat.plannedByAssistant');
             prefill = {
               title: title,
               date: dateStr,
@@ -2742,7 +2744,7 @@ const AIChatController = {
           }
           openPlanEventModal(prefill);
         } else {
-          toast("Planner event dialog function not found.", true);
+          toast(t('chat.actionUnavailable'), true);
         }
       } else if (type === 'create_colleague') {
         const name = props.name || props.label;
@@ -2827,10 +2829,10 @@ const AIChatController = {
             AIChatController.renderMessages();
             toast(t('team.colleagueCreated', { name }) || `Colleague "${name}" created!`);
           } else {
-            toast("Could not create colleague.", true);
+            toast(t('chat.colleagueCreateFailed'), true);
           }
         } else {
-          toast("Colleague name/label property is missing.", true);
+          toast(t('chat.colleagueNameMissing'), true);
         }
       } else if (type === 'update_colleague' || type === 'modify_colleague') {
         const id = props.id || (typeof resolveColleagueId === 'function' ? resolveColleagueId(String(props.oldName || props.name || props.label || ''), { allowCreate: false, allowMe: false }) : '');
@@ -2921,10 +2923,10 @@ const AIChatController = {
             action.accepted = true;
             AIChatController.saveCurrentConversation();
             AIChatController.renderMessages();
-            toast(`Colleague "${activeName}" updated!`);
+            toast(t('chat.colleagueUpdated', { name: activeName }));
           }
         } else {
-          toast("Colleague not found for editing.", true);
+          toast(t('chat.colleagueNotFound'), true);
         }
       }
     }
@@ -3297,7 +3299,7 @@ const AIChatController = {
     const currentConv = this.conversations.find(c => c.id === this.currentConversationId);
     const isUntitled = currentConv && (currentConv.title === (t('chat.untitledChat') || 'New Conversation') || currentConv.title === 'Nouvelle conversation' || currentConv.title === 'New Conversation');
 
-    const timestamp = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const timestamp = new Date().toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' });
     this.messages.push({
       role: 'user',
       content: text,
@@ -3324,14 +3326,14 @@ const AIChatController = {
         this.messages.push({
           role: 'assistant',
           content: `⏹ ${t('chat.stopped') || 'Generation stopped.'}`,
-          date: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+          date: new Date().toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
         });
       } else {
         console.error('Agent loop failed', e);
         this.messages.push({
           role: 'assistant',
           content: `${t('chat.errorPrefix') || 'Error'}: ${errObj?.message || String(e)}`,
-          date: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+          date: new Date().toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
         });
       }
     } finally {
@@ -4002,7 +4004,7 @@ Directives importantes:
         parsed = rawParsed;
       }
       
-      const timestamp = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+      const timestamp = new Date().toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' });
       this.messages.push({
         role: 'assistant',
         content: replyContent,
@@ -4087,33 +4089,33 @@ Directives importantes:
     if (!textarea) return;
 
     if (cmd === 'summarize-3') {
-      textarea.value = "Résume le travail des 3 derniers jours.";
+      textarea.value = t('chat.promptSummarizeDays', { days: 3 });
     } else if (cmd === 'summarize-7') {
-      textarea.value = "Résume le travail des 7 derniers jours.";
+      textarea.value = t('chat.promptSummarizeDays', { days: 7 });
     } else if (cmd === 'prep-call') {
-      textarea.value = "Prépare l'ordre du jour d'une réunion avec...";
+      textarea.value = t('chat.promptPrepCall');
     } else if (cmd === 'weekly-report') {
-      textarea.value = "Rédige mon rapport d'activité hebdomadaire basé sur mes tâches et mes réunions.";
+      textarea.value = t('chat.promptWeeklyReport');
     } else if (cmd === 'search-notes') {
-      textarea.value = "Search notes regarding...";
+      textarea.value = t('chat.promptSearchNotes');
     } else if (cmd === 'find-decisions') {
-      textarea.value = "Find all decisions recorded across my notes.";
+      textarea.value = t('chat.promptFindDecisions');
     } else if (cmd === 'review-notes') {
-      textarea.value = "Check unreviewed notes and extract action items and decisions.";
+      textarea.value = t('chat.promptReviewNotes');
     } else if (cmd === 'list-tasks') {
-      textarea.value = "List all my pending tasks grouped by priority.";
+      textarea.value = t('chat.promptListTasks');
     } else if (cmd === 'create-task') {
-      textarea.value = "Create a new task: [title], priority: High/Medium/Low, due: [date]";
+      textarea.value = t('chat.promptCreateTask');
     } else if (cmd === 'check-schedule') {
-      textarea.value = "What is my schedule and planned meetings for today?";
+      textarea.value = t('chat.promptCheckSchedule');
     } else if (cmd === 'schedule-meeting') {
-      textarea.value = "Schedule a meeting titled '[Topic]' on [YYYY-MM-DD] at [HH:MM] with [Colleague].";
+      textarea.value = t('chat.promptScheduleMeeting');
     } else if (cmd === 'search-colleagues') {
-      textarea.value = "Lookup colleague and organizational relationship for [Name].";
+      textarea.value = t('chat.promptSearchColleagues');
     } else if (cmd === 'explore-workstreams') {
-      textarea.value = "Show all active workstreams, their milestones and linked notes.";
+      textarea.value = t('chat.promptExploreWorkstreams');
     } else if (cmd === 'synthesize-memory') {
-      textarea.value = "Synthesize working memory and key takeaways for workstream [Name].";
+      textarea.value = t('chat.promptSynthesizeMemory');
     }
     
     // Auto-grow textarea
@@ -4428,7 +4430,7 @@ Directives importantes:
 
     const isToday = now.toDateString() === date.toDateString();
     if (isToday) {
-      return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+      return date.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' });
     }
 
     const yesterday = new Date(now);
@@ -4439,10 +4441,10 @@ Directives importantes:
     }
 
     if (diffDays < 7) {
-      return date.toLocaleDateString(undefined, { weekday: 'long' });
+      return date.toLocaleDateString(appLocale(), { weekday: 'long' });
     }
 
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' });
   },
 
   _getAttachContextPayload() {
@@ -4548,7 +4550,7 @@ Directives importantes:
         const noteText = new DOMParser().parseFromString('<div>' + (parsed.mainHTML || '') + '</div>', 'text/html').body.textContent || '';
         
         if (noteText.trim().length > 10) {
-          const activeLang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr';
+          const activeLang = (typeof getAppLanguage === 'function') ? getAppLanguage() : 'en';
           let messages = [];
           if (activeLang === 'de') {
             messages = [
@@ -4563,13 +4565,14 @@ Gib nur die Zusammenfassung auf Deutsch zurück, ohne Einleitung oder Schlussbem
                 content: `Notiz: "${n.title}"\nInhalt:\n${noteText.slice(0, 3000)}`
               }
             ];
-          } else if (activeLang === 'en') {
+          } else if (activeLang !== 'fr') {
+            const langName = getLanguageName(activeLang);
             messages = [
               {
                 role: 'system',
-                content: `You are an AI analysis assistant. Write a very short summary (maximum 2-3 sentences) of the meeting note below in English.
+                content: `You are an AI analysis assistant. Write a very short summary (maximum 2-3 sentences) of the meeting note below in ${langName}.
 Briefly state the purpose of the meeting, the participants mentioned, and key decisions or action items.
-Return only the summary in English, without any introduction or conclusion.`
+Return only the summary in ${langName}, without any introduction or conclusion.`
               },
               {
                 role: 'user',
@@ -4681,7 +4684,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
   triggerNoteReview() {
     const textarea = this._inspectorRefs?.textareaEl || null;
     if (textarea) {
-      textarea.value = "Fais-moi un résumé de cette réunion s'il te plaît. Relis le texte, analyse son contenu pour en faire une synthèse claire des points clés, et propose-moi des corrections, tâches à créer ou décisions à enregistrer si nécessaire.";
+      textarea.value = t('chat.reviewNotePrompt');
       this.submitInspectorMessage();
     }
   },
@@ -4710,7 +4713,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
     textarea.value = '';
     textarea.style.height = '';
 
-    const timestamp = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const timestamp = new Date().toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' });
     this.noteMessages.push({
       role: 'user',
       content: text,
@@ -4720,7 +4723,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
     const requestController = new AbortController();
     this.currentRequestController = requestController;
     this.isNoteThinking = true;
-    this.noteThinkingMessage = 'Analyse de la demande...';
+    this.noteThinkingMessage = t('chat.analyzingRequest');
     this.renderNoteMessages();
 
     try {
@@ -4730,15 +4733,15 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
       if (errObj && errObj.name === 'AbortError') {
         this.noteMessages.push({
           role: 'assistant',
-          content: `⏹ Génération interrompue.`,
-          date: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+          content: t('llm.stopped'),
+          date: new Date().toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
         });
       } else {
         console.error('Agent loop failed for note chat', e);
         this.noteMessages.push({
           role: 'assistant',
           content: `${t('chat.errorPrefix') || 'Error'}: ${errObj?.message || String(e)}`,
-          date: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+          date: new Date().toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
         });
       }
     } finally {
@@ -4774,6 +4777,11 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
         colleagueNames = colleaguesDb.colleagues.map(c => c.label || '').filter(Boolean);
       }
     } catch (_e) { /* ignore */ }
+
+    const replyLang = (typeof settings !== 'undefined' && settings?.ai?.language && settings.ai.language !== 'auto')
+      ? settings.ai.language
+      : getAppLanguage();
+    const replyLangName = getLanguageName(replyLang);
 
     // Build a focused correction/suggestion system prompt
     const noteSection = note
@@ -4858,7 +4866,8 @@ RÈGLES MÉTIER :
 - Tu DOIS repérer toute mention textuelle brute des collaborateurs (${colleagueNames.join(', ')}) dans la note qui N'EST PAS encore précédée du symbole '@'. Propose une action "text_correction" pour ajouter le '@' devant son prénom/nom dans 'replacement_text'.
 - ATTENTION : Si le nom du collègue est DÉJÀ précédé d'un symbole '@' (ex: '@Balint'), NE propose PAS de correction pour ce nom afin d'éviter les doublons (ex: pas de '@@Balint').
 - Ne propose PAS de corrections ou tâches/décisions déjà appliquées dans la note.
-- Réponds toujours en français.
+- Rédige le "general_comment", les titres, les contextes et les annotations strictement en ${replyLangName} (${replyLang}).
+- Dans "replacement_text", garde la langue du texte d'origine de la note : ne traduis pas la note.
 
 ${noteSection}`;
 
@@ -4903,7 +4912,7 @@ ${noteSection}`;
       }
     }
 
-    const timestamp = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const timestamp = new Date().toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' });
     this.noteMessages.push({
       role: 'assistant',
       content: replyContent || (parsed ? (t('chat.correctionsAbove') || 'Corrections suggested above.') : response.reply || ''),
@@ -4919,7 +4928,7 @@ ${noteSection}`;
     if (this.noteMessages.length === 0) {
       container.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:center; height:100%; color:var(--text-muted); font-size:var(--font-size-ui); text-align:center; padding:1rem; flex-direction:column; gap:10px;">
-          <span>Aucun message pour le moment. Demandez à Secretary de corriger la note ou d'en commenter le contenu.</span>
+          <span>${escH(t('chat.noteEmpty'))}</span>
         </div>
       `;
       return;
@@ -5026,24 +5035,24 @@ ${noteSection}`;
       } else if (actionType === 'create_event') {
         icon = iconHtml('calendar');
         title = t('chat.suggCreateEvent') || 'Schedule Meeting';
-        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> on ${escH(act.properties?.date || '')} at ${escH(act.properties?.time || '')}`;
+        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> · ${escH(act.properties?.date || '')} · ${escH(act.properties?.time || '')}`;
         const collabs = AIChatController.extractCollaboratorsFromProps(act.properties);
         if (collabs.collaborators && collabs.collaborators.length > 0) {
-          bodyText += ` with ${escH(collabs.collaborators.join(', '))}`;
+          bodyText += ` · ${escH(collabs.collaborators.join(', '))}`;
         }
         if (act.properties?.noteTitle) {
-          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} Note: "${escH(act.properties.noteTitle)}"</small>`;
+          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} ${escH(t('common.note'))}: "${escH(act.properties.noteTitle)}"</small>`;
         }
       } else if (actionType === 'schedule_task') {
         icon = iconHtml('calendar');
         title = t('chat.suggScheduleTask') || 'Schedule Task';
-        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (${escH(t('planner.durationLabel') || 'Duration')}: ${escH(act.properties?.duration || 30)} min, Date: ${escH(act.properties?.date || 'tomorrow')})`;
+        bodyText = `<strong>${escH(act.properties?.title || '')}</strong> (${escH(t('planner.durationLabel') || 'Duration')}: ${escH(act.properties?.duration || 30)} min, ${escH(act.properties?.date || t('planner.tomorrow'))})`;
         const collabs = AIChatController.extractCollaboratorsFromProps(act.properties);
         if (collabs.collaborators && collabs.collaborators.length > 0) {
-          bodyText += ` with ${escH(collabs.collaborators.join(', '))}`;
+          bodyText += ` · ${escH(collabs.collaborators.join(', '))}`;
         }
         if (act.properties?.noteTitle) {
-          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} Note: "${escH(act.properties.noteTitle)}"</small>`;
+          bodyText += `<br><small style="color:var(--text-muted); font-style:italic;">${iconHtml('doc', 12)} ${escH(t('common.note'))}: "${escH(act.properties.noteTitle)}"</small>`;
         }
       } else {
         bodyText = escH(JSON.stringify(act.properties));
@@ -5255,7 +5264,7 @@ ${noteSection}`;
 
     const textarea = getChatInputElement();
     if (textarea) {
-      textarea.value = `Voici mes réponses :\n${answersText}`;
+      textarea.value = `${t('chat.myAnswers')}\n${answersText}`;
       this.submitMessage();
     }
   },
@@ -5514,7 +5523,7 @@ chatWin().mountAiConversationLaneInInspector = function(container: HTMLElement |
 
   const effortLabel = document.createElement('span');
   effortLabel.className = 'inspector-chat-effort-label';
-  effortLabel.textContent = 'Effort';
+  effortLabel.textContent = t('chat.effort');
 
   const effortSelectEl = document.createElement('select');
   effortSelectEl.id = 'inspector-thinking-effort-select';

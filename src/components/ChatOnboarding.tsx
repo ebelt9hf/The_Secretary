@@ -3,6 +3,21 @@ import { useI18n } from '../bridge/useI18n';
 import { navigateTab } from '../hooks/useAppUI';
 import { MessageSquareIcon, SettingsIcon } from './ui/Icons';
 
+/** Keeps `{code}` in the translated sentence, so that withCode can replace it. */
+const KEEP_CODE = { code: '{code}' };
+
+/** Puts a command or address, shown as code, where the sentence says `{code}`. */
+function withCode(sentence: string, code: string): React.ReactNode {
+  const [before, after = ''] = sentence.split('{code}');
+  return (
+    <>
+      {before}
+      <code>{code}</code>
+      {after}
+    </>
+  );
+}
+
 /** Explains how to set up a local AI model; shown wherever a chat needs one. */
 export function ChatOnboarding(): React.ReactElement {
   const { t } = useI18n();
@@ -27,13 +42,18 @@ export function ChatOnboarding(): React.ReactElement {
           <li>
             <strong>LM Studio</strong>:
             <ul>
-              <li>Download and open LM Studio.</li>
+              <li>{t('chat.setupLmDownload', 'Download and open LM Studio.')}</li>
               <li>
-                Download a model (e.g. <code>qwen2.5-coder-7b-instruct</code>).
+                {withCode(
+                  t('chat.setupLmModel', 'Download a model (e.g. {code}).', KEEP_CODE),
+                  'qwen2.5-coder-7b-instruct',
+                )}
               </li>
               <li>
-                Go to the Local Server tab and click &quot;Start Server&quot; (runs on{' '}
-                <code>http://localhost:1234/v1</code>).
+                {withCode(
+                  t('chat.setupLmServer', 'Go to the Local Server tab and click "Start Server" (runs on {code}).', KEEP_CODE),
+                  'http://localhost:1234/v1',
+                )}
               </li>
             </ul>
           </li>
@@ -41,12 +61,16 @@ export function ChatOnboarding(): React.ReactElement {
             <strong>Ollama</strong>:
             <ul>
               <li>
-                Install Ollama and run <code>ollama run qwen2.5-coder:7b</code> in your
-                terminal.
+                {withCode(
+                  t('chat.setupOllamaInstall', 'Install Ollama and run {code} in your terminal.', KEEP_CODE),
+                  'ollama run qwen2.5-coder:7b',
+                )}
               </li>
               <li>
-                Ollama exposes an OpenAI-compatible endpoint at{' '}
-                <code>http://localhost:11434/v1</code>.
+                {withCode(
+                  t('chat.setupOllamaEndpoint', 'Ollama is then available at {code}.', KEEP_CODE),
+                  'http://localhost:11434/v1',
+                )}
               </li>
             </ul>
           </li>
@@ -54,8 +78,10 @@ export function ChatOnboarding(): React.ReactElement {
             <strong>Jan</strong>:
             <ul>
               <li>
-                Open Jan, download a model, and click &quot;Start Server&quot; on the Local API
-                page (runs on <code>http://localhost:1337/v1</code>).
+                {withCode(
+                  t('chat.setupJan', 'Open Jan, download a model and click "Start Server" on the Local API page (runs on {code}).', KEEP_CODE),
+                  'http://localhost:1337/v1',
+                )}
               </li>
             </ul>
           </li>

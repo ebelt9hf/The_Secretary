@@ -490,7 +490,7 @@ const LLMModelDiscoveryEngine = {
 
   async discoverModels(endpoint: string, apiKey = ''): Promise<{ provider: string; models: string[] }> {
     const cleanUrl = String(endpoint || '').trim().replace(/\/+$/, '');
-    if (!cleanUrl) throw new Error('Endpoint URL is required');
+    if (!cleanUrl) throw new Error(llmText('llm.notConfigured', 'No AI address or model is set. Please check the AI settings.'));
 
     const headers: Record<string, string> = {};
     if (apiKey) {
@@ -519,7 +519,7 @@ const LLMModelDiscoveryEngine = {
       }
     } catch (_e) {}
 
-    throw new Error('No models found. Check endpoint connectivity.');
+    throw new Error(llmText('llm.noModelsFound', 'No models found. Please check the address.'));
   }
 };
 if (typeof window !== 'undefined') {
@@ -548,7 +548,7 @@ async function scanLocalModelsFromUI(form: AiConnectionFormValues = {}): Promise
     }
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err || '');
-    if (typeof toast === 'function') toast(errMsg || 'Failed to scan models.', true);
+    if (typeof toast === 'function') toast(errMsg || llmText('llm.scanFailed', 'The search for models failed.'), true);
   } finally {
     aiBridge?.setScanning?.(false);
   }
@@ -648,14 +648,14 @@ const _defaultLLMService = {
 
   ensureReadyForCalls(): LLMConfig {
     if (!this.isEnabled()) {
-      throw new Error('Local LLM is disabled. Enable it in Preferences first.');
+      throw new Error(llmText('llm.disabledToast', 'Local LLM is disabled. Enable it in Preferences first.'));
     }
     const cfg = this.getConfig();
     if (!cfg.endpoint) {
-      throw new Error('No local LLM endpoint configured.');
+      throw new Error(llmText('llm.notConfigured', 'No AI address or model is set. Please check the AI settings.'));
     }
     if (!cfg.model) {
-      throw new Error('No LLM model configured.');
+      throw new Error(llmText('llm.notConfigured', 'No AI address or model is set. Please check the AI settings.'));
     }
     return cfg;
   },
@@ -2680,7 +2680,7 @@ ${seriesContext}
         replyLength: reply.length,
         finishReason
       });
-      const err = new Error('Le LLM a répondu, mais le contenu ne respecte pas le JSON attendu.') as LLMErrorWithMeta;
+      const err = new Error(llmText('llm.unexpectedFormat', 'The AI replied, but not in the expected format.')) as LLMErrorWithMeta;
       err._llmTracePersisted = true;
       throw err;
     }
@@ -2903,10 +2903,10 @@ RÈGLES IMPORTANTES :
     const cfg: LLMConfig = { provider, endpoint, model, apiKey };
 
     if (!cfg.endpoint) {
-      throw new Error('No LLM endpoint configured.');
+      throw new Error(llmText('llm.notConfigured', 'No AI address or model is set. Please check the AI settings.'));
     }
     if (!cfg.model) {
-      throw new Error('No LLM model configured.');
+      throw new Error(llmText('llm.notConfigured', 'No AI address or model is set. Please check the AI settings.'));
     }
 
     const requestUrl = this.getChatCompletionsUrl(cfg);
@@ -3261,7 +3261,7 @@ ${scratchpad}`;
           ? searchResults.map(r => `[Key: ${r.memoryKey}] "${r.topicName}" (${r.status}):\n` + r.snippets.map(s => `   ... ${s.prev ? s.prev + ' | ' : ''}MATCH: ${s.match}${s.next ? ' | ' + s.next : ''} ...`).join('\n')).join('\n\n')
           : 'No matching topic memories found for regex search.';
 
-        scratchpadLog.push({ step: iteration + 1, title: `Searched Topic Memories ("${query}")`, content: `Found ${searchResults.length} matching memory files.` });
+        scratchpadLog.push({ step: iteration + 1, title: llmText('llm.stepSearchedMemories', 'Searched topic memories ("{query}")', { query }), content: llmText('llm.stepMatches', 'Matches found: {count}', { count: searchResults.length }) });
         messages.push({ role: 'assistant', content: JSON.stringify(parsed) });
         messages.push({ role: 'user', content: `Topic Memory Search Results:\n${resStr}\n\nUse read_topic_memory for full dossier or proceed with refactoring.` });
       } else if (action === 'read_topic_memory') {
@@ -3274,7 +3274,7 @@ ${scratchpad}`;
           ? `Topic Memory Dossier for "${memoryDossier.topicName}":\nSummary: ${memoryDossier.summary}\nKey Facts: ${(memoryDossier.keyFacts || []).join('; ')}\nDecisions: ${JSON.stringify(memoryDossier.decisions || [])}`
           : `No topic memory found for "${targetTopic}".`;
 
-        scratchpadLog.push({ step: iteration + 1, title: `Read Topic Memory (${targetTopic})`, content: `Retrieved dossier for "${targetTopic}".` });
+        scratchpadLog.push({ step: iteration + 1, title: llmText('llm.stepReadMemory', 'Read topic memory ({topic})', { topic: targetTopic }), content: llmText('llm.stepLoaded', 'Loaded: {name}', { name: targetTopic }) });
         messages.push({ role: 'assistant', content: JSON.stringify(parsed) });
         messages.push({ role: 'user', content: `${resStr}\n\nUpdate your scratchpad or finalize_refactoring.` });
       } else if (action === 'propose_new_topic_split') {
@@ -3283,7 +3283,7 @@ ${scratchpad}`;
         const initialSummary = props.initial_summary || props.summary || '';
         if (topicName) {
           proposedTopicSplits.push({ topicName, reason, initialSummary });
-          scratchpadLog.push({ step: iteration + 1, title: `Proposed New Topic Split: "${topicName}"`, content: reason });
+          scratchpadLog.push({ step: iteration + 1, title: llmText('llm.stepProposedSplit', 'Proposed new topic: "{topic}"', { topic: topicName }), content: reason });
         }
         messages.push({ role: 'assistant', content: JSON.stringify(parsed) });
         messages.push({ role: 'user', content: `Proposed new topic split "${topicName}" recorded. Proceed with finalize_refactoring.` });
@@ -3300,7 +3300,7 @@ ${scratchpad}`;
           ? matches.map(m => `- Note [${m.id}]: "${m.title}" (${m.date}) - Summary: ${m.summary || '(no summary)'}`).join('\n')
           : 'No additional notes found matching query.';
 
-        scratchpadLog.push({ step: iteration + 1, title: `Searched Topic Notes ("${query}")`, content: `Found ${matches.length} matching related notes.` });
+        scratchpadLog.push({ step: iteration + 1, title: llmText('llm.stepSearchedNotes', 'Searched notes ("{query}")', { query }), content: llmText('llm.stepMatches', 'Matches found: {count}', { count: matches.length }) });
         messages.push({ role: 'assistant', content: JSON.stringify(parsed) });
         messages.push({ role: 'user', content: `Search Results:\n${resultStr}\n\nUpdate your scratchpad or finalize_refactoring.` });
       } else if (action === 'read_note_detail') {
@@ -3316,7 +3316,7 @@ ${scratchpad}`;
             detailContent = found.summary || 'Could not load note content';
           }
         }
-        scratchpadLog.push({ step: iteration + 1, title: `Read Note Detail [${targetId}]`, content: `Loaded context for note "${found?.title || targetId}".` });
+        scratchpadLog.push({ step: iteration + 1, title: llmText('llm.stepReadNote', 'Note read'), content: llmText('llm.stepLoaded', 'Loaded: {name}', { name: found?.title || targetId }) });
         messages.push({ role: 'assistant', content: JSON.stringify(parsed) });
         messages.push({ role: 'user', content: `Note Content for [${targetId}]:\n${this.truncateTextForLLM(detailContent, 2000)}\n\nUpdate your scratchpad or finalize_refactoring.` });
       } else if (action === 'get_active_decisions') {
@@ -3327,7 +3327,7 @@ ${scratchpad}`;
           all.filter(d => d.status === 'active' && (!majorScope || (d.major_topic_tags || []).includes(majorScope))).forEach(d => decs.push(`- ${d.text} (Impact: ${d.impact || 'standard'})`));
         }
         const decStr = decs.length ? decs.join('\n') : 'No additional active decisions recorded.';
-        scratchpadLog.push({ step: iteration + 1, title: `Fetched Active Decisions (${majorScope || 'all'})`, content: `Retrieved ${decs.length} decisions.` });
+        scratchpadLog.push({ step: iteration + 1, title: llmText('llm.stepReadDecisions', 'Read active decisions ({scope})', { scope: majorScope || '*' }), content: llmText('llm.stepMatches', 'Matches found: {count}', { count: decs.length }) });
         messages.push({ role: 'assistant', content: JSON.stringify(parsed) });
         messages.push({ role: 'user', content: `Decisions in scope:\n${decStr}\n\nUpdate your scratchpad or finalize_refactoring.` });
       } else if (action === 'update_scratchpad') {
@@ -6265,8 +6265,8 @@ function applyInlineDiffsToMarkdown(md: string, note: LLMNoteRecord | null | und
   <span class="inline-correction-del-line">${originalHTML}</span>
   <span class="inline-correction-ins-line">${replacementHTML}</span>
   <span class="inline-correction-hover-actions">
-    <button class="inline-hover-btn btn-accept" onclick="event.stopPropagation(); window.applyInlineCorrectionFromMenu(${m.idx})">✓ Accept</button>
-    <button class="inline-hover-btn btn-reject" onclick="event.stopPropagation(); window.rejectInlineCorrectionFromMenu(${m.idx})">✗ Decline</button>
+    <button class="inline-hover-btn btn-accept" onclick="event.stopPropagation(); window.applyInlineCorrectionFromMenu(${m.idx})">✓ ${escH(llmText('chat.accept', 'Accept'))}</button>
+    <button class="inline-hover-btn btn-reject" onclick="event.stopPropagation(); window.rejectInlineCorrectionFromMenu(${m.idx})">✕ ${escH(llmText('llm.reject', 'Reject'))}</button>
   </span>
 </span>`.replace(/\n/g, ' ').trim();
 
@@ -6290,14 +6290,14 @@ function applyInlineDiffsToMarkdown(md: string, note: LLMNoteRecord | null | und
         const optionsHTML = `<span class="todo-urgency-options"><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'High')">High</span><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'Medium')">Medium</span><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'Low')">Low</span></span>`;
         const todoHTML = `<span class="note-todo note-todo-proposed" data-todo-id="${todoId}" data-todo-priority="${priority}" data-owner="${escA(owner)}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${priority}</span>${optionsHTML}</span></span> <span class="note-todo-badge owner-tag inline-reassign-owner" contenteditable="false" title="${escA(reassignTooltip)}">👤 ${escH(ownerLabel)}</span> <span class="note-todo-text" contenteditable="false">${text}</span></span>`;
 
-        additions += `\n\n<span class="inline-proposal-wrapper inline-proposal-todo inline-todo-proposal" data-proposal-type="todo" data-todo-title="${escA(text)}" data-todo-priority="${escA(priority)}" data-todo-owner="${escA(owner)}" data-card-index="${idx}" contenteditable="false">${todoHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ Accept</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ Decline</button></span></span>`;
+        additions += `\n\n<span class="inline-proposal-wrapper inline-proposal-todo inline-todo-proposal" data-proposal-type="todo" data-todo-title="${escA(text)}" data-todo-priority="${escA(priority)}" data-todo-owner="${escA(owner)}" data-card-index="${idx}" contenteditable="false">${todoHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
       } else if (card.action === 'log_decision') {
         const text = String(card.properties?.text || card.properties?.title || 'Decision');
         const status = String(card.properties?.status || 'active');
         const badgeHTML = `<strong class="pill-decision pill-decision-${status}" contenteditable="false">!decision:${status}</strong>`;
         const decisionHTML = `<span class="note-decision-wrapper note-decision-proposed" data-decision-status="${status}" data-decision-text="" contenteditable="false">${badgeHTML} <span class="note-decision-text" contenteditable="false">${text}</span></span>`;
 
-        additions += `\n\n<span class="inline-proposal-wrapper inline-proposal-decision inline-decision-proposal" data-proposal-type="decision" data-decision-title="${escA(text)}" data-decision-status="${escA(status)}" data-card-index="${idx}" contenteditable="false">${decisionHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ Accept</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ Decline</button></span></span>`;
+        additions += `\n\n<span class="inline-proposal-wrapper inline-proposal-decision inline-decision-proposal" data-proposal-type="decision" data-decision-title="${escA(text)}" data-decision-status="${escA(status)}" data-card-index="${idx}" contenteditable="false">${decisionHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
       }
     }
   });
@@ -6406,8 +6406,8 @@ function refreshEditorAndPreviewWithCorrections(note: LLMNoteRecord | null | und
         <span class="inline-correction-del-line">${originalHTML}</span>
         <span class="inline-correction-ins-line">${replacementHTML}</span>
         <span class="inline-correction-hover-actions">
-          <button class="inline-hover-btn btn-accept" onclick="event.stopPropagation(); window.applyInlineCorrectionFromMenu(${m.idx})">✓ Accept</button>
-          <button class="inline-hover-btn btn-reject" onclick="event.stopPropagation(); window.rejectInlineCorrectionFromMenu(${m.idx})">✗ Decline</button>
+          <button class="inline-hover-btn btn-accept" onclick="event.stopPropagation(); window.applyInlineCorrectionFromMenu(${m.idx})">✓ ${escH(llmText('chat.accept', 'Accept'))}</button>
+          <button class="inline-hover-btn btn-reject" onclick="event.stopPropagation(); window.rejectInlineCorrectionFromMenu(${m.idx})">✕ ${escH(llmText('llm.reject', 'Reject'))}</button>
         </span>
       `;
 
@@ -6442,7 +6442,7 @@ function refreshEditorAndPreviewWithCorrections(note: LLMNoteRecord | null | und
           const optionsHTML = `<span class="todo-urgency-options"><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'High')">High</span><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'Medium')">Medium</span><span class="todo-urgency-opt" onclick="event.stopPropagation(); window.setTodoUrgencyInline(this, 'Low')">Low</span></span>`;
           const todoHTML = `<span class="note-todo note-todo-proposed" data-todo-id="${todoId}" data-todo-priority="${priority}" data-owner="${escA(owner)}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${priority}</span>${optionsHTML}</span></span> <span class="note-todo-badge owner-tag inline-reassign-owner" contenteditable="false" title="${escA(reassignTooltip)}">👤 ${escH(ownerLabel)}</span> <span class="note-todo-text" contenteditable="false">${escH(text)}</span></span>`;
 
-          const additions = `\n\n<span class="inline-proposal-wrapper inline-proposal-todo inline-todo-proposal" data-proposal-type="todo" data-todo-title="${escA(text)}" data-todo-priority="${escA(priority)}" data-todo-owner="${escA(owner)}" data-card-index="${idx}" contenteditable="false">${todoHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ Accept</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ Decline</button></span></span>`;
+          const additions = `\n\n<span class="inline-proposal-wrapper inline-proposal-todo inline-todo-proposal" data-proposal-type="todo" data-todo-title="${escA(text)}" data-todo-priority="${escA(priority)}" data-todo-owner="${escA(owner)}" data-card-index="${idx}" contenteditable="false">${todoHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
           ta.insertAdjacentHTML('beforeend', additions);
         } else if (card.action === 'log_decision') {
           const text = String(card.properties?.text || card.properties?.title || 'Decision');
@@ -6450,7 +6450,7 @@ function refreshEditorAndPreviewWithCorrections(note: LLMNoteRecord | null | und
           const badgeHTML = `<strong class="pill-decision pill-decision-${status}" contenteditable="false">!decision:${status}</strong>`;
           const decisionHTML = `<span class="note-decision-wrapper note-decision-proposed" data-decision-status="${status}" data-decision-text="" contenteditable="false">${badgeHTML} <span class="note-decision-text" contenteditable="false">${escH(text)}</span></span>`;
 
-          const additions = `\n\n<span class="inline-proposal-wrapper inline-proposal-decision inline-decision-proposal" data-proposal-type="decision" data-decision-title="${escA(text)}" data-decision-status="${escA(status)}" data-card-index="${idx}" contenteditable="false">${decisionHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ Accept</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ Decline</button></span></span>`;
+          const additions = `\n\n<span class="inline-proposal-wrapper inline-proposal-decision inline-decision-proposal" data-proposal-type="decision" data-decision-title="${escA(text)}" data-decision-status="${escA(status)}" data-card-index="${idx}" contenteditable="false">${decisionHTML}<span class="inline-proposal-hover-actions"><button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">✓ ${escH(llmText('chat.accept', 'Accept'))}</button><button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this)">✕ ${escH(llmText('llm.reject', 'Reject'))}</button></span></span>`;
           ta.insertAdjacentHTML('beforeend', additions);
         }
       }
@@ -6818,7 +6818,7 @@ async function generateDummyWorkWeek(
 ) {
   const cfg = LLMService.getConfig();
   if (!LLMService.isEnabled() || !cfg.endpoint) {
-    throw new Error('Local LLM is not enabled or configured.');
+    throw new Error(llmText('llm.notConfigured', 'No AI address or model is set. Please check the AI settings.'));
   }
 
   let baseDate = new Date();
@@ -7653,8 +7653,8 @@ function insertInlineProposals(note: LLMNoteRecord | null | undefined = currentN
       const actionsSpan = document.createElement('span');
       actionsSpan.className = 'inline-correction-hover-actions';
       actionsSpan.innerHTML = `
-        <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); if (typeof window.acceptInlineProposal === 'function') window.acceptInlineProposal(${idx});">✓ Accept</button>
-        <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); if (typeof window.rejectInlineProposal === 'function') window.rejectInlineProposal(${idx});">✕ Reject</button>
+        <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); if (typeof window.acceptInlineProposal === 'function') window.acceptInlineProposal(${idx});">✓ ${escH(llmText('chat.accept', 'Accept'))}</button>
+        <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); if (typeof window.rejectInlineProposal === 'function') window.rejectInlineProposal(${idx});">✕ ${escH(llmText('llm.reject', 'Reject'))}</button>
       `;
       wrapper.appendChild(actionsSpan);
       
@@ -7682,37 +7682,37 @@ function insertInlineProposals(note: LLMNoteRecord | null | undefined = currentN
       wrapper.setAttribute('data-card-index', String(idx));
       wrapper.setAttribute('contenteditable', 'false');
 
-      let label = 'Tâche proposée';
+      let label = llmText('llm.suggestion', 'Suggestion');
       let bodyHTML = '';
       if (card.action === 'create_todo') {
-        const title = String(props.title || props.text || props.context || 'Nouvelle tâche');
+        const title = String(props.title || props.text || props.context || llmText('omnibar.previewTodo', 'New Task'));
         const priority = String(props.priority || 'Medium');
         const owner = String(props.owner || props.colleague || props.person || 'me');
         const ownerLabel = owner === 'me' ? '@me' : `@${owner.replace(/^@/, '')}`;
         const reassignTooltip = typeof t === 'function' ? (t('todo.reassignColleagueTooltip') || 'Click to reassign colleague') : 'Click to reassign colleague';
 
-        label = 'Tâche proposée';
-        bodyHTML = `📋 <strong>${escH(title)}</strong> (Priorité: ${escH(priority)}) <span class="note-todo-badge owner-tag inline-reassign-owner" data-owner="${escA(owner)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer; margin-left:6px;">👤 ${escH(ownerLabel)}</span>`;
+        label = llmText('llm.taskProposed', 'Suggested task');
+        bodyHTML = `${iconHtml('task', 13)} <strong>${escH(title)}</strong> (${escH(llmText('llm.fieldPriority', 'Priority'))}: ${escH(priority)}) <span class="note-todo-badge owner-tag inline-reassign-owner" data-owner="${escA(owner)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer; margin-left:6px;">👤 ${escH(ownerLabel)}</span>`;
         wrapper.setAttribute('data-proposal-type', 'todo');
         wrapper.setAttribute('data-todo-title', title);
         wrapper.setAttribute('data-todo-priority', priority);
         wrapper.setAttribute('data-todo-owner', owner);
         wrapper.classList.add('inline-todo-proposal');
       } else if (card.action === 'log_decision') {
-        const title = String(props.text || props.title || 'Nouvelle décision');
+        const title = String(props.text || props.title || llmText('llm.decision', 'Decision'));
         const status = String(props.status || 'active');
-        label = 'Décision proposée';
-        bodyHTML = `⚖️ <strong>${escH(title)}</strong>`;
+        label = llmText('llm.decisionProposed', 'Suggested decision');
+        bodyHTML = `${iconHtml('scale', 13)} <strong>${escH(title)}</strong>`;
         wrapper.setAttribute('data-proposal-type', 'decision');
         wrapper.setAttribute('data-decision-title', title);
         wrapper.setAttribute('data-decision-status', status);
         wrapper.classList.add('inline-decision-proposal');
       } else if (card.action === 'create_delegation' || card.action === 'delegate_task' || card.action === 'mention_colleague') {
-        label = 'Collègue / Délégation';
-        const name = String(props.colleague || props.name || props.person || 'Collègue');
-        const task = String(props.task || props.context || 'Action requise');
+        label = llmText('llm.delegationProposed', 'Suggested delegation');
+        const name = String(props.colleague || props.name || props.person || llmText('llm.colleagueFallback', 'Colleague'));
+        const task = String(props.task || props.context || llmText('llm.actionRequired', 'Action required'));
         const reassignTooltip = typeof t === 'function' ? (t('todo.reassignColleagueTooltip') || 'Click to reassign colleague') : 'Click to reassign colleague';
-        bodyHTML = `👤 <span class="note-todo-badge owner-tag pill-delegation inline-reassign-owner" data-owner="${escA(name)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer;">@${escH(name)}</span>: ${escH(task)}`;
+        bodyHTML = `<span class="note-todo-badge owner-tag pill-delegation inline-reassign-owner" data-owner="${escA(name)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer;">@${escH(name)}</span>: ${escH(task)}`;
         wrapper.setAttribute('data-proposal-type', 'colleague');
         wrapper.setAttribute('data-colleague-name', name);
         wrapper.setAttribute('data-colleague-task', task);
@@ -7720,11 +7720,11 @@ function insertInlineProposals(note: LLMNoteRecord | null | undefined = currentN
       }
 
       wrapper.innerHTML = `
-        <div class="inline-proposal-header">${label}</div>
+        <div class="inline-proposal-header">${escH(label)}</div>
         <div class="inline-proposal-body" style="font-size: var(--font-size-small); margin: 4px 0;">${bodyHTML}</div>
         <div class="inline-proposal-hover-actions">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);">✓ Accept</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);">✕ Reject</button>
+          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);">${escH(llmText('llm.accept', 'Accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);">${escH(llmText('llm.reject', 'Reject'))}</button>
         </div>
       `;
 
@@ -7774,7 +7774,7 @@ window.acceptInlineProposal = function(target: Element | number | string, note: 
       const textNode = document.createTextNode(replacementText);
       wrapper.parentNode?.replaceChild(textNode, wrapper);
       states[index] = 'applied';
-      toast(llmText('llm.correctionApplied', 'Correction appliquée.'));
+      toast(llmText('llm.correctionApplied', 'Correction applied to the note.'));
     } 
     else if (card.kind === 'action') {
       if (card.action === 'create_todo') {
@@ -7817,7 +7817,7 @@ window.acceptInlineProposal = function(target: Element | number | string, note: 
         const finalEl = tempDiv.firstElementChild;
         if (finalEl) wrapper.parentNode?.replaceChild(finalEl, wrapper);
         states[index] = 'applied';
-        toast(llmText('llm.todoAddedInline', 'Tâche ajoutée en ligne.'));
+        toast(llmText('llm.todoAddedInline', 'Task added inline.'));
       }
       else if (card.action === 'log_decision') {
         const blockHTML = formatPostCallNoteBlock(card);
@@ -7826,13 +7826,13 @@ window.acceptInlineProposal = function(target: Element | number | string, note: 
         const finalEl = tempDiv.firstElementChild;
         if (finalEl) wrapper.parentNode?.replaceChild(finalEl, wrapper);
         states[index] = 'applied';
-        toast(llmText('llm.decisionAddedInline', 'Décision consignée en ligne.'));
+        toast(llmText('llm.decisionAddedInline', 'Decision added inline.'));
       }
     }
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err || '');
     console.error('Accept inline proposal failed', err);
-    toast('Error: ' + errMsg, true);
+    toast(llmText('common.error', 'Error') + ': ' + errMsg, true);
   } finally {
     state.proposalStates = states;
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
@@ -7881,11 +7881,11 @@ window.rejectInlineProposal = function(target: Element | number | string, note: 
       wrapper.remove();
     }
     states[index] = 'dropped';
-    toast('Suggestion ignorée.');
+    toast(llmText('llm.suggestionDismissed', 'Suggestion dismissed.'));
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err || '');
     console.error('Reject inline proposal failed', err);
-    toast('Error: ' + errMsg, true);
+    toast(llmText('common.error', 'Error') + ': ' + errMsg, true);
   } finally {
     state.proposalStates = states;
     textarea.dispatchEvent(new Event('input', { bubbles: true }));

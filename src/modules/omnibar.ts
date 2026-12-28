@@ -1784,9 +1784,9 @@ const OmnibarController = {
       card = {
         typeIcon: '📅',
         typeLabel: t('omnibar.previewBlock') || 'Schedule Block',
-        headerTag: { icon: typeIcons[data.type] || '🔷', label: data.type || 'work' },
+        headerTag: { icon: typeIcons[data.type] || '🔷', label: t(`planner.${data.type || 'work'}`) },
         title: displayTitle,
-        metaTags: [{ icon: '📁', label: data.workstream || 'General' }],
+        metaTags: [{ icon: '📁', label: data.workstream || t('common.general') }],
         metaTexts: [`${dateStr} · ${timeStr} (${durStr})`],
         enterHint
       };
@@ -1820,8 +1820,8 @@ const OmnibarController = {
         typeLabel: t('omnibar.previewCall') || 'Call & Note',
         title: displayTitle,
         metaTags: [
-          { icon: '👤', label: data.colleague || 'Team' },
-          { icon: '📁', label: data.workstream || 'General' }
+          { icon: '👤', label: data.colleague || t('team.teamRole') },
+          { icon: '📁', label: data.workstream || t('common.general') }
         ],
         metaTexts: [`${dateStr} · ${timeStr}`],
         enterHint
@@ -2765,7 +2765,7 @@ const OmnibarController = {
       const newNote: OmniNoteRecord = {
         id: noteId,
         path: path,
-        title: `Notes du ${todayStr}`,
+        title: t('omnibar.dailyNotesTitle', { date: todayStr }),
         date: todayStr,
         group_tags: ['Daily'],
         major_topic_tags: [majorTopic],
@@ -2905,7 +2905,7 @@ const OmnibarController = {
     if (typeof quickCreateCall === 'function') {
       await quickCreateCall(title);
     } else {
-      toast('Planner module not available', true);
+      toast(t('chat.actionUnavailable'), true);
     }
   },
 
@@ -2916,7 +2916,7 @@ const OmnibarController = {
     if (typeof quickCreateCall === 'function') {
       await quickCreateCall(title);
     } else {
-      toast('Planner module not available', true);
+      toast(t('chat.actionUnavailable'), true);
     }
   }
 };

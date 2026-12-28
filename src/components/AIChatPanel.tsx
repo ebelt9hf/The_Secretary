@@ -693,7 +693,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                     title={t('chat.addContext', 'Add context')}
                   >
                     <option value="" disabled>
-                      Add
+                      {t('todo.addChecklistBtn', 'Add')}
                     </option>
                     <option value="notes">{t('chat.attachNote', 'Attach Note')}</option>
                     <option value="tasks">{t('chat.attachTask', 'Attach Task')}</option>
@@ -788,7 +788,7 @@ export function AIChatPanel(_props: AIChatPanelProps = {}): React.ReactElement {
                       : undefined
                   }
                 >
-                  <span className="chat-effort-label">Effort</span>
+                  <span className="chat-effort-label">{t('chat.effort', 'Effort')}</span>
                   <select
                     id="chat-thinking-effort-select"
                     name="chat-thinking-effort-select"
