@@ -67,11 +67,11 @@ export function NoteEditorMetadata(): React.ReactElement {
         >
           <span
             style={{
-              fontSize: '.72rem',
+              fontSize: 'var(--font-size-caption)',
               color: 'var(--color-medium-text)',
               background: 'var(--color-medium-bg)',
               border: '1px solid var(--color-medium-border)',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-xs)',
               padding: '2px 8px',
               display: 'inline-block',
             }}

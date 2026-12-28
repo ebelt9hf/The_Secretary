@@ -9,6 +9,7 @@ import {
   scheduleUncertaintyPopoverHide,
   useUncertaintyPopoverState,
 } from '../store/uncertaintyPopoverStore';
+import { AlertTriangleIcon } from './ui/Icons';
 
 /**
  * Floating hover card for `.inline-uncertain-text` spans in Perfect Note proposals.
@@ -48,7 +49,7 @@ export function UncertaintyHoverPopover(): React.ReactElement | null {
       {state.visible && (
         <>
           <div className="uncertainty-hover-header">
-            <span className="uncertainty-hover-icon">⚠️</span>
+            <span className="uncertainty-hover-icon"><AlertTriangleIcon size={14} /></span>
             <span className="uncertainty-hover-title">{titleLabel}</span>
           </div>
           <div className="uncertainty-hover-body">

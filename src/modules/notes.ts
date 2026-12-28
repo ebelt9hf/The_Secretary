@@ -2367,6 +2367,8 @@ function isSentenceLikeHighlight(text: string): boolean {
 
 function extractNotePreviewData(mainHTML: string | null | undefined): { text: string; highlights: string[] } {
   const doc = new DOMParser().parseFromString(`<div>${mainHTML || ''}</div>`, 'text/html');
+  // Without a space, the end of a heading or paragraph runs into the next word.
+  doc.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,div,td,th,tr,blockquote,pre,br').forEach(node => node.after(' '));
   const highlights: string[] = [];
   doc.querySelectorAll('mark, .note-highlight').forEach(node => {
     const text = normalizePreviewText(node.textContent);
@@ -3642,9 +3644,7 @@ async function migrateFavicons(): Promise<void> {
   }
   saveLocalSettings();
 
-  if (updatedCount > 0) {
-    toast(t('common.migratedFavicons', { count: updatedCount }));
-  }
+  // Nothing to tell the user: the notes look the same as before.
 }
 
 // ═══ Wikilinks & Knowledge Graph Index ═══

@@ -511,7 +511,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
                   key={ws}
                   type="button"
                   className={`btn btn-sm ${activeWorkstream === ws ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ fontSize: '0.78rem', padding: '3px 8px' }}
+                  style={{ fontSize: 'var(--font-size-small)', padding: '3px 8px' }}
                   title={t('graph.filterByWsTooltip', 'Filter graph by workstream')}
                   onClick={() => setActiveWorkstream(ws)}
                 >
@@ -528,7 +528,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
             flex: 1,
             position: 'relative',
             overflow: 'hidden',
-            borderRadius: '8px',
+            borderRadius: 'var(--radius-md)',
             background: 'var(--card-bg-alt)',
             border: '1px solid var(--card-border)',
           }}
@@ -543,12 +543,12 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
               position: 'absolute',
               bottom: '12px',
               left: '14px',
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               color: 'var(--text-muted)',
               pointerEvents: 'none',
               background: 'rgba(0,0,0,0.4)',
               padding: '4px 8px',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-xs)',
             }}
           >
             {t('graph.hint', 'Click any note to open it directly')}

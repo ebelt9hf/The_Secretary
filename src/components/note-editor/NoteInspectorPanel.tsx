@@ -3,6 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import {
   AlertTriangleIcon,
   CalendarIcon,
+  ChevronDownIcon,
   CloseIcon,
   LinkIcon,
 } from '../ui/Icons';
@@ -77,7 +78,7 @@ function InspectorTabA({ state }: { state: NoteInspectorState }): React.ReactEle
           className="btn link-note-btn"
           style={{
             padding: '0.4rem 0.8rem',
-            fontSize: '0.78rem',
+            fontSize: 'var(--font-size-small)',
             width: '100%',
             display: 'flex',
             alignItems: 'center',
@@ -183,12 +184,12 @@ function InspectorTabA({ state }: { state: NoteInspectorState }): React.ReactEle
             >
               <LinkIcon size={11} style={{ marginRight: '4px', verticalAlign: 'middle' }} />
               <strong>{note.title}</strong>{' '}
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>({note.date})</span>
+              <span style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)' }}>({note.date})</span>
             </button>
           ))}
         </div>
       ) : (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '0 0 1.2rem 0' }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', margin: '0 0 1.2rem 0' }}>
           {t('editor.noBacklinks', 'No backlinks.')}
         </p>
       )}
@@ -236,7 +237,7 @@ function InspectorTabA({ state }: { state: NoteInspectorState }): React.ReactEle
           ))}
         </div>
       ) : (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '0 0 1.2rem 0' }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', margin: '0 0 1.2rem 0' }}>
           {t('editor.noOutgoingMentions', 'No outgoing mentions.')}
         </p>
       )}
@@ -257,11 +258,11 @@ function InspectorTabA({ state }: { state: NoteInspectorState }): React.ReactEle
                 gap: '6px',
                 background: 'var(--card-bg-alt)',
                 padding: '4px 8px',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--card-border)',
               }}
             >
-              <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', fontSize: '0.75rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', fontSize: 'var(--font-size-caption)' }}>
                 <strong
                   style={{ color: 'var(--text)', cursor: 'pointer' }}
                   title={t('editor.openNoteTitleTooltip', 'Open note {title}', { title: m.title })}
@@ -272,7 +273,7 @@ function InspectorTabA({ state }: { state: NoteInspectorState }): React.ReactEle
                 <span
                   style={{
                     color: 'var(--text-muted)',
-                    fontSize: '0.7rem',
+                    fontSize: 'var(--font-size-micro)',
                     textOverflow: 'ellipsis',
                     overflow: 'hidden',
                     whiteSpace: 'nowrap',
@@ -284,7 +285,7 @@ function InspectorTabA({ state }: { state: NoteInspectorState }): React.ReactEle
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                style={{ padding: '2px 6px', fontSize: '0.72rem', whiteSpace: 'nowrap' }}
+                style={{ padding: '2px 6px', fontSize: 'var(--font-size-caption)', whiteSpace: 'nowrap' }}
                 title={t('editor.linkifyTooltip', 'Convert mention to a wikilink')}
                 onClick={() => void window.linkifyInspectorUnlinkedMention?.(m.path)}
               >
@@ -317,12 +318,12 @@ function InspectorTabA({ state }: { state: NoteInspectorState }): React.ReactEle
             >
               <CalendarIcon size={11} style={{ marginRight: '4px', verticalAlign: 'middle' }} />
               <strong>{note.title}</strong>{' '}
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>({note.date})</span>
+              <span style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)' }}>({note.date})</span>
             </button>
           ))}
         </div>
       ) : (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '0 0 1.2rem 0' }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', margin: '0 0 1.2rem 0' }}>
           {t('editor.noConnectedMeetingNotes', 'No connected meeting notes.')}
         </p>
       )}
@@ -347,12 +348,12 @@ function InspectorTabA({ state }: { state: NoteInspectorState }): React.ReactEle
               onClick={() => window.openNestedNote?.(note.path)}
             >
               <strong>{note.title}</strong>{' '}
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>({note.date})</span>
+              <span style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)' }}>({note.date})</span>
             </button>
           ))}
         </div>
       ) : (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: 0 }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', margin: 0 }}>
           {t('editor.noSimilarNotes', 'No similar notes.')}
         </p>
       )}
@@ -370,7 +371,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
         className="btn btn-primary"
         style={{
           width: '100%',
-          fontSize: '0.8rem',
+          fontSize: 'var(--font-size-small)',
           marginBottom: '1rem',
           padding: '6px 12px',
           fontWeight: 600,
@@ -391,7 +392,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
           className="decision-picker-dropdown"
           style={{
             border: '1px solid var(--card-border)',
-            borderRadius: '6px',
+            borderRadius: 'var(--radius-sm)',
             background: 'var(--card-bg-alt)',
             padding: '0.5rem',
             marginBottom: '1rem',
@@ -412,16 +413,16 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
               marginBottom: '0.5rem',
               padding: '4px 8px',
               border: '1px solid var(--card-border)',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-xs)',
               fontFamily: 'inherit',
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               background: 'var(--card-bg)',
               color: 'var(--text)',
             }}
           />
           <div
             style={{
-              fontSize: '0.7rem',
+              fontSize: 'var(--font-size-micro)',
               color: 'var(--text-muted)',
               lineHeight: 1.3,
               marginBottom: '0.6rem',
@@ -436,25 +437,25 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
           </div>
           <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             {state.decisionOptions.length === 0 ? (
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '0.5rem' }}>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', textAlign: 'center', padding: '0.5rem' }}>
                 {t('editor.noDecisionsFilter', 'No decisions match filter.')}
               </div>
             ) : (
               state.decisionOptions.map((d, idx) => (
                 <div
                   key={`${d.notePath}-${d.text}-${idx}`}
-                  style={{ borderBottom: '1px solid var(--card-border)', padding: '0.4rem 0', fontSize: '0.8rem' }}
+                  style={{ borderBottom: '1px solid var(--card-border)', padding: '0.4rem 0', fontSize: 'var(--font-size-small)' }}
                 >
                   <div style={{ fontWeight: 500, color: 'var(--text)', marginBottom: '0.25rem' }}>
                     {d.text}{' '}
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>({d.noteTitle})</span>
+                    <span style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)' }}>({d.noteTitle})</span>
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <button
                       type="button"
                       className="btn"
                       style={{
-                        fontSize: '0.7rem',
+                        fontSize: 'var(--font-size-micro)',
                         padding: '2px 6px',
                         background: '#fee2e2',
                         color: '#b91c1c',
@@ -469,7 +470,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
                       type="button"
                       className="btn"
                       style={{
-                        fontSize: '0.7rem',
+                        fontSize: 'var(--font-size-micro)',
                         padding: '2px 6px',
                         background: '#eff6ff',
                         color: '#1d4ed8',
@@ -489,7 +490,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
       ) : null}
 
       {state.isDecisionMetadataLoading ? (
-        <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '0 0 0.8rem 0', fontStyle: 'italic' }}>
+        <div style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', margin: '0 0 0.8rem 0', fontStyle: 'italic' }}>
           {t('editor.loadingDecisions', 'Loading decisions')}
           <span className="opb-loading-dots" aria-hidden="true" />
         </div>
@@ -504,15 +505,15 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
             <div
               key={`${d.notePath}-${d.text}-${idx}`}
               className="collab-item-card"
-              style={{ padding: '0.6rem', gap: '0.25rem', fontSize: '0.85rem', display: 'flex', flexDirection: 'column' }}
+              style={{ padding: '0.6rem', gap: '0.25rem', fontSize: 'var(--font-size-ui)', display: 'flex', flexDirection: 'column' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span className="pill-decision pill-decision-active" style={{ margin: 0, fontSize: '0.72rem', padding: '1px 5px' }}>
+                <span className="pill-decision pill-decision-active" style={{ margin: 0, fontSize: 'var(--font-size-caption)', padding: '1px 5px' }}>
                   !decision:active
                 </span>
                 <strong style={{ color: 'var(--text)' }}>{d.text}</strong>
               </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                 Note:{' '}
                 <a
                   style={{ cursor: 'pointer', textDecoration: 'underline' }}
@@ -527,7 +528,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
           ))}
         </div>
       ) : !state.isDecisionMetadataLoading ? (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '0 0 1.5rem 0' }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', margin: '0 0 1.5rem 0' }}>
           {t('editor.noDecisions', 'No active decisions.')}
         </p>
       ) : null}
@@ -544,7 +545,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
               style={{
                 padding: '0.6rem',
                 gap: '0.25rem',
-                fontSize: '0.85rem',
+                fontSize: 'var(--font-size-ui)',
                 display: 'flex',
                 flexDirection: 'column',
                 opacity: 0.7,
@@ -553,13 +554,13 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <span
                   className="pill-decision pill-decision-superseded"
-                  style={{ margin: 0, fontSize: '0.72rem', padding: '1px 5px', textDecoration: 'line-through' }}
+                  style={{ margin: 0, fontSize: 'var(--font-size-caption)', padding: '1px 5px', textDecoration: 'line-through' }}
                 >
                   !decision:superseded
                 </span>
                 <span style={{ color: 'var(--text-muted)', textDecoration: 'line-through' }}>{d.text}</span>
               </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                 Note:{' '}
                 <a
                   style={{ cursor: 'pointer', textDecoration: 'underline' }}
@@ -574,7 +575,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
           ))}
         </div>
       ) : !state.isDecisionMetadataLoading ? (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: 0 }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', margin: 0 }}>
           {t('editor.noSupersededDecisions', 'No superseded decisions.')}
         </p>
       ) : null}
@@ -594,7 +595,7 @@ function InspectorTabC({ state }: { state: NoteInspectorState }): React.ReactEle
           className="btn link-note-btn link-todo-inspector-btn"
           style={{
             padding: '0.4rem 0.8rem',
-            fontSize: '0.78rem',
+            fontSize: 'var(--font-size-small)',
             width: '100%',
             display: 'flex',
             alignItems: 'center',
@@ -691,15 +692,15 @@ function InspectorTabC({ state }: { state: NoteInspectorState }): React.ReactEle
             <h4
               style={{
                 margin: '0.8rem 0 0.4rem 0',
-                fontSize: '0.92rem',
-                color: 'var(--accent)',
+                fontSize: 'var(--font-size-ui)',
+                color: 'var(--accent-text)',
                 textTransform: 'capitalize',
               }}
             >
               {group.name}
             </h4>
             {group.tasks.length === 0 ? (
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '0 0 1rem 0' }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', margin: '0 0 1rem 0' }}>
                 {t('editor.noTasks', 'No active tasks.')}
               </p>
             ) : (
@@ -727,10 +728,10 @@ function InspectorTabC({ state }: { state: NoteInspectorState }): React.ReactEle
                     title={t('todo.editTodoTooltip', 'Edit task')}
                     onClick={() => window.openTodoOverlay?.(task.id)}
                   >
-                    <span style={{ fontSize: '0.85rem', fontWeight: 500 }}>{task.title}</span>
+                    <span style={{ fontSize: 'var(--font-size-ui)', fontWeight: 500 }}>{task.title}</span>
                     <span
                       className={`sl-badge sl-badge-${task.priority.toLowerCase()}`}
-                      style={{ fontSize: '0.7rem', padding: '1px 5px', borderRadius: '3px' }}
+                      style={{ fontSize: 'var(--font-size-micro)', padding: '1px 5px', borderRadius: 'var(--radius-xs)' }}
                     >
                       {task.priority}
                     </span>
@@ -745,7 +746,7 @@ function InspectorTabC({ state }: { state: NoteInspectorState }): React.ReactEle
           <p
             style={{
               color: 'var(--text-muted)',
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               padding: '0.5rem',
               textAlign: 'center',
               marginBottom: '0.5rem',
@@ -757,7 +758,7 @@ function InspectorTabC({ state }: { state: NoteInspectorState }): React.ReactEle
             <div style={{ marginTop: '1rem', borderTop: '1px solid var(--card-border)', paddingTop: '0.8rem' }}>
               <span
                 style={{
-                  fontSize: '0.68rem',
+                  fontSize: 'var(--font-size-micro)',
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em',
@@ -775,7 +776,7 @@ function InspectorTabC({ state }: { state: NoteInspectorState }): React.ReactEle
                     type="button"
                     className="btn"
                     style={{
-                      fontSize: '0.72rem',
+                      fontSize: 'var(--font-size-caption)',
                       padding: '4px 8px',
                       display: 'flex',
                       alignItems: 'center',
@@ -798,7 +799,7 @@ function InspectorTabC({ state }: { state: NoteInspectorState }): React.ReactEle
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontWeight: 700,
-                        fontSize: '0.55rem',
+                        fontSize: 'var(--font-size-micro)',
                       }}
                     >
                       {collab.name.slice(0, 2).toUpperCase()}
@@ -914,7 +915,7 @@ export function NoteInspectorPanel(): React.ReactElement {
               <span className="overlay-related-notes-label">
                 {t('editor.inspector', 'Inspector')}
               </span>
-              <span className="overlay-related-notes-chevron">▾</span>
+              <span className="overlay-related-notes-chevron"><ChevronDownIcon size={14} /></span>
             </div>
 
             {!state.collapsed ? (
@@ -940,7 +941,7 @@ export function NoteInspectorPanel(): React.ReactElement {
                           border: 'none',
                           background: 'none',
                           padding: '8px 4px',
-                          fontSize: '0.72rem',
+                          fontSize: 'var(--font-size-caption)',
                           cursor: 'pointer',
                           color: isActive ? 'var(--accent)' : 'var(--text-muted)',
                           fontWeight: 600,

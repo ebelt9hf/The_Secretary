@@ -133,7 +133,7 @@ function NoteCardView({
               className="sl-card-date"
               style={{
                 color: 'var(--text-muted)',
-                fontSize: '0.72rem',
+                fontSize: 'var(--font-size-caption)',
                 fontWeight: 500,
                 marginTop: '2px',
               }}
@@ -150,7 +150,7 @@ function NoteCardView({
                 className="sl-card-preview-text"
                 style={{
                   color: 'var(--text-muted)',
-                  fontSize: '0.78rem',
+                  fontSize: 'var(--font-size-small)',
                   lineHeight: 1.45,
                   fontStyle: 'italic',
                 }}
@@ -162,7 +162,7 @@ function NoteCardView({
                 <div className="sl-card-highlights-container" />
                 <div
                   className="sl-card-preview-text"
-                  style={{ color: 'var(--text-muted)', fontSize: '0.78rem', lineHeight: 1.45 }}
+                  style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', lineHeight: 1.45 }}
                   dangerouslySetInnerHTML={{ __html: card.summaryHtml }}
                 />
               </>
@@ -174,7 +174,7 @@ function NoteCardView({
                 />
                 <div
                   className="sl-card-preview-text"
-                  style={{ color: 'var(--text-muted)', fontSize: '0.78rem', lineHeight: 1.45 }}
+                  style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', lineHeight: 1.45 }}
                   dangerouslySetInnerHTML={{ __html: card.cachedPreviewHtml || '' }}
                 />
               </>
@@ -270,7 +270,7 @@ function MapMilestoneSection({
   const headerStyle: React.CSSProperties | undefined = milestone.isFuture
     ? {
         background: `color-mix(in srgb, #8b5cf6 ${milestone.futureIntensity}%, var(--card-bg))`,
-        borderColor: 'color-mix(in srgb, #8b5cf6 40%, var(--border-color))',
+        borderColor: 'color-mix(in srgb, #8b5cf6 40%, var(--card-border))',
         borderBottom: '3px solid #8b5cf6',
       }
     : undefined;
@@ -298,7 +298,7 @@ function MapMilestoneSection({
           />
           <span
             style={{
-              fontSize: '1.05rem',
+              fontSize: 'var(--font-size-body)',
               fontWeight: 800,
               letterSpacing: '-0.01em',
               color: milestone.isFuture ? '#8b5cf6' : 'var(--text)',
@@ -309,10 +309,10 @@ function MapMilestoneSection({
           <span
             className="sl-lane-count"
             style={{
-              fontSize: '0.8rem',
+              fontSize: 'var(--font-size-small)',
               background: 'var(--card-bg-alt)',
               padding: '2px 8px',
-              borderRadius: '12px',
+              borderRadius: 'var(--radius-lg)',
               color: 'var(--text-muted)',
               fontWeight: 600,
             }}
@@ -341,7 +341,7 @@ function MapMilestoneSection({
                 position: 'relative',
                 marginBottom: '1.1rem',
                 background: `color-mix(in srgb, #8b5cf6 ${day.futureIntensity}%, var(--card-bg))`,
-                borderRadius: 'var(--radius-md, 8px)',
+                borderRadius: 'var(--radius-md)',
                 padding: '0.65rem 0.85rem',
                 border: '1px dashed color-mix(in srgb, #8b5cf6 30%, transparent)',
               }
@@ -350,7 +350,7 @@ function MapMilestoneSection({
                   position: 'relative',
                   marginBottom: '1.1rem',
                   background: 'color-mix(in srgb, var(--accent) 8%, var(--card-bg))',
-                  borderRadius: 'var(--radius-md, 8px)',
+                  borderRadius: 'var(--radius-md)',
                   padding: '0.65rem 0.85rem',
                   border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
                 }
@@ -361,7 +361,7 @@ function MapMilestoneSection({
                 };
 
           const dayHeaderStyle: React.CSSProperties = {
-            fontSize: '0.8rem',
+            fontSize: 'var(--font-size-small)',
             marginBottom: '0.5rem',
             display: 'flex',
             alignItems: 'center',
@@ -398,18 +398,18 @@ function MapMilestoneSection({
                 {day.isToday ? (
                   <span
                     style={{
-                      fontSize: '0.7rem',
+                      fontSize: 'var(--font-size-micro)',
                       background: 'var(--accent)',
                       color: 'var(--text-on-accent)',
                       padding: '1px 6px',
-                      borderRadius: '8px',
+                      borderRadius: 'var(--radius-md)',
                       fontWeight: 700,
                     }}
                   >
                     {t('planner.today', 'Today')}
                   </span>
                 ) : null}
-                <span style={{ fontSize: '0.72rem', opacity: 0.6, fontWeight: 600 }}>
+                <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', fontWeight: 600 }}>
                   {`(${day.notesCount})`}
                 </span>
                 {day.dailySummaryPath ? (
@@ -532,12 +532,12 @@ function ReaderBoardView({
             justifyContent: 'space-between',
             marginBottom: '0.75rem',
             paddingBottom: '0.5rem',
-            borderBottom: '1px solid var(--border-color)',
+            borderBottom: '1px solid var(--card-border)',
           }}
         >
           <span
             style={{
-              fontSize: '0.8rem',
+              fontSize: 'var(--font-size-small)',
               fontWeight: 700,
               color: 'var(--text-muted)',
               textTransform: 'uppercase',
@@ -546,7 +546,7 @@ function ReaderBoardView({
           >
             {t('notes.readerToc', 'Contents')}
           </span>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+          <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', fontWeight: 600 }}>
             {`(${state.notes.length})`}
           </span>
         </div>
@@ -586,7 +586,7 @@ function ReaderBoardView({
               marginTop: '0.75rem',
               width: '100%',
               justifyContent: 'center',
-              fontSize: '0.78rem',
+              fontSize: 'var(--font-size-small)',
             }}
             onClick={state.onClearFilter}
           >
@@ -604,7 +604,7 @@ function ReaderBoardView({
             marginBottom: '1.2rem',
           }}
         >
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text)', margin: 0 }}>
+          <h3 style={{ fontSize: 'var(--font-size-lg)', fontWeight: 800, color: 'var(--text)', margin: 0 }}>
             {state.targetTitle}
           </h3>
         </div>
@@ -619,8 +619,8 @@ function ReaderBoardView({
               className={`reader-note-card${n.isDaily ? ' reader-note-daily-summary' : ''}`}
               style={{
                 background: 'var(--card-bg)',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--radius-md, 10px)',
+                border: '1px solid var(--card-border)',
+                borderRadius: 'var(--radius-md)',
                 boxShadow: 'var(--shadow-sm)',
                 marginBottom: '1.5rem',
                 position: 'relative',
@@ -630,12 +630,12 @@ function ReaderBoardView({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
                   <span
                     style={{
-                      fontSize: '0.75rem',
+                      fontSize: 'var(--font-size-caption)',
                       fontWeight: 800,
                       background: 'var(--accent)',
                       color: '#ffffff',
                       padding: '2px 8px',
-                      borderRadius: '12px',
+                      borderRadius: 'var(--radius-lg)',
                       flexShrink: 0,
                     }}
                   >
@@ -650,7 +650,7 @@ function ReaderBoardView({
                   <span
                     style={{
                       fontWeight: 800,
-                      fontSize: '1.1rem',
+                      fontSize: 'var(--font-size-lg)',
                       color: 'var(--text)',
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
@@ -662,11 +662,11 @@ function ReaderBoardView({
                   {n.date ? (
                     <span
                       style={{
-                        fontSize: '0.75rem',
+                        fontSize: 'var(--font-size-caption)',
                         color: 'var(--text-muted)',
                         background: 'var(--card-bg-alt)',
                         padding: '2px 8px',
-                        borderRadius: '10px',
+                        borderRadius: 'var(--radius-md)',
                         fontWeight: 600,
                         flexShrink: 0,
                       }}
@@ -691,7 +691,7 @@ function ReaderBoardView({
                   data-loaded="true"
                   style={{
                     padding: '1.4rem',
-                    fontSize: '0.92rem',
+                    fontSize: 'var(--font-size-ui)',
                     lineHeight: 1.65,
                     color: 'var(--text)',
                   }}
@@ -703,7 +703,7 @@ function ReaderBoardView({
                   className="reader-note-body"
                   style={{
                     padding: '1.4rem',
-                    fontSize: '0.92rem',
+                    fontSize: 'var(--font-size-ui)',
                     lineHeight: 1.65,
                     color: 'var(--text)',
                   }}
@@ -810,9 +810,9 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
               className="tree-group-section"
               style={{
                 background: 'var(--card-bg)',
-                border: '1px solid var(--border-color)',
+                border: '1px solid var(--card-border)',
                 borderLeft: `5px solid ${grp.colorText}`,
-                borderRadius: 'var(--radius-md, 10px)',
+                borderRadius: 'var(--radius-md)',
                 padding: '1rem 1.2rem',
                 boxShadow: 'var(--shadow-sm)',
               }}
@@ -846,15 +846,15 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
                       display: 'inline-block',
                     }}
                   />
-                  <span style={{ fontSize: '1.05rem', fontWeight: 800, color: grp.colorText }}>
+                  <span style={{ fontSize: 'var(--font-size-body)', fontWeight: 800, color: grp.colorText }}>
                     {grp.groupName}
                   </span>
                   <span
                     style={{
-                      fontSize: '0.8rem',
+                      fontSize: 'var(--font-size-small)',
                       background: 'var(--card-bg-alt)',
                       padding: '2px 8px',
-                      borderRadius: '12px',
+                      borderRadius: 'var(--radius-lg)',
                       color: 'var(--text-muted)',
                       fontWeight: 600,
                     }}
@@ -897,7 +897,7 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span
                             style={{
-                              fontSize: '0.9rem',
+                              fontSize: 'var(--font-size-ui)',
                               fontWeight: 700,
                               color: grp.colorText,
                               display: 'inline-flex',
@@ -910,11 +910,11 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
                           </span>
                           <span
                             style={{
-                              fontSize: '0.75rem',
+                              fontSize: 'var(--font-size-caption)',
                               color: 'var(--text-muted)',
                               background: 'var(--card-bg-alt)',
                               padding: '1px 7px',
-                              borderRadius: '10px',
+                              borderRadius: 'var(--radius-md)',
                               fontWeight: 600,
                             }}
                           >
@@ -954,7 +954,7 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <span
                                 style={{
-                                  fontSize: '0.82rem',
+                                  fontSize: 'var(--font-size-small)',
                                   fontWeight: 700,
                                   color: 'var(--text-muted)',
                                 }}
@@ -963,11 +963,11 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
                               </span>
                               <span
                                 style={{
-                                  fontSize: '0.75rem',
+                                  fontSize: 'var(--font-size-caption)',
                                   color: 'var(--text-muted)',
                                   background: 'var(--card-bg-alt)',
                                   padding: '1px 7px',
-                                  borderRadius: '10px',
+                                  borderRadius: 'var(--radius-md)',
                                   fontWeight: 600,
                                 }}
                               >
@@ -1242,7 +1242,7 @@ export function NotesBoardView({ state }: NotesBoardViewProps): React.ReactEleme
                   }}
                 >
                   {lane.groups.length === 0 && lane.remainingCount === 0 ? (
-                    <span style={{ color: '#aaa', fontSize: '.78rem', padding: '.3rem' }}>
+                    <span style={{ color: '#aaa', fontSize: 'var(--font-size-small)', padding: '.3rem' }}>
                       {t('board.noNotesInLane', 'No notes in this lane')}
                     </span>
                   ) : (

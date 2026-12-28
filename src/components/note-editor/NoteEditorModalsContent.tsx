@@ -67,7 +67,7 @@ export function TemplatePickerGridContent(): React.ReactElement | null {
               textAlign: 'left',
               gap: '6px',
               padding: '12px 14px',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               background: 'var(--card-bg-alt)',
               border: `1px solid ${isHovered ? 'var(--accent)' : 'var(--card-border)'}`,
               transform: isHovered ? 'translateY(-1px)' : 'none',
@@ -78,16 +78,16 @@ export function TemplatePickerGridContent(): React.ReactElement | null {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span
-                style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--accent)' }}
+                style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--accent-text)' }}
                 aria-hidden="true"
               >
                 <DocIcon size={16} />
               </span>
-              <span style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text)' }}>
+              <span style={{ fontWeight: 600, fontSize: 'var(--font-size-ui)', color: 'var(--text)' }}>
                 {tpl.name}
               </span>
             </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+            <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
               {tpl.description}
             </div>
             {Array.isArray(tpl.headers) && tpl.headers.length > 0 && (
@@ -102,7 +102,7 @@ export function TemplatePickerGridContent(): React.ReactElement | null {
               >
                 <span
                   style={{
-                    fontSize: '0.72rem',
+                    fontSize: 'var(--font-size-caption)',
                     fontWeight: 600,
                     color: 'var(--text-muted)',
                     marginRight: '2px',
@@ -115,9 +115,9 @@ export function TemplatePickerGridContent(): React.ReactElement | null {
                     key={`${tpl.id}-hdr-${idx}`}
                     className="template-header-pill"
                     style={{
-                      fontSize: '0.72rem',
+                      fontSize: 'var(--font-size-caption)',
                       padding: '1px 6px',
-                      borderRadius: '4px',
+                      borderRadius: 'var(--radius-xs)',
                       background: 'var(--card-bg)',
                       border: '1px solid var(--card-border)',
                       color: 'var(--text)',
@@ -157,16 +157,16 @@ export function NoteHistoryListContent(): React.ReactElement | null {
             justifyContent: 'space-between',
             alignItems: 'center',
             padding: '8px 12px',
-            borderRadius: '6px',
+            borderRadius: 'var(--radius-sm)',
             background: 'var(--card-bg-alt)',
             border: '1px solid var(--card-border)',
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text)' }}>
+            <span style={{ fontWeight: 600, fontSize: 'var(--font-size-ui)', color: 'var(--text)' }}>
               {`${snap.dateStr} (${snap.localizedReason})`}
             </span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
               {`${snap.size || 0} bytes · ID: ${snap.id}`}
             </span>
           </div>
@@ -386,7 +386,7 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
       >
         <div className="modal recovery-modal-box">
           <div className="recovery-modal-header">
-            <h3 id="recovered-bloc-picker-title" style={{ margin: 0, fontSize: '1.05rem' }}>
+            <h3 id="recovered-bloc-picker-title" style={{ margin: 0, fontSize: 'var(--font-size-body)' }}>
               {t('recovery.blocPickerTitle', 'Select Calendar Bloc')}
             </h3>
             <button
@@ -437,7 +437,7 @@ export function NoteRecoveryModalsHost(): React.ReactElement {
                   padding: '16px',
                   textAlign: 'center',
                   color: 'var(--text-muted)',
-                  fontSize: '0.85rem',
+                  fontSize: 'var(--font-size-ui)',
                 }}
               >
                 {noBlocsLabel}

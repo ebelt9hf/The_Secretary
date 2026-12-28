@@ -14,6 +14,7 @@ import {
   BoldIcon,
   BulletListIcon,
   ChecklistIcon,
+  ChevronDownIcon,
   ClearFormattingIcon,
   CodeIcon,
   HighlightIcon,
@@ -114,7 +115,7 @@ export function NoteEditorToolbar(): React.ReactElement {
           onClick={() => window.zoomEditor?.(0)}
           title={t('editor.resetZoomTooltip', 'Reset Zoom to 100%')}
           style={{
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             fontWeight: 700,
             padding: '0 4px',
             minWidth: '38px',
@@ -155,7 +156,7 @@ export function NoteEditorToolbar(): React.ReactElement {
             aria-expanded={formatPopover ? 'true' : 'false'}
           >
             <span className="aa-glyph">Aa</span>
-            <span className="aa-chevron">▾</span>
+            <span className="aa-chevron"><ChevronDownIcon size={12} /></span>
           </button>
         </div>
 
@@ -433,7 +434,7 @@ export function NoteEditorToolbar(): React.ReactElement {
             <line x1="8" y1="12" x2="16" y2="12" />
           </svg>
           <span className="insert-label">{t('editor.insertMenu', 'Insert')}</span>
-          <span className="insert-chevron">▾</span>
+          <span className="insert-chevron"><ChevronDownIcon size={12} /></span>
         </button>
 
         {/* Insert Items Popover (Progressive Disclosure) */}

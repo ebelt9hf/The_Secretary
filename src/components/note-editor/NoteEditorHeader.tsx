@@ -3,6 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { registerOverlayAiButton, useIsFloatingChatOpen } from '../../store/appChromeStore';
 import { toggleWindowMaximizeIfElectron } from '../../services/platformGateway';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
+import { ChevronDownIcon } from '../ui/Icons';
 
 interface HeaderIconButtonProps {
   id: string;
@@ -234,7 +235,7 @@ export function NoteEditorHeader(): React.ReactElement {
                 className={`overlay-meta-btn-icon${isMetaCollapsed ? ' collapsed' : ''}`}
                 id="edit-meta-chevron"
               >
-                ▾
+                <ChevronDownIcon size={12} />
               </span>
             </button>
           </div>

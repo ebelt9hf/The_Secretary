@@ -1359,7 +1359,7 @@ function openNoteImageLightbox(src: string, maybeCaption = ''): void {
   if (!captionEl) {
     captionEl = document.createElement('div');
     captionEl.className = 'note-image-lightbox-caption';
-    captionEl.style.cssText = 'color: #e2e8f0; font-size: 0.95rem; font-style: italic; text-align: center; margin-top: 10px; max-width: 90vw; padding: 0 10px;';
+    captionEl.style.cssText = 'color: #e2e8f0; font-size: var(--font-size-body); font-style: italic; text-align: center; margin-top: 10px; max-width: 90vw; padding: 0 10px;';
     const container = dialog.querySelector('.note-image-lightbox-container');
     if (container) container.appendChild(captionEl);
   }

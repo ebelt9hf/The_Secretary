@@ -184,7 +184,7 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
                       <span
                         className="nested-meta-item"
                         style={{
-                          fontSize: '0.8rem',
+                          fontSize: 'var(--font-size-small)',
                           color: 'var(--text-muted)',
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -202,9 +202,9 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
                         style={{
                           background: tag.bg,
                           color: tag.text,
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           padding: '2px 6px',
-                          borderRadius: '4px',
+                          borderRadius: 'var(--radius-xs)',
                         }}
                       >
                         {tag.label}

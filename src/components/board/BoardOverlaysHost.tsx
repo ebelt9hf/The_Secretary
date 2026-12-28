@@ -152,8 +152,8 @@ function BreadcrumbDropdownPopover({
         maxHeight: '280px',
         overflowY: 'auto',
         background: 'var(--card-bg)',
-        border: '1px solid var(--border-color)',
-        borderRadius: 'var(--radius-md, 8px)',
+        border: '1px solid var(--card-border)',
+        borderRadius: 'var(--radius-md)',
         boxShadow: 'var(--shadow-lg, 0 10px 25px rgba(0,0,0,0.2))',
         padding: '6px',
         display: 'flex',
@@ -169,10 +169,10 @@ function BreadcrumbDropdownPopover({
           title={opt.label}
           style={{
             padding: '6px 10px',
-            fontSize: '0.82rem',
+            fontSize: 'var(--font-size-small)',
             fontWeight: 600,
             color: 'var(--text)',
-            borderRadius: '4px',
+            borderRadius: 'var(--radius-xs)',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',

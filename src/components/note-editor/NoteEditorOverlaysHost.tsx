@@ -224,7 +224,7 @@ export function NoteWorkstreamSelectorContent(): React.ReactElement | null {
               className="workstream-dropdown-empty"
               style={{
                 padding: '6px 10px',
-                fontSize: '0.8rem',
+                fontSize: 'var(--font-size-small)',
                 color: 'var(--text-muted)',
                 fontStyle: 'italic',
               }}

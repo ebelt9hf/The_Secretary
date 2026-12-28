@@ -56,6 +56,7 @@ import type {
   NotesBoardSubTabData,
   NotesBoardViewState,
 } from '../types/secretary';
+import { iconHtml } from '../services/iconHtml';
 
 interface BoardPlannerEvent {
   id: string;
@@ -1650,7 +1651,7 @@ function renderNoteCard(n: BoardNoteRecord, laneVal: string | null | undefined, 
 
   // Soft Date under title: ONLY render if explicitly requested via opts.showCardDate
   const dateSubtleHTML = (opts.showCardDate && n.date)
-    ? `<div class="sl-card-date" style="color: var(--text-muted); font-size: 0.72rem; font-weight: 500; margin-top: 2px;">${escH(n.date)}</div>`
+    ? `<div class="sl-card-date" style="color: var(--text-muted); font-size: var(--font-size-caption); font-weight: 500; margin-top: 2px;">${escH(n.date)}</div>`
     : '';
 
   const dblClickAction = isPlannedNote
@@ -1677,19 +1678,19 @@ function renderNoteCard(n: BoardNoteRecord, laneVal: string | null | undefined, 
       <div class="sl-card-body">
         <div class="sl-card-preview-area" data-path="${escA(n.path)}">
           ${isPlannedNote ? `
-            <div class="sl-card-preview-text" style="color: var(--text-muted); font-size:0.78rem; line-height:1.45; font-style:italic;">
+            <div class="sl-card-preview-text" style="color: var(--text-muted); font-size:var(--font-size-small); line-height:1.45; font-style:italic;">
               ${escH(typeOhneNotizText)}
             </div>
           ` : (n.summary ? `
             <div class="sl-card-highlights-container"></div>
-            <div class="sl-card-preview-text" style="color: var(--text-muted); font-size:0.78rem; line-height:1.45;">
+            <div class="sl-card-preview-text" style="color: var(--text-muted); font-size:var(--font-size-small); line-height:1.45;">
               ${n.summary}
             </div>
           ` : `
             <div class="sl-card-highlights-container">
               ${hasHighlights ? buildNoteHighlightSectionHTML(highlights, { compact: true, showAll: false }) : ''}
             </div>
-            <div class="sl-card-preview-text" style="color: var(--text-muted); font-size:0.78rem; line-height:1.45;">
+            <div class="sl-card-preview-text" style="color: var(--text-muted); font-size:var(--font-size-small); line-height:1.45;">
               ${cachedPreview || ''}
             </div>
           `)}
@@ -2877,7 +2878,7 @@ async function renderChronologicalMapView(board: HTMLElement, items: BoardNoteRe
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
 
   if (!allItems.length) {
-    _syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: '0.9rem' });
+    _syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: 'var(--font-size-ui)' });
     renderNotesBreadcrumbBar();
     if (typeof updateNotesScrollIndicator === 'function') updateNotesScrollIndicator();
     return;
@@ -3175,10 +3176,10 @@ function renderMapMilestoneHTML(
       const tsToday = typeof parseFlexibleTimestamp === 'function' ? parseFlexibleTimestamp(todayStr) : Date.parse(todayStr);
       const dayDiff = (tsDay && tsToday) ? Math.max(1, Math.round((tsDay - tsToday) / 86400000)) : 1;
       const intensity = Math.min(22, 5 + Math.round(Math.min(dayDiff, 60) * 0.28));
-      dayBgStyle = `background: color-mix(in srgb, #8b5cf6 ${intensity}%, var(--card-bg)); border-radius: var(--radius-md, 8px); padding: 0.65rem 0.85rem; border: 1px dashed color-mix(in srgb, #8b5cf6 30%, transparent);`;
+      dayBgStyle = `background: color-mix(in srgb, #8b5cf6 ${intensity}%, var(--card-bg)); border-radius: var(--radius-md); padding: 0.65rem 0.85rem; border: 1px dashed color-mix(in srgb, #8b5cf6 30%, transparent);`;
       dayTitleStyle = `color: #8b5cf6; font-weight: 800;`;
     } else if (isToday) {
-      dayBgStyle = `background: color-mix(in srgb, var(--accent) 8%, var(--card-bg)); border-radius: var(--radius-md, 8px); padding: 0.65rem 0.85rem; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);`;
+      dayBgStyle = `background: color-mix(in srgb, var(--accent) 8%, var(--card-bg)); border-radius: var(--radius-md); padding: 0.65rem 0.85rem; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);`;
       dayTitleStyle = `color: var(--accent); font-weight: 800;`;
     } else {
       dayBgStyle = `padding: 0.4rem 0.2rem;`;
@@ -3195,10 +3196,10 @@ function renderMapMilestoneHTML(
     daySections.push(`
       <div class="map-day-section" data-date="${escA(dStr)}"${isToday ? ' data-is-today="true"' : ''} style="position:relative;margin-bottom:1.1rem;${dayBgStyle}">
         <div class="map-day-dot" style="position:absolute;left:-27px;top:6px;width:10px;height:10px;border-radius:50%;background:${dayDotColor};border:2px solid var(--bg);box-shadow:0 0 0 2px ${dayDotColor}"></div>
-        <div class="map-day-header" style="font-size:0.8rem;margin-bottom:0.5rem;display:flex;align-items:center;flex-wrap:wrap;gap:6px;${dayTitleStyle}">
+        <div class="map-day-header" style="font-size:var(--font-size-small);margin-bottom:0.5rem;display:flex;align-items:center;flex-wrap:wrap;gap:6px;${dayTitleStyle}">
           <span>${escH(dayLabelText)}</span>
-          ${isToday ? `<span style="font-size:0.7rem;background:var(--accent);color:var(--text-on-accent);padding:1px 6px;border-radius:8px;font-weight:700">${escH(t('planner.today') || 'Today')}</span>` : ''}
-          <span style="font-size:0.72rem;opacity:0.6;font-weight:600">(${dayNotes.length})</span>
+          ${isToday ? `<span style="font-size:var(--font-size-micro);background:var(--accent);color:var(--text-on-accent);padding:1px 6px;border-radius:var(--radius-md);font-weight:700">${escH(t('planner.today') || 'Today')}</span>` : ''}
+          <span style="font-size:var(--font-size-caption);opacity:0.6;font-weight:600">(${dayNotes.length})</span>
           ${dailySummaryBadge}
         </div>
         ${sortedDayNotes.length > 0 ? `<div class="sl-week-cards" style="display:flex;flex-wrap:wrap;gap:0.85rem;width:100%;max-width:100%;box-sizing:border-box">${dayCardsHTML}</div>` : ''}
@@ -3211,7 +3212,7 @@ function renderMapMilestoneHTML(
   let headerStyle = '';
   if (isFuture) {
     const intensity = Math.min(22, 5 + Math.round(Math.min(firstFutureDiff, 60) * 0.28));
-    headerStyle = `style="background: color-mix(in srgb, #8b5cf6 ${intensity}%, var(--card-bg)); border-color: color-mix(in srgb, #8b5cf6 40%, var(--border-color)); border-bottom: 3px solid #8b5cf6;"`;
+    headerStyle = `style="background: color-mix(in srgb, #8b5cf6 ${intensity}%, var(--card-bg)); border-color: color-mix(in srgb, #8b5cf6 40%, var(--card-border)); border-bottom: 3px solid #8b5cf6;"`;
   }
 
   return `
@@ -3219,8 +3220,8 @@ function renderMapMilestoneHTML(
       <div class="map-milestone-header"${headerStyle}>
         <div style="display:flex;align-items:center;gap:10px">
           <div class="map-node-dot" style="position:absolute;left:-30px;width:16px;height:16px;border-radius:50%;background:${dotColor};border:3px solid var(--bg);box-shadow:0 0 0 2px ${dotColor}"></div>
-          <span style="font-size:1.05rem;font-weight:800;letter-spacing:-0.01em;color:${isFuture ? '#8b5cf6' : 'var(--text)'}">${escH(milestoneLabel)}</span>
-          <span class="sl-lane-count" style="font-size:0.8rem;background:var(--card-bg-alt);padding:2px 8px;border-radius:12px;color:var(--text-muted);font-weight:600">(${notes.length})</span>
+          <span style="font-size:var(--font-size-body);font-weight:800;letter-spacing:-0.01em;color:${isFuture ? '#8b5cf6' : 'var(--text)'}">${escH(milestoneLabel)}</span>
+          <span class="sl-lane-count" style="font-size:var(--font-size-small);background:var(--card-bg-alt);padding:2px 8px;border-radius:var(--radius-lg);color:var(--text-muted);font-weight:600">(${notes.length})</span>
         </div>
         <button class="notes-action-btn" onclick="event.stopPropagation();reviewTreeNode('milestone', ${jq(milestoneKey)})" title="${escA(t('notes.reviewBranchTooltip'))}">
           ${iconRead} <span>${escH(t('notes.readerView'))}</span>
@@ -3236,7 +3237,7 @@ function renderMapMilestoneHTML(
 // ── Modern Apple Photos-Style Visual Tree View Renderer ────────────────────
 async function renderNotesTreeView(board: HTMLElement, items: BoardNoteRecord[]): Promise<void> {
   if (!items || !items.length) {
-    _syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: '0.9rem' });
+    _syncNotesBoardIfReact(board, { kind: 'empty', message: t('board.noNotesMatchFilter'), padding: '3rem 2rem', fontSize: 'var(--font-size-ui)' });
     renderNotesBreadcrumbBar();
     return;
   }
@@ -3488,9 +3489,9 @@ async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRe
       let summaryHTML = '';
       if (summaryText) {
         summaryHTML = `
-          <div class="reader-note-summary" style="background:var(--card-bg-alt);border:1px solid var(--border-color);border-left:4px solid var(--accent);border-radius:var(--radius-sm);padding:0.75rem 1rem;margin-bottom:1.2rem;font-size:0.88rem;line-height:1.5;color:var(--text)">
-            <div style="font-weight:700;font-size:0.78rem;color:var(--accent);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.35rem;display:flex;align-items:center;gap:5px">
-              <span>💡</span> ${escH(t('notes.summaryHeader') || 'Summary')}
+          <div class="reader-note-summary" style="background:var(--card-bg-alt);border:1px solid var(--card-border);border-left:4px solid var(--accent);border-radius:var(--radius-sm);padding:0.75rem 1rem;margin-bottom:1.2rem;font-size:var(--font-size-ui);line-height:1.5;color:var(--text)">
+            <div style="font-weight:700;font-size:var(--font-size-small);color:var(--accent);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.35rem;display:flex;align-items:center;gap:5px">
+              ${iconHtml('lightbulb')} ${escH(t('notes.summaryHeader') || 'Summary')}
             </div>
             <div>${escH(summaryText)}</div>
           </div>
@@ -3498,7 +3499,7 @@ async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRe
       }
       setReaderNoteContentStore(idx, summaryHTML + mainHTML);
     } catch(e) {
-      setReaderNoteContentStore(idx, `<em style="color:#b91c1c;font-size:0.8rem">Could not load note content</em>`);
+      setReaderNoteContentStore(idx, `<em style="color:#b91c1c;font-size:var(--font-size-small)">Could not load note content</em>`);
     }
   };
 

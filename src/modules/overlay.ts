@@ -55,6 +55,7 @@ import type {
   TodoLinkPickerItem,
   UiValues,
 } from '../types/secretary';
+import { iconHtml } from '../services/iconHtml';
 
 // ── Secretary: Note Overlay / Editor ──
 
@@ -4361,7 +4362,7 @@ function openMathFormulaEditor(targetNode: Element | null = null, editorEl: HTML
     </div>
     <textarea id="math-editor-textarea" name="math-editor-textarea" class="math-editor-textarea" placeholder="${escA(placeholderText)}" rows="2" spellcheck="false" title="LaTeX input">${escH(initialLatex)}</textarea>
     <div style="display:flex;flex-direction:column;gap:4px;">
-      <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600;">${escH(previewLabel)}</div>
+      <div style="font-size:var(--font-size-caption);color:var(--text-muted);font-weight:600;">${escH(previewLabel)}</div>
       <div class="math-preview-box" id="math-preview-output"></div>
     </div>
     <div class="math-editor-actions">
@@ -4383,11 +4384,11 @@ function openMathFormulaEditor(targetNode: Element | null = null, editorEl: HTML
     if (!textarea || !previewBox) return;
     const val = textarea.value.trim();
     if (!val) {
-      previewBox.innerHTML = `<span style="color:var(--text-muted);font-size:0.8rem;font-style:italic;">${escH(placeholderText)}</span>`;
+      previewBox.innerHTML = `<span style="color:var(--text-muted);font-size:var(--font-size-small);font-style:italic;">${escH(placeholderText)}</span>`;
       return;
     }
     const rendered = typeof renderLatexToString === 'function' ? renderLatexToString(val, currentMode === 'block') : escH(val);
-    previewBox.innerHTML = (typeof sanitizeHTML === 'function' ? sanitizeHTML(rendered) : rendered) || `<span style="color:var(--danger,#ef4444);font-size:0.8rem;">${escH(typeof t === 'function' ? t('editor.mathInvalid') || 'Syntax error' : 'Syntax error')}</span>`;
+    previewBox.innerHTML = (typeof sanitizeHTML === 'function' ? sanitizeHTML(rendered) : rendered) || `<span style="color:var(--danger,#ef4444);font-size:var(--font-size-small);">${escH(typeof t === 'function' ? t('editor.mathInvalid') || 'Syntax error' : 'Syntax error')}</span>`;
   }
 
   typeBtns.forEach(btn => {
@@ -11826,7 +11827,7 @@ async function generateNoteSummaryWithAI(): Promise<void> {
     if (btn) {
       btn.disabled = true;
       btn.classList.add('loading');
-      btn.innerHTML = `✨ ${typeof t === 'function' ? t('editor.aiSummaryGenerating') || 'Generating...' : 'Generating...'}`;
+      btn.innerHTML = `${iconHtml('sparkles')} ${typeof t === 'function' ? t('editor.aiSummaryGenerating') || 'Generating...' : 'Generating...'}`;
       btn.title = typeof t === 'function' ? t('editor.aiSummaryGeneratingTooltip') || 'Generating meeting summary with AI...' : 'Generating meeting summary with AI...';
     }
   }
@@ -11894,7 +11895,7 @@ async function generateNoteSummaryWithAI(): Promise<void> {
       if (btn) {
         btn.disabled = false;
         btn.classList.remove('loading');
-        btn.innerHTML = `✨ ${typeof t === 'function' ? t('editor.aiSummaryShort') || 'AI' : 'AI'}`;
+        btn.innerHTML = `${iconHtml('sparkles')} ${typeof t === 'function' ? t('editor.aiSummaryShort') || 'AI' : 'AI'}`;
         btn.title = typeof t === 'function' ? t('editor.aiSummaryTooltip') || 'Generate summary with AI' : 'Generate summary with AI';
       }
     }
@@ -12408,8 +12409,8 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
           <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="Accept todo">✓ Accept</button>
           <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="Reject todo">✕ Reject</button>
         </div>
-        <div class="inline-proposal-content" style="padding: 6px 10px; font-size: 0.85rem; background: var(--bg-hover, rgba(16,185,129,0.08)); border-left: 3px solid #10b981; border-radius: 4px; margin: 4px 0;">
-          <span style="font-weight:600; color:#059669;">📋 Proposed Task:</span> <strong>${escH(title)}</strong> (${escH(priority)}) <span class="note-todo-badge owner-tag inline-reassign-owner" data-owner="${escA(ownerName)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer; margin-left:6px;">👤 ${escH(ownerLabel)}</span>
+        <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(16,185,129,0.08)); border-left: 3px solid #10b981; border-radius: var(--radius-xs); margin: 4px 0;">
+          <span style="font-weight:600; color:#059669;">Proposed Task:</span> <strong>${escH(title)}</strong> (${escH(priority)}) <span class="note-todo-badge owner-tag inline-reassign-owner" data-owner="${escA(ownerName)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer; margin-left:6px;">👤 ${escH(ownerLabel)}</span>
         </div>
       `;
 
@@ -12444,8 +12445,8 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
           <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="Accept decision">✓ Accept</button>
           <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="Reject decision">✕ Reject</button>
         </div>
-        <div class="inline-proposal-content" style="padding: 6px 10px; font-size: 0.85rem; background: var(--bg-hover, rgba(59,130,246,0.08)); border-left: 3px solid #3b82f6; border-radius: 4px; margin: 4px 0;">
-          <span style="font-weight:600; color:#2563eb;">⚖️ Proposed Decision:</span> <strong>${escH(title)}</strong>
+        <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(59,130,246,0.08)); border-left: 3px solid #3b82f6; border-radius: var(--radius-xs); margin: 4px 0;">
+          <span style="font-weight:600; color:#2563eb;">Proposed Decision:</span> <strong>${escH(title)}</strong>
         </div>
       `;
 
@@ -12482,8 +12483,8 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
           <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="Accept colleague mention">✓ Accept</button>
           <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="Reject colleague mention">✕ Reject</button>
         </div>
-        <div class="inline-proposal-content" style="padding: 6px 10px; font-size: 0.85rem; background: var(--bg-hover, rgba(168,85,247,0.08)); border-left: 3px solid #a855f7; border-radius: 4px; margin: 4px 0;">
-          <span style="font-weight:600; color:#9333ea;">👤 Proposed Colleague:</span> <span class="note-todo-badge owner-tag pill-delegation inline-reassign-owner" data-owner="${escA(colleagueName)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer;">@${escH(colleagueName)}</span> <span style="font-size:0.75rem; opacity:0.8;">(${escH(taskText)})</span>
+        <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(168,85,247,0.08)); border-left: 3px solid #a855f7; border-radius: var(--radius-xs); margin: 4px 0;">
+          <span style="font-weight:600; color:#9333ea;">Proposed Colleague:</span> <span class="note-todo-badge owner-tag pill-delegation inline-reassign-owner" data-owner="${escA(colleagueName)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer;">@${escH(colleagueName)}</span> <span style="font-size:var(--font-size-caption); opacity:0.8;">(${escH(taskText)})</span>
         </div>
       `;
 
@@ -12532,8 +12533,8 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
           <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(acceptTooltip)}">✓ Accept</button>
           <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(rejectTooltip)}">✕ Reject</button>
         </div>
-        <div class="inline-proposal-content" style="padding: 6px 10px; font-size: 0.85rem; background: var(--bg-hover, rgba(59,130,246,0.08)); border-left: 3px solid #3b82f6; border-radius: 4px; margin: 4px 0;">
-          <span style="font-weight:600; color:#2563eb;">📝 Proposed Note Link:</span> <strong>${escH(finalTitle)}</strong>
+        <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(59,130,246,0.08)); border-left: 3px solid #3b82f6; border-radius: var(--radius-xs); margin: 4px 0;">
+          <span style="font-weight:600; color:#2563eb;">Proposed Note Link:</span> <strong>${escH(finalTitle)}</strong>
         </div>
       `;
 

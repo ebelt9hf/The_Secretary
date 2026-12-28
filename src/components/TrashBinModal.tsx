@@ -141,7 +141,7 @@ export function TrashBinModal(): React.ReactElement {
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   padding: '8px 12px',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--radius-sm)',
                   background: 'var(--card-bg-alt)',
                   border: '1px solid var(--card-border)',
                 }}
@@ -157,13 +157,13 @@ export function TrashBinModal(): React.ReactElement {
                   <span
                     style={{
                       fontWeight: 600,
-                      fontSize: '0.9rem',
+                      fontSize: 'var(--font-size-ui)',
                       color: 'var(--text)',
                     }}
                   >
                     {item.title || item.filename}
                   </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                     {`${t('trash.deletedOn', 'Deleted')}: ${dateStr} • ${item.originalPath || item.filename}`}
                   </span>
                 </div>

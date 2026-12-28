@@ -85,10 +85,10 @@ const BREADCRUMB_BAR_STYLE: React.CSSProperties = {
   background: 'color-mix(in srgb, var(--card-bg) 96%, transparent)',
   backdropFilter: 'blur(12px)',
   WebkitBackdropFilter: 'blur(12px)',
-  border: '1px solid var(--border-color)',
-  borderRadius: 'var(--radius-md, 8px)',
+  border: '1px solid var(--card-border)',
+  borderRadius: 'var(--radius-md)',
   boxShadow: 'var(--shadow-sm)',
-  fontSize: '0.82rem',
+  fontSize: 'var(--font-size-small)',
   fontWeight: 600,
   color: 'var(--text-muted)',
 };
@@ -191,7 +191,7 @@ export function NotesMainChrome(): React.ReactElement {
           title={breadcrumbTooltip}
         >
           {FOLDER_SVG} <span>{t('notes.allGroups', 'All Groups')}</span>{' '}
-          <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
+          <span style={{ fontSize: 'var(--font-size-micro)', opacity: 0.7, marginLeft: '2px' }}>
             {CHEVRON_DOWN_SVG}
           </span>
         </button>
@@ -210,7 +210,7 @@ export function NotesMainChrome(): React.ReactElement {
               title={breadcrumbTooltip}
             >
               {breadcrumbBar.activeGroup}{' '}
-              <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
+              <span style={{ fontSize: 'var(--font-size-micro)', opacity: 0.7, marginLeft: '2px' }}>
                 {CHEVRON_DOWN_SVG}
               </span>
             </button>
@@ -228,7 +228,7 @@ export function NotesMainChrome(): React.ReactElement {
               title={breadcrumbTooltip}
             >
               {breadcrumbBar.activeFilterValue}{' '}
-              <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
+              <span style={{ fontSize: 'var(--font-size-micro)', opacity: 0.7, marginLeft: '2px' }}>
                 {CHEVRON_DOWN_SVG}
               </span>
             </button>
@@ -241,12 +241,12 @@ export function NotesMainChrome(): React.ReactElement {
             <button
               type="button"
               className="breadcrumb-item active"
-              style={{ color: 'var(--accent)', cursor: 'pointer' }}
+              style={{ color: 'var(--accent-text)', cursor: 'pointer' }}
               onClick={(e) => openDropdown(e, 'target')}
               title={breadcrumbTooltip}
             >
               {BOOK_OPEN_SVG} <span>{breadcrumbBar.readerTargetValue}</span>{' '}
-              <span style={{ fontSize: '0.7rem', opacity: 0.7, marginLeft: '2px' }}>
+              <span style={{ fontSize: 'var(--font-size-micro)', opacity: 0.7, marginLeft: '2px' }}>
                 {CHEVRON_DOWN_SVG}
               </span>
             </button>
