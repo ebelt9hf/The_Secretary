@@ -16,6 +16,7 @@ import {
   configureWindowsJumpList,
   parseCommandLineAction
 } from './window-utils.js';
+import { isAppUrl, isExternalUrl, resolveInsideFolder } from './access-rules.js';
 import { createWorkspaceAccess, saveAndCloseWindows, saveBeforeClosing } from './workspace-windows.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -53,6 +54,7 @@ function saveWorkspacePathConfig(wsPath) {
 }
 
 const workspaceAccess = createWorkspaceAccess();
+// Folders that the user picked in the system's dialog, and the one from the last start. The page can only open these.
 const approvedWorkspacePaths = new Set();
 if (currentWorkspacePath) {
   try { approvedWorkspacePaths.add(path.resolve(currentWorkspacePath)); } catch (e) {}
@@ -94,11 +96,14 @@ function isSafeWorkspaceDirectory(folderPath) {
   }
 }
 
+function isApprovedWorkspace(folderPath) {
+  return isSafeWorkspaceDirectory(folderPath) && approvedWorkspacePaths.has(path.resolve(folderPath));
+}
+
 function isAuthorizedSender(sender) {
   if (!sender) return false;
   try {
-    const url = sender.getURL();
-    return url.startsWith('app://') || url.startsWith('http://localhost:5173') || url.startsWith('http://127.0.0.1:5173');
+    return isAppUrl(sender.getURL(), isDev);
   } catch (e) {
     return false;
   }
@@ -247,7 +252,8 @@ function untrackNoteWindow(win) {
   }
 }
 
-ipcMain.handle('get-open-note-windows', () => {
+ipcMain.handle('get-open-note-windows', (event) => {
+  if (!isAuthorizedSender(event.sender)) return null;
   return getOpenNotesList();
 });
 
@@ -329,7 +335,7 @@ ipcMain.handle('get-workspace-path', async (event) => {
 // can be another one in the same folder.
 ipcMain.handle('set-workspace-path', async (event, folderPath, { isTemporary = false, isReopened = false } = {}) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
-  if (folderPath && !isSafeWorkspaceDirectory(folderPath)) return null;
+  if (folderPath && !isApprovedWorkspace(folderPath)) return null;
   const resolved = folderPath ? path.resolve(folderPath) : '';
   const isMainWindow = BrowserWindow.fromWebContents(event.sender) === mainWindow;
   if (resolved !== currentWorkspacePath || (isMainWindow && isReopened)) {
@@ -341,7 +347,6 @@ ipcMain.handle('set-workspace-path', async (event, folderPath, { isTemporary = f
     isChangingWorkspace = false;
     setTimeout(prewarmNoteWindow, 800);
   }
-  if (resolved) approvedWorkspacePaths.add(resolved);
   workspaceAccess.join(event.sender);
   return { path: resolved, name: path.basename(resolved) };
 });
@@ -379,16 +384,7 @@ ipcMain.handle('close-other-windows', async (event) => {
 function resolveWorkspaceFilePath(relPath, sender) {
   workspaceAccess.assertCurrent(sender);
   if (!currentWorkspacePath) throw new Error('No workspace directory active');
-  if (typeof relPath !== 'string' || !relPath.trim()) throw new Error('Invalid relative path');
-  if (path.isAbsolute(relPath) || relPath.includes('\0')) {
-    throw new Error('Access denied: absolute paths or null bytes disallowed');
-  }
-  const clean = String(relPath).replace(/^[/\\]+/, '');
-  const target = path.resolve(currentWorkspacePath, clean);
-  if (target !== currentWorkspacePath && !target.startsWith(currentWorkspacePath + path.sep)) {
-    throw new Error('Access denied outside workspace directory');
-  }
-  return target;
+  return resolveInsideFolder(currentWorkspacePath, relPath);
 }
 
 ipcMain.handle('fs-read-file', async (event, relPath) => {
@@ -550,7 +546,7 @@ ipcMain.handle('get-sync-script-path', async (event, customWorkspace) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
   const isWin = process.platform === 'win32';
   const scriptName = isWin ? 'sync_local_calendar.ps1' : 'sync_local_calendar.sh';
-  const wsPath = (customWorkspace && typeof customWorkspace === 'string' && isSafeWorkspaceDirectory(customWorkspace))
+  const wsPath = isApprovedWorkspace(customWorkspace)
     ? path.resolve(customWorkspace)
     : currentWorkspacePath;
 
@@ -571,7 +567,7 @@ ipcMain.handle('get-sync-script-path', async (event, customWorkspace) => {
 
 ipcMain.handle('run-calendar-sync-script', async (event, customWorkspace) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
-  const wsPath = (customWorkspace && typeof customWorkspace === 'string' && isSafeWorkspaceDirectory(customWorkspace))
+  const wsPath = isApprovedWorkspace(customWorkspace)
     ? path.resolve(customWorkspace)
     : currentWorkspacePath;
   if (!wsPath) throw new Error('No workspace active');
@@ -615,22 +611,26 @@ ipcMain.handle('run-calendar-sync-script', async (event, customWorkspace) => {
 
 // Window Control IPC Handlers
 ipcMain.on('window-minimize', (event) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win && !win.isDestroyed()) win.minimize();
 });
 
 ipcMain.on('window-maximize', (event) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win && !win.isDestroyed() && !win.isMaximized()) win.maximize();
 });
 
 ipcMain.on('window-unmaximize', (event) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win && !win.isDestroyed() && win.isMaximized()) win.unmaximize();
 });
 
 let lastToggleMaximizeTime = 0;
 ipcMain.on('window-toggle-maximize', (event) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const now = Date.now();
   if (now - lastToggleMaximizeTime < 300) return;
   lastToggleMaximizeTime = now;
@@ -645,11 +645,13 @@ ipcMain.on('window-toggle-maximize', (event) => {
 });
 
 ipcMain.handle('window-is-maximized', (event) => {
+  if (!isAuthorizedSender(event.sender)) return null;
   const win = BrowserWindow.fromWebContents(event.sender);
   return win && !win.isDestroyed() ? win.isMaximized() : false;
 });
 
 ipcMain.on('window-close', (event) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
   if (win === mainWindow) {
@@ -662,13 +664,15 @@ ipcMain.on('window-close', (event) => {
 });
 
 ipcMain.on('window-hide', (event) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win && !win.isDestroyed()) {
     win.hide();
   }
 });
 
-ipcMain.on('app-close-confirmed', () => {
+ipcMain.on('app-close-confirmed', (event) => {
+  if (!isAuthorizedSender(event.sender)) return;
   isAppCloseConfirmed = true;
   isQuitting = true;
   closeAllAuxiliaryWindows();
@@ -715,7 +719,8 @@ ipcMain.handle('secure-secrets-get', (event, key) => isAuthorizedSender(event?.s
 ipcMain.handle('secure-secrets-clear', (event, key) => isAuthorizedSender(event?.sender) && secureSecretsStore.clear(key));
 
 // Windows System Accent Color IPC & Dynamic Listener
-ipcMain.handle('get-system-accent-color', () => {
+ipcMain.handle('get-system-accent-color', (event) => {
+  if (!isAuthorizedSender(event.sender)) return null;
   try {
     if (process.platform === 'win32' && systemPreferences && typeof systemPreferences.getAccentColor === 'function') {
       return formatSystemAccentColor(systemPreferences.getAccentColor());
@@ -740,6 +745,7 @@ if (process.platform === 'win32' && systemPreferences && typeof systemPreference
 
 // Windows Taskbar Progress Reporting
 ipcMain.on('set-progress-bar', (event, { progress, options } = {}) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
   applyWindowProgressBar(win, progress, options);
 });
@@ -1045,6 +1051,7 @@ function openNoteWindowInstance({ noteId, path: notePath, sourceWin } = {}) {
 }
 
 ipcMain.on('note-window-ready', (event) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win && !win.isDestroyed()) {
     if (noteWindowPool.includes(win)) return;
@@ -1059,6 +1066,7 @@ ipcMain.on('note-window-ready', (event) => {
 });
 
 ipcMain.on('note-window-active-note-changed', (event, { noteId, path: notePath } = {}) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
   const normPath = normalizeNotePath(notePath);
@@ -1066,11 +1074,13 @@ ipcMain.on('note-window-active-note-changed', (event, { noteId, path: notePath }
 });
 
 ipcMain.on('open-note-window', (event, { noteId, path: notePath } = {}) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const senderWin = BrowserWindow.fromWebContents(event.sender);
   openNoteWindowInstance({ noteId, path: notePath, sourceWin: senderWin });
 });
 
 ipcMain.on('theme-changed', (event, theme) => {
+  if (!isAuthorizedSender(event.sender)) return;
   if (typeof theme === 'string' && (theme === 'light' || theme === 'dark' || theme === 'system')) {
     lastKnownTheme = theme;
     const bg = getWindowBackgroundColor();
@@ -1202,6 +1212,7 @@ function flashChatWindowUpwards(win) {
 }
 
 ipcMain.on('open-chat-window', (event) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const senderWin = BrowserWindow.fromWebContents(event?.sender);
   if (openChatWindowInstance && !openChatWindowInstance.isDestroyed()) {
     flashChatWindowUpwards(openChatWindowInstance);
@@ -1273,13 +1284,15 @@ ipcMain.on('open-chat-window', (event) => {
   });
 });
 
-ipcMain.handle('is-chat-window-open', () => {
+ipcMain.handle('is-chat-window-open', (event) => {
+  if (!isAuthorizedSender(event.sender)) return null;
   return !!(openChatWindowInstance && !openChatWindowInstance.isDestroyed());
 });
 
 let openFocusPipInstance = null;
 
-ipcMain.on('open-focus-pip-window', () => {
+ipcMain.on('open-focus-pip-window', (event) => {
+  if (!isAuthorizedSender(event.sender)) return;
   if (openFocusPipInstance && !openFocusPipInstance.isDestroyed()) {
     if (openFocusPipInstance.isMinimized()) openFocusPipInstance.restore();
     openFocusPipInstance.focus();
@@ -1328,6 +1341,7 @@ ipcMain.on('open-focus-pip-window', () => {
 });
 
 ipcMain.handle('show-save-dialog', async (event, options) => {
+  if (!isAuthorizedSender(event.sender)) return null;
   try {
     const win = BrowserWindow.fromWebContents(event.sender) || BrowserWindow.getFocusedWindow() || mainWindow;
     if (!win || win.isDestroyed()) return { canceled: true, filePath: '' };
@@ -1339,6 +1353,7 @@ ipcMain.handle('show-save-dialog', async (event, options) => {
 });
 
 ipcMain.on('sync-broadcast', (event, msg) => {
+  if (!isAuthorizedSender(event.sender)) return;
   const allWindows = BrowserWindow.getAllWindows();
   for (const win of allWindows) {
     if (win.webContents !== event.sender && !win.isDestroyed()) {
@@ -1488,21 +1503,24 @@ function createWindow() {
   });
 }
 
-function setupWindowOpenHandler(win) {
-  if (!win || win.isDestroyed()) return;
+const windowsWithLinkRules = new WeakSet();
 
+function setupWindowOpenHandler(win) {
+  if (!win || win.isDestroyed() || windowsWithLinkRules.has(win)) return;
+  windowsWithLinkRules.add(win);
+
+  // Other websites open in the user's browser. They must never load in a window of the app, because
+  // its windows can reach the user's files.
   win.webContents.on('will-navigate', (event, url) => {
-    const isInternalApp = url.startsWith('app://') || url.includes('localhost:') || url.includes('127.0.0.1:') || url.startsWith('file://');
-    if (!isInternalApp && (url.startsWith('http:') || url.startsWith('https:'))) {
-      event.preventDefault();
-      shell.openExternal(url);
-    }
+    if (isAppUrl(url, isDev)) return;
+    event.preventDefault();
+    if (isExternalUrl(url)) shell.openExternal(url);
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    const isInternalApp = url.startsWith('app://') || url.includes('localhost:') || url.includes('127.0.0.1:') || url.startsWith('file://');
-    if (!isInternalApp && (url.startsWith('http:') || url.startsWith('https:'))) {
-      shell.openExternal(url);
+    const isBlankPage = url === 'about:blank'; // the image preview
+    if (!isBlankPage && !isAppUrl(url, isDev)) {
+      if (isExternalUrl(url)) shell.openExternal(url);
       return { action: 'deny' };
     }
     const frameOpts = getWindowFrameOptions();
@@ -1519,7 +1537,7 @@ function setupWindowOpenHandler(win) {
         backgroundColor: getWindowBackgroundColor(),
         ...frameOpts,
         webPreferences: {
-          preload: path.join(__dirname, 'preload.cjs'),
+          ...(isBlankPage ? {} : { preload: path.join(__dirname, 'preload.cjs') }),
           contextIsolation: true,
           nodeIntegration: false,
           sandbox: true
@@ -1533,8 +1551,7 @@ app.whenReady().then(() => {
   // Automatically authorize media (microphone) and notifications for local application windows
   if (session && session.defaultSession) {
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      const url = webContents.getURL();
-      const isInternal = url.startsWith('app://') || url.startsWith('http://localhost:5173') || url.startsWith('http://127.0.0.1:5173');
+      const isInternal = Boolean(webContents) && isAppUrl(webContents.getURL(), isDev);
       const allowed = ['media', 'notifications', 'accessibility-events', 'clipboard-read', 'fullscreen'];
       if (isInternal && allowed.includes(permission)) {
         return callback(true);
@@ -1543,8 +1560,7 @@ app.whenReady().then(() => {
     });
 
     session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
-      const url = webContents.getURL();
-      const isInternal = url.startsWith('app://') || url.startsWith('http://localhost:5173') || url.startsWith('http://127.0.0.1:5173');
+      const isInternal = Boolean(webContents) && isAppUrl(webContents.getURL(), isDev);
       const allowed = ['media', 'notifications', 'accessibility-events', 'clipboard-read', 'fullscreen'];
       return isInternal && allowed.includes(permission);
     });
