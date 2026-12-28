@@ -11,7 +11,7 @@ import { initMarkdownService, getTurndownService } from '../../src/services/mark
  *    - `getTurndownService()` returns the shared `window.turndownService` instance and lazily
  *      initializes it when missing.
  * 2. Regression Target:
- *    - Fails if `marked` options drift or omit `headerIds: false`/`mangle: false`, if `<mark>` tags
+ *    - Fails if `marked` options drift or headings get ids, if `<mark>` tags
  *      are stripped, if inline `$...$` or block `$$\n...\n$$` math rules fail to extract `data-latex`,
  *      or if `window.turndownService` is not assigned.
  * 3. Coverage Overlap & Redundancy:
@@ -41,18 +41,14 @@ describe('markdownService', () => {
   });
 
   it('configures marked.setOptions with secure GFM defaults and assigns window.turndownService', () => {
-    const setOptionsSpy = vi.spyOn(window.marked!, 'setOptions');
+    const setOptionsSpy = vi.fn(window.marked!.setOptions);
+    window.marked = { ...window.marked!, setOptions: setOptionsSpy }; // the library's own object cannot be changed
 
     const service = initMarkdownService();
 
     expect(setOptionsSpy).toHaveBeenCalledTimes(1);
-    expect(setOptionsSpy).toHaveBeenCalledWith({
-      gfm: true,
-      breaks: false,
-      headerIds: false,
-      mangle: false,
-      smartLists: true,
-    });
+    expect(setOptionsSpy).toHaveBeenCalledWith({ gfm: true, breaks: false });
+    expect(window.marked.parse('# Plan')).toBe('<h1>Plan</h1>\n');
     expect(service).not.toBeNull();
     expect(window.turndownService).toBe(service);
     expect(getTurndownService()).toBe(service);

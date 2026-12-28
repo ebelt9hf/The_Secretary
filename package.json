@@ -1,6 +1,6 @@
 {
   "name": "secretary",
-  "version": "5.0.7",
+  "version": "5.0.8",
   "description": "Private local-first personal note manager and task organizer",
   "main": "electron/main.js",
   "type": "module",
@@ -52,7 +52,7 @@
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
     "katex": "0.19.4",
-    "marked": "12.0.2",
+    "marked": "18.4.4",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^4.1.12",

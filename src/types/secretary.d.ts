@@ -4273,9 +4273,6 @@ export interface NoteEditorModalsBridge {
 export interface MarkedOptions {
   gfm?: boolean;
   breaks?: boolean;
-  headerIds?: boolean;
-  mangle?: boolean;
-  smartLists?: boolean;
 }
 
 export interface MarkedApi {

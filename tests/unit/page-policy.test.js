@@ -40,7 +40,7 @@ describe('Libraries that are copied into the project', () => {
     ['js/vendor/katex.min.js', 'katex/dist/katex.min.js'],
     ['js/vendor/katex-auto-render.min.js', 'katex/dist/contrib/auto-render.min.js'],
     ['css/vendor/katex.min.css', 'katex/dist/katex.min.css'],
-    ['js/vendor/marked.min.js', 'marked/marked.min.js'],
+    ['js/vendor/marked.min.js', 'marked/lib/marked.umd.js'],
   ])('%s is the installed version', (copy, installed) => {
     expect(read(copy) === read(path.join('node_modules', installed))).toBe(true);
   });
