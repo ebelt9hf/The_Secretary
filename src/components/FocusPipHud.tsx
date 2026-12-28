@@ -8,6 +8,7 @@ import {
   toggleFocusPipRunning,
   useFocusPipState,
 } from '../store/focusPipStore';
+import { CheckCircleIcon } from './ui/Icons';
 
 function formatDigits(secondsRemaining: number): string {
   const mins = Math.floor(secondsRemaining / 60);
@@ -122,7 +123,7 @@ export function FocusPipHud(): React.ReactElement {
         <div
           className="focus-pip-digits"
           id="focus-pip-digits"
-          style={secondsRemaining === 0 && active ? { color: '#10b981' } : undefined}
+          style={secondsRemaining === 0 && active ? { color: 'var(--color-success-text)' } : undefined}
         >
           {formatDigits(secondsRemaining)}
         </div>
@@ -133,7 +134,7 @@ export function FocusPipHud(): React.ReactElement {
 
       {celebrating && (
         <div className="focus-celebration-burst">
-          🎉 <span style={{ fontWeight: 'bold', marginLeft: '4px' }}>{t('focus.cycleComplete', 'Cycle Complete!')}</span>
+          <CheckCircleIcon size={13} /> <span style={{ fontWeight: 'bold', marginLeft: '4px' }}>{t('focus.cycleComplete', 'Cycle Complete!')}</span>
         </div>
       )}
     </div>

@@ -1,7 +1,13 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { OverlayCloseButton, OverlayPanel } from '../ui/OverlayPrimitives';
 import { useI18n } from '../../bridge/useI18n';
-import { MapPinIcon } from '../ui/Icons';
+import {
+  CalendarIcon,
+  MapPinIcon,
+  MessageSquareIcon,
+  SlashCircleIcon,
+  ZapIcon,
+} from '../ui/Icons';
 import { overlaysRepository } from '../../store/ui/overlaysRepository';
 import {
   registerMatrixPickerCanvas,
@@ -47,10 +53,10 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
       >
       <div className="overlay-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span className="ui-icon-wrap" style={{ color: 'var(--accent)' }}>
+          <span className="ui-icon-wrap" style={{ color: 'var(--accent-text)' }}>
             <MapPinIcon size={18} />
           </span>
-          <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }} id="todo-matrix-picker-title">
+          <h3 style={{ margin: 0, fontSize: 'var(--font-size-body)', fontWeight: 700 }} id="todo-matrix-picker-title">
             {t('todo.positionInMatrix', 'Position in Eisenhower Matrix')}
           </h3>
         </div>
@@ -121,13 +127,13 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
               position: 'absolute',
               top: '10px',
               left: '12px',
-              color: '#ef4444',
+              color: 'var(--color-danger-text)',
               fontWeight: 700,
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               pointerEvents: 'none',
             }}
           >
-            {`⚡ Q1 - ${t('todo.q1Short', 'Do First')}`}
+            <ZapIcon size={13} /> {`Q1 - ${t('todo.q1Short', 'Do First')}`}
           </div>
           <div
             id="mp-q2-label"
@@ -135,13 +141,13 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
               position: 'absolute',
               top: '10px',
               right: '12px',
-              color: '#f59e0b',
+              color: 'var(--color-warning-text)',
               fontWeight: 700,
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               pointerEvents: 'none',
             }}
           >
-            {`☕ Q2 - ${t('todo.q2Short', 'Schedule')}`}
+            <CalendarIcon size={13} /> {`Q2 - ${t('todo.q2Short', 'Schedule')}`}
           </div>
           <div
             id="mp-q3-label"
@@ -151,11 +157,11 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
               left: '12px',
               color: '#6366f1',
               fontWeight: 700,
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               pointerEvents: 'none',
             }}
           >
-            {`💬 Q3 - ${t('todo.q3Short', 'Delegate')}`}
+            <MessageSquareIcon size={13} /> {`Q3 - ${t('todo.q3Short', 'Delegate')}`}
           </div>
           <div
             id="mp-q4-label"
@@ -165,11 +171,11 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
               right: '12px',
               color: '#14b8a6',
               fontWeight: 700,
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               pointerEvents: 'none',
             }}
           >
-            {`🌱 Q4 - ${t('todo.q4Short', 'Eliminate')}`}
+            <SlashCircleIcon size={13} /> {`Q4 - ${t('todo.q4Short', 'Eliminate')}`}
           </div>
           <div
             key={picker.snapCount}
@@ -187,7 +193,7 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
               gap: '6px',
               background: 'var(--card-bg, #1e293b)',
               border: '1.5px solid currentColor',
-              borderRadius: '20px',
+              borderRadius: 'var(--radius-full)',
               padding: '4px 10px 4px 6px',
               boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
               cursor: 'grab',
@@ -208,7 +214,7 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
             <span
               id="todo-matrix-picker-label"
               style={{
-                fontSize: '0.8rem',
+                fontSize: 'var(--font-size-small)',
                 fontWeight: 600,
                 whiteSpace: 'nowrap',
                 maxWidth: '180px',
@@ -235,7 +241,7 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
           <div
             id="todo-matrix-picker-coords-text"
             style={{
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-ui)',
               color: 'var(--text-muted, #94a3b8)',
               fontWeight: 500,
             }}

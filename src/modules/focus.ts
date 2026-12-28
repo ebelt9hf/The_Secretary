@@ -272,7 +272,7 @@ function getFocusLaneTitle(laneVal: string): string {
 }
 
 function buildFocusNotesTreeHTML(laneNotes: FocusNoteEntry[]): string {
-  if (!laneNotes || !laneNotes.length) return `<span style="color:#aaa;font-size:.8rem;padding:.3rem .4rem">${escH(t('focus.noNotesInLane'))}</span>`;
+  if (!laneNotes || !laneNotes.length) return `<span style="color:#aaa;font-size:var(--font-size-small);padding:.3rem .4rem">${escH(t('focus.noNotesInLane'))}</span>`;
   const groups: Record<string, Record<string, Record<string, FocusNoteEntry[]>>> = {};
   for (const n of laneNotes) {
     const g = ((n.group_tags||[])[0]) || '(Untagged)';
@@ -640,7 +640,7 @@ async function loadFocusNoteContents(notes: FocusNoteEntry[]): Promise<void> {
         el.innerHTML = `${summaryBlock}${highlightHTML}${mainHTML}`;
       }
     } catch {
-      if (el.isConnected) el.innerHTML = `<em style="color:#b91c1c;font-size:.8rem">${escH(t('focus.couldNotLoadNote'))}</em>`;
+      if (el.isConnected) el.innerHTML = `<em style="color:#b91c1c;font-size:var(--font-size-small)">${escH(t('focus.couldNotLoadNote'))}</em>`;
     }
   }
 }

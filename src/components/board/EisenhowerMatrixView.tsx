@@ -366,11 +366,11 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
       <div className="eisenhower-header-toolbar">
         <div
           className="eisenhower-toolbar-title"
-          style={{ fontWeight: 700, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+          style={{ fontWeight: 700, fontSize: 'var(--font-size-body)', display: 'flex', alignItems: 'center', gap: '6px' }}
         >
           <span
             className="ui-icon-wrap"
-            style={{ color: 'var(--accent)', display: 'inline-flex', alignItems: 'center' }}
+            style={{ color: 'var(--accent-text)', display: 'inline-flex', alignItems: 'center' }}
           >
             <svg
               width={16}
@@ -523,7 +523,7 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
           variant="danger"
           className="eisenhower-inversion-banner"
           icon={<AlertTriangleIcon size={16} />}
-          style={{ marginBottom: '10px', fontSize: '0.85rem' }}
+          style={{ marginBottom: '10px', fontSize: 'var(--font-size-ui)' }}
           action={
             <button
               type="button"
@@ -552,7 +552,7 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
       <div className="eisenhower-help-banner">
         <span
           className="ui-icon-wrap"
-          style={{ color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
+          style={{ color: 'var(--accent-text)', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
         >
           <InfoCircleIcon size={15} />
         </span>
@@ -700,7 +700,7 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
           <div ref={guideYRef} className="eisenhower-guide-line eisenhower-guide-y" id="eisenhower-guide-y" />
 
           <div className="eisenhower-axis-pill-left" id="axis-pill-left">
-            <span>{t('todo.urgentAxis', '⚡ URGENT ←')}</span>
+            <span>{t('todo.urgentAxis', 'URGENT ←')}</span>
             <span ref={pillPctUrgentRef} className="axis-pill-pct" id="axis-pill-pct-urgent" />
           </div>
           <div className="eisenhower-axis-pill-right" id="axis-pill-right">
@@ -708,7 +708,7 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
             <span ref={pillPctNotUrgentRef} className="axis-pill-pct" id="axis-pill-pct-not-urgent" />
           </div>
           <div className="eisenhower-axis-pill-top" id="axis-pill-top">
-            <span>{t('todo.importantAxisTop', '⭐ IMPORTANT ↑')}</span>
+            <span>{t('todo.importantAxisTop', 'IMPORTANT ↑')}</span>
             <span ref={pillPctImportantRef} className="axis-pill-pct" id="axis-pill-pct-important" />
           </div>
           <div className="eisenhower-axis-pill-bottom" id="axis-pill-bottom">

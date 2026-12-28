@@ -164,7 +164,7 @@ function TodoQuickUpdatePopover({
         zIndex: 5000,
         background: 'var(--card-bg)',
         border: '1px solid var(--accent)',
-        borderRadius: '8px',
+        borderRadius: 'var(--radius-md)',
         padding: '12px',
         boxShadow: '0 10px 25px rgba(0,0,0,0.35)',
         width: '300px',
@@ -177,8 +177,8 @@ function TodoQuickUpdatePopover({
         <div
           style={{
             fontWeight: 700,
-            fontSize: '0.85rem',
-            color: 'var(--accent)',
+            fontSize: 'var(--font-size-ui)',
+            color: 'var(--accent-text)',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
@@ -190,7 +190,7 @@ function TodoQuickUpdatePopover({
         <button
           type="button"
           className="btn btn-secondary btn-sm"
-          style={{ padding: '2px 6px', fontSize: '0.75rem', display: 'inline-flex' }}
+          style={{ padding: '2px 6px', fontSize: 'var(--font-size-caption)', display: 'inline-flex' }}
           title={t('common.close', 'Close quick update popover')}
           onClick={() => closeTodoQuickUpdateStore()}
         >
@@ -206,7 +206,7 @@ function TodoQuickUpdatePopover({
           name="quick-update-date"
           className="todo-edit-input"
           defaultValue={popover.defaultDate}
-          style={{ fontSize: '0.78rem', padding: '2px 6px', width: '120px' }}
+          style={{ fontSize: 'var(--font-size-small)', padding: '2px 6px', width: '120px' }}
           title={t('todo.updateDateTooltip', 'Update date')}
         />
         <select
@@ -215,7 +215,7 @@ function TodoQuickUpdatePopover({
           name="quick-update-type"
           className="todo-edit-input"
           defaultValue="general_update"
-          style={{ fontSize: '0.78rem', padding: '2px 6px', flex: 1 }}
+          style={{ fontSize: 'var(--font-size-small)', padding: '2px 6px', flex: 1 }}
           title={t('todo.updateTypeTooltip', 'Update type')}
         >
           <option value="general_update">
@@ -240,7 +240,7 @@ function TodoQuickUpdatePopover({
         className="todo-edit-input"
         placeholder={t('todo.updateTextPlaceholder', 'What was done or discussed?')}
         rows={2}
-        style={{ fontSize: '0.8rem', padding: '4px 6px', resize: 'none' }}
+        style={{ fontSize: 'var(--font-size-small)', padding: '4px 6px', resize: 'none' }}
         title={t('todo.updateTextTooltip', 'Update text')}
       />
 
@@ -317,19 +317,19 @@ function QuadrantDetailOverlay({
                 background: overlay.color,
                 color: '#ffffff',
                 fontWeight: 800,
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-small)',
                 padding: '4px 10px',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
               }}
             >
               {overlay.qKey}
             </span>
-            <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--text)' }}>
+            <h2 style={{ margin: 0, fontSize: 'var(--font-size-lg)', fontWeight: 700, color: 'var(--text)' }}>
               {overlay.actionTitle}
             </h2>
             <span
               className="sl-lane-count"
-              style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 600 }}
+              style={{ fontSize: 'var(--font-size-ui)', color: 'var(--text-muted)', fontWeight: 600 }}
             >
               ({overlay.count} {t('todo.tasks', 'tasks')})
             </span>

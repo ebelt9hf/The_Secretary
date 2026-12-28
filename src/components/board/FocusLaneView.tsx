@@ -143,7 +143,7 @@ export function FocusLaneView({ state }: FocusLaneViewProps): React.ReactElement
             {state.visibleCards.length === 0 ? (
               <EmptyState
                 title={t('focus.noNotesSelected', 'No notes selected')}
-                style={{ color: '#9ca3af', padding: '2rem', fontSize: '0.85rem' }}
+                style={{ color: '#9ca3af', padding: '2rem', fontSize: 'var(--font-size-ui)' }}
               />
             ) : (
               state.visibleCards.map((card) => (
@@ -245,7 +245,7 @@ export function FocusLaneView({ state }: FocusLaneViewProps): React.ReactElement
                       data-path={card.path}
                       ref={(el) => registerFocusNotePreviewElement(card.path, el)}
                     >
-                      <em style={{ color: '#aaa', fontSize: '0.8rem' }}>
+                      <em style={{ color: '#aaa', fontSize: 'var(--font-size-small)' }}>
                         {t('focus.loading', 'Loading...')}
                       </em>
                     </div>
@@ -299,7 +299,7 @@ export function FocusLaneView({ state }: FocusLaneViewProps): React.ReactElement
                   <div className="fl-note-list">
                     {state.notesTreeEnabled ? (
                       state.treeGroups.length === 0 ? (
-                        <span style={{ color: '#aaa', fontSize: '.8rem', padding: '.3rem .4rem' }}>
+                        <span style={{ color: '#aaa', fontSize: 'var(--font-size-small)', padding: '.3rem .4rem' }}>
                           {t('focus.noNotesInLane', 'No notes in this lane')}
                         </span>
                       ) : (
@@ -481,7 +481,7 @@ export function FocusLaneView({ state }: FocusLaneViewProps): React.ReactElement
                         </div>
                       )
                     ) : state.flatNotes.length === 0 ? (
-                      <span style={{ color: '#aaa', fontSize: '.8rem', padding: '.3rem .4rem' }}>
+                      <span style={{ color: '#aaa', fontSize: 'var(--font-size-small)', padding: '.3rem .4rem' }}>
                         {t('focus.noNotesInLane', 'No notes in this lane')}
                       </span>
                     ) : (
@@ -509,7 +509,7 @@ export function FocusLaneView({ state }: FocusLaneViewProps): React.ReactElement
                       {renderTagBankSection(t('week.topic', 'Topic'), state.tagBank.topics, 'topic')}
                     </>
                   ) : (
-                    <span style={{ color: '#aaa', fontSize: '.8rem' }}>
+                    <span style={{ color: '#aaa', fontSize: 'var(--font-size-small)' }}>
                       {t('board.noTagsYet', 'No tags yet')}
                     </span>
                   )}

@@ -658,8 +658,8 @@ describe('Eisenhower Matrix Enhancements: 3-Todo Clusters, Workstream & Delegate
       // Heights must match 34px
       expect(inputRule).toContain('height: 34px;');
       expect(btnRule).toContain('height: 34px;');
-      expect(inputRule).toContain('border-radius: var(--radius-sm, 6px);');
-      expect(btnRule).toContain('border-radius: var(--radius-sm, 6px);');
+      expect(inputRule).toContain('border-radius: var(--radius-sm);');
+      expect(btnRule).toContain('border-radius: var(--radius-sm);');
     });
 
     it('renders 3 primary status options in Eisenhower popover with Won\'t Do nested under Done and SVG icons', () => {

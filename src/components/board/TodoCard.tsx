@@ -117,11 +117,11 @@ export function TodoCard({ card, callbacks }: TodoCardProps): React.ReactElement
               variant="status"
               className="todo-badge-blocked"
               bg="rgba(239,68,68,0.15)"
-              color="#ef4444"
+              color="var(--color-danger-text)"
               style={{
                 fontWeight: 600,
                 padding: '2px 6px',
-                borderRadius: '4px',
+                borderRadius: 'var(--radius-xs)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '3px',
@@ -141,7 +141,7 @@ export function TodoCard({ card, callbacks }: TodoCardProps): React.ReactElement
               style={{
                 fontWeight: 600,
                 padding: '2px 6px',
-                borderRadius: '4px',
+                borderRadius: 'var(--radius-xs)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '3px',
@@ -157,11 +157,11 @@ export function TodoCard({ card, callbacks }: TodoCardProps): React.ReactElement
               variant="status"
               className="todo-badge-recurrence"
               bg="rgba(99,102,241,0.15)"
-              color="var(--accent)"
+              color="var(--accent-text)"
               style={{
                 fontWeight: 600,
                 padding: '2px 6px',
-                borderRadius: '4px',
+                borderRadius: 'var(--radius-xs)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '3px',

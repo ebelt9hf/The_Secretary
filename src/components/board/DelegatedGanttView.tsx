@@ -45,7 +45,7 @@ export function DelegatedGanttView({ gantt, callbacks }: DelegatedGanttViewProps
     <div ref={sectionRef} className="delegated-section-container" id="delegated-tasks-gantt-section">
       <div className="delegated-section-header">
         <div className="delegated-section-header-left">
-          <span className="ui-icon-wrap" style={{ color: 'var(--accent)' }}>
+          <span className="ui-icon-wrap" style={{ color: 'var(--accent-text)' }}>
             <UsersIcon size={18} />
           </span>
           <div>

@@ -3,10 +3,14 @@ import { OverlayPanel } from '../ui/OverlayPrimitives';
 import { useI18n } from '../../bridge/useI18n';
 import {
   CalendarIcon,
+  CheckIcon,
   ChevronDownIcon,
   ClockIcon,
   CloseIcon,
+  DocIcon,
   EditIcon,
+  LinkIcon,
+  LockIcon,
   MapPinIcon,
   MergeIcon,
   TrashIcon,
@@ -102,13 +106,13 @@ function StatusIcon({ status }: { status: TodoEditorStatus }): React.ReactElemen
 }
 
 const UPDATE_BADGES: Record<string, { color: string; key: string; fallback: string }> = {
-  feedback_received: { color: '#10b981', key: 'todo.updateTypeFeedbackReceived', fallback: 'Feedback' },
-  awaiting_feedback: { color: '#f59e0b', key: 'todo.updateTypeAwaitingFeedback', fallback: 'Awaiting' },
+  feedback_received: { color: 'var(--color-success-text)', key: 'todo.updateTypeFeedbackReceived', fallback: 'Feedback' },
+  awaiting_feedback: { color: 'var(--color-warning-text)', key: 'todo.updateTypeAwaitingFeedback', fallback: 'Awaiting' },
   sync_meeting: { color: '#8b5cf6', key: 'todo.updateTypeSyncMeeting', fallback: '1-on-1 Sync' },
 };
 
 const EMPTY_LIST_STYLE: React.CSSProperties = {
-  fontSize: '0.75rem',
+  fontSize: 'var(--font-size-caption)',
   color: 'var(--text-muted)',
   fontStyle: 'italic',
   padding: '0.4rem 0.6rem',
@@ -348,7 +352,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                 className={s.dueDate ? 'todo-due-text' : 'todo-due-text is-empty'}
               >
                 {s.dueDate
-                  ? `📅 ${t('todo.dueDate', 'Due')}: ${s.dueDate}`
+                  ? `${t('todo.dueDate', 'Due')}: ${s.dueDate}`
                   : t('todo.notSet', 'Not set')}
               </span>
               <input
@@ -549,7 +553,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                     alignItems: 'center',
                     gap: '8px',
                     padding: '4px 6px',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--radius-xs)',
                     background: 'var(--card-bg)',
                     border: '1px solid var(--card-border)',
                   }}
@@ -567,7 +571,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                   <span
                     style={{
                       flex: 1,
-                      fontSize: '0.84rem',
+                      fontSize: 'var(--font-size-small)',
                       color: item.done ? 'var(--text-muted)' : 'var(--text)',
                       ...(item.done ? { textDecoration: 'line-through' } : {}),
                     }}
@@ -577,7 +581,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
-                    style={{ padding: '1px 6px', fontSize: '0.7rem' }}
+                    style={{ padding: '1px 6px', fontSize: 'var(--font-size-micro)' }}
                     disabled={busy}
                     title={t('common.delete', 'Delete')}
                     onClick={() => window.removeTodoChecklistItemFromUI?.(item.id)}
@@ -626,7 +630,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
             style={{
               background: 'var(--card-bg-alt)',
               padding: '10px',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               border: '1px solid var(--card-border)',
             }}
           >
@@ -637,7 +641,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                   alignItems: 'center',
                   gap: '6px',
                   fontWeight: 600,
-                  fontSize: '0.85rem',
+                  fontSize: 'var(--font-size-ui)',
                   cursor: 'pointer',
                 }}
               >
@@ -667,7 +671,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                 }}
               >
                 <span
-                  style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}
+                  style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}
                   data-i18n="todo.recurrenceRepeatEvery"
                 >
                   {t('todo.recurrenceRepeatEvery', 'Repeat:')}
@@ -679,7 +683,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                   value={s.recurrenceFreq}
                   disabled={busy}
                   onChange={(e) => updateTodoEditorState({ recurrenceFreq: e.currentTarget.value })}
-                  style={{ width: 'auto', padding: '2px 8px', fontSize: '0.82rem' }}
+                  style={{ width: 'auto', padding: '2px 8px', fontSize: 'var(--font-size-small)' }}
                   title={t('todo.recurrenceRepeatEvery', 'Choose recurrence frequency')}
                 >
                   <option value="daily" data-i18n="todo.recDaily">
@@ -706,7 +710,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
             style={{
               background: 'var(--card-bg-alt)',
               padding: '10px',
-              borderRadius: '8px',
+              borderRadius: 'var(--radius-md)',
               border: '1px solid var(--card-border)',
             }}
           >
@@ -722,17 +726,17 @@ export function TodoEditOverlay(): React.ReactElement | null {
                 className="todo-edit-label"
                 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}
               >
-                <span className="ui-icon-wrap" style={{ color: 'var(--accent)' }}>
+                <span className="ui-icon-wrap" style={{ color: 'var(--accent-text)' }}>
                   <ClockIcon size={14} />
                 </span>
                 <span data-i18n="todo.delegatedUpdatesSectionTitle">
                   {t('todo.delegatedUpdatesSectionTitle', 'Delegation Tracking & Dated Updates')}
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--font-size-small)' }}>
                 <label
                   htmlFor="todo-edit-delegated-date"
-                  style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}
+                  style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
                   data-i18n="todo.delegatedDateLabel"
                 >
                   {t('todo.delegatedDateLabel', 'Delegated:')}
@@ -744,7 +748,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                   className="todo-edit-input"
                   value={s.delegatedDate}
                   disabled={busy}
-                  style={{ width: 'auto', padding: '2px 6px', fontSize: '0.78rem' }}
+                  style={{ width: 'auto', padding: '2px 6px', fontSize: 'var(--font-size-small)' }}
                   title={t('todo.delegatedDateTooltip', 'Date when this task was delegated')}
                   onChange={(e) => {
                     const value = e.currentTarget.value;
@@ -766,7 +770,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
               }}
             >
               {s.updates.length === 0 ? (
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '4px' }}>
+                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', padding: '4px' }}>
                   {t('todo.noUpdatesLogged', 'No updates logged yet.')}
                 </div>
               ) : (
@@ -786,18 +790,18 @@ export function TodoEditOverlay(): React.ReactElement | null {
                         padding: '4px 8px',
                         background: 'var(--card-bg)',
                         border: '1px solid var(--card-border)',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
+                        borderRadius: 'var(--radius-sm)',
+                        fontSize: 'var(--font-size-small)',
                       }}
                     >
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                         {upd.date || '—'}
                       </span>
                       <span
                         style={{
-                          fontSize: '0.72rem',
+                          fontSize: 'var(--font-size-caption)',
                           padding: '1px 5px',
-                          borderRadius: '4px',
+                          borderRadius: 'var(--radius-xs)',
                           background: `${badgeColor}22`,
                           color: badgeColor,
                           fontWeight: 600,
@@ -809,7 +813,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        style={{ padding: '0px 5px', fontSize: '0.7rem' }}
+                        style={{ padding: '0px 5px', fontSize: 'var(--font-size-micro)' }}
                         disabled={busy}
                         onClick={() => window.removeTodoDatedUpdate?.(idx)}
                         title={t('common.delete', 'Delete')}
@@ -833,7 +837,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                 value={s.updateDate}
                 disabled={busy}
                 onChange={(e) => updateTodoEditorState({ updateDate: e.currentTarget.value })}
-                style={{ width: '130px', fontSize: '0.8rem', padding: '3px 6px' }}
+                style={{ width: '130px', fontSize: 'var(--font-size-small)', padding: '3px 6px' }}
                 title={t('todo.updateDateTooltip', 'Update date')}
               />
               <select
@@ -843,7 +847,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                 value={s.updateType}
                 disabled={busy}
                 onChange={(e) => updateTodoEditorState({ updateType: e.currentTarget.value })}
-                style={{ width: '150px', fontSize: '0.8rem', padding: '3px 6px' }}
+                style={{ width: '150px', fontSize: 'var(--font-size-small)', padding: '3px 6px' }}
                 title={t('todo.updateTypeTooltip', 'Update type')}
               >
                 <option value="general_update" data-i18n="todo.updateTypeGeneral">
@@ -867,7 +871,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                 value={s.updateText}
                 disabled={busy}
                 onChange={(e) => updateTodoEditorState({ updateText: e.currentTarget.value })}
-                style={{ flex: 1, minWidth: '160px', fontSize: '0.8rem', padding: '3px 8px' }}
+                style={{ flex: 1, minWidth: '160px', fontSize: 'var(--font-size-small)', padding: '3px 8px' }}
                 placeholder={t('todo.updateTextPlaceholder', 'Add status details, feedback notes...')}
                 title={t('todo.updateTextTooltip', 'Type update details')}
                 onKeyDown={(e) => {
@@ -909,7 +913,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                   title={t('planner.openNote', 'Open Note')}
                   onClick={() => window.openTodoAssocNote?.(chip.noteId)}
                 >
-                  <span className="bloc-icon">{chip.isPrimary ? '📝' : '🔗'}</span>
+                  <span className="bloc-icon">{chip.isPrimary ? <DocIcon size={14} /> : <LinkIcon size={14} />}</span>
                   <span className="title-text">{chip.title}</span>
                   <span className="meta-text">{chip.date}</span>
                   {chip.isPrimary ? null : (
@@ -1003,7 +1007,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                   title={`${t('todo.prerequisite', 'Prerequisite')}: ${dep.title} (${dep.isDone ? 'Done' : dep.quadrant})`}
                 >
                   <span className="bloc-icon" style={{ color: dep.color }}>
-                    {dep.isDone ? '✅' : '🔒'}
+                    {dep.isDone ? <CheckIcon size={13} /> : <LockIcon size={13} />}
                   </span>
                   <span
                     className="title-text"
@@ -1099,7 +1103,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
             padding: '12px',
             background: 'var(--card-bg-alt)',
             border: '1px solid var(--accent)',
-            borderRadius: '8px',
+            borderRadius: 'var(--radius-md)',
           }}
         >
           <div
@@ -1116,8 +1120,8 @@ export function TodoEditOverlay(): React.ReactElement | null {
                 alignItems: 'center',
                 gap: '6px',
                 fontWeight: 700,
-                color: 'var(--accent)',
-                fontSize: '0.92rem',
+                color: 'var(--accent-text)',
+                fontSize: 'var(--font-size-ui)',
               }}
             >
               <span className="ui-icon-wrap">
@@ -1138,7 +1142,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
             </button>
           </div>
           <p
-            style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 8px 0' }}
+            style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', margin: '0 0 8px 0' }}
             data-i18n="todo.mergeModalDesc"
           >
             {t(
@@ -1171,7 +1175,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
               style={{ maxHeight: '160px', overflowY: 'auto', marginTop: '4px' }}
             >
               {s.mergeCandidates.length === 0 ? (
-                <div style={{ padding: '6px 10px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                <div style={{ padding: '6px 10px', fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>
                   {t('todo.mergeNoCandidates', 'No matching tasks found')}
                 </div>
               ) : (
@@ -1181,7 +1185,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                     className="planner-dropdown-item"
                     style={{
                       padding: '6px 10px',
-                      fontSize: '0.8rem',
+                      fontSize: 'var(--font-size-small)',
                       cursor: 'pointer',
                       display: 'flex',
                       justifyContent: 'space-between',
@@ -1191,14 +1195,14 @@ export function TodoEditOverlay(): React.ReactElement | null {
                   >
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                       <span style={{ fontWeight: 600, color: 'var(--text)' }}>{c.title}</span>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                      <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                         {`@${c.owner || 'me'} • ${c.priority || 'Medium'} ${c.workstream ? `• ${c.workstream}` : ''}`}
                       </span>
                     </div>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      style={{ fontSize: '0.72rem', padding: '2px 6px' }}
+                      style={{ fontSize: 'var(--font-size-caption)', padding: '2px 6px' }}
                       disabled={busy}
                       title={t('todo.mergeSelectTooltip', 'Select for merge')}
                     >
@@ -1215,9 +1219,9 @@ export function TodoEditOverlay(): React.ReactElement | null {
               display: s.mergePreview ? 'block' : 'none',
               background: 'var(--card-bg)',
               padding: '8px 10px',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
               border: '1px solid var(--card-border)',
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-small)',
               marginBottom: '8px',
             }}
           >
@@ -1229,7 +1233,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
             </div>
             <div
               id="todo-edit-merge-preview-content"
-              style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}
+              style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)' }}
             >
               {s.mergePreview ? (
                 <>

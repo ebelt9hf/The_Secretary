@@ -49,6 +49,7 @@ import type {
   TodosBoardCallbacks,
   TodosBoardViewState,
 } from '../types/secretary';
+import { iconHtml } from '../services/iconHtml';
 
 // ─── File-Local Types & Legacy Global Declarations ──────────────────────────
 
@@ -569,10 +570,10 @@ function buildTodoCardData(todo: BoardTodoRecord, rank: number | null): TodoCard
   const isHighStar = Boolean(todo.isHighPriority);
   const badgeKind: TodoCardData['badgeKind'] = isDone ? 'done' : isWontDo ? 'wontdo' : isWip ? 'wip' : quadrant === 'Q1' ? 'high' : quadrant === 'Q2' ? 'med' : 'low';
   const qBadgeMap: Record<TodoQuadrantId, string> = {
-    Q1: `⚡ ${getQuadrantMeta('Q1').shortLabel}`,
-    Q2: `☕ ${getQuadrantMeta('Q2').shortLabel}`,
-    Q3: `💬 ${getQuadrantMeta('Q3').shortLabel}`,
-    Q4: `🌱 ${getQuadrantMeta('Q4').shortLabel}`
+    Q1: `${getQuadrantMeta('Q1').shortLabel}`,
+    Q2: `${getQuadrantMeta('Q2').shortLabel}`,
+    Q3: `${getQuadrantMeta('Q3').shortLabel}`,
+    Q4: `${getQuadrantMeta('Q4').shortLabel}`
   };
   const badgeText = isDone && todo.originalPriority
     ? `${(t('todo.done') || 'Done').toUpperCase()} · ${qBadgeMap[quadrant] || quadrant}`
@@ -592,10 +593,10 @@ function buildTodoCardData(todo: BoardTodoRecord, rank: number | null): TodoCard
 
   const metaParts: string[] = [];
   const ownerLabel = typeof getTodoOwnerLabel === 'function' ? getTodoOwnerLabel(todo) : (todo.owner || '');
-  if (ownerLabel) metaParts.push(`👤 ${ownerLabel}`);
+  if (ownerLabel) metaParts.push(ownerLabel);
   const askedByLabel = typeof getTodoAskedByLabel === 'function' ? getTodoAskedByLabel(todo) : '';
-  if (askedByLabel) metaParts.push(`⭐ ${askedByLabel}`);
-  if (dueInfo) metaParts.push(`📅 ${dueInfo.date} ${dueInfo.bracket}`);
+  if (askedByLabel) metaParts.push(`${t('todo.askedByLabel') || 'Asked by'}: ${askedByLabel}`);
+  if (dueInfo) metaParts.push(`${dueInfo.date} ${dueInfo.bracket}`);
   if (linkedNote?.title) metaParts.push(`↗ ${linkedNote.title}`);
   else if (todo.noteId) metaParts.push(`↗ ${todo.noteId}`);
 
@@ -798,7 +799,7 @@ function buildTodosBoardViewState(): TodosBoardViewState {
 
   const clusters: TodoScatterClusterData[] = rawClusters.map(cluster => {
     if (cluster.items.length === 1) {
-      const dot = toDotData(cluster.items[0], 20);
+      const dot = toDotData(cluster.items[0], 32);
       return {
         id: cluster.id,
         cx: cluster.cx,
@@ -832,7 +833,7 @@ function buildTodosBoardViewState(): TodosBoardViewState {
       cy: cluster.cy,
       color: primaryMeta.color,
       fanoutRadius,
-      items: cluster.items.map(it => toDotData(it, 18)),
+      items: cluster.items.map(it => toDotData(it, 32)),
       radialPositions: cluster.items.map((it, k) => {
         const angle = (k / count) * 2 * Math.PI + angleOffset;
         const dot = toDotData(it, 18);
@@ -1558,7 +1559,7 @@ async function setTodoDoneById(todoId: string): Promise<boolean> {
     const wasBlocked = previouslyBlockedMap.get(dep.id);
     const isNowBlocked = TaskGraphEngine.isBlocked(dep.id);
     if (wasBlocked && !isNowBlocked) {
-      toast(t('todo.unblockedToast', { title: getCleanTaskTitle(dep) }) || `🔓 "${getCleanTaskTitle(dep)}" is now ready to begin!`);
+      toast(t('todo.unblockedToast', { title: getCleanTaskTitle(dep) }) || `"${getCleanTaskTitle(dep)}" is now ready to begin!`);
       if (typeof StateBus !== 'undefined') StateBus.emit('todo:unblocked', { todo: dep, unblockedBy: todo });
     }
   });
@@ -1817,11 +1818,11 @@ function setTodoOverlayBusy(isBusy: boolean, state = 'saving'): void {
 
 function getEisenhowerQuadrantLabel(quad: string): string {
   const q = String(quad || 'Q2').toUpperCase();
-  if (q === 'Q1') return '⚡ Q1 - Do First';
-  if (q === 'Q2') return '☕ Q2 - Schedule';
-  if (q === 'Q3') return '💬 Q3 - Delegate';
-  if (q === 'Q4') return '🌱 Q4 - Eliminate';
-  if (q === 'DONE') return '✅ Done';
+  if (q === 'Q1') return 'Q1 - Do First';
+  if (q === 'Q2') return 'Q2 - Schedule';
+  if (q === 'Q3') return 'Q3 - Delegate';
+  if (q === 'Q4') return 'Q4 - Eliminate';
+  if (q === 'DONE') return 'Done';
   return q;
 }
 
@@ -3432,24 +3433,24 @@ function showGanttMilestoneHoverCard(event: MouseEvent, todoId: string, updateId
 
     const uType = u.type || 'general_update';
     let typeLabel = t('todo.updateTypeGeneral') || 'Progress update';
-    let iconSvg = '📝';
+    let iconSvg = iconHtml('doc', 16);
     if (uType === 'feedback_received') {
       typeLabel = t('todo.updateTypeFeedbackReceived') || 'Feedback received';
-      iconSvg = '✅';
+      iconSvg = iconHtml('check', 16);
     } else if (uType === 'awaiting_feedback') {
       typeLabel = t('todo.updateTypeAwaitingFeedback') || 'Awaiting feedback';
-      iconSvg = '⏳';
+      iconSvg = iconHtml('clock', 16);
     } else if (uType === 'sync_meeting') {
       typeLabel = t('todo.updateTypeSyncMeeting') || '1-on-1 Sync meeting';
-      iconSvg = '🤝';
+      iconSvg = iconHtml('users', 16);
     }
 
     card.innerHTML = `
       <div class="ghc-header" style="margin-bottom:6px;">
-        <span style="font-size:1.1rem;margin-right:6px;">${iconSvg}</span>
+        <span style="font-size:var(--font-size-lg);margin-right:6px;">${iconSvg}</span>
         <div class="ghc-title">${escH(typeLabel)}</div>
       </div>
-      <div class="ghc-milestone-date">📅 ${escH(u.date || '')}</div>
+      <div class="ghc-milestone-date">${iconHtml('calendar', 12)} ${escH(u.date || '')}</div>
       <div class="ghc-milestone-text">${escH(u.text || '')}</div>
       <div class="ghc-milestone-task">${escH(getCleanTaskTitle(todo))}</div>
     `;
@@ -3943,7 +3944,7 @@ function renderDelegatedTasksGanttHtml(): string {
             ` : ''}
             ${awaitingFeedbackCount > 0 ? `
               <span class="delegated-kpi-chip is-warning" title="${escA(t('todo.delegatedAwaitingFeedbackCount', { count: awaitingFeedbackCount }))}">
-                <strong>${awaitingFeedbackCount}</strong> ⏳ ${escH(t('todo.awaitingFeedback') || 'Awaiting')}
+                <strong>${awaitingFeedbackCount}</strong> ${iconHtml('clock', 12)} ${escH(t('todo.awaitingFeedback') || 'Awaiting')}
               </span>
             ` : ''}
           </div>
@@ -5246,10 +5247,10 @@ function showEisenhowerQuickActionPopover(
 
   popover.innerHTML = `
     <div class="eq-popover-header">
-      <span class="sl-badge" style="background:${meta.color};color:${badgeTextColor};font-weight:800;padding:3px 8px;border-radius:4px;font-size:0.75rem;">${escH(quad)} · ${escH(meta.shortLabel)}</span>
+      <span class="sl-badge" style="background:${meta.color};color:${badgeTextColor};font-weight:800;padding:3px 8px;border-radius:var(--radius-xs);font-size:var(--font-size-caption);">${escH(quad)} · ${escH(meta.shortLabel)}</span>
       <div class="eq-header-actions">
         <button type="button" class="eq-header-btn${isHighStar ? ' is-starred' : ''}" id="eq-star-btn" title="${escA(t('todo.starPriority') || 'Toggle Star Priority')}">
-          ${isHighStar ? '⭐' : '☆'}
+          ${isHighStar ? '★' : '☆'}
         </button>
         <button type="button" class="eq-header-btn" id="eq-close-btn" title="${escA(t('todo.closeOverlay') || 'Close')}">✕</button>
       </div>
@@ -5258,18 +5259,18 @@ function showEisenhowerQuickActionPopover(
     ${(ownerLabel || dueInfo || wsName) ? `
       <div class="eq-popover-meta">
         ${wsName ? `<span class="todo-badge-workstream" title="${escA((t('todo.workstreamLabel') || 'Workstream') + ': ' + wsName)}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M18 9a9 9 0 0 0-9 9"/></svg> <span>${escH(wsName)}</span></span>` : ''}
-        ${ownerLabel ? `<span>👤 ${escH(ownerLabel)}</span>` : ''}
-        ${dueInfo ? `<span>📅 ${escH(dueInfo.date)}</span>` : ''}
+        ${ownerLabel ? `<span>${iconHtml('user', 12)} ${escH(ownerLabel)}</span>` : ''}
+        ${dueInfo ? `<span>${iconHtml('calendar', 12)} ${escH(dueInfo.date)}</span>` : ''}
       </div>
     ` : ''}
     ${blockers.length > 0 ? `
       <div class="eq-popover-blockers">
-        🔒 <strong>${escH(t('todo.blockedBy') || 'Blocked by')}:</strong> ${escH(blockers.map(b => getCleanTaskTitle(b)).join(', '))}
+        ${iconHtml('lock', 12)} <strong>${escH(t('todo.blockedBy') || 'Blocked by')}:</strong> ${escH(blockers.map(b => getCleanTaskTitle(b)).join(', '))}
       </div>
     ` : ''}
     ${dependents.length > 0 ? `
       <div class="eq-popover-dependents">
-        🔗 <strong>${escH(t('todo.blocks') || 'Blocks')}:</strong> ${escH(dependents.map(d => getCleanTaskTitle(d)).join(', '))}
+        ${iconHtml('link', 12)} <strong>${escH(t('todo.blocks') || 'Blocks')}:</strong> ${escH(dependents.map(d => getCleanTaskTitle(d)).join(', '))}
       </div>
     ` : ''}
     <div class="eq-status-strip">
@@ -5292,13 +5293,13 @@ function showEisenhowerQuickActionPopover(
     </div>
     <div class="eq-popover-actions">
       <button type="button" class="eq-action-btn-main" id="eq-edit-btn" title="${escA(t('todo.editTodoTooltip') || 'Open full modal to edit task details')}">
-        ✏️ ${escH(t('todo.editTodo') || 'Edit Todo')}
+        ${iconHtml('edit')} ${escH(t('todo.editTodo') || 'Edit Todo')}
       </button>
       <button type="button" class="eq-action-icon-btn" id="eq-sched-btn" title="${escA(t('todo.scheduleWorkSession') || 'Schedule Work Session')}">
-        📅
+        ${iconHtml('calendar')}
       </button>
       <button type="button" class="eq-action-icon-btn btn-danger" id="eq-del-btn" title="${escA(t('todo.deleteTooltip') || 'Delete')}">
-        🗑️
+        ${iconHtml('trash')}
       </button>
     </div>
   `;
