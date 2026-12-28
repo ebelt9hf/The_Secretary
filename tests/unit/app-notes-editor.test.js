@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { mountNoteEditorOverlaysForTest } from '../helpers/mount-note-editor-overlays.tsx';
 import { mountNoteEditorOverlayForTest } from '../helpers/mount-note-editor-overlay.tsx';
@@ -1187,10 +1187,9 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       globalThis.writeFile = () => Promise.resolve(true);
 
       handleImagePaste(pasteEvent);
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await vi.waitFor(() => expect(editor.querySelector('img')).not.toBeNull(), { timeout: 3000 });
 
       const img = editor.querySelector('img');
-      expect(img).not.toBeNull();
       expect(img.src).toContain('mockOverlayPasteData123');
 
       registerMainEditorElement(null);
@@ -1233,7 +1232,10 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       };
 
       handleImagePaste(event1);
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await vi.waitFor(() => {
+        expect(editor.querySelectorAll('img').length).toBe(1);
+        expect(writeCount).toBe(1);
+      }, { timeout: 3000 });
 
       const firstImgs = editor.querySelectorAll('img');
       expect(firstImgs.length).toBe(1);
@@ -1255,6 +1257,8 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
       };
 
       handleImagePaste(event2);
+      await vi.waitFor(() => expect(editor.querySelectorAll('img').length).toBe(2), { timeout: 3000 });
+      // Leave time for a wrong second upload to show up
       await new Promise(resolve => setTimeout(resolve, 50));
 
       // Should now have 2 images in the note

@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Keep npm dependencies (Firebase, Transformers.js, Electron, Vite, Vitest) up to date
+  # Keep npm dependencies (Firebase, Electron, Vite, Vitest) up to date
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
