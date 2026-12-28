@@ -1,4 +1,5 @@
 // ── Secretary: Notes Board ──
+import { dayHeading } from '../services/dateNames';
 import type React from 'react';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import {
@@ -2249,7 +2250,7 @@ async function applyLabelManagerAction(): Promise<void> {
     } else if (tab === 'promote') {
       const toType = formValues?.promoteType || type;
       const target = formValues?.promoteLabel || label;
-      if (toType === type) throw new Error('Choose a different target type');
+      if (toType === type) throw new Error(t('board.labelTypeSame'));
       changed = await promoteLabelAcrossNotes(type, label, toType, target);
     } else if (tab === 'split') {
       const mappings = formValues?.splitMappings || {};
@@ -2973,17 +2974,7 @@ function formatMapDayLabel(dateStr: string | null | undefined): string {
   if (!ts) return dateStr;
   const d = new Date(ts);
   if (isNaN(d.getTime())) return dateStr;
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const dayName = dayNames[d.getDay()];
-  const monthName = monthNames[d.getMonth()];
-  const dayNum = d.getDate();
-  const year = d.getFullYear();
-  const currentYear = new Date().getFullYear();
-  if (year === currentYear) {
-    return `${dayName} - ${monthName} ${dayNum}`;
-  }
-  return `${dayName} - ${monthName} ${dayNum}, ${year}`;
+  return dayHeading(d);
 }
 
 function getItemTimeInfo(n: BoardNoteRecord): string {
@@ -3481,7 +3472,7 @@ async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRe
     try {
       const rawHtml = await StorageAPI.readNoteContent(n.path);
       const parsed = parseNoteHTML(rawHtml);
-      let mainHTML = parsed.mainHTML || `<p><em style="color:var(--text-muted)">Empty note content</em></p>`;
+      let mainHTML = parsed.mainHTML || `<p><em style="color:var(--text-muted)">${escH(t('focus.emptyNote'))}</em></p>`;
       if (typeof resolveNoteImages === 'function') {
         mainHTML = await resolveNoteImages(mainHTML);
       }
@@ -3499,7 +3490,7 @@ async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRe
       }
       setReaderNoteContentStore(idx, summaryHTML + mainHTML);
     } catch(e) {
-      setReaderNoteContentStore(idx, `<em style="color:#b91c1c;font-size:var(--font-size-small)">Could not load note content</em>`);
+      setReaderNoteContentStore(idx, `<em style="color:#b91c1c;font-size:var(--font-size-small)">${escH(t('common.couldNotLoadNote'))}</em>`);
     }
   };
 

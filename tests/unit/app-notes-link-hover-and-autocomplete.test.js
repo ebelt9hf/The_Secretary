@@ -297,6 +297,31 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       editor.remove();
     });
 
+    it('labels the buttons of a proposal in the language of the app', () => {
+      const editor = document.createElement('div');
+      editor.id = 'edit-textarea';
+      editor.innerHTML = '<p>We need to align with the roadmap discussion.</p>';
+      document.body.appendChild(editor);
+      registerMainEditorElement(editor);
+      setAppLanguage('de');
+
+      renderAiSuggestions({
+        suggested_actions: [
+          { action: 'create_todo', properties: { target_string: 'roadmap', title: 'Plan', priority: 'High' } }
+        ]
+      }, globalThis.currentNote);
+      setAppLanguage('en');
+
+      const proposal = editor.querySelector('.inline-proposal-wrapper');
+      expect(proposal.querySelector('.btn-accept').textContent).toContain('Akzeptieren');
+      expect(proposal.querySelector('.btn-reject').textContent).toContain('Ablehnen');
+      expect(proposal.textContent).toContain('Vorgeschlagene Aufgabe:');
+      expect(proposal.textContent).toContain('(Hoch)');
+
+      registerMainEditorElement(null);
+      editor.remove();
+    });
+
     it('AIChatController.executeSuggestion executes link_note and inserts link into editor', async () => {
       const editor = document.createElement('div');
       editor.id = 'edit-textarea';

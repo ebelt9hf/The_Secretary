@@ -433,7 +433,7 @@ export function LabelManagerContent(): React.ReactElement | null {
                       <div className="lm-split-bucket">
                         <div className="lm-split-bucket-name">{b.bucket}</div>
                         <div className="lm-split-bucket-count">
-                          {b.count} {b.count === 1 ? 'note' : 'notes'}
+                          {t('common.notes', 'Notes')}: {b.count}
                         </div>
                       </div>
                       <input

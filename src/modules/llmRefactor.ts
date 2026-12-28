@@ -799,7 +799,7 @@ const RefactorModalController = {
       }
       console.error('Refactor failed', err);
       const msg = err instanceof Error ? err.message : String(err ?? '');
-      toast(`Refactor failed: ${msg}`, true);
+      toast(t('refactor.failed', { message: msg }), true);
       if (typeof setAiActionState === 'function') setAiActionState('idle');
     } finally {
       const isModalActive = !!refactorUIGet('isProposalsOpen') || !!refactorUIGet('isClarificationsOpen');
@@ -934,7 +934,7 @@ const RefactorModalController = {
       if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') return;
       console.error('Error submitting clarifications', err);
       const msg = err instanceof Error ? err.message : String(err ?? '');
-      toast(`Refactor failed: ${msg}`, true);
+      toast(t('refactor.failed', { message: msg }), true);
     } finally {
       this.setRefactorLockState(false);
       this.updateRefactorProgress(false);
@@ -987,7 +987,7 @@ const RefactorModalController = {
       if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') return;
       console.error('Error skipping clarifications', err);
       const msg = err instanceof Error ? err.message : String(err ?? '');
-      toast(`Refactor failed: ${msg}`, true);
+      toast(t('refactor.failed', { message: msg }), true);
     } finally {
       this.setRefactorLockState(false);
       this.updateRefactorProgress(false);
@@ -1386,7 +1386,7 @@ const RefactorModalController = {
   copyScratchpadBuffer(): void {
     if (!this.scratchpad) return;
     navigator.clipboard.writeText(this.scratchpad).then(() => {
-      toast('Scratchpad buffer copied to clipboard!');
+      toast(t('common.copied'));
     }).catch(err => {
       console.error('Failed copying scratchpad', err);
     });
@@ -1474,12 +1474,12 @@ const RefactorModalController = {
       this.toggleFeedbackDrawer(false);
       refactorUISet('feedbackText', '');
       this.switchTab('C');
-      toast('Option C is ready!');
+      toast(t('refactor.optionCReady'));
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') return;
       console.error('Failed generating Option C', err);
       const msg = err instanceof Error ? err.message : String(err ?? '');
-      toast(`Failed to generate Option C: ${msg}`, true);
+      toast(t('refactor.optionCFailed', { message: msg }), true);
     } finally {
       this.setRefactorLockState(false);
       this.updateRefactorProgress(false);
@@ -1547,7 +1547,7 @@ const RefactorModalController = {
     }
 
     if (this.activeNote?.path && typeof currentNote !== 'undefined' && currentNote?.path && this.activeNote.path !== currentNote.path) {
-      toast('Active note changed since refactoring started. Please re-open the note to refactor.', true);
+      toast(t('refactor.noteChanged'), true);
       this.closeProposalsModal();
       return;
     }
@@ -1829,7 +1829,7 @@ const RefactorModalController = {
     }
 
     if (this.lastAppliedSnapshot.notePath && typeof currentNote !== 'undefined' && currentNote?.path && this.lastAppliedSnapshot.notePath !== currentNote.path) {
-      toast('Cannot revert: snapshot belongs to a different note.', true);
+      toast(t('refactor.snapshotOtherNote'), true);
       return;
     }
 

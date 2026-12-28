@@ -205,7 +205,7 @@ export function NoteEditorMetadata(): React.ReactElement {
                 <img
                   className="edit-img-thumb"
                   src={item.src}
-                  alt="Image"
+                  alt={t('editor.imagePreview', 'Image preview')}
                   title={t('editor.locateImageTooltip', 'Scroll to and select image in note')}
                   onClick={(event) => {
                     event.preventDefault();
@@ -232,7 +232,7 @@ export function NoteEditorMetadata(): React.ReactElement {
 
         {/* editor-extra hidden from UI but kept for programmatic access */}
         <div className="field-row" style={{ display: 'none' }}>
-          <span className="field-label">Extra</span>
+          <span className="field-label">{t('editor.extra', 'Extra')}</span>
           <div
             ref={getContainerRefRegistrar('editor-extra')}
             className="tags-editor"

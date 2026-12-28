@@ -167,7 +167,7 @@ export function NoteHistoryListContent(): React.ReactElement | null {
               {`${snap.dateStr} (${snap.localizedReason})`}
             </span>
             <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
-              {`${snap.size || 0} bytes · ID: ${snap.id}`}
+              {`${snap.size || 0} B · ID: ${snap.id}`}
             </span>
           </div>
           <div style={{ display: 'flex', gap: '6px' }}>

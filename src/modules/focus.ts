@@ -1115,7 +1115,7 @@ async function focusTagDrop(e: DragEvent): Promise<void> {
           ...changes.major_topic_tags.map(lbl => `<span class="fl-note-tag fl-nt-major">${escH(lbl)}</span>`),
           ...changes.topic_tags.map(lbl =>       `<span class="fl-note-tag fl-nt-topic">${escH(lbl)}</span>`),
         ].join('');
-        tagsArea.innerHTML = tagSpans + `<span class="fl-note-tag-drop">+ tag</span>`;
+        tagsArea.innerHTML = tagSpans + `<span class="fl-note-tag-drop">+ ${escH(t('notes.targetTag'))}</span>`;
         tagsArea.addEventListener('dragover',  focusTagDropOver);
         tagsArea.addEventListener('dragleave', focusTagDropLeave);
         tagsArea.addEventListener('drop',      focusTagDrop);

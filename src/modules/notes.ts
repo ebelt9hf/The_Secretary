@@ -2166,7 +2166,7 @@ async function syncLabelSplitAcrossEntities(sourceType: string, sourceLabel: str
 async function renameLabelAcrossNotes(type: string, fromLabel: string, toLabel: string): Promise<number> {
   const source = String(fromLabel || '').trim();
   const target = String(toLabel || '').trim();
-  if (!source || !target) throw new Error('Label name is required');
+  if (!source || !target) throw new Error(t('board.labelNameRequired'));
   if (source === target) return 0;
   const notes = getNotesByLabel(type, source);
   let changed = 0;
@@ -2194,9 +2194,9 @@ async function mergeLabelAcrossNotes(type: string, sourceLabel: string, targetLa
 async function promoteLabelAcrossNotes(sourceType: string, label: string, targetType: string, targetLabel = label): Promise<number> {
   const source = String(label || '').trim();
   const target = String(targetLabel || '').trim();
-  if (!source) throw new Error('Label name is required');
-  if (!target) throw new Error('Target label is required');
-  if (sourceType === targetType) throw new Error('Choose a different target type');
+  if (!source) throw new Error(t('board.labelNameRequired'));
+  if (!target) throw new Error(t('board.labelNameRequired'));
+  if (sourceType === targetType) throw new Error(t('board.labelTypeSame'));
   const sourceField = getLabelField(sourceType);
   const targetField = getLabelField(targetType);
   const notes = getNotesByLabel(sourceType, source);
@@ -2226,7 +2226,7 @@ async function splitLabelAcrossNotes(
   bucketMappings: Record<string, string>
 ): Promise<number> {
   const source = String(sourceLabel || '').trim();
-  if (!source) throw new Error('Label name is required');
+  if (!source) throw new Error(t('board.labelNameRequired'));
   const sourceField = getLabelField(sourceType);
   const partitionField = getLabelField(partitionType);
   const notes = getNotesByLabel(sourceType, source);
@@ -2269,7 +2269,7 @@ async function splitLabelAcrossNotes(
 
 async function removeLabelAcrossNotes(type: string, label: string): Promise<number> {
   const source = String(label || '').trim();
-  if (!source) throw new Error('Label name is required');
+  if (!source) throw new Error(t('board.labelNameRequired'));
   const field = getLabelField(type);
   const notes = getNotesByLabel(type, source);
   let changed = 0;

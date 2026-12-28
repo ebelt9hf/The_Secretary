@@ -144,7 +144,7 @@
 .field-label {
   font-size: var(--font-size-caption);
   color: var(--text-muted);
-  width: 75px;
+  width: 92px;
   flex-shrink: 0;
   font-weight: 600;
   text-transform: uppercase;
@@ -213,7 +213,7 @@
   min-width: 260px;
 }
 .field-row-split .field-col .field-label {
-  width: 75px;
+  width: 92px;
   flex-shrink: 0;
 }
 .field-row-split .field-col-right .field-label {
@@ -1305,7 +1305,7 @@
   position: fixed;
   z-index: 1050;
   min-width: 270px;
-  max-width: 320px;
+  max-width: min(440px, calc(100vw - 24px));
   background: rgba(255, 255, 255, 0.88);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
   backdrop-filter: blur(28px) saturate(190%);
@@ -1363,7 +1363,8 @@ body[data-theme='dark'] .format-aa-popover,
 }
 
 .format-aa-popover .popover-heading-group .fmt-btn {
-  flex: 1;
+  flex: 1 0 auto;
+  white-space: nowrap;
   padding: 5px 6px;
   font-size: var(--font-size-caption);
   font-weight: 700;
@@ -1438,7 +1439,7 @@ body[data-theme='dark'] .format-aa-popover .popover-heading-group .fmt-btn.activ
 /* Blocks Row */
 .format-aa-popover .popover-blocks-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(56px, auto));
   gap: 4px;
 }
 
@@ -1448,7 +1449,8 @@ body[data-theme='dark'] .format-aa-popover .popover-heading-group .fmt-btn.activ
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 6px 2px;
+  padding: 6px 8px;
+  white-space: nowrap;
   border-radius: var(--radius-sm);
   border: 1px solid var(--card-border, rgba(0, 0, 0, 0.08));
   background: var(--card-bg, rgba(255, 255, 255, 0.6));

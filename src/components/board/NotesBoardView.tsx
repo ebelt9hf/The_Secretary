@@ -708,7 +708,7 @@ function ReaderBoardView({
                     color: 'var(--text)',
                   }}
                 >
-                  <em style={{ color: 'var(--text-muted)' }}>Loading note content...</em>
+                  <em style={{ color: 'var(--text-muted)' }}>{t('common.loading', 'Loading...')}</em>
                 </div>
               )}
             </div>

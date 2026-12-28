@@ -1460,7 +1460,7 @@ async function resolveNoteImages(html: string): Promise<string> {
         resolvedHtml = resolvedHtml.replaceAll(`src='${originalSrc}'`, `src="${dataUrl}" data-asset-path="${normalizedPath}"`);
       } else {
         // Prevent web browsers and desktop environments from issuing 404 HTTP requests for missing or locked local assets
-        const rawSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150" viewBox="0 0 300 150"><rect width="300" height="150" fill="%231e1b4b" rx="8"/><text x="150" y="75" fill="%23a5b4fc" font-family="sans-serif" font-size="13" text-anchor="middle" dominant-baseline="middle">🖼️ [Image not loaded or locked]</text></svg>`;
+        const rawSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150" viewBox="0 0 300 150"><desc>Image not loaded</desc><rect width="300" height="150" fill="%231e1b4b" rx="8"/><text x="150" y="75" fill="%23a5b4fc" font-family="sans-serif" font-size="13" text-anchor="middle" dominant-baseline="middle">🖼️ [${escH(t('editor.imageNotLoaded'))}]</text></svg>`;
         const placeholderSvg = `data:image/svg+xml;utf8,${encodeURIComponent(rawSvg)}`;
         resolvedHtml = resolvedHtml.replaceAll(`src="${originalSrc}"`, `src="${placeholderSvg}" data-asset-path="${normalizedPath}" data-pending-asset="${normalizedPath}"`);
         resolvedHtml = resolvedHtml.replaceAll(`src='${originalSrc}'`, `src="${placeholderSvg}" data-asset-path="${normalizedPath}" data-pending-asset="${normalizedPath}"`);
@@ -2027,7 +2027,7 @@ async function _doOpenNoteOverlay(
   if (currentNote && isNoteEditOverlayOpen() && path !== currentNote.path && !isPop) {
     const saveOk = await autoSaveNote({ silent: true, isFinal: true });
     if (!saveOk) {
-      toast(t('common.saveFailed', { message: 'Current note could not be saved before switching.' }), true);
+      toast(t('common.saveFailed', { message: t('editor.saveBeforeSwitch') }), true);
       return;
     }
     if (!_isFocusedMode) {
@@ -3434,7 +3434,7 @@ async function insertLinkedTodo(todo: OverlayTodoRecord): Promise<void> {
       const textSpan = document.createElement('span');
       textSpan.className = 'note-todo-text';
       textSpan.setAttribute('contenteditable', 'true');
-      textSpan.textContent = _savedTodoText || todo.title || 'Todo';
+      textSpan.textContent = _savedTodoText || todo.title || t('llm.todo');
 
       span.appendChild(textSpan);
 
@@ -3493,7 +3493,7 @@ async function openNoteInNewWindow(): Promise<void> {
   if (wasEditing || !currentNote.path) {
     const saveOk = await autoSaveNote({ silent: true, isFinal: true });
     if (!saveOk) {
-      toast(t('common.saveFailed', { message: 'Please resolve save errors before opening in a new window.' }), true);
+      toast(t('common.saveFailed', { message: t('editor.saveBeforeWindow') }), true);
       return;
     }
     // Auto-create any missing todos that were embedded as markers in the note
@@ -4265,7 +4265,7 @@ function wrapSelectionInCodeBlock(): void {
 
   const pre = document.createElement('pre');
   const code = document.createElement('code');
-  code.textContent = selectedText || '// code block';
+  code.textContent = selectedText || `// ${t('editor.code')}`;
   pre.appendChild(code);
   
   range.deleteContents();
@@ -4275,12 +4275,12 @@ function wrapSelectionInCodeBlock(): void {
 function insertTableRichText(): void {
   const html = '<table style="border-collapse: collapse; width: 100%; border: 1px solid var(--card-border); margin: 10px 0;">' +
     '<thead><tr style="background: var(--card-bg-alt);">' +
-      '<th style="border: 1px solid var(--card-border); padding: 8px;">Header 1</th>' +
-      '<th style="border: 1px solid var(--card-border); padding: 8px;">Header 2</th>' +
+      '<th style="border: 1px solid var(--card-border); padding: 8px;">' + escH(t('editor.tableHeader', { n: 1 })) + '</th>' +
+      '<th style="border: 1px solid var(--card-border); padding: 8px;">' + escH(t('editor.tableHeader', { n: 2 })) + '</th>' +
     '</tr></thead>' +
     '<tbody><tr>' +
-      '<td style="border: 1px solid var(--card-border); padding: 8px;">Cell 1</td>' +
-      '<td style="border: 1px solid var(--card-border); padding: 8px;">Cell 2</td>' +
+      '<td style="border: 1px solid var(--card-border); padding: 8px;">' + escH(t('editor.tableCell', { n: 1 })) + '</td>' +
+      '<td style="border: 1px solid var(--card-border); padding: 8px;">' + escH(t('editor.tableCell', { n: 2 })) + '</td>' +
     '</tr></tbody>' +
   '</table><p><br></p>';
   document.execCommand('insertHTML', false, html);
@@ -4343,24 +4343,24 @@ function openMathFormulaEditor(targetNode: Element | null = null, editorEl: HTML
       <button type="button" class="btn btn-sm btn-ghost math-close-btn" style="padding:2px 6px;line-height:1;" title="${escA(cancelLabel)}">✕</button>
     </div>
     <div class="math-editor-types">
-      <button type="button" class="math-type-btn ${!isBlock ? 'active' : ''}" data-mode="inline" title="Inline math within text">${escH(typeInlineLabel)}</button>
-      <button type="button" class="math-type-btn ${isBlock ? 'active' : ''}" data-mode="block" title="Centered display equation">${escH(typeBlockLabel)}</button>
+      <button type="button" class="math-type-btn ${!isBlock ? 'active' : ''}" data-mode="inline" title="${escA(t('editor.mathTypeInlineTooltip'))}">${escH(typeInlineLabel)}</button>
+      <button type="button" class="math-type-btn ${isBlock ? 'active' : ''}" data-mode="block" title="${escA(t('editor.mathTypeBlockTooltip'))}">${escH(typeBlockLabel)}</button>
     </div>
     <div class="math-quick-symbols">
-      <button type="button" class="math-sym-btn" data-insert="\\frac{a}{b}" title="Fraction">\\frac{a}{b}</button>
-      <button type="button" class="math-sym-btn" data-insert="\\sqrt{x}" title="Square Root">\\sqrt{x}</button>
-      <button type="button" class="math-sym-btn" data-insert="x^{2}" title="Superscript / Power">x^{2}</button>
-      <button type="button" class="math-sym-btn" data-insert="x_{i}" title="Subscript">x_{i}</button>
-      <button type="button" class="math-sym-btn" data-insert="\\sum_{i=1}^{n} " title="Summation">\\sum</button>
-      <button type="button" class="math-sym-btn" data-insert="\\int_{a}^{b} " title="Integral">\\int</button>
-      <button type="button" class="math-sym-btn" data-insert="\\pm " title="Plus-minus">\\pm</button>
+      <button type="button" class="math-sym-btn" data-insert="\\frac{a}{b}" title="${escA(t('editor.mathFraction'))}">\\frac{a}{b}</button>
+      <button type="button" class="math-sym-btn" data-insert="\\sqrt{x}" title="${escA(t('editor.mathSquareRoot'))}">\\sqrt{x}</button>
+      <button type="button" class="math-sym-btn" data-insert="x^{2}" title="${escA(t('editor.mathSuperscript'))}">x^{2}</button>
+      <button type="button" class="math-sym-btn" data-insert="x_{i}" title="${escA(t('editor.mathSubscript'))}">x_{i}</button>
+      <button type="button" class="math-sym-btn" data-insert="\\sum_{i=1}^{n} " title="${escA(t('editor.mathSum'))}">\\sum</button>
+      <button type="button" class="math-sym-btn" data-insert="\\int_{a}^{b} " title="${escA(t('editor.mathIntegral'))}">\\int</button>
+      <button type="button" class="math-sym-btn" data-insert="\\pm " title="${escA(t('editor.mathPlusMinus'))}">\\pm</button>
       <button type="button" class="math-sym-btn" data-insert="\\alpha " title="Alpha">\\alpha</button>
       <button type="button" class="math-sym-btn" data-insert="\\beta " title="Beta">\\beta</button>
       <button type="button" class="math-sym-btn" data-insert="\\theta " title="Theta">\\theta</button>
-      <button type="button" class="math-sym-btn" data-insert="\\infty " title="Infinity">\\infty</button>
-      <button type="button" class="math-sym-btn" data-insert="\\rightarrow " title="Right arrow">\\rightarrow</button>
+      <button type="button" class="math-sym-btn" data-insert="\\infty " title="${escA(t('editor.mathInfinity'))}">\\infty</button>
+      <button type="button" class="math-sym-btn" data-insert="\\rightarrow " title="${escA(t('editor.mathRightArrow'))}">\\rightarrow</button>
     </div>
-    <textarea id="math-editor-textarea" name="math-editor-textarea" class="math-editor-textarea" placeholder="${escA(placeholderText)}" rows="2" spellcheck="false" title="LaTeX input">${escH(initialLatex)}</textarea>
+    <textarea id="math-editor-textarea" name="math-editor-textarea" class="math-editor-textarea" placeholder="${escA(placeholderText)}" rows="2" spellcheck="false" title="${escA(t('editor.mathInputLabel'))}">${escH(initialLatex)}</textarea>
     <div style="display:flex;flex-direction:column;gap:4px;">
       <div style="font-size:var(--font-size-caption);color:var(--text-muted);font-weight:600;">${escH(previewLabel)}</div>
       <div class="math-preview-box" id="math-preview-output"></div>
@@ -9446,7 +9446,7 @@ async function wrapSelectionWithTodo(level: string): Promise<boolean> {
     const badge = document.createElement('span');
     badge.className = `note-todo-badge imp-${impClass}`;
     badge.setAttribute('contenteditable', 'false');
-    badge.title = `Importance: ${imp}`;
+    badge.title = t('editor.importanceTitle', { level: imp });
     badge.textContent = `⚡ ${statusAttr === 'WIP' ? 'WIP' : imp.toUpperCase()}`;
     span.appendChild(badge);
 
@@ -9731,7 +9731,7 @@ function applyTodoPriorityToMarker(marker: Element | null, priority: string, ori
   if (impBadge) {
     const impClass = (priority || 'medium').toLowerCase();
     impBadge.className = `note-todo-badge imp-${impClass}`;
-    impBadge.title = `Importance: ${priority}`;
+    impBadge.title = t('editor.importanceTitle', { level: priority });
     impBadge.textContent = `⚡ ${status === 'WIP' ? 'WIP' : (status === 'wont_do' ? "WON'T DO" : (priority || 'MEDIUM').toUpperCase())}`;
   }
 }
@@ -10107,7 +10107,7 @@ function openConflictResolverModal(controller: typeof ConflictResolverController
     return `<pre style="white-space:pre-wrap;margin:0;font-family:inherit;">${div.innerHTML}</pre>`;
   };
 
-  const rawLocal = conflict.localNote.contentHtml || conflict.localNote.html || '<p><em>Empty</em></p>';
+  const rawLocal = conflict.localNote.contentHtml || conflict.localNote.html || `<p><em>${escH(t('todo.empty'))}</em></p>`;
   if (localPreviewEl) {
     localPreviewEl.innerHTML = safeSanitize(rawLocal);
   }
@@ -10117,7 +10117,7 @@ function openConflictResolverModal(controller: typeof ConflictResolverController
     const remoteDate = conflict.remoteNote.updatedAt ? new Date(conflict.remoteNote.updatedAt).toLocaleString() : '';
     remoteMetaEl.textContent = remoteDate;
   }
-  const rawRemote = conflict.remoteNote.contentHtml || conflict.remoteNote.html || '<p><em>Empty</em></p>';
+  const rawRemote = conflict.remoteNote.contentHtml || conflict.remoteNote.html || `<p><em>${escH(t('todo.empty'))}</em></p>`;
   if (remotePreviewEl) {
     remotePreviewEl.innerHTML = safeSanitize(rawRemote);
   }
@@ -10187,7 +10187,7 @@ const ConflictResolverController = {
     try {
       const res = await firebaseSyncService()?.resolveConflict?.(noteId, choice);
       if (!res?.resolved) {
-        if (typeof toast === 'function') toast(res?.error || 'Failed to resolve conflict', true);
+        if (typeof toast === 'function') toast(res?.error || t('sync.conflictResolveFailed'), true);
         return;
       }
 
@@ -10209,7 +10209,7 @@ const ConflictResolverController = {
       const toastMsg = (typeof t === 'function' ? t('sync.conflictResolvedToast') : null) || 'Conflict resolved! The unselected version has been saved to Note History.';
       if (typeof toast === 'function') toast(toastMsg);
     } catch (err: unknown) {
-      console.error('Failed to resolve conflict', err);
+      console.error(t('sync.conflictResolveFailed'), err);
       if (typeof toast === 'function') toast((err as { message?: string })?.message || String(err), true);
     }
   }
@@ -11882,11 +11882,11 @@ async function generateNoteSummaryWithAI(): Promise<void> {
 
       toast(typeof t === 'function' ? t('common.summaryGenerated') || 'Summary generated!' : 'Summary generated!');
     } else {
-      toast('Could not generate summary (empty response)', true);
+      toast(t('editor.summaryEmpty'), true);
     }
   } catch (e: unknown) {
     console.error('AI Summary generation failed:', e);
-    toast('Failed to generate summary: ' + (e instanceof Error ? e.message : String(e)), true);
+    toast(t('editor.summaryFailed', { message: e instanceof Error ? e.message : String(e) }), true);
   } finally {
     if (typeof setAiActionState === 'function') {
       setAiActionState('idle');
@@ -12366,8 +12366,8 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
 
       wrapper.innerHTML = `
         <div class="inline-correction-hover-actions" contenteditable="false">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="Accept changes">✓ Accept</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="Reject changes">✕ Reject</button>
+          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
         </div>
         <div class="inline-correction-del-line" contenteditable="false">${redHTML}</div>
         <div class="inline-correction-ins-line" contenteditable="true">${greenHTML}</div>
@@ -12406,11 +12406,11 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
       wrapper.setAttribute('contenteditable', 'false');
       wrapper.innerHTML = `
         <div class="inline-proposal-hover-actions" contenteditable="false">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="Accept todo">✓ Accept</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="Reject todo">✕ Reject</button>
+          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
         </div>
         <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(16,185,129,0.08)); border-left: 3px solid #10b981; border-radius: var(--radius-xs); margin: 4px 0;">
-          <span style="font-weight:600; color:#059669;">Proposed Task:</span> <strong>${escH(title)}</strong> (${escH(priority)}) <span class="note-todo-badge owner-tag inline-reassign-owner" data-owner="${escA(ownerName)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer; margin-left:6px;">👤 ${escH(ownerLabel)}</span>
+          <span style="font-weight:600; color:#059669;">${escH(t('editor.proposedTask'))}</span> <strong>${escH(title)}</strong> (${escH(/^(High|Medium|Low)$/.test(priority) ? t(`todo.priority${priority}`) : priority)}) <span class="note-todo-badge owner-tag inline-reassign-owner" data-owner="${escA(ownerName)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer; margin-left:6px;">👤 ${escH(ownerLabel)}</span>
         </div>
       `;
 
@@ -12442,11 +12442,11 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
       wrapper.setAttribute('contenteditable', 'false');
       wrapper.innerHTML = `
         <div class="inline-proposal-hover-actions" contenteditable="false">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="Accept decision">✓ Accept</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="Reject decision">✕ Reject</button>
+          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
         </div>
         <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(59,130,246,0.08)); border-left: 3px solid #3b82f6; border-radius: var(--radius-xs); margin: 4px 0;">
-          <span style="font-weight:600; color:#2563eb;">Proposed Decision:</span> <strong>${escH(title)}</strong>
+          <span style="font-weight:600; color:#2563eb;">${escH(t('editor.proposedDecision'))}</span> <strong>${escH(title)}</strong>
         </div>
       `;
 
@@ -12480,11 +12480,11 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
 
       wrapper.innerHTML = `
         <div class="inline-proposal-hover-actions" contenteditable="false">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="Accept colleague mention">✓ Accept</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="Reject colleague mention">✕ Reject</button>
+          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(t('chat.accept'))}">✓ ${escH(t('chat.accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(t('llm.reject'))}">✕ ${escH(t('llm.reject'))}</button>
         </div>
         <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(168,85,247,0.08)); border-left: 3px solid #a855f7; border-radius: var(--radius-xs); margin: 4px 0;">
-          <span style="font-weight:600; color:#9333ea;">Proposed Colleague:</span> <span class="note-todo-badge owner-tag pill-delegation inline-reassign-owner" data-owner="${escA(colleagueName)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer;">@${escH(colleagueName)}</span> <span style="font-size:var(--font-size-caption); opacity:0.8;">(${escH(taskText)})</span>
+          <span style="font-weight:600; color:#9333ea;">${escH(t('editor.proposedColleague'))}</span> <span class="note-todo-badge owner-tag pill-delegation inline-reassign-owner" data-owner="${escA(colleagueName)}" contenteditable="false" title="${escA(reassignTooltip)}" style="cursor:pointer;">@${escH(colleagueName)}</span> <span style="font-size:var(--font-size-caption); opacity:0.8;">(${escH(taskText)})</span>
         </div>
       `;
 
@@ -12530,11 +12530,11 @@ function renderAiSuggestions(parsedData: Record<string, any> | null | undefined,
 
       wrapper.innerHTML = `
         <div class="inline-proposal-hover-actions" contenteditable="false">
-          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(acceptTooltip)}">✓ Accept</button>
-          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(rejectTooltip)}">✕ Reject</button>
+          <button class="inline-hover-btn btn-accept" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this);" title="${escA(acceptTooltip)}">✓ ${escH(t('chat.accept'))}</button>
+          <button class="inline-hover-btn btn-reject" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.rejectInlineProposal(this);" title="${escA(rejectTooltip)}">✕ ${escH(t('llm.reject'))}</button>
         </div>
         <div class="inline-proposal-content" style="padding: 6px 10px; font-size: var(--font-size-ui); background: var(--bg-hover, rgba(59,130,246,0.08)); border-left: 3px solid #3b82f6; border-radius: var(--radius-xs); margin: 4px 0;">
-          <span style="font-weight:600; color:#2563eb;">Proposed Note Link:</span> <strong>${escH(finalTitle)}</strong>
+          <span style="font-weight:600; color:#2563eb;">${escH(t('editor.proposedNoteLink'))}</span> <strong>${escH(finalTitle)}</strong>
         </div>
       `;
 

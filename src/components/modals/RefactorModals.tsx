@@ -383,7 +383,7 @@ export function RefactorModals(): React.ReactElement {
               )}
             >
               <BrainIcon size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />{' '}
-              {topicMemoryNames || 'Topic Memory'}
+              {topicMemoryNames || t('refactor.topicMemory', 'Topic memory')}
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -396,7 +396,7 @@ export function RefactorModals(): React.ReactElement {
                 userSelect: 'none',
               }}
             >
-              [1] [2] [3] [O] [S] Tabs • [Ctrl+Enter] Apply • [Esc] Close
+              {t('refactor.shortcutHints', '[1] [2] [3] [O] [S] Tabs • [Ctrl+Enter] Apply • [Esc] Close')}
             </span>
             <button
               type="button"
@@ -1022,14 +1022,14 @@ export function RefactorModals(): React.ReactElement {
                         }}
                       >
                         <BrainIcon size={14} />{' '}
-                        {`Persistent Major Topic Memory: "${tm.majorTopic}"`}
+                        {t('refactor.memoryFor', 'Topic memory: "{topic}"', { topic: tm.majorTopic })}
                       </div>
                       <div style={{ marginBottom: '4px', fontSize: 'var(--font-size-small)' }}>
-                        <strong>Summary:</strong> {tm.summary || 'No summary recorded'}
+                        <strong>{t('editor.summary', 'Summary')}:</strong> {tm.summary || t('dailyreview.noSummaryAvailable', 'No summary available.')}
                       </div>
                       {tm.keyFactsText && (
                         <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>
-                          <strong>Key Facts:</strong> {tm.keyFactsText}
+                          <strong>{t('workstream.keyFacts', 'Key Facts')}:</strong> {tm.keyFactsText}
                         </div>
                       )}
                     </div>
@@ -1037,7 +1037,7 @@ export function RefactorModals(): React.ReactElement {
                   {scratchpad.logs.map((log, idx) => (
                     <div key={`${log.step}-${idx}`} className="scratchpad-log-entry">
                       <div className="scratchpad-log-header">
-                        <span>{`Step ${log.step}: ${log.title}`}</span>
+                        <span>{t('refactor.step', 'Step {step}: {title}', { step: log.step, title: log.title })}</span>
                       </div>
                       <div
                         style={{
@@ -1075,7 +1075,7 @@ export function RefactorModals(): React.ReactElement {
                             color: 'var(--text-muted)',
                           }}
                         >
-                          Current Agent Scratchpad Buffer:
+                          {t('refactor.scratchpadBuffer', 'Current AI working notes:')}
                         </span>
                         <button
                           type="button"

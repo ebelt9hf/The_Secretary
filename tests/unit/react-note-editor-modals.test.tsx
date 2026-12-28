@@ -126,7 +126,7 @@ describe('NoteEditorModals React Modules', () => {
 
     const listEl = document.getElementById('note-history-list')!;
     expect(listEl.textContent).toContain('2026-12-01 10:00 (Automatic backup (Save failed))');
-    expect(listEl.textContent).toContain('1024 bytes · ID: snap-42');
+    expect(listEl.textContent).toContain('1024 B · ID: snap-42');
 
     const restoreBtn = listEl.querySelector('button')!;
     fireEvent.click(restoreBtn);

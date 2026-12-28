@@ -355,7 +355,7 @@ export function NoteAssociatedBlocksContent(): React.ReactElement | null {
                 ev.isSeries ? ` (${seriesShort})` : ''
               }`}
             </span>
-            {ev.type === 'prep' ? <em className="opb-chip-note"> (prep)</em> : null}
+            {ev.type === 'prep' ? <em className="opb-chip-note"> ({t('planner.prepHours', 'Prep')})</em> : null}
             {ev.isSeries ? <em className="opb-series-badge">{seriesLabel}</em> : null}
             <button
               type="button"

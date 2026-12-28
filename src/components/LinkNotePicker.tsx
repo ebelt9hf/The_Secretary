@@ -136,7 +136,7 @@ export function LinkNotePicker(): React.ReactElement | null {
                   border: '1px solid var(--card-border)',
                 }}
               >
-                NOTE
+                {t('common.note', 'Note')}
               </span>
               <span className="todo-link-picker-item-text">{displayTitle}</span>
             </div>

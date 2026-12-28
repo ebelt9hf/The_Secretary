@@ -514,7 +514,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
                 <strong style={{ color: 'var(--text)' }}>{d.text}</strong>
               </div>
               <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
-                Note:{' '}
+                {t('common.note', 'Note')}:{' '}
                 <a
                   style={{ cursor: 'pointer', textDecoration: 'underline' }}
                   title={t('editor.openNoteTooltip', 'Open note')}
@@ -561,7 +561,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
                 <span style={{ color: 'var(--text-muted)', textDecoration: 'line-through' }}>{d.text}</span>
               </div>
               <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
-                Note:{' '}
+                {t('common.note', 'Note')}:{' '}
                 <a
                   style={{ cursor: 'pointer', textDecoration: 'underline' }}
                   title={t('editor.openNoteTooltip', 'Open note')}

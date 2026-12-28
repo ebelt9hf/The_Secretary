@@ -146,7 +146,7 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                   style={{ cursor: 'pointer' }}
                 />
                 <span className="note-decision-badge" style={{ fontSize: 'var(--font-size-micro)' }}>
-                  <TargetIcon size={13} /> Decision
+                  <TargetIcon size={13} /> {t('decision.titleLabel', 'Decision')}
                 </span>
                 <input
                   type="text"
@@ -165,7 +165,7 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                     background: 'var(--card-bg-alt)',
                     color: 'var(--text)',
                   }}
-                  title={dec.text || 'Decision'}
+                  title={dec.text || t('decision.titleLabel', 'Decision')}
                 />
               </div>
             ))}
@@ -210,7 +210,7 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                   data-idx={idx}
                   value={todo.title}
                   onChange={(e) => updateTodo(idx, { title: e.currentTarget.value })}
-                  placeholder="Action item title..."
+                  placeholder={t('refactor.actionTitlePlaceholder', 'Task title')}
                   style={{
                     flex: 2,
                     minWidth: '180px',
@@ -221,7 +221,7 @@ export function RefactorActionsReview({ review }: { review: Review }): React.Rea
                     background: 'var(--card-bg-alt)',
                     color: 'var(--text)',
                   }}
-                  title={todo.title || 'Action item title'}
+                  title={todo.title || t('refactor.actionTitlePlaceholder', 'Task title')}
                 />
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>

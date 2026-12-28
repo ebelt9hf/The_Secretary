@@ -88,7 +88,7 @@ export function FocusLaneView({ state }: FocusLaneViewProps): React.ReactElement
         </span>
 
         <span className="fl-note-count-badge">
-          {`${state.totalNotesCount} note${state.totalNotesCount !== 1 ? 's' : ''}`}
+          {`${t('common.notes', 'Notes')}: ${state.totalNotesCount}`}
         </span>
 
         <span style={{ flex: 1 }} />

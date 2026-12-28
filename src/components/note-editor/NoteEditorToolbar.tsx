@@ -246,7 +246,7 @@ export function NoteEditorToolbar(): React.ReactElement {
           id="format-aa-popover"
           className="format-aa-popover"
           role="dialog"
-          aria-label="Text Formatting"
+          aria-label={t('editor.textFormatting', 'Text formatting')}
         >
           <div className="popover-section">
             <span className="popover-section-label">{t('editor.styleSection', 'Style')}</span>
@@ -286,7 +286,7 @@ export function NoteEditorToolbar(): React.ReactElement {
                 title={t('editor.paragraphTooltip', 'Body text')}
                 onClick={() => window.insertMd?.('p')}
               >
-                ¶ Body
+                ¶ {t('editor.paragraph', 'Body text')}
               </button>
             </div>
           </div>
@@ -353,7 +353,7 @@ export function NoteEditorToolbar(): React.ReactElement {
                 onClick={() => window.insertMd?.('blockquote')}
               >
                 <QuoteIcon />
-                <span>Quote</span>
+                <span>{t('editor.blockquote', 'Quote')}</span>
               </button>
               <button
                 type="button"
@@ -363,7 +363,7 @@ export function NoteEditorToolbar(): React.ReactElement {
                 onClick={() => window.insertMd?.('codeblock')}
               >
                 <CodeIcon />
-                <span>Code</span>
+                <span>{t('editor.code', 'Inline Code')}</span>
               </button>
               <button
                 type="button"
@@ -373,7 +373,7 @@ export function NoteEditorToolbar(): React.ReactElement {
                 onClick={() => window.insertMd?.('math')}
               >
                 <span className="fmt-math-fx">fx</span>
-                <span>Math</span>
+                <span>{t('editor.math', 'Formula')}</span>
               </button>
               <button
                 type="button"
@@ -444,7 +444,7 @@ export function NoteEditorToolbar(): React.ReactElement {
           id="insert-items-popover"
           className="format-aa-popover insert-items-popover"
           role="dialog"
-          aria-label="Insert Items"
+          aria-label={t('editor.insertMenu', 'Insert')}
         >
           <div className="popover-section">
             <span className="popover-section-label">{t('editor.itemsSection', 'Insert Elements')}</span>

@@ -4,6 +4,7 @@ import { TrashIcon } from './ui/Icons';
 import { ModalHeader } from './ui/ModalPrimitives';
 import { useOverlayLifecycle } from '../hooks/useOverlayLifecycle';
 import { useI18n } from '../bridge/useI18n';
+import { appLocale } from '../services/dateNames';
 import { listTrashItems } from '../services/platformGateway';
 import {
   closeTrashBin,
@@ -132,7 +133,7 @@ export function TrashBinModal(): React.ReactElement {
           </div>
         ) : (
           items.map((item) => {
-            const dateStr = item.deletedAt ? new Date(item.deletedAt).toLocaleDateString() : '';
+            const dateStr = item.deletedAt ? new Date(item.deletedAt).toLocaleDateString(appLocale()) : '';
             return (
               <div
                 key={item.filename}
