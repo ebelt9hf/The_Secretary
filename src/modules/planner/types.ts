@@ -163,22 +163,22 @@ export interface PlannerTodoItem {
 }
 
 export interface PlannerNoteItem {
-  id?: string;
-  path: string;
-  title?: string;
-  date?: string;
-  modified?: string;
-  summary?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  collaborators?: string[];
-  collaboratorIds?: string[];
-  plannerEventId?: string;
-  workstream?: string;
-  workstreams?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly modified?: string;
+  readonly summary?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly collaborators?: readonly string[];
+  readonly collaboratorIds?: readonly string[];
+  readonly plannerEventId?: string;
+  readonly workstream?: string;
+  readonly workstreams?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 export interface PlannerProposalItem {

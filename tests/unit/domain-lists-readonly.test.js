@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Calendar events and tasks are changed only by their stores in src/store/domain/. Each file describes an entry with a
+// Calendar events, tasks, notes and the open note are changed only by their stores in src/store/domain/. Each file describes an entry with a
 // type of its own;
 // with readonly fields and lists the compiler refuses a direct change. This finds a type that leaves something open.
 const src = resolve(import.meta.dirname, '../../src');
@@ -15,7 +15,7 @@ const fieldsOf = (text, type) => {
   return body === undefined ? null : body.split('\n').map((l) => l.trim()).filter((l) => /^(readonly )?(\w+|\[.*?\])\??:/.test(l));
 };
 
-describe.each([['plannerEvents', 10], ['todosManifest', 10]])('%s is changed in one place', (list, atLeast) => {
+describe.each([['plannerEvents', 10], ['todosManifest', 10], ['manifest', 10], ['currentNote', 10]])('%s is changed in one place', (list, atLeast) => {
   const declared = files.flatMap(({ name, text }) =>
     [...text.matchAll(new RegExp(`\\b${list}\\??: (?:Array<)?([A-Z]\\w+)`, 'g'))].map((m) => ({ name, text, type: m[1] })));
 

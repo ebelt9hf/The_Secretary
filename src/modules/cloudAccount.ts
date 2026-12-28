@@ -272,7 +272,7 @@ declare let settings: CloudSettings;
 declare let activeTab: string;
 declare let _isMountingFolder: boolean;
 declare let _isFocusedMode: boolean;
-declare let currentNote: unknown;
+declare const currentNote: unknown;
 
 declare const StorageAPI: CloudStorageAPI;
 declare const CryptoEngine: CloudCryptoEngine;

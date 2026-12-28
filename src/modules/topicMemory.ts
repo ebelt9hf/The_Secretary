@@ -115,20 +115,20 @@ interface TopicSynthesisState {
 }
 
 interface TopicNoteEntry {
-  id?: string;
-  path?: string;
-  title?: string;
-  date?: string;
-  updatedAt?: string;
-  createdAt?: string;
-  mtime?: string;
-  created?: string;
-  summary?: string;
-  content?: string;
-  major_topic_tags?: string[];
-  group_tags?: string[];
-  topic_tags?: string[];
-  decisions?: unknown[];
+  readonly id?: string;
+  readonly path?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly updatedAt?: string;
+  readonly createdAt?: string;
+  readonly mtime?: string;
+  readonly created?: string;
+  readonly summary?: string;
+  readonly content?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly decisions?: readonly unknown[];
 }
 
 interface TopicDecisionEntry {
@@ -1059,11 +1059,11 @@ async function synthesizeWorkstreamMemoryWithAI(
       date: n.updatedAt || n.createdAt || n.date || '',
       summary: n.summary || '',
       tags: {
-        major: n.major_topic_tags || [],
-        group: n.group_tags || [],
-        topic: n.topic_tags || []
+        major: [...(n.major_topic_tags || [])],
+        group: [...(n.group_tags || [])],
+        topic: [...(n.topic_tags || [])]
       },
-      decisions: n.decisions || [],
+      decisions: [...(n.decisions || [])],
       contentSnippet: (noteText || '').slice(0, 1800)
     });
   }

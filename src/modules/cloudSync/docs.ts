@@ -1,9 +1,10 @@
 import { SyncBroadcastBus } from './broadcast';
 import { definePart } from './service';
 import type { FirebaseDocRecord } from './types';
+import { setNotes } from '../../store/domain/notesStore';
 
 declare const VaultIDBStorage: typeof import('../vaultIdb').VaultIDBStorage;
-declare let manifest: Array<Record<string, unknown>> | undefined;
+declare const manifest: Array<Record<string, unknown>> | undefined;
 
 /** Reading and writing lists and other documents: todos, planner, colleagues, chat, trash, settings. */
 export const docsPart = definePart({
@@ -311,10 +312,10 @@ export const docsPart = definePart({
       } catch (e) {}
       // Copy only the titles: cached entries have no tag groups or decisions, and may miss local notes.
       if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
-        manifest = manifest.map(entry => {
+        setNotes(manifest.map(entry => {
           const title = entry ? repairedTitles.get(this._normalizeId((entry.id || entry.path) as string | undefined)) : null;
           return title && isDummy(entry.title, entry.id) ? { ...entry, title } : entry;
-        });
+        }));
       }
     }
   },

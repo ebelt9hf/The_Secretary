@@ -11,7 +11,7 @@ import { changeTodo } from '../../store/domain/todosStore';
 
 declare const plannerEvents: PlannerEventItem[];
 declare let selectedPlannerEventId: string | null;
-declare let manifest: PlannerNoteItem[];
+declare const manifest: PlannerNoteItem[];
 declare const StorageAPI: {
   getStorageEngine?: () => string;
   hasPlanner?: () => Promise<boolean>;

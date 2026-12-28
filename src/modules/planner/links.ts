@@ -3,9 +3,10 @@ import { changePlannerEvent } from '../../store/domain/plannerDataStore';
 import { renderPlanner } from './render';
 import { plWin } from './shared';
 import type { PlannerEventItem, PlannerNoteItem, PlannerTodoItem } from './types';
+import { changeNote } from '../../store/domain/notesStore';
 
 declare const plannerEvents: PlannerEventItem[];
-declare let manifest: PlannerNoteItem[];
+declare const manifest: PlannerNoteItem[];
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function formatLocalDateValue(date: Date): string;
 declare function parseLocalDateValue(dateStr: string): Date | null;
@@ -94,7 +95,7 @@ export function getRelatedNotesForTags(tags: string[], excludeNoteId: string | n
     });
   }
 
-  function noteHasTag(noteList: string[] | undefined, sourceList: string[]): boolean {
+  function noteHasTag(noteList: readonly string[] | undefined, sourceList: string[]): boolean {
     const tagContainsFn = plWin().tagArrayContains;
     if (typeof tagContainsFn === 'function') {
       return (sourceList || []).some((srcTag: string) => tagContainsFn(noteList, srcTag));
@@ -334,9 +335,11 @@ export function syncPlannerEventTagsToLinkedNote(event: PlannerEventItem | null 
   if (!event || !event.noteId || !mf) return;
   const linkedNote = mf.find(n => n && (n.id === event.noteId || n.path === event.noteId));
   if (linkedNote) {
-    linkedNote.group_tags = Array.isArray(event.group_tags) ? [...event.group_tags] : [];
-    linkedNote.major_topic_tags = Array.isArray(event.major_topic_tags) ? [...event.major_topic_tags] : [];
-    linkedNote.topic_tags = Array.isArray(event.topic_tags) ? [...event.topic_tags] : [];
+    changeNote(linkedNote, {
+      group_tags: Array.isArray(event.group_tags) ? [...event.group_tags] : [],
+      major_topic_tags: Array.isArray(event.major_topic_tags) ? [...event.major_topic_tags] : [],
+      topic_tags: Array.isArray(event.topic_tags) ? [...event.topic_tags] : [],
+    });
     const saveFn = (typeof saveManifest === 'function')
       ? saveManifest
       : ((typeof window !== 'undefined' && typeof plWin().saveManifest === 'function') ? plWin().saveManifest : null);

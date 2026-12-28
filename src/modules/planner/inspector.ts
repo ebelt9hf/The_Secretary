@@ -58,9 +58,9 @@ export function renderPlannerInspector() {
   let notePath = '';
   let todoId = '';
   let hasNoteOrCustom = false;
-  let eventGroupTags: string[] = [];
-  let eventMajorTags: string[] = [];
-  let eventTopicTags: string[] = [];
+  let eventGroupTags: readonly string[] = [];
+  let eventMajorTags: readonly string[] = [];
+  let eventTopicTags: readonly string[] = [];
   let tags: string[] = [];
 
   const effectiveNoteId = getPlannerEventEffectiveNoteId(event);

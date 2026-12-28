@@ -3,25 +3,25 @@ import type { DailyReviewSuggestionActionState } from '../../types/secretary';
 import type { DailyReview } from './controller';
 
 export interface DailyReviewNoteItem {
-  id?: string;
-  path: string;
-  title?: string;
-  date?: string;
-  group?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  workstream?: string;
-  summary?: string;
-  preview?: string;
-  mainHTML?: string;
-  content?: string;
-  reviewed?: boolean;
-  updatedAt?: string;
-  modified?: string;
-  originalHTML?: string;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly group?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly workstream?: string;
+  readonly summary?: string;
+  readonly preview?: string;
+  readonly mainHTML?: string;
+  readonly content?: string;
+  readonly reviewed?: boolean;
+  readonly updatedAt?: string;
+  readonly modified?: string;
+  readonly originalHTML?: string;
+  readonly [key: string]: unknown;
 }
 
 export interface DailyReviewPlannerEvent {

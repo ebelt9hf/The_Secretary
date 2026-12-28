@@ -127,8 +127,8 @@ export function getColleaguePeers(
 
 export function getNoteWorkstreamNames(note: {
   workstream?: string;
-  workstreams?: string[];
-  major_topic_tags?: string[];
+  workstreams?: readonly string[];
+  major_topic_tags?: readonly string[];
 }): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
@@ -151,8 +151,8 @@ export function getNoteWorkstreamNames(note: {
 
 export function getPrimaryNoteWorkstream(note: {
   workstream?: string;
-  workstreams?: string[];
-  major_topic_tags?: string[];
+  workstreams?: readonly string[];
+  major_topic_tags?: readonly string[];
 } | null | undefined): string {
   if (!note) return '';
   return getNoteWorkstreamNames(note)[0] || '';

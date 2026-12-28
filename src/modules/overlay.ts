@@ -60,34 +60,37 @@ import type {
 import { iconHtml } from '../services/iconHtml';
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
 import { addTodos, changeTodo } from '../store/domain/todosStore';
+import { changeNote, setNotes } from '../store/domain/notesStore';
+import type { Draft } from '../types/draft';
+import { setCurrentNote } from '../store/selectionStore';
 
 // ── Secretary: Note Overlay / Editor ──
 
 interface OverlayNoteRecord {
-  id?: string;
-  path?: string | null;
-  title?: string;
-  date?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  workstream?: string;
-  workstreams?: string[];
-  excluded_workstreams?: string[];
-  mainHTML?: string;
-  originalHTML?: string | null;
-  summary?: string;
-  reviewed?: boolean;
-  modified?: string;
-  created?: string;
-  preview?: string;
-  body_html?: string;
-  content?: string;
-  _lastSavedErrorSnapshotContent?: string;
-  decisions?: Array<Record<string, any>>;
-  images?: Record<string, string>;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path?: string | null;
+  readonly title?: string;
+  readonly date?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly workstream?: string;
+  readonly workstreams?: readonly string[];
+  readonly excluded_workstreams?: readonly string[];
+  readonly mainHTML?: string;
+  readonly originalHTML?: string | null;
+  readonly summary?: string;
+  readonly reviewed?: boolean;
+  readonly modified?: string;
+  readonly created?: string;
+  readonly preview?: string;
+  readonly body_html?: string;
+  readonly content?: string;
+  readonly _lastSavedErrorSnapshotContent?: string;
+  readonly decisions?: ReadonlyArray<Record<string, any>>;
+  readonly images?: Record<string, string>;
+  readonly [key: string]: unknown;
 }
 
 interface OverlayTodoRecord {
@@ -190,15 +193,15 @@ interface OverlayOpenOptions {
 interface OverlaySaveChanges {
   title?: string;
   date?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
+  group_tags?: readonly string[];
+  major_topic_tags?: readonly string[];
+  topic_tags?: readonly string[];
+  extra_tags?: readonly string[];
   mainHTML?: string;
   summary?: string;
   reviewed?: boolean;
   workstream?: string;
-  workstreams?: string[];
+  workstreams?: readonly string[];
   [key: string]: unknown;
 }
 
@@ -314,8 +317,8 @@ interface OverlayDailyReviewControllerExtra {
   toggleNoteReviewed?: (path: string, reviewed: boolean) => Promise<void> | void;
 }
 
-declare let currentNote: OverlayNoteRecord | null | undefined;
-declare let manifest: OverlayNoteRecord[];
+declare const currentNote: OverlayNoteRecord | null | undefined;
+declare const manifest: OverlayNoteRecord[];
 declare const todosManifest: OverlayTodoRecord[];
 declare const plannerEvents: OverlayPlannerEvent[];
 declare let plannerLoadState: string;
@@ -404,7 +407,7 @@ declare function rebuildNoteGraphIndex(opts?: Record<string, unknown>): Promise<
 declare function parseNoteHTML(html: string): OverlayNoteRecord;
 declare function buildNewNoteHTML(note: OverlayNoteRecord): string;
 declare function applyNoteEdits(originalHtml: string | null | undefined, changes: OverlaySaveChanges): string;
-declare function updateNoteAtPath(path: string, updater: (data: OverlayNoteRecord) => Promise<OverlayNoteRecord> | OverlayNoteRecord): Promise<void>;
+declare function updateNoteAtPath(path: string, updater: (data: Draft<OverlayNoteRecord>) => Promise<OverlayNoteRecord> | OverlayNoteRecord): Promise<void>;
 declare function writeFile(path: string, content: string): Promise<void>;
 declare function readAssetAsDataUrl(path: string): Promise<string | null>;
 declare function broadcastSync(msg: Record<string, unknown>): void;
@@ -458,7 +461,7 @@ declare function matchTagsToWorkstreamSelectionGroups(
 ): { matched?: boolean; matchedGroup?: OverlayTagSelectionGroup; matchedGroupIndex?: number } | null;
 declare function knownTagsForType(type: string): string[];
 declare function cleanTagList(list: unknown, opts?: Record<string, unknown>): string[];
-declare function encodeTagListToStorage(list: string[]): string;
+declare function encodeTagListToStorage(list: readonly string[]): string;
 declare function decodeTagListFromStorage(raw: string): string[];
 declare function colorForGroup(group: string): { bg: string; text: string; [key: string]: any };
 declare function resolveColleagueId(nameOrId: string, opts?: Record<string, unknown>): string;
@@ -889,7 +892,7 @@ async function deleteCurrentNote(): Promise<void> {
     m.path === deletedPath ||
     (m.path && normDeleted && String(m.path).replace(/\\/g, '/') === normDeleted)
   ));
-  if (idx >= 0) manifest = [...manifest.slice(0, idx), ...manifest.slice(idx + 1)];
+  if (idx >= 0) setNotes([...manifest.slice(0, idx), ...manifest.slice(idx + 1)]);
 
   // 3. Immediately clean up plannerEvents in memory
   let plannerChanged = false;
@@ -935,7 +938,7 @@ async function deleteCurrentNote(): Promise<void> {
   broadcastSync({ type: 'NOTE_DELETED', noteId: deletedId, path: deletedPath });
 
   // 6. Reset current note and render views
-  currentNote = null;
+  setCurrentNote(null);
   editMode = false;
   if (typeof renderBoard === 'function') renderBoard();
   if (typeof renderPlanner === 'function') renderPlanner();
@@ -1644,10 +1647,10 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
     title: string;
     date: string;
     workstream: string;
-    group_tags: string[];
-    major_topic_tags: string[];
-    topic_tags: string[];
-    extra_tags: string[];
+    group_tags: readonly string[];
+    major_topic_tags: readonly string[];
+    topic_tags: readonly string[];
+    extra_tags: readonly string[];
     mainHTML: string;
     summary: string;
   } = {
@@ -1682,7 +1685,7 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
         _lastNoteSelfSavedAt = Date.now();
         if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
         if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-        Object.assign(activeNote, changes, { originalHTML: updatedHTML });
+        changeNote(activeNote, { ...changes, originalHTML: updatedHTML });
         upsertManifest(activeNote);
         saveManifest();
         if (hasNewLane) { renderFilterChips(); renderBoard(); }
@@ -1696,7 +1699,9 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
       clearTimeout(_noteSaveRetryTimer);
       _noteSaveRetryTimer = null;
     }
-    delete activeNote._lastSavedErrorSnapshotContent;
+    changeNote(activeNote, (draft) => {
+      delete draft._lastSavedErrorSnapshotContent;
+    });
     if (!silent) setSaveIndicator('saved');
     if (isFinal) {
       try {
@@ -1771,7 +1776,7 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
 
     try {
       const resolvedNoteId = activeNote.id || (typeof generateNoteId === 'function' ? generateNoteId() : ('note-' + Date.now()));
-      if (!activeNote.id) activeNote.id = resolvedNoteId;
+      if (!activeNote.id) changeNote(activeNote, { id: resolvedNoteId });
       const notePath = activeNote.path || (typeof getCanonicalNotePath === 'function' ? getCanonicalNotePath(resolvedNoteId) : `notes/${resolvedNoteId}.html`);
 
       let fullHTML = '';
@@ -1786,7 +1791,7 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
       if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.saveSnapshot === 'function' && notePath && fullHTML) {
         if (activeNote._lastSavedErrorSnapshotContent !== fullHTML) {
           await StorageAPI.saveSnapshot(notePath, fullHTML, 'save-error');
-          activeNote._lastSavedErrorSnapshotContent = fullHTML;
+          changeNote(activeNote, { _lastSavedErrorSnapshotContent: fullHTML });
         }
       }
     } catch (historyErr) {
@@ -1866,21 +1871,22 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 async function _doFullNoteSave(changes: OverlaySaveChanges, targetNote: OverlayNoteRecord | null = null): Promise<void> {
   const noteObj: OverlayNoteRecord = targetNote || currentNote || {};
-  const noteId = noteObj.id || (noteObj.id = generateNoteId());
+  const noteId = noteObj.id || generateNoteId();
+  if (!noteObj.id) changeNote(noteObj, { id: noteId });
   const path = getCanonicalNotePath(noteId);
   if (noteObj.path) {
     const updatedHTML = applyNoteEdits(noteObj.originalHTML, changes);
     if (noteObj.path !== path) {
       await StorageAPI.writeNoteContent(path, updatedHTML);
       try { await StorageAPI.deleteNoteContent(noteObj.path); } catch(e) {}
-      noteObj.path = path;
+      changeNote(noteObj, { path });
     } else {
       await StorageAPI.writeNoteContent(path, updatedHTML);
     }
     _lastNoteSelfSavedAt = Date.now();
     if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
     if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-    Object.assign(noteObj, changes, { originalHTML: updatedHTML });
+    changeNote(noteObj, { ...changes, originalHTML: updatedHTML });
     upsertManifest(noteObj);
     broadcastSync({ type: 'NOTE_SAVED', noteId: noteObj.id, path: noteObj.path, modified: new Date().toISOString() });
   } else {
@@ -1902,9 +1908,9 @@ async function _doFullNoteSave(changes: OverlaySaveChanges, targetNote: OverlayN
     _lastNoteSelfSavedAt = Date.now();
     if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
     if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-    Object.assign(noteObj, { originalHTML: html, ...note });
+    changeNote(noteObj, { originalHTML: html, ...note });
     if (!currentNote || currentNote === noteObj) {
-      currentNote = noteObj;
+      setCurrentNote(noteObj);
     }
     upsertManifest(noteObj);
     broadcastSync({ type: 'NOTE_SAVED', noteId: noteObj.id, path: noteObj.path, modified: new Date().toISOString() });
@@ -2003,8 +2009,8 @@ async function _doOpenNoteOverlay(
       const opened = bridge.noteWindow.open(resolvedNoteId, normP || path || '');
       if (opened !== false) return;
     } else {
-      currentNote = { path: null, originalHTML: null, id: generateNoteId(), title: typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note', date: formatLocalDateValue(new Date()),
-      group_tags: prefillGroup ? [prefillGroup] : [], major_topic_tags: prefillMajor ? [prefillMajor] : [], topic_tags: prefillTopic ? [prefillTopic] : [], extra_tags: [], mainHTML: getDefaultNoteTemplateHTML(), summary: '' };
+      setCurrentNote({ path: null, originalHTML: null, id: generateNoteId(), title: typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note', date: formatLocalDateValue(new Date()),
+      group_tags: prefillGroup ? [prefillGroup] : [], major_topic_tags: prefillMajor ? [prefillMajor] : [], topic_tags: prefillTopic ? [prefillTopic] : [], extra_tags: [], mainHTML: getDefaultNoteTemplateHTML(), summary: '' });
       const savedOk = await autoSaveNote({ silent: true, isFinal: true });
       if (savedOk && currentNote?.id && currentNote?.path) {
         const opened = bridge.noteWindow.open(currentNote.id, currentNote.path.replace(/\\/g, '/'));
@@ -2074,7 +2080,7 @@ async function _doOpenNoteOverlay(
         }) : '';
       }
       const parsed = parseNoteHTML(html || '');
-      currentNote = {
+      setCurrentNote({
         path,
         originalHTML: html,
         ...parsed,
@@ -2086,8 +2092,8 @@ async function _doOpenNoteOverlay(
         topic_tags: (parsed.topic_tags && parsed.topic_tags.length) ? parsed.topic_tags : (meta.topic_tags || []),
         extra_tags: (parsed.extra_tags && parsed.extra_tags.length) ? parsed.extra_tags : (meta.extra_tags || []),
         summary: parsed.summary || meta.summary || ''
-      };
-      if (!options?.previewOnly && typeof upsertManifest === 'function' && currentNote.path) {
+      });
+      if (!options?.previewOnly && typeof upsertManifest === 'function' && currentNote?.path) {
         const curMan = (typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest : [];
         if (!curMan.some(m => m && m.path === currentNote?.path)) {
           upsertManifest(currentNote);
@@ -2100,9 +2106,11 @@ async function _doOpenNoteOverlay(
       return;
     }
   } else {
-    currentNote = { path: null, originalHTML: null, id: generateNoteId(), title: typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note', date: formatLocalDateValue(new Date()),
-      group_tags: prefillGroup ? [prefillGroup] : [], major_topic_tags: prefillMajor ? [prefillMajor] : [], topic_tags: prefillTopic ? [prefillTopic] : [], extra_tags: [], mainHTML: getDefaultNoteTemplateHTML(), summary: '' };
+    setCurrentNote({ path: null, originalHTML: null, id: generateNoteId(), title: typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note', date: formatLocalDateValue(new Date()),
+      group_tags: prefillGroup ? [prefillGroup] : [], major_topic_tags: prefillMajor ? [prefillMajor] : [], topic_tags: prefillTopic ? [prefillTopic] : [], extra_tags: [], mainHTML: getDefaultNoteTemplateHTML(), summary: '' });
   }
+
+  if (!currentNote) return; // it was set just above
 
   // Check if opened from a bloc with tags (or options specify sourceEvent/fromBloc/collapseMetadata)
   let openedFromBlocWithTags = false;
@@ -2177,10 +2185,12 @@ async function _doOpenNoteOverlay(
       }
       const nextListener: EventListener = () => {
         if (currentNote) {
-          currentNote.group_tags = readTagEditor('editor-group');
-          currentNote.major_topic_tags = readTagEditor('editor-major');
-          currentNote.topic_tags = readTagEditor('editor-topic');
-          currentNote.extra_tags = readTagEditor('editor-extra');
+          changeNote(currentNote, {
+            group_tags: readTagEditor('editor-group'),
+            major_topic_tags: readTagEditor('editor-major'),
+            topic_tags: readTagEditor('editor-topic'),
+            extra_tags: readTagEditor('editor-extra'),
+          });
           populateWorkstreamEditor(currentNote);
           _updateMetaTitlePreview();
         }
@@ -2568,7 +2578,7 @@ async function toggleCurrentNoteReviewed(): Promise<void> {
   if (drCtrl && typeof drCtrl.toggleNoteReviewed === 'function') {
     await drCtrl.toggleNoteReviewed(currentNote.path, targetState);
   } else {
-    currentNote.reviewed = targetState;
+    changeNote(currentNote, { reviewed: targetState });
     await updateNoteAtPath(currentNote.path, data => {
       data.reviewed = targetState;
       return data;
@@ -3026,8 +3036,7 @@ function populateWorkstreamEditor(note: OverlayNoteRecord | null | undefined = c
 
   const activeWorkstreamNames = workstreamDetails.map(d => d.name);
   if (note) {
-    note.workstreams = activeWorkstreamNames;
-    note.workstream = activeWorkstreamNames.join(', ');
+    changeNote(note, { workstreams: activeWorkstreamNames, workstream: activeWorkstreamNames.join(', ') });
   }
 
   const overlaysBridge = noteEditorOverlaysStoreBridge;
@@ -3082,14 +3091,11 @@ async function removeWorkstreamFromNote(wsName: string): Promise<void> {
     : (currentNote.workstreams || (currentNote.workstream ? currentNote.workstream.split(',').map(s => s.trim()).filter(Boolean) : []));
 
   const updated = currentList.filter(w => w.toLowerCase() !== cleanTarget);
-  currentNote.workstreams = updated;
-  currentNote.workstream = updated.join(', ');
+  changeNote(currentNote, { workstreams: updated, workstream: updated.join(', ') });
 
-  if (!Array.isArray(currentNote.excluded_workstreams)) {
-    currentNote.excluded_workstreams = [];
-  }
-  if (!currentNote.excluded_workstreams.some(w => w.toLowerCase() === cleanTarget)) {
-    currentNote.excluded_workstreams.push(wsName);
+  const excluded = Array.isArray(currentNote.excluded_workstreams) ? currentNote.excluded_workstreams : [];
+  if (!excluded.some(w => w.toLowerCase() === cleanTarget)) {
+    changeNote(currentNote, { excluded_workstreams: [...excluded, wsName] });
   }
 
   // If major tags contained this workstream name, also remove from editor-major
@@ -3099,7 +3105,7 @@ async function removeWorkstreamFromNote(wsName: string): Promise<void> {
   const majors = domMajors.length ? domMajors : (currentNote.major_topic_tags || []);
   const newMajors = majors.filter(m => m.toLowerCase() !== cleanTarget);
   if (Array.isArray(currentNote.major_topic_tags)) {
-    currentNote.major_topic_tags = currentNote.major_topic_tags.filter(m => m.toLowerCase() !== cleanTarget);
+    changeNote(currentNote, { major_topic_tags: currentNote.major_topic_tags.filter(m => m.toLowerCase() !== cleanTarget) });
   }
   if (typeof populateTagEditor === 'function' && getContainerElement('editor-major')) {
     populateTagEditor('editor-major', newMajors, 'major');
@@ -3123,21 +3129,16 @@ async function assignNoteToWorkstream(wsName: string): Promise<void> {
   if (!currentNote) return;
 
   if (!wsName) {
-    currentNote.workstream = '';
-    currentNote.workstreams = [];
-    currentNote.excluded_workstreams = [];
+    changeNote(currentNote, { workstream: '', workstreams: [], excluded_workstreams: [] });
   } else {
-    const list = (typeof getNoteWorkstreams === 'function')
+    const names = (typeof getNoteWorkstreams === 'function')
       ? getNoteWorkstreams(currentNote)
       : (currentNote.workstreams || (currentNote.workstream ? currentNote.workstream.split(',').map(s => s.trim()).filter(Boolean) : []));
-    if (!list.some(w => w.toLowerCase() === wsName.toLowerCase())) {
-      list.push(wsName);
-    }
-    currentNote.workstreams = list;
-    currentNote.workstream = list.join(', ');
+    const list = names.some(w => w.toLowerCase() === wsName.toLowerCase()) ? [...names] : [...names, wsName];
+    changeNote(currentNote, { workstreams: list, workstream: list.join(', ') });
 
     if (Array.isArray(currentNote.excluded_workstreams)) {
-      currentNote.excluded_workstreams = currentNote.excluded_workstreams.filter(w => w.toLowerCase() !== wsName.toLowerCase());
+      changeNote(currentNote, { excluded_workstreams: currentNote.excluded_workstreams.filter(w => w.toLowerCase() !== wsName.toLowerCase()) });
     }
 
     let memory: OverlayWorkstreamMemory | null = null;
@@ -3163,15 +3164,15 @@ async function assignNoteToWorkstream(wsName: string): Promise<void> {
 
     if (tgGroup && typeof populateTagEditor === 'function') {
       populateTagEditor('editor-group', [tgGroup], 'group');
-      currentNote.group_tags = [tgGroup];
+      changeNote(currentNote, { group_tags: [tgGroup] });
     }
     if (tgMajor && typeof populateTagEditor === 'function') {
       populateTagEditor('editor-major', [tgMajor], 'major');
-      currentNote.major_topic_tags = [tgMajor];
+      changeNote(currentNote, { major_topic_tags: [tgMajor] });
     }
     if (tgTopic && typeof populateTagEditor === 'function') {
       populateTagEditor('editor-topic', [tgTopic], 'topic');
-      currentNote.topic_tags = [tgTopic];
+      changeNote(currentNote, { topic_tags: [tgTopic] });
     }
   }
 
@@ -3529,7 +3530,8 @@ async function openNoteInNewWindow(): Promise<void> {
 /** Shows a saved version of the open note in the editor: text, summary, title, date and tags. */
 async function showNoteHTMLInEditor(html: string): Promise<void> {
   const parsed = parseNoteHTML(html);
-  currentNote = { ...currentNote, originalHTML: html, ...parsed };
+  setCurrentNote({ ...currentNote, originalHTML: html, ...parsed });
+  if (!currentNote) return; // it was set just above
   setNoteEditorUI('title', currentNote.title || '');
   setNoteEditorUI('date', currentNote.date || '');
   const summaryEl = getSummaryEditorElement();
@@ -3734,7 +3736,7 @@ async function closeNoteOverlay(forceCloseAll: boolean | { skipSave?: boolean; f
       setSelectedNoteCardPath('');
     }
     editMode = false;
-    currentNote = null;
+    setCurrentNote(null);
     if (typeof lastActiveNoteForTab !== 'undefined') {
       lastActiveNoteForTab[activeTab] = null;
     }
@@ -7755,7 +7757,7 @@ const _tagClickListeners = new WeakMap<HTMLElement, EventListener>();
 
 function populateTagEditor(
   containerId: string,
-  tags: string[] | null | undefined,
+  tags: readonly string[] | null | undefined,
   type: string,
   onChange: EventListener | null = null
 ): void {
@@ -7895,7 +7897,7 @@ function populateTagEditor(
     function localNoteHasTag(n: OverlayNoteRecord, tag: string): boolean {
       if (typeof window.noteHasTag === 'function') return window.noteHasTag(n, tag);
       const lower = String(tag).toLowerCase();
-      const check = (arr: string[] | undefined) => (arr || []).some(tg => String(tg).toLowerCase() === lower);
+      const check = (arr: readonly string[] | undefined) => (arr || []).some(tg => String(tg).toLowerCase() === lower);
       return check(n.group_tags) || check(n.major_topic_tags) || check(n.topic_tags) || check(n.extra_tags);
     }
 
@@ -9565,8 +9567,10 @@ async function createTodoFromMarker(todoId: string): Promise<void> {
     meta.setAttribute('content', encodeTagListToStorage(existing));
     const newHTML = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
     await StorageAPI.writeNoteContent(currentNote.path, newHTML);
-    currentNote.originalHTML = newHTML;
-    currentNote.mainHTML = doc.querySelector('main')?.innerHTML || currentNote.mainHTML;
+    changeNote(currentNote, {
+      originalHTML: newHTML,
+      mainHTML: doc.querySelector('main')?.innerHTML || currentNote.mainHTML,
+    });
     upsertManifest(currentNote);
     await saveManifest();
     syncPreview();
@@ -9630,8 +9634,10 @@ async function markTodoDoneFromMarker(todoId: string): Promise<void> {
       applyTodoPriorityToMarker(marker, 'Done', todo.originalPriority || todo.priority || '', todo.status || '');
       const newHTML = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
       await StorageAPI.writeNoteContent(currentNote.path, newHTML);
-      currentNote.originalHTML = newHTML;
-      currentNote.mainHTML = doc.querySelector('main')?.innerHTML || currentNote.mainHTML;
+      changeNote(currentNote, {
+        originalHTML: newHTML,
+        mainHTML: doc.querySelector('main')?.innerHTML || currentNote.mainHTML,
+      });
       upsertManifest(currentNote);
       await saveManifest();
       syncPreview();
@@ -11098,7 +11104,7 @@ async function updateDecisionStatusInFile(notePath: string, decisionText: string
 
       const meta = manifest.find(m => m.path === notePath);
       if (meta) {
-        meta.modified = new Date().toISOString();
+        changeNote(meta, { modified: new Date().toISOString() });
       }
 
       if (typeof collaborativeDataCache !== 'undefined' && collaborativeDataCache && collaborativeDataCache[notePath]) {
@@ -11852,7 +11858,7 @@ async function generateNoteSummaryWithAI(): Promise<void> {
 
       if (isCurrent && currentNote) {
         summaryEl.innerHTML = summaryResult;
-        currentNote.summary = summaryResult;
+        changeNote(currentNote, { summary: summaryResult });
         summaryEl.dispatchEvent(new Event('input', { bubbles: true }));
         if (typeof autoSaveNote === 'function') {
           autoSaveNote({ silent: false });

@@ -34,20 +34,22 @@ import type {
 } from '../types/secretary';
 import { addPlannerEvents } from '../store/domain/plannerDataStore';
 import { addTodos } from '../store/domain/todosStore';
+import type { Draft } from '../types/draft';
+import { changeNote } from '../store/domain/notesStore';
 
 interface OmniNoteRecord {
-  id: string;
-  path: string;
-  title?: string;
-  date?: string;
-  workstream?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  collaborators?: string[];
-  mainHTML?: string;
-  originalHTML?: string;
+  readonly id: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly workstream?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly collaborators?: readonly string[];
+  readonly mainHTML?: string;
+  readonly originalHTML?: string;
 }
 
 interface OmniTodoRecord {
@@ -116,7 +118,7 @@ interface OmniSettingsShape {
 }
 
 declare let rootHandle: unknown;
-declare let manifest: OmniNoteRecord[] | undefined;
+declare const manifest: OmniNoteRecord[] | undefined;
 declare const todosManifest: OmniTodoRecord[];
 declare const plannerEvents: OmniPlannerEvent[];
 declare let settings: OmniSettingsShape | undefined;
@@ -2764,7 +2766,7 @@ const OmnibarController = {
     if (!todayNote) {
       const noteId = generateNoteId();
       const path = getCanonicalNotePath(noteId);
-      const newNote: OmniNoteRecord = {
+      const newNote: Draft<OmniNoteRecord> = {
         id: noteId,
         path: path,
         title: t('omnibar.dailyNotesTitle', { date: todayStr }),
@@ -2808,7 +2810,7 @@ const OmnibarController = {
       
       const updatedHTML = applyNoteEdits(html, changes);
       await StorageAPI.writeNoteContent(todayNote.path, updatedHTML);
-      Object.assign(todayNote, changes, { originalHTML: updatedHTML });
+      changeNote(todayNote, { ...changes, originalHTML: updatedHTML });
       upsertManifest(todayNote);
       await saveManifest({ force: true });
     }
@@ -2868,7 +2870,7 @@ const OmnibarController = {
     const noteId = generateNoteId();
     const path = getCanonicalNotePath(noteId);
     const todayStr = formatLocalDateValue(new Date());
-    const newNote: OmniNoteRecord = {
+    const newNote: Draft<OmniNoteRecord> = {
       id: noteId,
       path: path,
       title: title,

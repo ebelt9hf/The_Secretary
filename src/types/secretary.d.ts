@@ -186,16 +186,16 @@ export interface TrashBinBridgeApi {
 }
 
 export interface RetroNoteEntry {
-  id?: string;
-  path: string;
-  title?: string;
-  date?: string;
-  reviewed?: boolean;
-  preview?: string;
-  summary?: string;
-  major_topic_tags?: string[];
-  group_tags?: string[];
-  decisions?: string[];
+  readonly id?: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly reviewed?: boolean;
+  readonly preview?: string;
+  readonly summary?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly decisions?: readonly string[];
 }
 
 export interface RetroTodoEntry {
@@ -302,9 +302,9 @@ export interface NoteFilter {
 
 /** The note open in the editor. A new note has no path until its first save. */
 export interface OpenNote extends Omit<RetroNoteEntry, 'path'> {
-  path: string | null;
-  mainHTML?: string;
-  originalHTML?: string | null;
+  readonly path: string | null;
+  readonly mainHTML?: string;
+  readonly originalHTML?: string | null;
 }
 
 /** The values each UI state repository holds (`src/store/ui/*`, `navigationStore`, `filterStore`, `selectionStore`). */

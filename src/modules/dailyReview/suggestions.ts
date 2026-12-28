@@ -14,8 +14,9 @@ import type {
 } from './types';
 import { addPlannerEvents } from '../../store/domain/plannerDataStore';
 import { addTodos, changeTodo } from '../../store/domain/todosStore';
+import { changeNote } from '../../store/domain/notesStore';
 
-declare let currentNote: DailyReviewNoteItem | null | undefined;
+declare const currentNote: DailyReviewNoteItem | null | undefined;
 declare const plannerEvents: DailyReviewPlannerEvent[];
 declare const todosManifest: DailyReviewTodoItem[];
 declare const WorkstreamMemoryEngine: WorkstreamMemoryEngineShape | undefined;
@@ -153,7 +154,7 @@ export const suggestionsPart = definePart({
     const isCurrentNoteSummary = (typeof currentNote !== 'undefined' && currentNote && 
       (currentNote.id === `summary-${reviewDateStr}` || currentNote.path === `notes/daily-summary-${reviewDateStr}.html`));
     if (isCurrentNoteSummary && currentNote) {
-      currentNote.mainHTML = updatedHTML;
+      changeNote(currentNote, { mainHTML: updatedHTML });
     }
     this.scheduleAutosaveAISummaryNote();
   },

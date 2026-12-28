@@ -19,10 +19,11 @@ import { _calcDurationMins, _findSmartPrepSlot } from './slots';
 import type {
   PlannerEventItem, PlannerNoteItem, PlannerProposalItem, PlannerRecurrenceRule, PlannerTodoItem,
 } from './types';
+import { changeNote } from '../../store/domain/notesStore';
 
 declare const plannerEvents: PlannerEventItem[];
 declare let showPlannerProposals: boolean;
-declare let manifest: PlannerNoteItem[];
+declare const manifest: PlannerNoteItem[];
 declare const todosManifest: PlannerTodoItem[];
 declare const AIChatController: {
   activeSuggestionRoute?: { proposalId?: string; eventId?: string; msgIdx?: number; actIdx?: number; [key: string]: unknown } | null;
@@ -224,11 +225,13 @@ function copyTagsToNote(event: EventDraft<PlannerEventItem>): void {
   if (event.noteId) {
     const linkedNote = manifest.find(n => n.id === event.noteId);
     if (linkedNote) {
-      linkedNote.group_tags = [...(event.group_tags || [])];
-      linkedNote.major_topic_tags = [...(event.major_topic_tags || [])];
-      linkedNote.topic_tags = [...(event.topic_tags || [])];
-      linkedNote.workstreams = event.workstreams ? [...event.workstreams] : [];
-      linkedNote.workstream = event.workstream || '';
+      changeNote(linkedNote, {
+        group_tags: [...(event.group_tags || [])],
+        major_topic_tags: [...(event.major_topic_tags || [])],
+        topic_tags: [...(event.topic_tags || [])],
+        workstreams: event.workstreams ? [...event.workstreams] : [],
+        workstream: event.workstream || '',
+      });
       if (typeof saveManifest === 'function') saveManifest();
     }
   }

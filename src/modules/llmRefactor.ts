@@ -20,22 +20,23 @@ import { refactorRepository } from '../store/ui/refactorRepository';
 import type { RefactorTabKey, UiValues } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
 import { addTodos, changeTodo } from '../store/domain/todosStore';
+import { changeNote } from '../store/domain/notesStore';
 
 interface RefactorNoteItem {
-  id?: string;
-  path?: string;
-  title?: string;
-  content?: string;
-  mainHTML?: string;
-  summary?: string;
-  group?: string;
-  topic?: string;
-  group_tags?: string[];
-  topic_tags?: string[];
-  major_topic_tags?: string[];
-  workstream?: string;
-  workstreams?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path?: string;
+  readonly title?: string;
+  readonly content?: string;
+  readonly mainHTML?: string;
+  readonly summary?: string;
+  readonly group?: string;
+  readonly topic?: string;
+  readonly group_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly workstream?: string;
+  readonly workstreams?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface RefactorDecisionAction {
@@ -140,7 +141,7 @@ interface RefactorWindow {
 
 const lrWin = (): RefactorWindow => window as unknown as RefactorWindow;
 
-declare let currentNote: RefactorNoteItem | null | undefined;
+declare const currentNote: RefactorNoteItem | null | undefined;
 declare let metadataCollapsed: boolean;
 declare const todosManifest: RefactorTodoManifestItem[];
 
@@ -201,7 +202,7 @@ declare function escA(s: string): string;
 declare function llmText(key: string, fallback: string): string;
 declare function getNoteWorkstreams(note: RefactorNoteItem): string[];
 declare function assignNoteToWorkstream(ws: string): Promise<void>;
-declare function populateTagEditor(id: string, tags: string[], type: string): void;
+declare function populateTagEditor(id: string, tags: readonly string[], type: string): void;
 declare function toggleMetadataCollapse(): void;
 declare function _applyMetadataCollapseState(): void;
 declare function getAiState(note: RefactorNoteItem): { controller?: AbortController } | null;
@@ -230,7 +231,7 @@ declare function formatRichTextInEditor(el: HTMLElement, cmd: string): void;
 declare function autoSaveNote(opts?: { silent?: boolean }): void;
 declare function saveCurrentNote(): void;
 declare function syncPreview(): void;
-declare function encodeTagListToStorage(tags: string[]): string;
+declare function encodeTagListToStorage(tags: readonly string[]): string;
 declare function readCollaboratorPicker(pickerId: string): string;
 declare function getColleagueLabelById(id: string, fallback?: string): string;
 declare function formatTodoTitleWithMetadata(title: string, ownerDisplay: string, urgency: string): string;
@@ -572,19 +573,18 @@ const RefactorModalController = {
 
     if (proposedGroup && typeof populateTagEditor === 'function') {
       populateTagEditor('editor-group', [proposedGroup], 'group');
-      if (typeof currentNote !== 'undefined' && currentNote) currentNote.group_tags = [proposedGroup];
-      if (targetNote) targetNote.group_tags = [proposedGroup];
+      if (typeof currentNote !== 'undefined' && currentNote) changeNote(currentNote, { group_tags: [proposedGroup] });
+      if (targetNote) changeNote(targetNote, { group_tags: [proposedGroup] });
     }
 
     if (proposedTopic && typeof populateTagEditor === 'function') {
       populateTagEditor('editor-topic', [proposedTopic], 'topic');
-      if (typeof currentNote !== 'undefined' && currentNote) currentNote.topic_tags = [proposedTopic];
-      if (targetNote) targetNote.topic_tags = [proposedTopic];
+      if (typeof currentNote !== 'undefined' && currentNote) changeNote(currentNote, { topic_tags: [proposedTopic] });
+      if (targetNote) changeNote(targetNote, { topic_tags: [proposedTopic] });
     }
 
     if (targetNote && Array.isArray(proposedWorkstreams) && proposedWorkstreams.length > 0) {
-      targetNote.workstreams = [...proposedWorkstreams];
-      targetNote.workstream = proposedWorkstreams.join(', ');
+      changeNote(targetNote, { workstreams: [...proposedWorkstreams], workstream: proposedWorkstreams.join(', ') });
     }
   },
 
@@ -1775,10 +1775,10 @@ const RefactorModalController = {
           }
         }
         if (this.activeNote) {
-          this.activeNote.summary = chosenSummary;
+          changeNote(this.activeNote, { summary: chosenSummary });
         }
         if (typeof currentNote !== 'undefined' && currentNote) {
-          currentNote.summary = chosenSummary;
+          changeNote(currentNote, { summary: chosenSummary });
         }
         const notePath = this.activeNote?.path || (typeof currentNote !== 'undefined' && currentNote?.path) || '';
         if (typeof DailyReviewController !== 'undefined' && typeof DailyReviewController.updateNoteSummaryBadge === 'function') {

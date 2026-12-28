@@ -25,7 +25,7 @@ declare function t(key: string, params?: Record<string, unknown>): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function formatLocalDateValue(date: Date): string;
 declare function parseLocalDateValue(dateStr: string): Date | null;
-declare function populateTagEditor(id: string, tags: string[], type: string, onChange?: () => void): void;
+declare function populateTagEditor(id: string, tags: readonly string[], type: string, onChange?: () => void): void;
 declare function readTagEditor(id: string): string[];
 declare function populateCollaboratorMultiPicker(containerId: string, ids?: unknown[], opts?: { onChange?: (ids: string[]) => void; [key: string]: unknown }): void;
 declare function getColleagueLabelById(id: string, fallback?: string): string;

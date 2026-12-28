@@ -62,6 +62,8 @@ import type {
 import { iconHtml } from '../services/iconHtml';
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
 import { changeTodo } from '../store/domain/todosStore';
+import { changeNote, setNotes } from '../store/domain/notesStore';
+import { setCurrentNote } from '../store/selectionStore';
 
 interface BoardPlannerEvent {
   readonly id: string;
@@ -83,26 +85,26 @@ interface BoardPlannerEvent {
 }
 
 interface BoardNoteRecord {
-  id?: string;
-  path: string;
-  title?: string;
-  date?: string;
-  time?: string;
-  modified?: string;
-  workstream?: string;
-  workstreams?: string[];
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  other_tags?: string[];
-  summary?: string;
-  preview?: string;
-  mainHTML?: string;
-  isPlannedNote?: boolean;
-  isPastBlocWithoutNote?: boolean;
-  event?: BoardPlannerEvent;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly time?: string;
+  readonly modified?: string;
+  readonly workstream?: string;
+  readonly workstreams?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly other_tags?: readonly string[];
+  readonly summary?: string;
+  readonly preview?: string;
+  readonly mainHTML?: string;
+  readonly isPlannedNote?: boolean;
+  readonly isPastBlocWithoutNote?: boolean;
+  readonly event?: BoardPlannerEvent;
+  readonly [key: string]: unknown;
 }
 
 interface BoardTodoRecord {
@@ -144,10 +146,10 @@ interface BoardTopicMemoryEntry {
   pinned?: boolean;
 }
 
-declare let manifest: BoardNoteRecord[];
+declare const manifest: BoardNoteRecord[];
 declare const todosManifest: BoardTodoRecord[];
 declare const plannerEvents: BoardPlannerEvent[];
-declare let currentNote: BoardNoteRecord | null | undefined;
+declare const currentNote: BoardNoteRecord | null | undefined;
 declare let activeFilter: { type: string; value: string } | null;
 declare let activeGroup: string;
 declare let laneAxis: string;
@@ -225,7 +227,7 @@ declare function openNoteOverlay(
 declare function openNoteOverlayInEditMode(path: string): Promise<unknown> | unknown;
 declare function closeNoteOverlay(forceCloseAll?: boolean): Promise<void>;
 declare function openNoteForEvent(event: BoardPlannerEvent | unknown): Promise<unknown> | unknown;
-declare function populateTagEditor(containerId: string, tags: string[], type: string, onChange?: unknown): void;
+declare function populateTagEditor(containerId: string, tags: readonly string[], type: string, onChange?: unknown): void;
 declare function updateTitleRenameHint(): void;
 declare function syncPreview(): void;
 declare function getStartOfDay(): Date;
@@ -390,7 +392,7 @@ async function deleteNoteFromCard(path: string): Promise<void> {
     } catch (e) {}
 
     const idx = manifest.findIndex(m => m && (m.path === targetPath || m.path === path || m.id === meta.id));
-    if (idx >= 0) manifest = [...manifest.slice(0, idx), ...manifest.slice(idx + 1)];
+    if (idx >= 0) setNotes([...manifest.slice(0, idx), ...manifest.slice(idx + 1)]);
 
     // 2. Immediately clean up plannerEvents in memory
     if (deletedNoteId && typeof plannerEvents !== 'undefined' && Array.isArray(plannerEvents)) {
@@ -437,7 +439,7 @@ async function deleteNoteFromCard(path: string): Promise<void> {
       const curP = currentNote?.path ? currentNote.path.replace(/\\/g, '/') : null;
       if (curP && (curP === targetPath || currentNote?.id === meta.id)) {
         await closeNoteOverlay();
-        currentNote = null;
+        setCurrentNote(null);
       }
     } catch(e) {}
 
@@ -620,7 +622,7 @@ async function retagNoteForLane(path: string, fromVal: string, toVal: string, ad
 
   const updatedHTML = applyNoteEdits(html, changes);
   await StorageAPI.writeNoteContent(path, updatedHTML);
-  Object.assign(entry, {
+  changeNote(entry, {
     group_tags:       changes.group_tags,
     major_topic_tags: changes.major_topic_tags,
     modified:         new Date().toISOString(),
@@ -886,7 +888,7 @@ function compareLaneOrderValues(a: string, b: string, latestByValue: Map<string,
 
 function getOrderedTagsFromNotes(
   notes: BoardNoteRecord[],
-  getTags: (note: BoardNoteRecord) => string[] | undefined
+  getTags: (note: BoardNoteRecord) => readonly string[] | undefined
 ): string[] {
   const latestByValue = new Map<string, string>();
   const values = new Set<string>();

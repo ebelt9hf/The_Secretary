@@ -8,11 +8,12 @@ import { renderPlanner } from './render';
 import { closePlannerSeriesModal } from './seriesModal';
 import { _plannerDialogsBridge, plWin } from './shared';
 import type { PlannerEventItem, PlannerNoteItem } from './types';
+import { setNotes } from '../../store/domain/notesStore';
 
 declare const plannerEvents: PlannerEventItem[];
 declare let selectedPlannerEventId: string | null;
-declare let manifest: PlannerNoteItem[];
-declare let currentNote: PlannerNoteItem | null | undefined;
+declare const manifest: PlannerNoteItem[];
+declare const currentNote: PlannerNoteItem | null | undefined;
 declare const StorageAPI: {
   getStorageEngine?: () => string;
   hasPlanner?: () => Promise<boolean>;
@@ -91,7 +92,7 @@ export async function _deletePlannerNotesById(noteIds: string[] = []): Promise<n
     try {
       await StorageAPI.deleteNoteContent?.(noteMeta.path);
       const idx = manifest.findIndex(n => String(n?.id || '').trim() === noteId);
-      if (idx >= 0) manifest = manifest.filter((_, i) => i !== idx);
+      if (idx >= 0) setNotes(manifest.filter((_, i) => i !== idx));
       broadcastSync({ type: 'NOTE_DELETED', noteId, path: noteMeta.path });
       deletedCount += 1;
     } catch (err) {

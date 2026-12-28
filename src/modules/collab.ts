@@ -155,19 +155,19 @@ interface CollaboratorMapRecord {
 }
 
 interface CollabNoteRecord {
-  id?: string;
-  path: string;
-  title?: string;
-  date?: string;
-  modified?: string;
-  summary?: string;
-  originalHTML?: string;
-  mainHTML?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  collaborators?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly modified?: string;
+  readonly summary?: string;
+  readonly originalHTML?: string;
+  readonly mainHTML?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly collaborators?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface CollabTodoRecord {
@@ -431,13 +431,13 @@ declare let colleaguesLoadState: string;
 declare let decisionsList: CollabDecisionRecord[];
 declare let pendingDecisionsList: CollabDecisionRecord[];
 declare let decisionsByMajor: Record<string, CollabDecisionRecord[]>;
-declare let manifest: CollabNoteRecord[];
+declare const manifest: CollabNoteRecord[];
 declare let notesManifest: CollabNoteRecord[];
 declare const todosManifest: CollabTodoRecord[];
 declare let todosList: CollabTodoRecord[];
 declare let todosLoadState: string;
 declare const plannerEvents: CollabPlannerEventRecord[];
-declare let currentNote: CollabNoteRecord | null | undefined;
+declare const currentNote: CollabNoteRecord | null | undefined;
 declare let settings: CollabSettingsShape;
 declare let activeTab: string;
 declare let rootHandle: unknown;
@@ -553,12 +553,12 @@ declare function mergeEdits<T>(a: T, b: T, c: T): T;
 declare function scheduleAutoSave(): void;
 declare function stripHtmlTags(html: string): string;
 declare function attachRichTextShortcutsAndToolbar(el: HTMLElement): void;
-declare function encodeTagListToStorage(tags: string[]): string;
-declare function populateTagEditor(id: string, tags: string[], type: string): void;
+declare function encodeTagListToStorage(tags: readonly string[]): string;
+declare function populateTagEditor(id: string, tags: readonly string[], type: string): void;
 declare function readTagEditor(id: string): string[];
 declare function knownTagsForType(type: string): string[];
-declare function matchTagsToSelectionGroup(tags: WorkstreamTagRuleValue | { group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[] }, group: WorkstreamTagRuleValue | null | undefined): boolean;
-declare function matchTagsToWorkstreamSelectionGroups(tags: WorkstreamTagRuleValue | { group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[] }, groups: string | TopicMemoryRecord | WorkstreamTagRuleValue[] | null | undefined): { matched: boolean; matchedGroup: WorkstreamTagRuleValue | null; matchedGroupIndex: number };
+declare function matchTagsToSelectionGroup(tags: WorkstreamTagRuleValue | { group_tags?: readonly string[]; major_topic_tags?: readonly string[]; topic_tags?: readonly string[] }, group: WorkstreamTagRuleValue | null | undefined): boolean;
+declare function matchTagsToWorkstreamSelectionGroups(tags: WorkstreamTagRuleValue | { group_tags?: readonly string[]; major_topic_tags?: readonly string[]; topic_tags?: readonly string[] }, groups: string | TopicMemoryRecord | WorkstreamTagRuleValue[] | null | undefined): { matched: boolean; matchedGroup: WorkstreamTagRuleValue | null; matchedGroupIndex: number };
 declare function isUserCollaborator(idOrName: string): boolean;
 declare function isSameCollaborator(a: string, b: string): boolean;
 declare function getPlannerEventLinkedNoteIds(ev: CollabPlannerEventRecord): string[];
@@ -2873,8 +2873,8 @@ function rebuildCollaborativeAggregates() {
           noteTitle,
           notePath: path,
           date: noteDate,
-          major_topic_tags: note.major_topic_tags || [],
-          topic_tags: note.topic_tags || []
+          major_topic_tags: [...(note.major_topic_tags || [])],
+          topic_tags: [...(note.topic_tags || [])]
         });
       }
     }

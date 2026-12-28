@@ -10,7 +10,7 @@ import { plWin } from './shared';
 import type { PlannerEventItem, PlannerNoteItem } from './types';
 
 declare const plannerEvents: PlannerEventItem[];
-declare let manifest: PlannerNoteItem[];
+declare const manifest: PlannerNoteItem[];
 declare const StorageAPI: {
   getStorageEngine?: () => string;
   hasPlanner?: () => Promise<boolean>;

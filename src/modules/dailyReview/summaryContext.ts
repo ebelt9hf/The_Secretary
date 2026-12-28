@@ -8,7 +8,7 @@ import type {
   WorkstreamMemoryEngineShape,
 } from './types';
 
-declare let manifest: DailyReviewNoteItem[];
+declare const manifest: DailyReviewNoteItem[];
 declare const plannerEvents: DailyReviewPlannerEvent[];
 declare const todosManifest: DailyReviewTodoItem[];
 declare const StorageAPI: StorageAPIShape;

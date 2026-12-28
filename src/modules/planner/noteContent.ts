@@ -3,7 +3,7 @@ import { getPlannerEventLinkedNoteIds } from './links';
 import type { PlannerEventItem, PlannerNoteItem } from './types';
 
 declare const plannerEvents: PlannerEventItem[];
-declare let manifest: PlannerNoteItem[];
+declare const manifest: PlannerNoteItem[];
 declare const NOTE_TRANSLATIONS: Record<string, Record<string, string>>;
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function getWorkingLanguage(): string;

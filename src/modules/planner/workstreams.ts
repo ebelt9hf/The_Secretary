@@ -11,7 +11,7 @@ declare const WorkstreamMemoryEngine: {
 };
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function detectWorkstreamDetailsForNote(note: PlannerNoteItem | Record<string, unknown>, liveTags?: Record<string, unknown> | null): Array<{ name: string; isSelectionGroupMatch?: boolean; matchedRule?: Record<string, unknown> }>;
-declare function populateTagEditor(id: string, tags: string[], type: string, onChange?: () => void): void;
+declare function populateTagEditor(id: string, tags: readonly string[], type: string, onChange?: () => void): void;
 declare function readTagEditor(id: string): string[];
 declare function formatTagGroupSummary(rule: Record<string, unknown>): string;
 declare function getMostUsedSelectionGroup(topic: string, memory?: Record<string, unknown> | null): { group?: string; major?: string; topic?: string } | null;

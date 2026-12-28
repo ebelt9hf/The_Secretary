@@ -21,6 +21,7 @@ import { getContainerElement } from "../store/noteEditorHostStore";
 import { getTodoEditOverlayElement } from "../store/todosOverlaysStore";
 import { overlaysRepository } from "../store/ui/overlaysRepository";
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
+import { changeNote, setNotes } from '../store/domain/notesStore';
 
 export interface UtilsColleagueRecord {
   id?: string;
@@ -29,21 +30,21 @@ export interface UtilsColleagueRecord {
 }
 
 export interface UtilsNoteRecord {
-  id?: string;
-  path?: string;
-  title?: string;
-  date?: string;
-  reviewed?: boolean;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  other_tags?: string[];
-  tags?: string[];
-  workstreams?: string[];
-  workstream?: string;
-  originalHTML?: string;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly reviewed?: boolean;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly other_tags?: readonly string[];
+  readonly tags?: readonly string[];
+  readonly workstreams?: readonly string[];
+  readonly workstream?: string;
+  readonly originalHTML?: string;
+  readonly [key: string]: unknown;
 }
 
 export interface UtilsTodoRecord {
@@ -203,7 +204,7 @@ declare const getNoteByPath: ((path: string) => UtilsNoteRecord | null | undefin
 declare const htmlLRUCache: Map<unknown, unknown> | undefined;
 declare const katex: { renderToString(tex: string, options?: Record<string, unknown>): string } | undefined;
 declare function loadManifest(): Promise<void>;
-declare let manifest: UtilsNoteRecord[];
+declare const manifest: UtilsNoteRecord[];
 declare const marked: { parse(md: string): string } | undefined;
 declare let metadataBuffer: UtilsNoteRecord[];
 declare const metadataHydrationProgress: { running?: boolean } | undefined;
@@ -216,7 +217,7 @@ declare function openNoteOverlay(path: string, ...args: unknown[]): Promise<void
 declare const openTodoOverlay: ((file: string) => void) | undefined;
 declare const perfTelemetry: Record<string, Record<string, number>> | undefined;
 declare const plannerEvents: UtilsPlannerEventRecord[];
-declare const populateTagEditor: ((id: string, tags: string[], type: string) => void) | undefined;
+declare const populateTagEditor: ((id: string, tags: readonly string[], type: string) => void) | undefined;
 declare const previewLRUCache: Map<unknown, unknown> | undefined;
 declare const renderBoard: (() => void) | undefined;
 declare const renderFocusPipHud: (() => void) | undefined;
@@ -1809,7 +1810,7 @@ export async function applyHashState(): Promise<void> {
       }
       // Not with a different workspace mounted: a later save would write the opener's notes into it.
       if ((!manifest || manifest.length === 0) && openerWin && !openerWin.closed && (!rootHandle || rootHandle === openerWin.rootHandle) && Array.isArray(openerWin.manifest) && openerWin.manifest.length > 0) {
-        manifest = openerWin.manifest.map((entry) => ({ ...entry }));
+        setNotes(openerWin.manifest.map((entry) => ({ ...entry })));
         metadataBuffer = manifest.map((entry) => ({ ...entry }));
         if (typeof syncMetadataIndexes === 'function') syncMetadataIndexes();
       }
@@ -2791,15 +2792,15 @@ export async function syncTagsBetweenBlocAndNote(
 
   let noteChanged = false;
   if (JSON.stringify(noteGroups) !== JSON.stringify(mergedGroups)) {
-    note.group_tags = [...mergedGroups];
+    changeNote(note, { group_tags: [...mergedGroups] });
     noteChanged = true;
   }
   if (JSON.stringify(noteMajors) !== JSON.stringify(mergedMajors)) {
-    note.major_topic_tags = [...mergedMajors];
+    changeNote(note, { major_topic_tags: [...mergedMajors] });
     noteChanged = true;
   }
   if (JSON.stringify(noteTopics) !== JSON.stringify(mergedTopics)) {
-    note.topic_tags = [...mergedTopics];
+    changeNote(note, { topic_tags: [...mergedTopics] });
     noteChanged = true;
   }
 
@@ -2807,17 +2808,21 @@ export async function syncTagsBetweenBlocAndNote(
   if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
     const manifestItem = manifest.find((n) => n.id === note.id || (note.path && n.path === note.path));
     if (manifestItem && manifestItem !== note) {
-      manifestItem.group_tags = [...mergedGroups];
-      manifestItem.major_topic_tags = [...mergedMajors];
-      manifestItem.topic_tags = [...mergedTopics];
+      changeNote(manifestItem, {
+        group_tags: [...mergedGroups],
+        major_topic_tags: [...mergedMajors],
+        topic_tags: [...mergedTopics],
+      });
     }
   }
 
   // If currentNote in overlay is this note, update currentNote directly
   if (typeof currentNote !== 'undefined' && currentNote && (currentNote.id === note.id || (note.path && currentNote.path === note.path))) {
-    currentNote.group_tags = [...mergedGroups];
-    currentNote.major_topic_tags = [...mergedMajors];
-    currentNote.topic_tags = [...mergedTopics];
+    changeNote(currentNote, {
+      group_tags: [...mergedGroups],
+      major_topic_tags: [...mergedMajors],
+      topic_tags: [...mergedTopics],
+    });
   }
 
   if (noteChanged && note.path) {
@@ -2832,7 +2837,7 @@ export async function syncTagsBetweenBlocAndNote(
           });
           await StorageAPI.writeNoteContent(note.path, updatedHTML);
           if (typeof currentNote !== 'undefined' && currentNote && currentNote.path === note.path) {
-            currentNote.originalHTML = updatedHTML;
+            changeNote(currentNote, { originalHTML: updatedHTML });
           }
         }
       }
@@ -3366,7 +3371,7 @@ export function computeTagScores(options: ComputeTagScoresOptions = {}): Record<
           if (winNoteHasTag ? winNoteHasTag(n, sTag) : false) {
             coOccurMatches++;
           } else {
-            const has = (arr?: string[]) => (arr || []).some((x) => String(x).trim().toLowerCase() === sTag);
+            const has = (arr?: readonly string[]) => (arr || []).some((x) => String(x).trim().toLowerCase() === sTag);
             if (has(n.group_tags) || has(n.major_topic_tags) || has(n.topic_tags) || has(n.extra_tags)) {
               coOccurMatches++;
             }

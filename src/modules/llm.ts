@@ -34,28 +34,30 @@ import type {
 import { iconHtml } from '../services/iconHtml';
 import { addPlannerEvents, setPlannerEvents, type EventDraft } from '../store/domain/plannerDataStore';
 import { addTodos } from '../store/domain/todosStore';
+import type { Draft } from '../types/draft';
+import { changeNote } from '../store/domain/notesStore';
 
 interface LLMNoteRecord {
-  id?: string;
-  path?: string;
-  title?: string;
-  date?: string;
-  summary?: string;
-  preview?: string;
-  content?: string;
-  html?: string;
-  mainHTML?: string;
-  group?: string;
-  topic?: string;
-  workstream?: string;
-  workstreams?: string[];
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  images?: Array<string | { url?: string; src?: string; path?: string }>;
-  attachments?: Array<string | { url?: string; src?: string; path?: string }>;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly summary?: string;
+  readonly preview?: string;
+  readonly content?: string;
+  readonly html?: string;
+  readonly mainHTML?: string;
+  readonly group?: string;
+  readonly topic?: string;
+  readonly workstream?: string;
+  readonly workstreams?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly images?: ReadonlyArray<string | { url?: string; src?: string; path?: string }>;
+  readonly attachments?: ReadonlyArray<string | { url?: string; src?: string; path?: string }>;
+  readonly [key: string]: unknown;
 }
 
 interface LLMTodoRecord {
@@ -303,8 +305,8 @@ interface LLMDummyWeekOptions {
   domain?: string;
 }
 
-declare let currentNote: LLMNoteRecord | null | undefined;
-declare let manifest: LLMNoteRecord[];
+declare const currentNote: LLMNoteRecord | null | undefined;
+declare const manifest: LLMNoteRecord[];
 declare const todosManifest: LLMTodoRecord[];
 declare const plannerEvents: LLMPlannerEventRecord[];
 declare let activeInspectorTab: string;
@@ -409,7 +411,7 @@ declare function saveManifest(opts?: Record<string, unknown>): Promise<void>;
 declare function rebuildIndexHTML(): Promise<void>;
 declare function upsertManifest(note: LLMNoteRecord): void;
 declare function buildNewNoteHTML(note: LLMNoteRecord): string;
-declare function updateNoteAtPath(path: string, updater: (data: LLMNoteRecord) => Promise<LLMNoteRecord> | LLMNoteRecord): Promise<void>;
+declare function updateNoteAtPath(path: string, updater: (data: Draft<LLMNoteRecord>) => Promise<LLMNoteRecord> | LLMNoteRecord): Promise<void>;
 declare function hasValidNoteSummary(summary: unknown): boolean;
 declare function showConfirmDialog(msg: string, opts?: Record<string, unknown>): Promise<boolean>;
 declare function syncPreview(): void;
@@ -3016,7 +3018,7 @@ RÈGLES IMPORTANTES :
           id: n.id,
           title: n.title,
           date: n.date,
-          major_topic_tags: n.major_topic_tags || [],
+          major_topic_tags: [...(n.major_topic_tags || [])],
           summary: n.summary || '',
           score: score
         });
@@ -4921,7 +4923,7 @@ function writeSummaryMetadataHTML(htmlValue: string): boolean {
 
   summaryEl.innerHTML = cleaned;
   if (currentNote && typeof currentNote === 'object') {
-    currentNote.summary = cleaned;
+    changeNote(currentNote, { summary: cleaned });
   }
   summaryEl.dispatchEvent(new Event('input', { bubbles: true }));
   if (typeof syncPreview === 'function') {
@@ -6166,10 +6168,10 @@ async function runBulkAISummaries(options: { weeks?: string | number } = {}): Pr
         ? hasValidNoteSummary(parsed.summary)
         : (typeof parsed.summary === 'string' && parsed.summary.trim().length > 0);
       if (alreadySummarized) {
-        note.summary = parsed.summary;
+        changeNote(note, { summary: parsed.summary });
         const mfIdx = manifest.findIndex(item => item.path === note.path);
         if (mfIdx !== -1) {
-          manifest[mfIdx].summary = parsed.summary;
+          changeNote(manifest[mfIdx], { summary: parsed.summary });
         }
         processedCount++;
         continue;

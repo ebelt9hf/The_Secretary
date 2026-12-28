@@ -13,7 +13,7 @@ import { findNextAvailablePlannerSlot, minutesToTime } from './slots';
 import type { PlannerEventItem, PlannerNoteItem, PlannerTodoItem } from './types';
 
 declare const plannerEvents: PlannerEventItem[];
-declare let manifest: PlannerNoteItem[];
+declare const manifest: PlannerNoteItem[];
 declare const todosManifest: PlannerTodoItem[];
 declare const workEndTime: string;
 declare function t(key: string, params?: Record<string, unknown>): string;
@@ -223,9 +223,9 @@ export function getInitialTags(event: EventDraft<PlannerEventItem>): { groupTags
   if (event.noteId && (!initialGroupTags.length || !initialMajorTags.length || !initialTopicTags.length)) {
     const linkedNote = manifest.find(n => n.id === event.noteId);
     if (linkedNote) {
-      if (!initialGroupTags.length) initialGroupTags = linkedNote.group_tags || initialGroupTags;
-      if (!initialMajorTags.length) initialMajorTags = linkedNote.major_topic_tags || [];
-      if (!initialTopicTags.length) initialTopicTags = linkedNote.topic_tags || [];
+      if (!initialGroupTags.length) initialGroupTags = [...(linkedNote.group_tags || initialGroupTags)];
+      if (!initialMajorTags.length) initialMajorTags = [...(linkedNote.major_topic_tags || [])];
+      if (!initialTopicTags.length) initialTopicTags = [...(linkedNote.topic_tags || [])];
     }
   }
   if (event.todoId && (!initialGroupTags.length || !initialMajorTags.length || !initialTopicTags.length)) {

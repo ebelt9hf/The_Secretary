@@ -8,14 +8,14 @@ import { changeTodo } from '../store/domain/todosStore';
 // ─── Legacy Global Types & Declarations ──────────────────────────────────────
 
 interface NoteRecord {
-  id?: string;
-  path: string;
-  title?: string;
-  date?: string;
-  modified?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
+  readonly id?: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly modified?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
 }
 
 interface NoteContentCacheEntry {
@@ -109,9 +109,9 @@ interface AutocompleteExtra {
 
 declare let noteGraphIndex: { isHydrated?: boolean; backlinks?: Map<string, Set<string>> } | undefined;
 declare function rebuildNoteGraphIndex(): Promise<void>;
-declare let manifest: NoteRecord[];
+declare const manifest: NoteRecord[];
 declare let noteContentCache: Record<string, NoteContentCacheEntry>;
-declare let currentNote: NoteRecord | null;
+declare const currentNote: NoteRecord | null;
 declare const todosManifest: TodoRecord[];
 declare let decisionsList: DecisionEntry[];
 declare const plannerEvents: PlannerEventRecord[];

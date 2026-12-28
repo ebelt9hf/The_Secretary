@@ -3,7 +3,7 @@ import { definePart } from './controller';
 import { drWin } from './shared';
 import type { DailyReviewNoteItem, DailyReviewWorkstreamUpdateStatus, WorkstreamMemoryEngineShape } from './types';
 
-declare let manifest: DailyReviewNoteItem[];
+declare const manifest: DailyReviewNoteItem[];
 declare const _topicMemoriesIndexCache: { topics?: Array<{ topicName?: string; key?: string; status?: string }> } | undefined;
 declare const WorkstreamMemoryEngine: WorkstreamMemoryEngineShape | undefined;
 declare function t(key: string, params?: Record<string, unknown>): string;

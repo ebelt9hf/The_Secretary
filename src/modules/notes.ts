@@ -14,11 +14,12 @@ import {
   isAppModalActive,
   openAppModal,
 } from '../store/modalStore';
-import { touchNotes } from '../store/domain/notesStore';
+import { changeNote, setNotes, touchNotes } from '../store/domain/notesStore';
 import type { Draft } from '../types/draft';
 import { addTodos, changeTodo, setTodos, touchTodos } from '../store/domain/todosStore';
 import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
 import { addPlannerEvents, changePlannerEvent } from '../store/domain/plannerDataStore';
+import { setCurrentNote } from '../store/selectionStore';
 
 interface NotesTodoRecord {
   readonly id: string;
@@ -74,30 +75,30 @@ interface NoteStatsRecord {
 }
 
 interface NotesRecord {
-  id?: string;
-  title?: string;
-  path: string;
-  workstream?: string;
-  workstreams?: string[];
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  date?: string;
-  modified?: string;
-  updatedAt?: number;
-  created?: string;
-  preview?: string;
-  summary?: string;
-  mainHTML?: string;
-  originalHTML?: string;
-  body_html?: string;
-  content?: string;
-  decisionsReady?: boolean;
-  decisions?: NotesDecisionEntry[];
-  stats?: NoteStatsRecord;
-  reviewed?: boolean;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly title?: string;
+  readonly path: string;
+  readonly workstream?: string;
+  readonly workstreams?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly date?: string;
+  readonly modified?: string;
+  readonly updatedAt?: number;
+  readonly created?: string;
+  readonly preview?: string;
+  readonly summary?: string;
+  readonly mainHTML?: string;
+  readonly originalHTML?: string;
+  readonly body_html?: string;
+  readonly content?: string;
+  readonly decisionsReady?: boolean;
+  readonly decisions?: readonly NotesDecisionEntry[];
+  readonly stats?: NoteStatsRecord;
+  readonly reviewed?: boolean;
+  readonly [key: string]: unknown;
 }
 
 interface ParsedNoteData {
@@ -132,15 +133,15 @@ interface NoteEditsInput {
   path?: string;
   title?: string;
   date?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
+  group_tags?: readonly string[];
+  major_topic_tags?: readonly string[];
+  topic_tags?: readonly string[];
+  extra_tags?: readonly string[];
   mainHTML?: string;
   summary?: string;
   reviewed?: boolean;
   workstream?: string;
-  workstreams?: string[];
+  workstreams?: readonly string[];
 }
 
 interface NotesPlannerEvent {
@@ -204,7 +205,7 @@ interface NoteGraphIndexState {
   includesDiskScan?: boolean;
 }
 
-declare let manifest: NotesRecord[];
+declare const manifest: NotesRecord[];
 declare const todosManifest: NotesTodoRecord[];
 declare let todosLoadState: string;
 declare let metadataBuffer: NotesRecord[];
@@ -219,7 +220,7 @@ declare let _saveManifestResolveQueue: Array<() => void>;
 declare let _manifestSaveInFlight: boolean;
 declare let _manifestSavePending: boolean;
 declare let _manifestSavePendingWaiters: Array<{ resolve: () => void; reject: (err: unknown) => void }>;
-declare let currentNote: NotesRecord | null | undefined;
+declare const currentNote: NotesRecord | null | undefined;
 declare const plannerEvents: NotesPlannerEvent[];
 declare let noteGraphIndex: NoteGraphIndexState;
 
@@ -964,7 +965,7 @@ function isMeaningfulMetadataDecisionText(text: string): boolean {
   return true;
 }
 
-function normalizeMetadataDecisions(decisions: Array<Partial<NotesDecisionEntry> | null | undefined> | null | undefined): NotesDecisionEntry[] {
+function normalizeMetadataDecisions(decisions: ReadonlyArray<Partial<NotesDecisionEntry> | null | undefined> | null | undefined): NotesDecisionEntry[] {
   const out: NotesDecisionEntry[] = [];
   const seen = new Set<string>();
   for (const entry of decisions || []) {
@@ -1140,8 +1141,8 @@ function rebuildMetadataDecisionIndexes(): void {
         noteTitle: item.title || item.path.split('/').pop()!.replace('.html', ''),
         notePath: item.path,
         date: item.date || '',
-        major_topic_tags: decMajors,
-        topic_tags: item.topic_tags || [],
+        major_topic_tags: [...decMajors],
+        topic_tags: [...(item.topic_tags || [])],
       };
       localEntries.push(entry);
       metadataDecisionEntriesCache.push(entry);
@@ -1215,7 +1216,7 @@ async function loadMetadataShards(load: unknown): Promise<boolean> {
     metadataStorageMode = 'sharded';
     perfTelemetry.sharding.mode = 'sharded';
     syncMetadataIndexes();
-    manifest = metadataBuffer.map(item => ({ ...item }));
+    setNotes(metadataBuffer.map(item => ({ ...item })));
     return true;
   } catch (e) {
     console.warn('Could not load metadata shards', e);
@@ -1242,7 +1243,7 @@ async function loadMetadataBuffer(load: unknown): Promise<boolean> {
     metadataStorageMode = 'single';
     perfTelemetry.sharding.mode = 'single';
     syncMetadataIndexes();
-    manifest = metadataBuffer.map(item => ({ ...item }));
+    setNotes(metadataBuffer.map(item => ({ ...item })));
     return true;
   } catch (e) {
     console.warn('Could not load metadata buffer', e);
@@ -1413,7 +1414,7 @@ function upsertMeta(meta: Partial<NotesRecord> | null | undefined, options: { sk
 
   if (idx >= 0) {
     const base = metadataBuffer[idx] || ({} as NotesRecord);
-    const mergedRaw: Partial<NotesRecord> = { ...base, ...meta };
+    const mergedRaw: Draft<Partial<NotesRecord>> = { ...base, ...meta };
     if (!hasDecisions) mergedRaw.decisions = base.decisions || [];
     if (!hasDecisionReady) mergedRaw.decisionsReady = base.decisionsReady === true;
     const normalized = normalizeMetadataEntry(mergedRaw);
@@ -1473,7 +1474,7 @@ async function hydrateMetadataFromManifestIncremental(
       }
 
       let preview = current?.preview || '';
-      let decisions: NotesDecisionEntry[] = current?.decisions || [];
+      let decisions: readonly NotesDecisionEntry[] = current?.decisions || [];
       let decisionsReady = current?.decisionsReady === true;
       let stats: NoteStatsRecord = current?.stats || { todoMarkers: 0, mentions: 0, decisions: 0 };
       let parsedSummary = current?.summary || entry.summary || '';
@@ -1520,10 +1521,10 @@ async function hydrateMetadataFromManifestIncremental(
     if (dirty) {
       metadataBuffer = normalizeManifestEntries(metadataBuffer);
       syncMetadataIndexes();
-      manifest = normalizeManifestEntries([
+      setNotes(normalizeManifestEntries([
         ...metadataBuffer,
         ...(Array.isArray(manifest) ? manifest : [])
-      ]);
+      ]));
       metadataBuffer = mergeManifestWithExistingMetadata(manifest);
       syncMetadataIndexes();
       if (typeof refreshDecisionListFromMetadataIfAvailable === 'function') {
@@ -1537,10 +1538,10 @@ async function hydrateMetadataFromManifestIncremental(
   }
 
   if (anyDirty) {
-    manifest = normalizeManifestEntries([
+    setNotes(normalizeManifestEntries([
       ...metadataBuffer,
       ...(Array.isArray(manifest) ? manifest : [])
-    ]);
+    ]));
     metadataBuffer = mergeManifestWithExistingMetadata(manifest);
     await saveMetadataBuffer();
   }
@@ -1564,23 +1565,23 @@ async function _loadManifestEntries(load: unknown): Promise<void> {
     if (StorageAPI.isLoadOutdated?.(load)) return;
     if (loadedMeta) {
       if (diskEntries.length > 0) {
-        manifest = normalizeManifestEntries([...metadataBuffer, ...diskEntries]);
+        setNotes(normalizeManifestEntries([...metadataBuffer, ...diskEntries]));
         metadataBuffer = mergeManifestWithExistingMetadata(manifest);
         syncMetadataIndexes();
       }
       return;
     }
-    manifest = diskEntries;
+    setNotes(diskEntries);
   } catch {
     if (loadedMeta || StorageAPI.isLoadOutdated?.(load)) return;
-    manifest = [];
+    setNotes([]);
   }
   metadataBuffer = mergeManifestWithExistingMetadata(manifest);
   syncMetadataIndexes();
 }
 
 function _syncManifestAndMetadataInMemory(): void {
-  manifest = normalizeManifestEntries(manifest);
+  setNotes(normalizeManifestEntries(manifest));
   metadataBuffer = mergeManifestWithExistingMetadata(manifest);
   metadataBuffer = normalizeManifestEntries(metadataBuffer.map(normalizeMetadataEntry).filter((item): item is NotesRecord => Boolean(item)));
   syncMetadataIndexes();
@@ -1761,9 +1762,9 @@ function upsertManifest(note: Partial<NotesRecord> & { path: string }): void {
     reviewed: note.reviewed || false,
   };
   const idx = manifest.findIndex(m => m.path === entry.path || (entry.id && m.id === entry.id));
-  manifest = normalizeManifestEntries(idx >= 0
+  setNotes(normalizeManifestEntries(idx >= 0
     ? manifest.map((item, i) => (i === idx ? { ...item, ...entry } : item))
-    : [...manifest, entry]);
+    : [...manifest, entry]));
   upsertMeta(entry);
   if (typeof refreshDecisionListFromMetadataIfAvailable === 'function') {
     refreshDecisionListFromMetadataIfAvailable();
@@ -1778,7 +1779,7 @@ function normalizeLabelList(values: unknown): string[] {
 // in note <meta> tags and DOM attributes. A tag value that itself contains a comma would be split into
 // two on read; escape literal commas as %2C so values round-trip intact. Backward compatible: values
 // without commas serialize and parse exactly as before, so existing notes are unaffected.
-function encodeTagListToStorage(arr: unknown[] | null | undefined): string {
+function encodeTagListToStorage(arr: readonly unknown[] | null | undefined): string {
   return (arr || [])
     .map(v => String(v || '').trim())
     .filter(Boolean)
@@ -1832,7 +1833,7 @@ async function ensureNoteStoragePaths(): Promise<boolean | undefined> {
     try {
       if (noteId && oldPath === getCanonicalNotePath(noteId)) {
         if (currentNote?.path === oldPath) {
-          currentNote.id = noteId;
+          changeNote(currentNote, { id: noteId });
         }
         continue;
       }
@@ -1847,7 +1848,7 @@ async function ensureNoteStoragePaths(): Promise<boolean | undefined> {
         html = await StorageAPI.readNoteContent(oldPath);
         const parsed = parseNoteHTML(html);
         noteId = parsed.id || generateNoteId();
-        entry.id = noteId;
+        changeNote(entry, { id: noteId });
         if (!parsed.id) {
           html = injectNoteIdMeta(html, noteId);
           await StorageAPI.writeNoteContent(oldPath, html);
@@ -1861,10 +1862,9 @@ async function ensureNoteStoragePaths(): Promise<boolean | undefined> {
       // Some manifests still point at pre-migration paths; keep the canonical
       // note-id file if it already exists on disk.
       if (oldPath !== targetPath && targetExists) {
-        entry.path = targetPath;
+        changeNote(entry, { path: targetPath });
         if (currentNote?.path === oldPath) {
-          currentNote.path = targetPath;
-          currentNote.id = noteId;
+          changeNote(currentNote, { path: targetPath, id: noteId });
         }
         changed = true;
         if (oldExists) {
@@ -1879,15 +1879,13 @@ async function ensureNoteStoragePaths(): Promise<boolean | undefined> {
         if (StorageAPI.isLoadOutdated?.(load)) return;
         await StorageAPI.writeNoteContent(targetPath, html);
         try { await StorageAPI.deleteNoteContent(oldPath); } catch (e) { console.warn('Could not delete old note path', oldPath, e); }
-        entry.path = targetPath;
+        changeNote(entry, { path: targetPath });
         if (currentNote?.path === oldPath) {
-          currentNote.path = targetPath;
-          currentNote.id = noteId;
-          currentNote.originalHTML = html;
+          changeNote(currentNote, { path: targetPath, id: noteId, originalHTML: html });
         }
         changed = true;
       } else if (currentNote?.path === oldPath) {
-        currentNote.id = noteId;
+        changeNote(currentNote, { id: noteId });
       }
     } catch (e) {
       console.warn('Could not normalize note storage path', oldPath, e);
@@ -1938,7 +1936,7 @@ async function updateNoteAtPath(
   });
 
   if (currentNote?.path === path) {
-    currentNote = {
+    setCurrentNote({
       ...currentNote,
       id: base.id || entry?.id || currentNote.id || '',
       title: normalized.title,
@@ -1950,7 +1948,7 @@ async function updateNoteAtPath(
       originalHTML: updatedHTML,
       mainHTML: normalized.mainHTML,
       summary: normalized.summary,
-    };
+    });
     const noteOverlayEl = getNoteEditOverlayElement();
     if ((isNoteEditOverlayOpen() || (noteOverlayEl && noteOverlayEl.style.display !== 'none')) &&
       getOverlayPanelElement()?.classList.contains('overlay-view-mode')) {
@@ -2460,7 +2458,7 @@ function applyNoteEdits(originalHTML: string, changes: NoteEditsInput): string {
     titleEl.textContent = changes.title || '';
   }
 
-  const setMeta = (name: string, arr: string[]): void => {
+  const setMeta = (name: string, arr: readonly string[]): void => {
     let el = doc.querySelector(`meta[name="${name}"]`);
     if (!el) {
       el = doc.createElement('meta');
@@ -2887,7 +2885,7 @@ async function rebuildAll(): Promise<StagedRecoveredNote[]> {
       const htmlFiles = await StorageAPI.listNoteFiles();
       const safeHtmlFiles = Array.isArray(htmlFiles) ? htmlFiles.filter(p => typeof p === 'string' && p.endsWith('.html')) : [];
       const before = manifest.length;
-      manifest = manifest.filter(m => m && safeHtmlFiles.includes(m.path));
+      setNotes(manifest.filter(m => m && safeHtmlFiles.includes(m.path)));
       removed = before - manifest.length;
       if (removed > 0 && typeof syncMetadataIndexes === 'function') {
         syncMetadataIndexes();
@@ -3109,7 +3107,7 @@ async function finalizeRecoveredNote(
 
   if (staged && !staged.finalized) {
     if (!note.modified) {
-      note.modified = new Date().toISOString();
+      changeNote(note, { modified: new Date().toISOString() });
     }
     if (staged.rawHtml && (staged.source === 'indexeddb' || staged.source === 'memory' || staged.source === 'firebase')) {
       if (typeof StorageAPI !== 'undefined') {
@@ -3124,7 +3122,7 @@ async function finalizeRecoveredNote(
     if (typeof upsertManifest === 'function') {
       upsertManifest(note);
     } else if (typeof manifest !== 'undefined' && Array.isArray(manifest) && !manifest.some(m => m && m.id === note.id)) {
-      manifest = [...manifest, note];
+      setNotes([...manifest, note]);
     }
     staged.finalized = true;
   }
@@ -3285,9 +3283,9 @@ async function assignRecoveredNoteToBlocById(noteId: string, eventId: string, ro
   }
 
   if (event.workstream && !note.workstream) {
-    note.workstream = event.workstream;
+    changeNote(note, { workstream: event.workstream });
     if (Array.isArray(event.workstreams) && event.workstreams.length) {
-      note.workstreams = [...event.workstreams];
+      changeNote(note, { workstreams: [...event.workstreams] });
     }
   }
 
@@ -3398,7 +3396,7 @@ async function migrateToManifest(): Promise<void> {
       const existingNoteIdMeta = doc.querySelector('meta[name="note-id"]');
       if (existingNoteIdMeta) {
         const existingId = existingNoteIdMeta.getAttribute('content') || '';
-        entry.id = existingId;
+        changeNote(entry, { id: existingId });
         continue;
       }
       const noteId = 'note-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
@@ -3407,7 +3405,7 @@ async function migrateToManifest(): Promise<void> {
       metaEl.setAttribute('content', noteId);
       doc.head.insertBefore(metaEl, doc.head.firstChild);
       await StorageAPI.writeNoteContent(entry.path, '<!DOCTYPE html>\n' + doc.documentElement.outerHTML);
-      entry.id = noteId;
+      changeNote(entry, { id: noteId });
     } catch (e) { console.warn('Could not stamp note-id on', entry.path, e); }
   }
   await saveManifest({ force: true });
@@ -3464,8 +3462,10 @@ async function migrateToManifest(): Promise<void> {
       doc.querySelectorAll('[data-todo-file]').forEach(el => el.removeAttribute('data-todo-file'));
       await StorageAPI.writeNoteContent(entry.path, '<!DOCTYPE html>\n' + doc.documentElement.outerHTML);
       if (currentNote && currentNote.path === entry.path) {
-        currentNote.originalHTML = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
-        currentNote.mainHTML = doc.querySelector('main')?.innerHTML || currentNote.mainHTML;
+        changeNote(currentNote, {
+          originalHTML: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML,
+          mainHTML: doc.querySelector('main')?.innerHTML || currentNote.mainHTML,
+        });
       }
     } catch (e) { console.warn('Migration: could not strip data-todo-file from', entry.path, e); }
   }

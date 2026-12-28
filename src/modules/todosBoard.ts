@@ -55,6 +55,7 @@ import { iconHtml } from '../services/iconHtml';
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
 import type { Draft } from '../types/draft';
 import { addTodos, changeTodo, setTodos } from '../store/domain/todosStore';
+import { changeNote } from '../store/domain/notesStore';
 
 // ─── File-Local Types & Legacy Global Declarations ──────────────────────────
 
@@ -149,15 +150,15 @@ interface EisenhowerCanvasElement extends HTMLDivElement {
 }
 
 interface BoardNoteRecord {
-  id?: string;
-  path: string;
-  title?: string;
-  date?: string;
-  modified?: string;
-  originalHTML?: string;
-  mainHTML?: string;
-  major_topic_tags?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly modified?: string;
+  readonly originalHTML?: string;
+  readonly mainHTML?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface BoardColleagueRecord {
@@ -1332,8 +1333,10 @@ async function updateTodoLinkedNote(
    html = updateNoteTodoMarkerInHTML(html, todo.noteTodoMarkerId || todo.id, newTitle, newPriority, originalPriority, newStatus);
    await StorageAPI.writeNoteContent(linkedNote.path, html);
    if (currentNote && currentNote.path === linkedNote.path) {
-     currentNote.originalHTML = html;
-     currentNote.mainHTML = new DOMParser().parseFromString(html, 'text/html').querySelector('main')?.innerHTML || currentNote.mainHTML;
+     changeNote(currentNote, {
+       originalHTML: html,
+       mainHTML: new DOMParser().parseFromString(html, 'text/html').querySelector('main')?.innerHTML || currentNote.mainHTML,
+     });
      syncPreview();
      const ta = getMainEditorElement();
      if (ta) {
@@ -1431,8 +1434,10 @@ async function removeTodoFromAllNotes(
               await StorageAPI.writeNoteContent(entry.path, nextHtml);
 
               if (currentNote && currentNote.path === entry.path) {
-                currentNote.originalHTML = nextHtml;
-                currentNote.mainHTML = doc.querySelector('main')?.innerHTML || currentNote.mainHTML;
+                changeNote(currentNote, {
+                  originalHTML: nextHtml,
+                  mainHTML: doc.querySelector('main')?.innerHTML || currentNote.mainHTML,
+                });
 
                 const ta = getMainEditorElement();
                 if (ta) {

@@ -1,5 +1,6 @@
 import { getElectronApi } from '../services/platformGateway';
 import { setPlannerEvents } from '../store/domain/plannerDataStore';
+import { setNotes } from '../store/domain/notesStore';
 import { setTodos } from '../store/domain/todosStore';
 
 export interface ProposalEntry {
@@ -57,23 +58,23 @@ interface SyncQueueItem {
 }
 
 interface StorageNoteEntry {
-  id?: string;
-  path?: string;
-  title?: string;
-  date?: string;
-  updatedAt?: unknown;
-  modified?: unknown;
-  created?: unknown;
-  tags?: string[];
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  workstream?: string;
-  pinned?: boolean;
-  archived?: boolean;
-  favorite?: boolean;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly updatedAt?: unknown;
+  readonly modified?: unknown;
+  readonly created?: unknown;
+  readonly tags?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly workstream?: string;
+  readonly pinned?: boolean;
+  readonly archived?: boolean;
+  readonly favorite?: boolean;
+  readonly [key: string]: unknown;
 }
 
 interface TrashEntry {
@@ -167,8 +168,8 @@ declare let collaborativeDataCache: Record<string, unknown> | undefined;
 declare let rootHandle: { path?: string; name?: string } | null | undefined;
 declare let settings: Record<string, unknown> | undefined;
 declare let metadataBuffer: unknown[] | undefined;
-declare let manifest: StorageNoteEntry[] | undefined;
-declare let currentNote: unknown;
+declare const manifest: StorageNoteEntry[] | undefined;
+declare const currentNote: unknown;
 declare let _saveManifestTimer: unknown;
 declare let _manifestSaveInFlight: unknown;
 declare let _saveTodosQueue: Promise<unknown> | undefined;
@@ -3321,7 +3322,7 @@ export const StorageAPI = {
 
   _emptyLists(): void {
     const gt = storageGlobalRec();
-    gt.manifest = [];
+    setNotes([]);
     setTodos([]);
     setPlannerEvents([]);
     gt.colleaguesDb = null;

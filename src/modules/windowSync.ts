@@ -7,6 +7,8 @@ import {
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import { changePlannerEvent } from '../store/domain/plannerDataStore';
 import { changeTodo, setTodos } from '../store/domain/todosStore';
+import { changeNote } from '../store/domain/notesStore';
+import { setCurrentNote } from '../store/selectionStore';
 
 /**
  * Cross-window sync broadcast and refresh.
@@ -14,27 +16,27 @@ import { changeTodo, setTodos } from '../store/domain/todosStore';
  */
 
 interface SyncChangedNoteRef {
-  path?: string | null;
-  noteId?: string | null;
-  id?: string | null;
-  major_topic_tags?: string[];
-  group_tags?: string[];
-  [key: string]: unknown;
+  readonly path?: string | null;
+  readonly noteId?: string | null;
+  readonly id?: string | null;
+  readonly major_topic_tags?: readonly string[];
+  readonly group_tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface SyncNoteItem {
-  id?: string;
-  path?: string;
-  title?: string;
-  date?: string;
-  summary?: string;
-  mainHTML?: string;
-  originalHTML?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly summary?: string;
+  readonly mainHTML?: string;
+  readonly originalHTML?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 interface SyncPlannerEvent {
@@ -88,7 +90,7 @@ declare const metadataByPath: Map<string, SyncChangedNoteRef> | null | undefined
 declare const metadataById: Map<string, SyncChangedNoteRef> | null | undefined;
 declare const manifest: SyncChangedNoteRef[] | undefined;
 declare let metadataShardIndexCache: unknown;
-declare let currentNote: SyncNoteItem | null;
+declare const currentNote: SyncNoteItem | null;
 declare const _lastNoteOpenedAt: number | undefined;
 declare const _lastNoteSelfSavedAt: number | undefined;
 declare const noteContentCache: Record<string, unknown> | undefined;
@@ -120,7 +122,7 @@ declare function updateNoteInCollabIndex(path?: string): Promise<void>;
 declare function parseNoteHTML(html: string): Partial<SyncNoteItem>;
 declare function resolveNoteImages(html: string): Promise<string>;
 declare function renderLatexInElement(el: HTMLElement): void;
-declare function populateTagEditor(id: string, tags: string[] | undefined, type: string): void;
+declare function populateTagEditor(id: string, tags: readonly string[] | undefined, type: string): void;
 declare function syncPreview(): void;
 declare function t(key: string): string;
 declare function toast(msg: string, isError?: boolean): void;
@@ -314,7 +316,7 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
           const targetPath = path || currentNote.path || '';
           const html = await StorageAPI.readNoteContent(targetPath);
           const parsed = parseNoteHTML(html);
-          currentNote = { ...currentNote, originalHTML: html, ...parsed };
+          setCurrentNote({ ...currentNote, originalHTML: html, ...parsed });
           noteEditorRepository.set('title', currentNote.title || '');
           noteEditorRepository.set('date', currentNote.date || '');
           const sumEl = getSummaryEditorElement();
@@ -367,11 +369,13 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
 
             if (diskMainHTML === currentMainHTML && diskTitle === currentTitle) {
               // Only tags or metadata changed on disk
-              currentNote.originalHTML = html;
-              currentNote.group_tags = parsed.group_tags || [];
-              currentNote.major_topic_tags = parsed.major_topic_tags || [];
-              currentNote.topic_tags = parsed.topic_tags || [];
-              currentNote.extra_tags = parsed.extra_tags || [];
+              changeNote(currentNote, {
+                originalHTML: html,
+                group_tags: parsed.group_tags || [],
+                major_topic_tags: parsed.major_topic_tags || [],
+                topic_tags: parsed.topic_tags || [],
+                extra_tags: parsed.extra_tags || [],
+              });
               if (typeof populateTagEditor === 'function') {
                 const activeEl = document.activeElement;
                 const isFocusingTags = activeEl && activeEl.closest && activeEl.closest('.tags-editor');

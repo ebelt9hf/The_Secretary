@@ -8,9 +8,10 @@ import { dailyReviewStoreBridge } from '../../store/dailyReviewStore';
 import { definePart } from './controller';
 import { _stripHtml, _plainText } from './shared';
 import type { DailyReviewNoteItem, DailyReviewPlannerEvent, DailyReviewParsedNote, StorageAPIShape } from './types';
+import { changeNote, setNotes } from '../../store/domain/notesStore';
 
-declare let manifest: DailyReviewNoteItem[];
-declare let currentNote: DailyReviewNoteItem | null | undefined;
+declare const manifest: DailyReviewNoteItem[];
+declare const currentNote: DailyReviewNoteItem | null | undefined;
 declare const plannerEvents: DailyReviewPlannerEvent[];
 declare let relatedNotesOpen: boolean | null | undefined;
 declare let metadataCollapsed: boolean;
@@ -177,14 +178,14 @@ export const summaryNotePart = definePart({
       };
       if (typeof manifest !== 'undefined') {
         const idx = manifest.findIndex(m => m.path === summaryPath || m.id === `summary-${reviewDateStr}`);
-        manifest = idx !== -1
+        setNotes(idx !== -1
           ? manifest.map((item, i) => (i === idx ? manifestItem : item))
-          : [...manifest, manifestItem];
+          : [...manifest, manifestItem]);
       }
     } else {
       // If summary note exists but has corrupted meeting title from prior title bleed, sanitize it back
       if (existing.title && this.isMeetingTitle(existing.title)) {
-        existing.title = defaultTitle;
+        changeNote(existing, { title: defaultTitle });
         if (typeof saveManifest === 'function') {
           saveManifest().catch(e => console.warn("Could not sanitize summary manifest title", e));
         }
@@ -327,7 +328,7 @@ export const summaryNotePart = definePart({
       }
       this.setAISummaryContent(summaryHTML);
       if (currentNote) {
-        currentNote.mainHTML = summaryHTML;
+        changeNote(currentNote, { mainHTML: summaryHTML });
       }
       await this.autosaveAISummaryNote();
     }
@@ -393,7 +394,7 @@ export const summaryNotePart = definePart({
     const isCurrentNoteSummary = (typeof currentNote !== 'undefined' && currentNote && 
       (currentNote.id === `summary-${reviewDateStr}` || currentNote.path === `notes/daily-summary-${reviewDateStr}.html`));
     if (isCurrentNoteSummary && currentNote && editArea) {
-      currentNote.mainHTML = editArea.innerHTML;
+      changeNote(currentNote, { mainHTML: editArea.innerHTML });
     }
 
     await this.autosaveAISummaryNote();
@@ -516,9 +517,9 @@ export const summaryNotePart = definePart({
 
       if (typeof manifest !== 'undefined' && Array.isArray(manifest)) {
         const mfIdx = manifest.findIndex(item => item.path === summaryPath);
-        manifest = mfIdx !== -1
+        setNotes(mfIdx !== -1
           ? manifest.map((item, i) => (i === mfIdx ? { ...item, ...manifestItem } : item))
-          : [...manifest, manifestItem];
+          : [...manifest, manifestItem]);
       }
       
       if (typeof saveManifest === 'function') {
@@ -592,9 +593,9 @@ export const summaryNotePart = definePart({
       };
       
       const mfIdx = manifest.findIndex(item => item.path === summaryPath);
-      manifest = mfIdx !== -1
+      setNotes(mfIdx !== -1
         ? manifest.map((item, i) => (i === mfIdx ? { ...item, ...manifestItem } : item))
-        : [...manifest, manifestItem];
+        : [...manifest, manifestItem]);
       
       await saveManifest({ force: true });
       await rebuildIndexHTML();

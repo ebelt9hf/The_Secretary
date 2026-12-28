@@ -3,7 +3,7 @@ import { definePart } from './service';
 import type { FirebaseNoteRecord, FirebaseDocRecord, FirebaseBridgeApi } from './types';
 
 declare const VaultIDBStorage: typeof import('../vaultIdb').VaultIDBStorage;
-declare let currentNote: { id?: string; path?: string } | null | undefined;
+declare const currentNote: { id?: string; path?: string } | null | undefined;
 declare const noteContentCache: Record<string, unknown> | undefined;
 
 /** Changes that arrive from the cloud. */

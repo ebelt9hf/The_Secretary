@@ -30,7 +30,7 @@ declare function stripHtmlTags(html: string): string;
 declare function openNoteOverlay(path: string, ...args: unknown[]): Promise<void> | void;
 declare function openTodoOverlay(todoId: string, opts?: Record<string, unknown>): Promise<void> | void;
 declare function getKnownWorkstreamsList(notes?: PlannerNoteItem[]): string[];
-declare function populateTagEditor(id: string, tags: string[], type: string, onChange?: () => void): void;
+declare function populateTagEditor(id: string, tags: readonly string[], type: string, onChange?: () => void): void;
 declare function readTagEditor(id: string): string[];
 declare function populateCollaboratorMultiPicker(containerId: string, ids?: unknown[], opts?: { onChange?: (ids: string[]) => void; [key: string]: unknown }): void;
 declare function readCollaboratorMultiPicker(containerId: string): string[];

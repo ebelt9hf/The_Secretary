@@ -14,9 +14,10 @@ import type {
   LLMServiceShape,
   AIChatControllerShape,
 } from './types';
+import { changeNote } from '../../store/domain/notesStore';
 
-declare let manifest: DailyReviewNoteItem[];
-declare let currentNote: DailyReviewNoteItem | null | undefined;
+declare const manifest: DailyReviewNoteItem[];
+declare const currentNote: DailyReviewNoteItem | null | undefined;
 declare const settings: DailyReviewSettingsShape | undefined;
 declare const StorageAPI: StorageAPIShape;
 declare const LLMService: LLMServiceShape;
@@ -53,9 +54,9 @@ export const aiSummaryPart = definePart({
           if (parsed && parsed.summary) {
             const parsedPlain = _stripHtml(parsed.summary).trim();
             if (parsedPlain) {
-              n.summary = parsed.summary;
+              changeNote(n, { summary: parsed.summary });
               const mfIdx = (typeof manifest !== 'undefined' ? manifest : []).findIndex(item => item.path === n.path);
-              if (mfIdx !== -1) manifest[mfIdx].summary = parsed.summary;
+              if (mfIdx !== -1) changeNote(manifest[mfIdx], { summary: parsed.summary });
             }
           }
         } catch (e) {
@@ -85,7 +86,7 @@ export const aiSummaryPart = definePart({
           if (parsed && parsed.mainHTML) {
             const plain = _stripHtml(parsed.mainHTML).trim();
             if (plain) {
-              n.summary = `<p>${plain.slice(0, 500)}</p>`;
+              changeNote(n, { summary: `<p>${plain.slice(0, 500)}</p>` });
             }
           }
         } catch (_err) {}
@@ -333,7 +334,7 @@ export const aiSummaryPart = definePart({
         }
         if (typeof currentNote !== 'undefined' && currentNote &&
             (currentNote.id === `summary-${reviewDateStr}` || currentNote.path === `notes/daily-summary-${reviewDateStr}.html`)) {
-          currentNote.mainHTML = contentHTML;
+          changeNote(currentNote, { mainHTML: contentHTML });
         }
         
         // Render suggestion cards

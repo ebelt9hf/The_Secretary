@@ -21,6 +21,7 @@ import type {
   TutorialStepDescriptor,
 } from '../types/secretary';
 import { setPlannerEvents } from '../store/domain/plannerDataStore';
+import { setNotes } from '../store/domain/notesStore';
 
 // Legacy globals from unmigrated scripts (retired progressively in 3.8c-3.8h)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -252,7 +253,7 @@ export const TutorialController = {
       if (typeof w.upsertManifest === 'function') {
         w.upsertManifest(note);
       } else if (Array.isArray(w.manifest)) {
-        w.manifest = [...w.manifest, note];
+        setNotes([...w.manifest, note]);
       }
       if (typeof w.saveManifest === 'function') {
         try {

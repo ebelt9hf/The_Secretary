@@ -42,21 +42,22 @@ import { getLanguageName } from '../services/constants';
 import { iconHtml } from '../services/iconHtml';
 import { addPlannerEvents, changePlannerEvent } from '../store/domain/plannerDataStore';
 import { changeTodo, setTodos } from '../store/domain/todosStore';
+import { changeNote } from '../store/domain/notesStore';
 
 interface ChatNoteEntry extends RetroNoteEntry {
-  group?: string;
-  topic_tags?: string[];
-  extra_tags?: string[];
-  workstream?: string;
-  mainHTML?: string;
-  content?: string;
-  originalHTML?: string;
-  updatedAt?: string;
-  modified?: string;
-  collaborators?: string[];
-  collaboratorIds?: string[];
-  noteTodoMarkerId?: string;
-  [key: string]: unknown;
+  readonly group?: string;
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly workstream?: string;
+  readonly mainHTML?: string;
+  readonly content?: string;
+  readonly originalHTML?: string;
+  readonly updatedAt?: string;
+  readonly modified?: string;
+  readonly collaborators?: readonly string[];
+  readonly collaboratorIds?: readonly string[];
+  readonly noteTodoMarkerId?: string;
+  readonly [key: string]: unknown;
 }
 
 interface ChatTodoEntry extends RetroTodoEntry {
@@ -453,8 +454,8 @@ declare function setPromptThinkingEffort(scope: string, effort: string, id?: str
 declare function getThinkingEffortOptions(): Array<{ value: string; label: string }>;
 declare function populateThinkingEffortSelect(select: HTMLSelectElement, scopeKey: string, fallback?: string): void;
 
-declare let manifest: ChatNoteEntry[];
-declare let currentNote: ChatNoteEntry | null | undefined;
+declare const manifest: ChatNoteEntry[];
+declare const currentNote: ChatNoteEntry | null | undefined;
 declare const plannerEvents: ChatPlannerEvent[];
 declare const todosManifest: ChatTodoEntry[];
 declare let colleaguesDb: ChatColleaguesDb | undefined;
@@ -2446,9 +2447,10 @@ const AIChatController = {
               const tooltip = (typeof t === 'function' ? t('editor.openNoteLinkTooltip') || 'Open note' : 'Open note') + ': ' + dTitle;
               return `<a href="#" class="note-link wiki-link" data-note-id="${escA(nId)}" data-note-path="${escA(nPath)}" title="${escA(tooltip)}">📝 ${escH(dTitle)}</a>&nbsp;`;
             });
-            currentNote.mainHTML = mainHTML.replace(target, () => formattedReplacement);
+            const nextHTML = mainHTML.replace(target, () => formattedReplacement);
+            changeNote(currentNote, { mainHTML: nextHTML });
             applied = true;
-            if (ta) ta.innerHTML = currentNote.mainHTML;
+            if (ta) ta.innerHTML = nextHTML;
           }
         }
 
@@ -4544,11 +4546,10 @@ Directives importantes:
           ? hasValidNoteSummary(parsed.summary)
           : (parsed.summary && parsed.summary.trim() !== '' && parsed.summary !== '<p></p>' && parsed.summary !== '<p><br></p>');
         if (hasSummary) {
-          n.summary = parsed.summary;
+          changeNote(n, { summary: parsed.summary });
           const mfIdx = manifest.findIndex(item => item.path === n.path);
           if (mfIdx !== -1) {
-            manifest[mfIdx].summary = parsed.summary;
-            manifest[mfIdx].modified = new Date().toISOString();
+            changeNote(manifest[mfIdx], { summary: parsed.summary, modified: new Date().toISOString() });
           }
           completed++;
           continue;
@@ -4618,8 +4619,7 @@ Renvoie uniquement le résumé en français, sans introduction ni conclusion.`
             // Update in-memory manifest object
             const mfIdx = manifest.findIndex(item => item.path === n.path);
             if (mfIdx !== -1) {
-              manifest[mfIdx].summary = summaryHTML;
-              manifest[mfIdx].modified = new Date().toISOString();
+              changeNote(manifest[mfIdx], { summary: summaryHTML, modified: new Date().toISOString() });
             }
           }
         }
