@@ -21,6 +21,7 @@ import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import { overlaysRepository } from '../store/ui/overlaysRepository';
 import type { DailyReviewSuggestionActionState } from '../types/secretary';
+import { getLanguageName } from '../services/constants';
 import { iconHtml } from '../services/iconHtml';
 
 'use strict';
@@ -2249,7 +2250,7 @@ const DailyReviewController = {
       await this.renderStep3();
     } catch (err) {
       console.error('Failed to create note for unassociated block:', err);
-      toast('Failed to create note: ' + (err instanceof Error ? err.message : String(err)), true);
+      toast(t('planner.createNoteFailed', { message: err instanceof Error ? err.message : String(err) }), true);
     }
   },
 
@@ -2332,7 +2333,7 @@ const DailyReviewController = {
     titleEl.style.margin = '0';
     titleEl.style.fontSize = 'var(--font-size-lg)';
     titleEl.style.fontWeight = '600';
-    titleEl.textContent = t('dailyreview.assocModalTitle', { title: event.title || 'Session' }) || `Link note: ${event.title || 'Session'}`;
+    titleEl.textContent = t('dailyreview.assocModalTitle', { title: event.title || t('planner.event') }) || `Link note: ${event.title || t('planner.event')}`;
     box.appendChild(titleEl);
     
     const subtext = document.createElement('div');
@@ -2518,7 +2519,7 @@ const DailyReviewController = {
         const badge = document.createElement('span');
         badge.className = 'badge';
         badge.textContent = t('planner.linkedNote') || 'Linked';
-        badge.title = `Linked to: ${ownerEvent?.title || ownerEvent?.id || ''}`;
+        badge.title = t('planner.linkedTo', { title: ownerEvent?.title || ownerEvent?.id || '' });
         badge.style.cssText = 'background:var(--color-warning-bg); color:var(--color-warning-text); padding:2px 6px; border-radius:var(--radius-xs); font-size:var(--font-size-micro); font-weight:600; margin-left:8px; flex-shrink:0;';
         rowDiv.appendChild(badge);
         item.classList.add('linked');
@@ -2689,7 +2690,7 @@ const DailyReviewController = {
         const linkedNote = isAssociated ? manifestArr.find(n => n && n.id === ev.noteId) : null;
         return {
           id: ev.id,
-          title: ev.title || 'Untitled Session',
+          title: ev.title || t('common.untitled'),
           timeRange: `${ev.startTime || ''} - ${ev.endTime || ''}`,
           context: ev.context || '',
           isAssociated,
@@ -2917,7 +2918,7 @@ const DailyReviewController = {
         noteEditorRepository.set('isNoteReviewed', Boolean(isReviewed));
       }
 
-      toast(isReviewed ? (t('dailyreview.noteValidatedToast') || 'Note validated') : 'Note unvalidated');
+      toast(isReviewed ? (t('dailyreview.noteValidatedToast') || 'Note validated') : t('dailyreview.noteUnvalidated'));
     } catch (e) {
       console.error('Toggle note reviewed failed:', e);
       this.setStep3NoteItemState(notePath, { finalizing: false, reviewed: !isReviewed });
@@ -3346,7 +3347,7 @@ const DailyReviewController = {
     }
 
     this.setView({
-      integratedScratchpadHtml: markup || '<div style="color:var(--text-muted); font-size:var(--font-size-ui);">No scratchpad details.</div>'
+      integratedScratchpadHtml: markup || `<div style="color:var(--text-muted); font-size:var(--font-size-ui);">${t('dailyreview.noScratchpad')}</div>`
     });
   },
 
@@ -3876,7 +3877,7 @@ const DailyReviewController = {
         : null;
       const activeLang = aiLangSetting
         ? (typeof normalizeLanguageCode === 'function' ? normalizeLanguageCode(aiLangSetting) : aiLangSetting)
-        : ((typeof getAppLanguage === 'function') ? getAppLanguage() : 'fr');
+        : ((typeof getAppLanguage === 'function') ? getAppLanguage() : 'en');
 
       let existingSummaryText = '';
       if (options.context) {
@@ -4055,7 +4056,7 @@ Jede vorgeschlagene Aktion muss eines dieser Formate aufweisen:
 Prioritätsrichtlinien für Aufgaben:
 - Der Benutzer hat die folgenden Vorgesetzten in seiner Berichtslinie: ${managersList || 'Keine Vorgesetzten angegeben'}.
 - Aufgaben von Vorgesetzten erhalten Priorität "High" oder "Medium". Andere Kollegen "Medium" oder "Low".`;
-      } else if (activeLang === 'en') {
+      } else if (activeLang !== 'fr') {
         systemInstruction = `You are an advanced AI Daily Review Synthesis Agent. Your goal is to construct a daily review summary.
 You work with an internal scratchpad. Use the scratchpad to:
 1. Take notes of what you already know and what is still unknown/unclear.
@@ -4168,6 +4169,11 @@ Chaque action suggérée doit respecter l'un de ces formats :
 Directives de priorité :
 - Managers directs : ${managersList || 'Aucun'}. Les tâches venant des managers doivent être prioritaires "High" ou "Medium". Autres collègues : "Medium" ou "Low".`;
       }
+      if (!['de', 'en', 'fr'].includes(activeLang)) {
+        // These languages use the English instructions, but the user reads the result.
+        systemInstruction += `\n\nMANDATORY LANGUAGE DIRECTIVE:
+Write the summary, its headings and all task titles in ${getLanguageName(activeLang)}. Keep the JSON keys and the format words "UPDATE", "Duration", "Priority", "Depends on", "Reason", "High", "Medium" and "Low" in English.`;
+      }
 
       let scratchpad = "Initial scratchpad: Starting daily review synthesis. Analyze notes to extract tasks and daily achievements.";
       let draftSummary = "";
@@ -4240,13 +4246,13 @@ Directives de priorité :
         const totalBookedMins = timeRows.reduce((s, r) => s + r.mins, 0);
         const BIG_SLOT_MIN = 90; // ~1.5h counts as a large, worth-mentioning block
         const bigSlotFlag = activeLang === 'de' ? ' (großer Zeitblock)'
-          : activeLang === 'en' ? ' (large time block)'
+          : activeLang !== 'fr' ? ' (large time block)'
           : ' (bloc de temps important)';
         const timeBlocksFormatted = timeRows
           .map(r => `- ${r.label}: ${_fmtDur(r.mins)}${r.mins >= BIG_SLOT_MIN ? bigSlotFlag : ''}`)
           .join('\n');
         const timeBlocksLabel = activeLang === 'de' ? 'Aufgewendete Zeit pro Thema / Arbeitsblöcke'
-          : activeLang === 'en' ? 'Time spent per topic / work blocks'
+          : activeLang !== 'fr' ? 'Time spent per topic / work blocks'
           : 'Temps passé par sujet / blocs de travail';
         const timeBlocksSection = timeBlocksFormatted
           ? `\n${timeBlocksLabel} (${_fmtDur(totalBookedMins)} total):\n${timeBlocksFormatted}\n`
@@ -4271,7 +4277,7 @@ Directives de priorité :
         }).join('\n');
 
         const eventsSectionLabel = activeLang === 'de' ? 'Geplante Kalenderblöcke & Anrufkontexte'
-          : activeLang === 'en' ? 'Scheduled Calendar Blocks & Call/Meeting Contexts'
+          : activeLang !== 'fr' ? 'Scheduled Calendar Blocks & Call/Meeting Contexts'
           : 'Blocs de calendrier programmés & Contextes d\'appel/réunion';
         const calendarEventsSection = calendarEventsFormatted
           ? `\n${eventsSectionLabel}:\n${calendarEventsFormatted}\n`
@@ -4426,7 +4432,7 @@ Directives de priorité :
             allSugVal: 'Toutes les suggestions de tâches',
           },
         };
-        const pc = promptCopyByLang[activeLang] || promptCopyByLang.fr;
+        const pc = promptCopyByLang[activeLang] || promptCopyByLang.en;
         const buildWsSchema = (sumKey: string, sugKey: string, sumVal: string, sugVal: string, wsUpdatesKey: string, sugWsKey: string) =>
           `"${sumKey}": "${sumVal}", "${sugKey}": "${sugVal}", "${wsUpdatesKey}": [{"workstream": "${pc.wsName}", "updates": "${pc.facts}", "is_untagged_source": boolean}], "${sugWsKey}": [{"topic_name": "${pc.topicName}", "scope": "Périmètre...", "reason": "${pc.why}", "tags": {"group": "...", "major": "...", "topic": "..."}}]`;
 
@@ -4613,7 +4619,7 @@ ${pc.finalizeStep}
             why: 'Pourquoi...',
           },
         };
-        const pcFinal = finalLangMap[activeLang] || finalLangMap.fr;
+        const pcFinal = finalLangMap[activeLang] || finalLangMap.en;
         const finalUserContent = `${pcFinal.intro}
 
 ${pcFinal.scratchpad}
@@ -5623,7 +5629,7 @@ ${pcFinal.only}
   async planEventForWorkstream(wsName: string): Promise<void> {
     if (!wsName) return;
     const item: DailyReviewSuggestionEntry = {
-      title: `${wsName}: Deep Work`,
+      title: `${wsName}: ${t('retro.deepLabel')}`,
       duration: 45,
       priority: 'High',
       quadrant: 'Q2',

@@ -102,7 +102,7 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
                   ) : status === 'ready' ? (
                     <><SparklesIcon size={13} /> {t('dailyreview.statusReady', 'Ready')}</>
                   ) : (
-                    'Error'
+                    t('common.error', 'Error')
                   )}
                 </span>
               )}

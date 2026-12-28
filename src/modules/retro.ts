@@ -177,7 +177,7 @@ async function freezeRetroAction(
     try {
       fileHandle = await w.showSaveFilePicker({
         suggestedName: downloadFilename,
-        types: [{ description: 'Markdown Files', accept: { 'text/markdown': ['.md'] } }],
+        types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md'] } }],
       });
     } catch (err) {
       console.log('Save picker cancelled by user:', err);

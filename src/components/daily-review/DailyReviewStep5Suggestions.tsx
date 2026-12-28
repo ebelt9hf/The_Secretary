@@ -277,7 +277,7 @@ export function DailyReviewStep5Suggestions(): React.ReactElement | null {
                           border: '1px solid var(--card-border)',
                         }}
                       >
-                        <strong>Scope:</strong> {wsItem.scope}
+                        <strong>{t('workstream.summaryLabel', 'Workstream Scope:')}</strong> {wsItem.scope}
                       </div>
                     )}
                     {wsItem.tagDisplay && (

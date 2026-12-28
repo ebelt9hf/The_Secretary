@@ -1075,7 +1075,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                                             className="note-decision-badge"
                                             style={{ fontSize: 'var(--font-size-micro)' }}
                                           >
-                                            <TargetIcon size={13} /> Decision
+                                            <TargetIcon size={13} /> {t('decision.titleLabel', 'Decision')}
                                           </span>
                                           <input
                                             type="text"
@@ -1093,7 +1093,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                                               background: 'var(--card-bg-alt)',
                                               color: 'var(--text)',
                                             }}
-                                            title={dec.text || 'Decision'}
+                                            title={dec.text || t('decision.titleLabel', 'Decision')}
                                           />
                                         </div>
                                       ))}
@@ -1162,7 +1162,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                                               background: 'var(--card-bg-alt)',
                                               color: 'var(--text)',
                                             }}
-                                            title={todo.title || 'Task'}
+                                            title={todo.title || t('team.taskFallback', 'Task')}
                                           />
                                         </div>
                                       ))}
@@ -1959,7 +1959,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                               <span
                                 style={{ fontSize: 'var(--font-size-caption)', color: 'var(--color-high, #ef4444)' }}
                               >
-                                <AlertTriangleIcon size={13} /> Sync error
+                                <AlertTriangleIcon size={13} /> {t('dailyreview.syncError', 'Sync error')}
                               </span>
                             )}
                             <button

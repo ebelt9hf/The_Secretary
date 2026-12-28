@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { mountDailyReviewForTest } from '../helpers/mount-dailyreview.tsx';
+import { getLanguageName } from '../../src/services/constants';
 import { installDailyReviewModule } from '../../src/modules/dailyReview';
 
 /**
@@ -147,6 +148,16 @@ describe('Daily Review AI Summary Generation', () => {
       await DailyReviewController.generateAISummary();
     });
     expect(mockLLMService.chat).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['es', 'pl', 'uk'])('asks for the summary in the language of the user (%s), not in French', async (language) => {
+    global.settings = { ai: { language } };
+    await act(async () => {
+      await DailyReviewController.generateAISummary();
+    });
+    const prompt = mockLLMService.chat.mock.calls[0][0].map((message) => message.content).join('\n');
+    expect(prompt).toContain(`all task titles in ${getLanguageName(language)}`);
+    expect(prompt).not.toMatch(/Tu es un agent|Résumé quotidien|Réponds/);
   });
 
   it('generates AI summary cleanly when there are no previous daily summaries', async () => {
