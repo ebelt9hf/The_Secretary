@@ -1,6 +1,6 @@
 {
   "name": "secretary",
-  "version": "5.0.1",
+  "version": "5.0.2",
   "description": "Private local-first personal note manager and task organizer",
   "main": "electron/main.js",
   "type": "module",
@@ -124,7 +124,7 @@
   },
   "dependencies": {
     "dompurify": "^3.5.2",
-    "firebase": "^13.5.0",
+    "firebase": "^13.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
