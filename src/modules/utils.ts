@@ -20,6 +20,7 @@ import { getDrElement } from "../store/dailyReviewStore";
 import { getContainerElement } from "../store/noteEditorHostStore";
 import { getTodoEditOverlayElement } from "../store/todosOverlaysStore";
 import { overlaysRepository } from "../store/ui/overlaysRepository";
+import { changePlannerEvent } from '../store/domain/plannerDataStore';
 
 export interface UtilsColleagueRecord {
   id?: string;
@@ -2748,14 +2749,16 @@ export async function syncTagsBetweenBlocAndNote(
   const mergedTopics = mergeTagLists(noteTopics, eventTopics);
 
   let eventChanged = false;
-  event.group_tags = [...mergedGroups];
-  event.major_topic_tags = [...mergedMajors];
-  event.topic_tags = [...mergedTopics];
+  changePlannerEvent(event, {
+    group_tags: [...mergedGroups],
+    major_topic_tags: [...mergedMajors],
+    topic_tags: [...mergedTopics],
+  });
   if (JSON.stringify(eventGroups) !== JSON.stringify(mergedGroups) ||
       JSON.stringify(eventMajors) !== JSON.stringify(mergedMajors) ||
       JSON.stringify(eventTopics) !== JSON.stringify(mergedTopics)) {
     eventChanged = true;
-    event.tags = [...new Set([...mergedGroups, ...mergedMajors, ...mergedTopics])];
+    changePlannerEvent(event, { tags: [...new Set([...mergedGroups, ...mergedMajors, ...mergedTopics])] });
   }
 
   // Also sync to any other plannerEvents linked to this note
@@ -2769,10 +2772,12 @@ export async function syncTagsBetweenBlocAndNote(
         if (JSON.stringify(peG) !== JSON.stringify(mergedGroups) ||
             JSON.stringify(peM) !== JSON.stringify(mergedMajors) ||
             JSON.stringify(peT) !== JSON.stringify(mergedTopics)) {
-          pe.group_tags = [...mergedGroups];
-          pe.major_topic_tags = [...mergedMajors];
-          pe.topic_tags = [...mergedTopics];
-          pe.tags = [...new Set([...mergedGroups, ...mergedMajors, ...mergedTopics])];
+          changePlannerEvent(pe, {
+            group_tags: [...mergedGroups],
+            major_topic_tags: [...mergedMajors],
+            topic_tags: [...mergedTopics],
+            tags: [...new Set([...mergedGroups, ...mergedMajors, ...mergedTopics])],
+          });
           eventChanged = true;
         }
       }

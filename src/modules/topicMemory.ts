@@ -1100,7 +1100,7 @@ async function synthesizeWorkstreamMemoryWithAI(
     date: string;
     startTime: string;
     endTime: string;
-    collaborators: string[];
+    collaborators: readonly string[];
     context: string;
   }> = [];
   try {

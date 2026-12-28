@@ -17,7 +17,7 @@ import {
 import { touchNotes } from '../store/domain/notesStore';
 import { touchTodos } from '../store/domain/todosStore';
 import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
-import { addPlannerEvents } from '../store/domain/plannerDataStore';
+import { addPlannerEvents, changePlannerEvent } from '../store/domain/plannerDataStore';
 
 interface NotesTodoRecord {
   id: string;
@@ -1992,7 +1992,7 @@ async function syncLabelRenameAcrossEntities(type: string, fromLabel: string, to
       if (!evt) return;
       const evtField = evt[field];
       if (Array.isArray(evtField) && evtField.includes(source)) {
-        evt[field] = normalizeLabelList(evtField.map(tag => tag === source ? target : tag));
+        changePlannerEvent(evt, { [field]: normalizeLabelList(evtField.map(tag => tag === source ? target : tag)) });
         plannerChanged = true;
       }
     });
@@ -2036,7 +2036,7 @@ async function syncLabelRemovalAcrossEntities(type: string, label: string): Prom
       if (!evt) return;
       const evtField = evt[field];
       if (Array.isArray(evtField) && evtField.includes(source)) {
-        evt[field] = normalizeLabelList(evtField.filter(tag => tag !== source));
+        changePlannerEvent(evt, { [field]: normalizeLabelList(evtField.filter(tag => tag !== source)) });
         plannerChanged = true;
       }
     });
@@ -2080,8 +2080,8 @@ async function syncLabelPromotionAcrossEntities(sourceType: string, label: strin
       if (!evt) return;
       const evtSourceField = evt[sourceField];
       if (Array.isArray(evtSourceField) && evtSourceField.includes(source)) {
-        evt[sourceField] = normalizeLabelList(evtSourceField.filter(tag => tag !== source));
-        evt[targetField] = normalizeLabelList([...((evt[targetField] as string[] | undefined) || []), target]);
+        changePlannerEvent(evt, { [sourceField]: normalizeLabelList(evtSourceField.filter(tag => tag !== source)) });
+        changePlannerEvent(evt, { [targetField]: normalizeLabelList([...((evt[targetField] as string[] | undefined) || []), target]) });
         plannerChanged = true;
       }
     });
@@ -2135,7 +2135,7 @@ async function syncLabelSplitAcrossEntities(sourceType: string, sourceLabel: str
       if (!evt) return;
       const evtField = evt[field];
       if (Array.isArray(evtField) && evtField.includes(source)) {
-        evt[field] = normalizeLabelList(evtField.map(tag => tag === source ? target : tag));
+        changePlannerEvent(evt, { [field]: normalizeLabelList(evtField.map(tag => tag === source ? target : tag)) });
         plannerChanged = true;
       }
     });
@@ -3256,23 +3256,23 @@ async function assignRecoveredNoteToBlocById(noteId: string, eventId: string, ro
   const note = await finalizeRecoveredNote(noteId, { save: false, silent: true, rowId });
   if (!note) return false;
 
-  event.noteId = note.id;
+  changePlannerEvent(event, { noteId: note.id });
   if (typeof normalizePlannerLinkedNoteIds === 'function') {
-    event.linkedNoteIds = normalizePlannerLinkedNoteIds([note.id, ...(event.linkedNoteIds || [])], note.id);
+    changePlannerEvent(event, { linkedNoteIds: normalizePlannerLinkedNoteIds([note.id, ...(event.linkedNoteIds || [])], note.id) });
   } else {
     const existing = Array.isArray(event.linkedNoteIds) ? event.linkedNoteIds : [];
-    event.linkedNoteIds = [note.id!, ...existing.filter(id => id !== note.id)];
+    changePlannerEvent(event, { linkedNoteIds: [note.id!, ...existing.filter(id => id !== note.id)] });
   }
 
   if (event.type === 'call' || event.type === 'sync') {
     events.forEach(pe => {
       if (pe && pe.type === 'prep' && pe.prepForEventId === event.id) {
-        pe.noteId = note.id;
+        changePlannerEvent(pe, { noteId: note.id });
         if (typeof normalizePlannerLinkedNoteIds === 'function') {
-          pe.linkedNoteIds = normalizePlannerLinkedNoteIds([note.id, ...(pe.linkedNoteIds || [])], note.id);
+          changePlannerEvent(pe, { linkedNoteIds: normalizePlannerLinkedNoteIds([note.id, ...(pe.linkedNoteIds || [])], note.id) });
         } else {
           const peExisting = Array.isArray(pe.linkedNoteIds) ? pe.linkedNoteIds : [];
-          pe.linkedNoteIds = [note.id!, ...peExisting.filter(id => id !== note.id)];
+          changePlannerEvent(pe, { linkedNoteIds: [note.id!, ...peExisting.filter(id => id !== note.id)] });
         }
       }
     });

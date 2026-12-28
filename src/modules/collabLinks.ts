@@ -1,6 +1,7 @@
 import { collabOverlaysStoreBridge, isEditorAutocompleteOpen } from '../store/collabOverlaysStore';
 import { closeAppModal, openAppModal } from '../store/modalStore';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
+import { changePlannerEvent } from '../store/domain/plannerDataStore';
 
 // Extracted companion module from js/app-collab.js (lines 11882-13913)
 // ─── Legacy Global Types & Declarations ──────────────────────────────────────
@@ -1472,13 +1473,13 @@ async function renameCollaboratorGlobal(oldName: string): Promise<void> {
       if (!event || typeof event !== 'object') return;
       let changed = false;
       if (event.collaboratorName && normalizeCollaboratorKey(event.collaboratorName) === oldKey) {
-        event.collaboratorName = cleanNewName;
+        changePlannerEvent(event, { collaboratorName: cleanNewName });
         changed = true;
       }
       if (Array.isArray(event.collaborators)) {
         const idx = event.collaborators.findIndex(c => normalizeCollaboratorKey(c) === oldKey || c === targetId);
         if (idx !== -1) {
-          event.collaborators[idx] = cleanNewName;
+          changePlannerEvent(event, { collaborators: event.collaborators.map((c, i) => (i === idx ? cleanNewName : c)) });
           changed = true;
         }
       }
@@ -1556,12 +1557,12 @@ async function deleteCollaboratorGlobal(oldName: string): Promise<void> {
       if (!event || typeof event !== 'object') return;
       let changed = false;
       if (event.collaboratorName && normalizeCollaboratorKey(event.collaboratorName) === oldKey) {
-        event.collaboratorName = '';
+        changePlannerEvent(event, { collaboratorName: '' });
         changed = true;
       }
       if (Array.isArray(event.collaborators)) {
         const beforeLen = event.collaborators.length;
-        event.collaborators = event.collaborators.filter(c => normalizeCollaboratorKey(c) !== oldKey && (!targetId || c !== targetId));
+        changePlannerEvent(event, { collaborators: event.collaborators.filter(c => normalizeCollaboratorKey(c) !== oldKey && (!targetId || c !== targetId)) });
         if (event.collaborators.length !== beforeLen) changed = true;
       }
       if (changed) plannerChanged = true;
@@ -1670,12 +1671,12 @@ async function deleteColleagueEntirelyGlobal(oldName: string): Promise<void> {
       if (!event || typeof event !== 'object') return;
       let changed = false;
       if (event.collaboratorName && normalizeCollaboratorKey(event.collaboratorName) === oldKey) {
-        event.collaboratorName = '';
+        changePlannerEvent(event, { collaboratorName: '' });
         changed = true;
       }
       if (Array.isArray(event.collaborators)) {
         const beforeLen = event.collaborators.length;
-        event.collaborators = event.collaborators.filter(c => normalizeCollaboratorKey(c) !== oldKey && c !== targetId);
+        changePlannerEvent(event, { collaborators: event.collaborators.filter(c => normalizeCollaboratorKey(c) !== oldKey && c !== targetId) });
         if (event.collaborators.length !== beforeLen) changed = true;
       }
       if (changed) plannerChanged = true;
@@ -1777,20 +1778,20 @@ async function _executeCollabMerge(
         if (Array.isArray(event.collaboratorIds)) {
           const idx = event.collaboratorIds.indexOf(sourceId);
           if (idx !== -1) {
-            event.collaboratorIds.splice(idx, 1);
-            if (primaryId !== 'me' && !event.collaboratorIds.includes(primaryId)) {
-              event.collaboratorIds.push(primaryId);
-            }
+            const ids = event.collaboratorIds.filter((_, i) => i !== idx);
+            if (primaryId !== 'me' && !ids.includes(primaryId)) ids.push(primaryId);
+            changePlannerEvent(event, { collaboratorIds: ids });
             changed = true;
           }
         }
         if (Array.isArray(event.collaborators)) {
           const idx = event.collaborators.findIndex(c => normalizeCollaboratorKey(c) === normalizeCollaboratorKey(sourceName));
           if (idx !== -1) {
-            event.collaborators.splice(idx, 1);
-            if (primaryId !== 'me' && !event.collaborators.some(c => normalizeCollaboratorKey(c) === normalizeCollaboratorKey(primaryName))) {
-              event.collaborators.push(primaryName);
+            const names = event.collaborators.filter((_, i) => i !== idx);
+            if (primaryId !== 'me' && !names.some(c => normalizeCollaboratorKey(c) === normalizeCollaboratorKey(primaryName))) {
+              names.push(primaryName);
             }
+            changePlannerEvent(event, { collaborators: names });
             changed = true;
           }
         }

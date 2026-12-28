@@ -3,6 +3,7 @@ import { getPlannerPanelElement, setPlannerEmbeddedInDailyReview } from '../../s
 import { iconHtml } from '../../services/iconHtml';
 import { definePart } from './controller';
 import type { DailyReviewNoteItem, DailyReviewPlannerEvent, StorageAPIShape } from './types';
+import { changePlannerEvent } from '../../store/domain/plannerDataStore';
 
 declare let manifest: DailyReviewNoteItem[];
 declare const plannerEvents: DailyReviewPlannerEvent[];
@@ -136,9 +137,9 @@ export const calendarStepPart = definePart({
       path: notePath,
       title: noteTitle,
       date: event.date,
-      group_tags: event.group_tags || [],
-      major_topic_tags: event.major_topic_tags || [],
-      topic_tags: event.topic_tags || [],
+      group_tags: [...(event.group_tags || [])],
+      major_topic_tags: [...(event.major_topic_tags || [])],
+      topic_tags: [...(event.topic_tags || [])],
       extra_tags: [],
       mainHTML
     };
@@ -149,13 +150,13 @@ export const calendarStepPart = definePart({
       await saveManifest({ force: true });
       await rebuildIndexHTML();
 
-      event.noteId = noteId;
+      changePlannerEvent(event, { noteId });
 
       // Propagate noteId to linked prep events
       if (event.type === 'call' || event.type === 'sync') {
         (Array.isArray(plannerEvents) ? plannerEvents : []).forEach(pe => {
           if (pe.type === 'prep' && pe.prepForEventId === event.id) {
-            pe.noteId = noteId;
+            changePlannerEvent(pe, { noteId });
           }
         });
       }
@@ -177,7 +178,7 @@ export const calendarStepPart = definePart({
 
     // If unlinking, just save
     if (!noteId) {
-      event.noteId = '';
+      changePlannerEvent(event, { noteId: '' });
       savePlanner();
       if (typeof renderPlanner === 'function') renderPlanner();
       toast(t('common.saved') || 'Saved');
@@ -217,7 +218,7 @@ export const calendarStepPart = definePart({
       }
     }
 
-    event.noteId = noteId;
+    changePlannerEvent(event, { noteId });
     if (noteEntry && typeof syncTagsBetweenBlocAndNote === 'function') {
       await syncTagsBetweenBlocAndNote(event, noteEntry);
     }
@@ -384,7 +385,7 @@ export const calendarStepPart = definePart({
           });
           if (!confirmed) return;
 
-          if (ownerEvent) ownerEvent.noteId = '';
+          if (ownerEvent) changePlannerEvent(ownerEvent, { noteId: '' });
           savePlanner();
         }
 

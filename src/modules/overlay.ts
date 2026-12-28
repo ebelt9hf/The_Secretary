@@ -58,6 +58,7 @@ import type {
   UiValues,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
+import { changePlannerEvent } from '../store/domain/plannerDataStore';
 
 // ── Secretary: Note Overlay / Editor ──
 
@@ -895,11 +896,11 @@ async function deleteCurrentNote(): Promise<void> {
     plannerEvents.forEach(pe => {
       if (!pe) return;
       if (deletedId && String(pe.noteId || '').trim() === deletedId) {
-        pe.noteId = '';
+        changePlannerEvent(pe, { noteId: '' });
         plannerChanged = true;
       }
       if (deletedId && Array.isArray(pe.linkedNoteIds) && pe.linkedNoteIds.includes(deletedId)) {
-        pe.linkedNoteIds = pe.linkedNoteIds.filter(id => id !== deletedId);
+        changePlannerEvent(pe, { linkedNoteIds: pe.linkedNoteIds.filter(id => id !== deletedId) });
         plannerChanged = true;
       }
     });
@@ -1722,10 +1723,12 @@ async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSav
           if (JSON.stringify(eGroupTags) !== JSON.stringify(noteGroupTags) ||
               JSON.stringify(eMajorTags) !== JSON.stringify(noteMajorTags) ||
               JSON.stringify(eTopicTags) !== JSON.stringify(noteTopicTags)) {
-            ev.group_tags = [...noteGroupTags];
-            ev.major_topic_tags = [...noteMajorTags];
-            ev.topic_tags = [...noteTopicTags];
-            ev.tags = [...new Set([...noteGroupTags, ...noteMajorTags, ...noteTopicTags])];
+            changePlannerEvent(ev, {
+              group_tags: [...noteGroupTags],
+              major_topic_tags: [...noteMajorTags],
+              topic_tags: [...noteTopicTags],
+              tags: [...new Set([...noteGroupTags, ...noteMajorTags, ...noteTopicTags])],
+            });
             plannerEventsChanged = true;
           }
         }
@@ -3264,19 +3267,19 @@ async function unlinkPlannerBlockFromNote(eventId: string): Promise<void> {
   if (evObj) {
     const currentNoteId = currentNote?.id || '';
     if (!currentNoteId || String(evObj.noteId || '').trim() === String(currentNoteId).trim()) {
-      evObj.noteId = '';
+      changePlannerEvent(evObj, { noteId: '' });
     }
     if (Array.isArray(evObj.linkedNoteIds) && currentNoteId) {
-      evObj.linkedNoteIds = evObj.linkedNoteIds.filter(id => String(id || '').trim() !== String(currentNoteId).trim());
+      changePlannerEvent(evObj, { linkedNoteIds: evObj.linkedNoteIds.filter(id => String(id || '').trim() !== String(currentNoteId).trim()) });
     }
     if (evObj.type === 'call' || evObj.type === 'sync') {
       plannerEvents.forEach(pe => {
         if (pe.type === 'prep' && pe.prepForEventId === evObj.id) {
           if (!currentNoteId || String(pe.noteId || '').trim() === String(currentNoteId).trim()) {
-            pe.noteId = '';
+            changePlannerEvent(pe, { noteId: '' });
           }
           if (Array.isArray(pe.linkedNoteIds) && currentNoteId) {
-            pe.linkedNoteIds = pe.linkedNoteIds.filter(id => String(id || '').trim() !== String(currentNoteId).trim());
+            changePlannerEvent(pe, { linkedNoteIds: pe.linkedNoteIds.filter(id => String(id || '').trim() !== String(currentNoteId).trim()) });
           }
         }
       });
@@ -10036,9 +10039,9 @@ async function createNewNote(): Promise<void> {
       });
 
       if (unsyncedSyncEv) {
-        unsyncedSyncEv.noteId = id;
+        changePlannerEvent(unsyncedSyncEv, { noteId: id });
         if (typeof normalizePlannerLinkedNoteIds === 'function') {
-          unsyncedSyncEv.linkedNoteIds = normalizePlannerLinkedNoteIds([id, ...(unsyncedSyncEv.linkedNoteIds || [])], id);
+          changePlannerEvent(unsyncedSyncEv, { linkedNoteIds: normalizePlannerLinkedNoteIds([id, ...(unsyncedSyncEv.linkedNoteIds || [])], id) });
         }
         if (typeof savePlanner === 'function') {
           await savePlanner();
@@ -11036,9 +11039,9 @@ window.convertToSyncCall = async function(collaboratorName: string): Promise<voi
     });
 
     if (unsyncedSyncEv && currentNote.id) {
-      unsyncedSyncEv.noteId = currentNote.id;
+      changePlannerEvent(unsyncedSyncEv, { noteId: currentNote.id });
       if (typeof normalizePlannerLinkedNoteIds === 'function') {
-        unsyncedSyncEv.linkedNoteIds = normalizePlannerLinkedNoteIds([currentNote.id, ...(unsyncedSyncEv.linkedNoteIds || [])], currentNote.id);
+        changePlannerEvent(unsyncedSyncEv, { linkedNoteIds: normalizePlannerLinkedNoteIds([currentNote.id, ...(unsyncedSyncEv.linkedNoteIds || [])], currentNote.id) });
       }
       if (typeof savePlanner === 'function') {
         await savePlanner();

@@ -60,6 +60,7 @@ import type {
   NotesBoardViewState,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
+import { changePlannerEvent } from '../store/domain/plannerDataStore';
 
 interface BoardPlannerEvent {
   id: string;
@@ -396,11 +397,11 @@ async function deleteNoteFromCard(path: string): Promise<void> {
       plannerEvents.forEach(pe => {
         if (!pe) return;
         if (String(pe.noteId || '').trim() === deletedNoteId) {
-          pe.noteId = '';
+          changePlannerEvent(pe, { noteId: '' });
           plannerChanged = true;
         }
         if (Array.isArray(pe.linkedNoteIds) && pe.linkedNoteIds.includes(deletedNoteId)) {
-          pe.linkedNoteIds = pe.linkedNoteIds.filter(id => id !== deletedNoteId);
+          changePlannerEvent(pe, { linkedNoteIds: pe.linkedNoteIds.filter(id => id !== deletedNoteId) });
           plannerChanged = true;
         }
       });
@@ -2731,9 +2732,9 @@ function getPlannedNotesFromBlocs(
       path: virtualPath,
       title: ev.noteTitle || ev.title || defaultTitle,
       date: ev.date,
-      group_tags: ev.group_tags || [],
-      major_topic_tags: ev.major_topic_tags || [],
-      topic_tags: ev.topic_tags || [],
+      group_tags: [...(ev.group_tags || [])],
+      major_topic_tags: [...(ev.major_topic_tags || [])],
+      topic_tags: [...(ev.topic_tags || [])],
       workstream: ev.workstream || '',
       summary: `${ev.date} ${ev.startTime || ''} – ${ev.title || ''}`,
       preview: `${defaultTitle} (${ev.date} ${ev.startTime || ''})`,

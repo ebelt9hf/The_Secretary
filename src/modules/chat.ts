@@ -40,7 +40,7 @@ import type {
 } from '../types/secretary';
 import { getLanguageName } from '../services/constants';
 import { iconHtml } from '../services/iconHtml';
-import { addPlannerEvents } from '../store/domain/plannerDataStore';
+import { addPlannerEvents, changePlannerEvent } from '../store/domain/plannerDataStore';
 
 interface ChatNoteEntry extends RetroNoteEntry {
   group?: string;
@@ -2032,21 +2032,21 @@ const AIChatController = {
         const eventId = props.id || props.eventId;
         const event = plannerEvents.find(e => e.id === eventId);
         if (event) {
-          if (props.title !== undefined) event.title = props.title;
-          if (props.date !== undefined) event.date = props.date;
+          if (props.title !== undefined) changePlannerEvent(event, { title: props.title });
+          if (props.date !== undefined) changePlannerEvent(event, { date: props.date });
           
           let startTime = event.startTime;
           if (props.startTime !== undefined || props.time !== undefined) {
             startTime = props.startTime || props.time;
-            event.startTime = startTime;
+            changePlannerEvent(event, { startTime });
           }
           let duration = Number(event.duration) || 30;
           if (props.duration !== undefined) {
             duration = parseInt(String(props.duration ?? ''), 10) || 30;
-            event.duration = duration;
+            changePlannerEvent(event, { duration });
           }
           if (props.endTime !== undefined) {
-            event.endTime = props.endTime;
+            changePlannerEvent(event, { endTime: props.endTime });
           } else if (props.duration !== undefined || props.startTime !== undefined || props.time !== undefined) {
             let startMin = 600;
             if (startTime && startTime.includes(':')) {
@@ -2054,18 +2054,20 @@ const AIChatController = {
               if (!isNaN(h) && !isNaN(m)) startMin = h * 60 + m;
             }
             const endMin = startMin + duration;
-            event.endTime = formatMinutesToHHMM(endMin);
+            changePlannerEvent(event, { endTime: formatMinutesToHHMM(endMin) });
           }
           
-          if (props.type !== undefined) event.type = props.type;
+          if (props.type !== undefined) changePlannerEvent(event, { type: props.type });
           if (props.description !== undefined || props.details !== undefined) {
-            event.description = props.description || props.details;
+            changePlannerEvent(event, { description: props.description || props.details });
           }
           
           // Support note update/creation in update_event too!
           if (props.noteId !== undefined) {
-            event.noteId = props.noteId;
-            event.linkedNoteIds = normalizePlannerLinkedNoteIds([props.noteId, ...(event.linkedNoteIds || [])], props.noteId);
+            changePlannerEvent(event, {
+              noteId: props.noteId,
+              linkedNoteIds: normalizePlannerLinkedNoteIds([props.noteId, ...(event.linkedNoteIds || [])], props.noteId),
+            });
           }
           
           if (props.noteTitle || props.noteContent || props.note_title || props.note_content) {
@@ -2092,14 +2094,15 @@ const AIChatController = {
             upsertManifest(newNote);
             await saveManifest();
             await rebuildIndexHTML();
-            event.noteId = newNoteId;
-            event.linkedNoteIds = normalizePlannerLinkedNoteIds([newNoteId, ...(event.linkedNoteIds || [])], newNoteId);
+            changePlannerEvent(event, {
+              noteId: newNoteId,
+              linkedNoteIds: normalizePlannerLinkedNoteIds([newNoteId, ...(event.linkedNoteIds || [])], newNoteId),
+            });
           }
 
           // Support withWhom/collaborators update
           const { collaboratorIds, collaborators } = this.extractCollaboratorsFromProps(props);
-          event.collaboratorIds = collaboratorIds;
-          event.collaborators = collaborators;
+          changePlannerEvent(event, { collaboratorIds, collaborators });
           
           if (typeof savePlanner === 'function') {
             await savePlanner();
@@ -2296,7 +2299,7 @@ const AIChatController = {
                 if (Array.isArray(event.collaborators)) {
                   const idx = event.collaborators.findIndex(c => normalizeCollaboratorKey(c) === normalizeCollaboratorKey(oldName));
                   if (idx !== -1) {
-                    event.collaborators[idx] = cleanNewName;
+                    changePlannerEvent(event, { collaborators: event.collaborators.map((c, i) => (i === idx ? cleanNewName : c)) });
                   }
                 }
               });

@@ -31,13 +31,14 @@ export function addPlannerEvents(...events: object[]): void {
  * Changes one event, with new values or with a function that changes it. The event stays the same object, because
  * dialogs and series hold on to it.
  */
-export function changePlannerEvent<T extends object>(event: T, change: Partial<Writable<T>> | ((event: Writable<T>) => void)): void {
-  if (typeof change === 'function') change(event as Writable<T>);
+export function changePlannerEvent<T extends object>(event: T, change: Partial<EventDraft<T>> | ((event: EventDraft<T>) => void)): void {
+  if (typeof change === 'function') change(event as EventDraft<T>);
   else Object.assign(event, change);
   touchPlannerEvents();
 }
 
-type Writable<T> = { -readonly [K in keyof T]: T[K] };
+/** An event that is not in the calendar yet, or a copy of one: it may be changed freely. */
+export type EventDraft<T> = { -readonly [K in keyof T]: T[K] };
 
 export const touchPlannerEvents = plannerDataRepository.touch;
 export const subscribeToPlannerEvents = plannerDataRepository.subscribe;

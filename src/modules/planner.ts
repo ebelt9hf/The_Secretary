@@ -44,7 +44,7 @@ import type {
   PlannerWorkstreamChipInfo,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
-import { addPlannerEvents, setPlannerEvents } from '../store/domain/plannerDataStore';
+import { addPlannerEvents, changePlannerEvent, setPlannerEvents, type EventDraft } from '../store/domain/plannerDataStore';
 
 // ─── File-Local Types & Legacy Global Declarations ──────────────────────────
 
@@ -457,7 +457,7 @@ declare function populateCollaboratorMultiPicker(containerId: string, ids?: unkn
 declare function readCollaboratorMultiPicker(containerId: string): string[];
 declare function resolveColleagueId(nameOrId: string, opts?: Record<string, unknown>): string;
 declare function getColleagueLabelById(id: string, fallback?: string): string;
-declare function normalizePlannerCollaboratorIds(idsOrNames: unknown[], optsOrNames?: Record<string, unknown> | string[]): string[];
+declare function normalizePlannerCollaboratorIds(idsOrNames: readonly unknown[], optsOrNames?: Record<string, unknown> | string[]): string[];
 declare function getPlannerCollaboratorLabelsByIds(ids: unknown[], names?: string[]): string[];
 declare function pruneUnusedAutoCreatedColleagues(): boolean;
 declare function isAskedByManagerChain(todo: PlannerTodoItem): boolean;
@@ -880,7 +880,7 @@ function togglePlannerTypeFilter(type: string) {
 plWin().togglePlannerTypeFilter = togglePlannerTypeFilter;
 
 /** A copy is an event of its own: with the rule or the id of the series it would repeat the series a second time. */
-function detachPlannerEventCopy(copy: PlannerEventItem): void {
+function detachPlannerEventCopy(copy: EventDraft<PlannerEventItem>): void {
   delete copy.recurrenceRule;
   delete copy.recurrenceId;
   delete copy.recurrenceExceptions;
@@ -892,7 +892,7 @@ function duplicatePlannerEventById(id: string) {
   const evt = plannerEvents.find(e => e.id === id);
   if (!evt) return;
   pushPlannerUndoState('Duplicate event');
-  const clone = JSON.parse(JSON.stringify(evt)) as PlannerEventItem;
+  const clone = JSON.parse(JSON.stringify(evt)) as EventDraft<PlannerEventItem>;
   clone.id = 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
   detachPlannerEventCopy(clone);
   const startMins = timeToMinutes(clone.startTime);
@@ -2454,14 +2454,14 @@ function _startPlannerEventResize(e: MouseEvent, eventId: string, edge: string) 
     tooltip.remove();
     if (!card || !evObj) return;
     if (isBottom && card._pendingEndTime && card._pendingEndTime !== evObj.endTime) {
-      if (isTimeInvalid) evObj.startTime = minutesToTime(anchorStartMin);
-      evObj.endTime = card._pendingEndTime;
+      if (isTimeInvalid) changePlannerEvent(evObj, { startTime: minutesToTime(anchorStartMin) });
+      changePlannerEvent(evObj, { endTime: card._pendingEndTime });
       delete card._pendingEndTime;
       savePlanner();
       renderPlanner();
     } else if (!isBottom && card._pendingStartTime && card._pendingStartTime !== evObj.startTime) {
-      evObj.startTime = card._pendingStartTime;
-      if (isTimeInvalid) evObj.endTime = minutesToTime(anchorEndMin);
+      changePlannerEvent(evObj, { startTime: card._pendingStartTime });
+      if (isTimeInvalid) changePlannerEvent(evObj, { endTime: minutesToTime(anchorEndMin) });
       delete card._pendingStartTime;
       savePlanner();
       renderPlanner();
@@ -2533,9 +2533,9 @@ function renderPlannerInspector() {
     }
   } else if ((event.group_tags && event.group_tags.length) || (event.major_topic_tags && event.major_topic_tags.length) || (event.topic_tags && event.topic_tags.length)) {
     hasNoteOrCustom = true;
-    eventGroupTags = event.group_tags || [];
-    eventMajorTags = event.major_topic_tags || [];
-    eventTopicTags = event.topic_tags || [];
+    eventGroupTags = [...(event.group_tags || [])];
+    eventMajorTags = [...(event.major_topic_tags || [])];
+    eventTopicTags = [...(event.topic_tags || [])];
     tags = [...new Set([...eventGroupTags, ...eventMajorTags, ...eventTopicTags])];
   } else if (event.type === 'todo' && event.todoId) {
     todoId = event.todoId;
@@ -2865,12 +2865,12 @@ async function setPlannerEventAssociatedNote(eventId: string, noteId: string, sh
     : normalizePlannerLinkedNoteIds(before.filter(id => id !== targetNoteId), primary).filter(id => id !== primary);
 
   if (JSON.stringify(before) === JSON.stringify(next)) return false;
-  event.linkedNoteIds = next;
+  changePlannerEvent(event, { linkedNoteIds: next });
 
   if (type === 'call' || type === 'sync') {
     (plannerEvents || []).forEach(pe => {
       if (pe.type === 'prep' && pe.prepForEventId === event.id) {
-        pe.linkedNoteIds = normalizePlannerLinkedNoteIds(next, pe.noteId || '').filter(id => id !== String(pe.noteId || '').trim());
+        changePlannerEvent(pe, { linkedNoteIds: normalizePlannerLinkedNoteIds(next, pe.noteId || '').filter(id => id !== String(pe.noteId || '').trim()) });
       }
     });
   }
@@ -2894,7 +2894,7 @@ async function syncPlannerAssociationsFromNote(noteId: string, { addedNoteId = '
     if (nextNoteId && nextNoteId !== sourceNoteId && type !== 'ooo' && type !== 'custom') {
       const nextLinkedNotes = normalizePlannerLinkedNoteIds([...(Array.isArray(event.linkedNoteIds) ? event.linkedNoteIds : []), nextNoteId], sourceNoteId);
       if (JSON.stringify(nextLinkedNotes) !== JSON.stringify(event.linkedNoteIds || [])) {
-        event.linkedNoteIds = nextLinkedNotes;
+        changePlannerEvent(event, { linkedNoteIds: nextLinkedNotes });
         changed = true;
       }
     }
@@ -2902,7 +2902,7 @@ async function syncPlannerAssociationsFromNote(noteId: string, { addedNoteId = '
     if (!nextTodoId) return;
     if (type === 'todo') {
       if (!event.todoId) {
-        event.todoId = nextTodoId;
+        changePlannerEvent(event, { todoId: nextTodoId });
         changed = true;
       }
       return;
@@ -2910,7 +2910,7 @@ async function syncPlannerAssociationsFromNote(noteId: string, { addedNoteId = '
     if (type === 'call' || type === 'sync' || type === 'prep') {
       const nextLinkedTodos = normalizePlannerLinkedTodoIds([...(Array.isArray(event.linkedTodoIds) ? event.linkedTodoIds : []), nextTodoId]);
       if (JSON.stringify(nextLinkedTodos) !== JSON.stringify(event.linkedTodoIds || [])) {
-        event.linkedTodoIds = nextLinkedTodos;
+        changePlannerEvent(event, { linkedTodoIds: nextLinkedTodos });
         changed = true;
       }
     }
@@ -3105,7 +3105,8 @@ async function promptCancelOverlappingBlocs(oooEvent: PlannerEventItem): Promise
 // ─── End OOO full-day helpers ────────────────────────────────────────────────
 
 // Remove workstream from planner event
-async function removeWorkstreamFromPlannerEvent(event: PlannerEventItem | null | undefined, wsName: string, liveMajorsOverride: string[] | null = null): Promise<{ majorTags?: string[] }> {
+// These three get the dialog's own copy of the event; the calendar changes when the dialog is saved.
+async function removeWorkstreamFromPlannerEvent(event: EventDraft<PlannerEventItem> | null | undefined, wsName: string, liveMajorsOverride: string[] | null = null): Promise<{ majorTags?: string[] }> {
   if (!event) return {};
   const cleanTarget = String(wsName || '').trim().toLowerCase();
   const currentList = Array.isArray(event.workstreams)
@@ -3116,11 +3117,9 @@ async function removeWorkstreamFromPlannerEvent(event: PlannerEventItem | null |
   event.workstreams = updated;
   event.workstream = updated.join(', ');
 
-  if (!Array.isArray(event.excluded_workstreams)) {
-    event.excluded_workstreams = [];
-  }
-  if (!event.excluded_workstreams.some(w => w.toLowerCase() === cleanTarget)) {
-    event.excluded_workstreams.push(wsName);
+  const excluded = Array.isArray(event.excluded_workstreams) ? event.excluded_workstreams : [];
+  if (!excluded.some(w => w.toLowerCase() === cleanTarget)) {
+    event.excluded_workstreams = [...excluded, wsName];
   }
 
   const domMajors = Array.isArray(liveMajorsOverride)
@@ -3141,7 +3140,7 @@ async function removeWorkstreamFromPlannerEvent(event: PlannerEventItem | null |
 plWin().removeWorkstreamFromPlannerEvent = removeWorkstreamFromPlannerEvent;
 
 // Assign planner event to workstream and fill tags from favored selection group
-async function assignPlannerEventToWorkstream(event: PlannerEventItem | null | undefined, wsName: string): Promise<{ groupTags?: string[]; majorTags?: string[]; topicTags?: string[] }> {
+async function assignPlannerEventToWorkstream(event: EventDraft<PlannerEventItem> | null | undefined, wsName: string): Promise<{ groupTags?: string[]; majorTags?: string[]; topicTags?: string[] }> {
   if (!event) return {};
 
   const patch: { groupTags?: string[]; majorTags?: string[]; topicTags?: string[] } = {};
@@ -3211,7 +3210,7 @@ async function assignPlannerEventToWorkstream(event: PlannerEventItem | null | u
 plWin().assignPlannerEventToWorkstream = assignPlannerEventToWorkstream;
 
 function _detectPlannerEventWorkstreamChips(
-  event: PlannerEventItem | null | undefined,
+  event: EventDraft<PlannerEventItem> | null | undefined,
   values?: { groupTags?: string[]; majorTags?: string[]; topicTags?: string[] } | null
 ): PlannerWorkstreamChipInfo[] {
   const liveGroups = Array.isArray(values?.groupTags) ? values.groupTags : (event?.group_tags || []);
@@ -3302,7 +3301,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
       : 'call';
   }
 
-  const event: PlannerEventItem = isEdit
+  const event: EventDraft<PlannerEventItem> = isEdit
     ? {
         ...prefill,
         id: String(prefill.id || ''),
@@ -3354,18 +3353,18 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
   if (!event.recurrenceId && event.recurrenceRule) {
     event.recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     const existing = (plannerEvents || []).find(e => e && e.id === event.id);
-    if (existing) existing.recurrenceId = event.recurrenceId;
+    if (existing) changePlannerEvent(existing, { recurrenceId: event.recurrenceId });
   }
   if (!event.recurrenceId && isEdit) {
     const candidateParent = (plannerEvents || []).find(p => p && p.id !== event.id && p.recurrenceRule && p.type === event.type && p.title === event.title && typeof shouldEventOccurOnDate === 'function' && shouldEventOccurOnDate(p, event.date));
     if (candidateParent) {
       if (!candidateParent.recurrenceId) {
-        candidateParent.recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        changePlannerEvent(candidateParent, { recurrenceId: 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) });
       }
       event.recurrenceId = candidateParent.recurrenceId;
       parentEvent = candidateParent;
       const existing = (plannerEvents || []).find(e => e && e.id === event.id);
-      if (existing) existing.recurrenceId = event.recurrenceId;
+      if (existing) changePlannerEvent(existing, { recurrenceId: event.recurrenceId });
     }
   }
   if (event.recurrenceId && !parentEvent) {
@@ -3392,7 +3391,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
       if ((!Array.isArray(event.collaboratorIds) || event.collaboratorIds.length === 0) && Array.isArray(event.collaborators)) {
         event.collaboratorIds = (typeof normalizePlannerCollaboratorIds === 'function')
           ? normalizePlannerCollaboratorIds(event.collaborators, { allowCreate: false })
-          : event.collaborators;
+          : [...event.collaborators];
       }
       if (Array.isArray(event.collaboratorIds) && event.collaboratorIds.length > 0 && typeof getPlannerCollaboratorLabelsByIds === 'function') {
         event.collaborators = getPlannerCollaboratorLabelsByIds(event.collaboratorIds);
@@ -3696,7 +3695,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
         event.tags = [...new Set([...groupTags, ...majorTags, ...topicTags])];
         event.linkedNoteIds = normalizePlannerLinkedNoteIds([newNoteId, ...(event.linkedNoteIds || [])], newNoteId);
         const liveEv = (isEdit && Array.isArray(plannerEvents)) ? plannerEvents.find(e => e && e.id === event.id) : null;
-        if (liveEv && liveEv !== event) Object.assign(liveEv, { noteId: event.noteId, group_tags: event.group_tags, major_topic_tags: event.major_topic_tags, topic_tags: event.topic_tags, tags: event.tags, linkedNoteIds: event.linkedNoteIds });
+        if (liveEv && liveEv !== event) changePlannerEvent(liveEv, { noteId: event.noteId, group_tags: event.group_tags, major_topic_tags: event.major_topic_tags, topic_tags: event.topic_tags, tags: event.tags, linkedNoteIds: event.linkedNoteIds });
         if (liveEv) { renderPlanner(); if (typeof renderPlannerInspector === 'function') renderPlannerInspector(); }
         renderFilterChips();
         void Promise.all([
@@ -3945,13 +3944,17 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
           pendingPrimaryNoteTransferByNoteId.forEach((ownerEventId, transferredNoteId) => {
             const owner = (plannerEvents || []).find(pe => String(pe?.id || '').trim() === String(ownerEventId || '').trim());
             if (!owner || String(owner.noteId || '').trim() !== String(transferredNoteId || '').trim()) return;
-            owner.noteId = '';
-            owner.linkedNoteIds = normalizePlannerLinkedNoteIds(owner.linkedNoteIds || []).filter(id => id !== transferredNoteId);
+            changePlannerEvent(owner, {
+              noteId: '',
+              linkedNoteIds: normalizePlannerLinkedNoteIds(owner.linkedNoteIds || []).filter(id => id !== transferredNoteId),
+            });
             if (owner.type === 'call' || owner.type === 'sync') {
               plannerEvents.forEach(pe => {
                 if (pe.type === 'prep' && pe.prepForEventId === owner.id) {
-                  pe.noteId = '';
-                  pe.linkedNoteIds = normalizePlannerLinkedNoteIds(pe.linkedNoteIds || []).filter(id => id !== transferredNoteId);
+                  changePlannerEvent(pe, {
+                    noteId: '',
+                    linkedNoteIds: normalizePlannerLinkedNoteIds(pe.linkedNoteIds || []).filter(id => id !== transferredNoteId),
+                  });
                 }
               });
             }
@@ -3961,9 +3964,11 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
         if (type === 'call' || type === 'sync') {
           plannerEvents.forEach(e => {
             if (e.type === 'prep' && e.prepForEventId === event.id) {
-              e.noteId = event.noteId || '';
-              e.linkedNoteIds = getPlannerEventLinkedNoteIds(event);
-              e.linkedTodoIds = normalizePlannerLinkedTodoIds(event.linkedTodoIds || []);
+              changePlannerEvent(e, {
+                noteId: event.noteId || '',
+                linkedNoteIds: getPlannerEventLinkedNoteIds(event),
+                linkedTodoIds: normalizePlannerLinkedTodoIds(event.linkedTodoIds || []),
+              });
             }
           });
         }
@@ -4682,14 +4687,16 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
       const yesterday = parseLocalDateValue(todayStr);
       if (yesterday) {
         yesterday.setDate(yesterday.getDate() - 1);
-        masterEvent.recurrenceRule = { ...oldRule, until: formatLocalDateValue(yesterday) };
+        changePlannerEvent(masterEvent, { recurrenceRule: { ...oldRule, until: formatLocalDateValue(yesterday) } });
       }
-      firstUpcoming.recurrenceRule = rule;
-      firstUpcoming.recurrenceExceptions = [...(masterEvent.recurrenceExceptions || [])];
+      changePlannerEvent(firstUpcoming, {
+        recurrenceRule: rule,
+        recurrenceExceptions: [...(masterEvent.recurrenceExceptions || [])],
+      });
       activeMasterForRecurrence = firstUpcoming;
     }
   } else if (masterEvent.recurrenceRule && updatedRule) {
-    masterEvent.recurrenceRule = updatedRule;
+    changePlannerEvent(masterEvent, { recurrenceRule: updatedRule });
   }
 
   // Keep track of modified events and notes to synchronize
@@ -4704,8 +4711,7 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
 
     // 1. Basic properties (title & type) apply only if title/type was changed
     if (isTitleDirty && shouldUpdateSession(ev, scopeTitle, false)) {
-      ev.title = newTitle;
-      ev.type = newType;
+      changePlannerEvent(ev, { title: newTitle, type: newType });
       touched = true;
     }
 
@@ -4713,8 +4719,7 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
     const isDurationDrifted = (_calcDurationMins(ev.startTime, ev.endTime) !== originalDuration);
     const isScheduleDrifted = Boolean((ev.startTime !== originalStartTime) || ev.isRescheduled || (ev.originalDate && ev.originalDate !== ev.date));
     if (isScheduleDirty && shouldUpdateSession(ev, scopeSchedule, isScheduleDrifted || isDurationDrifted)) {
-      ev.startTime = newStartTime;
-      ev.endTime = newEndTime;
+      changePlannerEvent(ev, { startTime: newStartTime, endTime: newEndTime });
       touched = true;
     }
 
@@ -4725,10 +4730,12 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
       baseGroupCanonical.some((t, i) => t !== evGroupCanonical[i]);
 
     if (isTagsDirty && shouldUpdateSession(ev, scopeTags, isTagsDrifted)) {
-      ev.group_tags = [...newGroupTags];
-      ev.major_topic_tags = [...newMajorTags];
-      ev.topic_tags = [...newTopicTags];
-      ev.tags = [...newTags];
+      changePlannerEvent(ev, {
+        group_tags: [...newGroupTags],
+        major_topic_tags: [...newMajorTags],
+        topic_tags: [...newTopicTags],
+        tags: [...newTags],
+      });
       touched = true;
       if (ev.noteId) notesToSync.add(ev);
     }
@@ -4740,14 +4747,13 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
       baseCollabCanonical.some((c, i) => c !== evCollabCanonical[i]);
 
     if (isCollabDirty && shouldUpdateSession(ev, scopeCollab, isCollabDrifted)) {
-      ev.collaboratorIds = [...normalizedCollabIds];
-      ev.collaborators = [...newCollabs];
+      changePlannerEvent(ev, { collaboratorIds: [...normalizedCollabIds], collaborators: [...newCollabs] });
       touched = true;
     }
 
     // 5. Note Template applies only if template was changed
     if (isTemplateDirty && shouldUpdateSession(ev, scopeTemplate, false)) {
-      ev.noteTemplateId = newTemplateId;
+      changePlannerEvent(ev, { noteTemplateId: newTemplateId });
       touched = true;
     }
 
@@ -4763,13 +4769,11 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
       if (pe && pe.type === 'prep' && pe.prepForEventId) {
         if (scopeSchedule === 'coming') {
           if (upcomingEventIds.has(pe.prepForEventId)) {
-            pe.startTime = newPrepStart;
-            pe.endTime = newPrepEnd;
+            changePlannerEvent(pe, { startTime: newPrepStart, endTime: newPrepEnd });
           }
         } else if (scopeSchedule === 'all_history') {
           if (seriesEvents.some(e => e.id === pe.prepForEventId)) {
-            pe.startTime = newPrepStart;
-            pe.endTime = newPrepEnd;
+            changePlannerEvent(pe, { startTime: newPrepStart, endTime: newPrepEnd });
           }
         }
       }
@@ -4955,7 +4959,7 @@ async function deletePlannerEvent(eventId: string): Promise<void> {
       } else {
         const parent = findPlannerSeriesRuleEvent(recurrenceId, event.date);
         if (parent && event.date) {
-          parent.recurrenceExceptions = Array.from(new Set([...(parent.recurrenceExceptions || []), event.date]));
+          changePlannerEvent(parent, { recurrenceExceptions: Array.from(new Set([...(parent.recurrenceExceptions || []), event.date])) });
         }
       }
       setPlannerEvents(plannerEvents.filter(e => e.id !== eventId && !(shouldRemoveLinkedPrep && e.type === 'prep' && e.prepForEventId === event.id)));
@@ -4980,7 +4984,7 @@ async function deletePlannerEvent(eventId: string): Promise<void> {
         const limitDate = parseLocalDateValue(targetDate);
         if (limitDate) {
           limitDate.setDate(limitDate.getDate() - 1);
-          parent.recurrenceRule = { ...parent.recurrenceRule, until: formatLocalDateValue(limitDate) };
+          changePlannerEvent(parent, { recurrenceRule: { ...parent.recurrenceRule, until: formatLocalDateValue(limitDate) } });
         }
       }
     }
@@ -5151,13 +5155,11 @@ async function createNoteForPlannerTodo(todoId: string): Promise<void> {
     if (selectedPlannerEventId) {
       const event = plannerEvents.find(e => e.id === selectedPlannerEventId);
       if (event && event.todoId === todoId) {
-        event.noteId = noteId;
-        event.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId], noteId);
+        changePlannerEvent(event, { noteId, linkedNoteIds: normalizePlannerLinkedNoteIds([noteId], noteId) });
         if (event.type === 'call' || event.type === 'sync') {
           plannerEvents.forEach(pe => {
             if (pe.type === 'prep' && pe.prepForEventId === event.id) {
-              pe.noteId = noteId;
-              pe.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId], noteId);
+              changePlannerEvent(pe, { noteId, linkedNoteIds: normalizePlannerLinkedNoteIds([noteId], noteId) });
             }
           });
         }
@@ -5209,13 +5211,11 @@ async function associateNoteWithPlannerTodo(todoId: string, noteId: string): Pro
     if (selectedPlannerEventId) {
       const event = plannerEvents.find(e => e.id === selectedPlannerEventId);
       if (event && event.todoId === todoId) {
-        event.noteId = noteId;
-        event.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId], noteId);
+        changePlannerEvent(event, { noteId, linkedNoteIds: normalizePlannerLinkedNoteIds([noteId], noteId) });
         if (event.type === 'call' || event.type === 'sync') {
           plannerEvents.forEach(pe => {
             if (pe.type === 'prep' && pe.prepForEventId === event.id) {
-              pe.noteId = noteId;
-              pe.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId], noteId);
+              changePlannerEvent(pe, { noteId, linkedNoteIds: normalizePlannerLinkedNoteIds([noteId], noteId) });
             }
           });
         }
@@ -5357,14 +5357,14 @@ async function removePlannerInspectorNoteAssociation(eventId: string, noteId: st
   if (!event || !targetNoteId) return;
 
   if (String(event.noteId || '').trim() === targetNoteId) {
-    event.noteId = '';
+    changePlannerEvent(event, { noteId: '' });
   }
-  event.linkedNoteIds = normalizePlannerLinkedNoteIds((event.linkedNoteIds || []).filter(id => String(id || '').trim() !== targetNoteId), event.noteId || '');
+  changePlannerEvent(event, { linkedNoteIds: normalizePlannerLinkedNoteIds((event.linkedNoteIds || []).filter(id => String(id || '').trim() !== targetNoteId), event.noteId || '') });
 
   if (event.type === 'call' || event.type === 'sync') {
     (plannerEvents || []).forEach(pe => {
       if (pe.type === 'prep' && pe.prepForEventId === event.id) {
-        pe.linkedNoteIds = normalizePlannerLinkedNoteIds((pe.linkedNoteIds || []).filter(id => String(id || '').trim() !== targetNoteId), pe.noteId || '');
+        changePlannerEvent(pe, { linkedNoteIds: normalizePlannerLinkedNoteIds((pe.linkedNoteIds || []).filter(id => String(id || '').trim() !== targetNoteId), pe.noteId || '') });
       }
     });
   }
@@ -5380,9 +5380,9 @@ async function removePlannerInspectorTodoAssociation(eventId: string, todoId: st
   if (!event || !targetTodoId) return;
 
   if (String(event.todoId || '').trim() === targetTodoId) {
-    event.todoId = '';
+    changePlannerEvent(event, { todoId: '' });
   }
-  event.linkedTodoIds = normalizePlannerLinkedTodoIds((event.linkedTodoIds || []).filter(id => String(id || '').trim() !== targetTodoId), event.todoId || '');
+  changePlannerEvent(event, { linkedTodoIds: normalizePlannerLinkedTodoIds((event.linkedTodoIds || []).filter(id => String(id || '').trim() !== targetTodoId), event.todoId || '') });
 
   await savePlanner();
   renderPlanner();
@@ -5502,7 +5502,7 @@ function showPlannerEventContextMenu(e: MouseEvent, eventId: string): boolean {
   // Auto-heal recurrence linkage before rendering either React or fallback menu
   let seriesRecId = event?.recurrenceId;
   if (!seriesRecId && event?.recurrenceRule) {
-    event.recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    changePlannerEvent(event, { recurrenceId: 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) });
     seriesRecId = event.recurrenceId;
     if (typeof savePlanner === 'function') savePlanner();
   }
@@ -5514,9 +5514,9 @@ function showPlannerEventContextMenu(e: MouseEvent, eventId: string): boolean {
     ));
     if (candidateParent) {
       if (!candidateParent.recurrenceId) {
-        candidateParent.recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        changePlannerEvent(candidateParent, { recurrenceId: 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) });
       }
-      event.recurrenceId = candidateParent.recurrenceId;
+      changePlannerEvent(event, { recurrenceId: candidateParent.recurrenceId });
       seriesRecId = event.recurrenceId;
       if (typeof savePlanner === 'function') savePlanner();
     }
@@ -5927,7 +5927,7 @@ async function _plannerCloneMouseClick(e: MouseEvent): Promise<void> {
   const startTime = minutesToTime(startMin);
   const endTime = minutesToTime(startMin + durationMins);
 
-  const newEvent: PlannerEventItem = {
+  const newEvent: EventDraft<PlannerEventItem> = {
     ...(JSON.parse(JSON.stringify(sourceEvent)) as PlannerEventItem),
     id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
     date: dateStr,
@@ -6136,9 +6136,7 @@ async function handlePlannerDayColDrop(e: DragEvent, dateStr: string): Promise<v
 
         pushPlannerUndoState('Reschedule event');
 
-        evt.date = dateStr;
-        evt.startTime = startTimeStr;
-        evt.endTime = newEndTimeStr;
+        changePlannerEvent(evt, { date: dateStr, startTime: startTimeStr, endTime: newEndTimeStr });
 
         if (prevDate !== dateStr) {
           recordPlannerSeriesMoveException(evt, prevDate, dateStr);
@@ -6151,9 +6149,11 @@ async function handlePlannerDayColDrop(e: DragEvent, dateStr: string): Promise<v
           const peStartMin = timeToMinutes(pe.startTime) + callDiffMin;
           const peEndMin = timeToMinutes(pe.endTime) + callDiffMin;
           const prevPrepDate = pe.date;
-          pe.date = shiftPlannerPrepDate(pe.date, prevDate, dateStr);
-          pe.startTime = minutesToTime(peStartMin);
-          pe.endTime = minutesToTime(peEndMin);
+          changePlannerEvent(pe, {
+            date: shiftPlannerPrepDate(pe.date, prevDate, dateStr),
+            startTime: minutesToTime(peStartMin),
+            endTime: minutesToTime(peEndMin),
+          });
           if (prevPrepDate !== pe.date) {
             recordPlannerSeriesMoveException(pe, prevPrepDate, pe.date);
           }
@@ -6460,8 +6460,10 @@ function passOnPlannerSeriesRule(event: PlannerEventItem): void {
     const start = parseLocalDateValue(rule.startDate);
     if (start) rule.weekdays = [start.getDay()];
   }
-  next.recurrenceRule = rule;
-  next.recurrenceExceptions = Array.from(new Set([...(event.recurrenceExceptions || []), event.date || ''])).filter(Boolean);
+  changePlannerEvent(next, {
+    recurrenceRule: rule,
+    recurrenceExceptions: Array.from(new Set([...(event.recurrenceExceptions || []), event.date || ''])).filter(Boolean),
+  });
 }
 
 function shouldEventOccurOnDate(parent: PlannerEventItem, dateStr: string): boolean {
@@ -6564,7 +6566,7 @@ function precreateRecurringEventsForWeek(days: string[], options: { skipSave?: b
 
   for (const parent of parents) {
     if (!parent.recurrenceId) {
-      parent.recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      changePlannerEvent(parent, { recurrenceId: 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) });
       changed = true;
     }
     const exceptions = new Set(Array.isArray(parent.recurrenceExceptions) ? parent.recurrenceExceptions : []);
@@ -6649,7 +6651,7 @@ async function _saveContinueWorkFollowUp(
   let recurrenceId = sourceEvent.recurrenceId;
   if (!recurrenceId) {
     recurrenceId = 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-    sourceEvent.recurrenceId = recurrenceId;
+    changePlannerEvent(sourceEvent, { recurrenceId });
   }
 
   const noteId = linkNote ? (sourceEvent.noteId || '') : '';
@@ -6738,8 +6740,7 @@ async function openNoteForEvent(event: PlannerEventItem | null | undefined): Pro
 
   if (event.type === 'custom' || event.type === 'personal') {
     if (event.noteId || (Array.isArray(event.linkedNoteIds) && event.linkedNoteIds.length > 0)) {
-      event.noteId = '';
-      event.linkedNoteIds = [];
+      changePlannerEvent(event, { noteId: '', linkedNoteIds: [] });
       savePlanner();
       renderPlanner();
     }
@@ -6755,12 +6756,16 @@ async function openNoteForEvent(event: PlannerEventItem | null | undefined): Pro
       const sharedNoteId = prepNoteId || mainNoteId;
 
       if (sharedNoteId && prepNoteId !== sharedNoteId) {
-        event.noteId = sharedNoteId;
-        event.linkedNoteIds = normalizePlannerLinkedNoteIds([sharedNoteId, ...(event.linkedNoteIds || [])], sharedNoteId);
+        changePlannerEvent(event, {
+          noteId: sharedNoteId,
+          linkedNoteIds: normalizePlannerLinkedNoteIds([sharedNoteId, ...(event.linkedNoteIds || [])], sharedNoteId),
+        });
       }
       if (sharedNoteId && mainNoteId !== sharedNoteId) {
-        mainEv.noteId = sharedNoteId;
-        mainEv.linkedNoteIds = normalizePlannerLinkedNoteIds([sharedNoteId, ...(mainEv.linkedNoteIds || [])], sharedNoteId);
+        changePlannerEvent(mainEv, {
+          noteId: sharedNoteId,
+          linkedNoteIds: normalizePlannerLinkedNoteIds([sharedNoteId, ...(mainEv.linkedNoteIds || [])], sharedNoteId),
+        });
       }
 
       if (sharedNoteId) {
@@ -6829,15 +6834,16 @@ async function openNoteForEvent(event: PlannerEventItem | null | undefined): Pro
 
         // Bloc: new note becomes primary; the origin note (if any) is kept as an associated note.
         const originNoteId = String(todo.noteId || '').trim();
-        event.noteId = noteId;
-        event.linkedNoteIds = normalizePlannerLinkedNoteIds(
-          [noteId, ...(originNoteId ? [originNoteId] : []), ...(event.linkedNoteIds || [])],
-          noteId
-        );
+        changePlannerEvent(event, {
+          noteId,
+          linkedNoteIds: normalizePlannerLinkedNoteIds(
+            [noteId, ...(originNoteId ? [originNoteId] : []), ...(event.linkedNoteIds || [])],
+            noteId
+          ),
+        });
         const liveTodoEv = Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === event.id) : null;
         if (liveTodoEv && liveTodoEv !== event) {
-          liveTodoEv.noteId = event.noteId;
-          liveTodoEv.linkedNoteIds = [...event.linkedNoteIds];
+          changePlannerEvent(liveTodoEv, { noteId: event.noteId, linkedNoteIds: [...(event.linkedNoteIds || [])] });
         }
 
         // Task: keep the origin note as its primary; add the new note as an associated note.
@@ -6889,7 +6895,7 @@ async function openNoteForEvent(event: PlannerEventItem | null | undefined): Pro
   if (targetNoteId) {
     const note = getNoteById(targetNoteId);
     if (note) {
-      if (!event.noteId && note.id) event.noteId = note.id;
+      if (!event.noteId && note.id) changePlannerEvent(event, { noteId: note.id });
       if (typeof syncTagsBetweenBlocAndNote === 'function') {
         Promise.resolve(syncTagsBetweenBlocAndNote(event, note)).catch((err: unknown) => console.warn('Tag sync failed:', err));
       }
@@ -6897,9 +6903,9 @@ async function openNoteForEvent(event: PlannerEventItem | null | undefined): Pro
       return;
     } else {
       // Stale note reference pointing to deleted note: clean up immediately
-      if (event.noteId === targetNoteId) event.noteId = '';
+      if (event.noteId === targetNoteId) changePlannerEvent(event, { noteId: '' });
       if (Array.isArray(event.linkedNoteIds)) {
-        event.linkedNoteIds = event.linkedNoteIds.filter(id => id !== targetNoteId);
+        changePlannerEvent(event, { linkedNoteIds: event.linkedNoteIds.filter(id => id !== targetNoteId) });
       }
     }
   }
@@ -6940,9 +6946,9 @@ async function openNoteForEvent(event: PlannerEventItem | null | undefined): Pro
     path: notePath,
     title: noteTitle,
     date: event.date,
-    group_tags: event.group_tags || [],
-    major_topic_tags: event.major_topic_tags || [],
-    topic_tags: event.topic_tags || [],
+    group_tags: [...(event.group_tags || [])],
+    major_topic_tags: [...(event.major_topic_tags || [])],
+    topic_tags: [...(event.topic_tags || [])],
     extra_tags: [],
     mainHTML
   };
@@ -6958,23 +6964,22 @@ async function openNoteForEvent(event: PlannerEventItem | null | undefined): Pro
 
     upsertManifest(note);
 
-    event.noteId = noteId;
+    changePlannerEvent(event, { noteId });
     const isNoteValid = (id: string): boolean => Boolean(id && (typeof getNoteById === 'function' ? !!getNoteById(id) : ((typeof manifest !== 'undefined' && Array.isArray(manifest)) ? manifest.some(m => m && m.id === id) : false)));
     const validExistingLinked = (event.linkedNoteIds || []).filter(isNoteValid);
-    event.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId, ...validExistingLinked], noteId);
+    changePlannerEvent(event, { linkedNoteIds: normalizePlannerLinkedNoteIds([noteId, ...validExistingLinked], noteId) });
     const liveEv = Array.isArray(plannerEvents) ? plannerEvents.find(e => e && e.id === event.id) : null;
     if (liveEv && liveEv !== event) {
-      liveEv.noteId = event.noteId;
-      liveEv.linkedNoteIds = [...event.linkedNoteIds];
+      changePlannerEvent(liveEv, { noteId: event.noteId, linkedNoteIds: [...(event.linkedNoteIds || [])] });
     }
 
     // Propagate noteId and linkedNoteIds to linked prep events
     if (event.type === 'call' || event.type === 'sync') {
       plannerEvents.forEach(pe => {
         if (pe.type === 'prep' && pe.prepForEventId === event.id) {
-          pe.noteId = noteId;
+          changePlannerEvent(pe, { noteId });
           const peValidLinked = (pe.linkedNoteIds || []).filter(isNoteValid);
-          pe.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId, ...peValidLinked], noteId);
+          changePlannerEvent(pe, { linkedNoteIds: normalizePlannerLinkedNoteIds([noteId, ...peValidLinked], noteId) });
         }
       });
     }
@@ -7144,7 +7149,7 @@ async function quickCreateCallAndOpenNote(customTitle = ''): Promise<void> {
     
     const eventId = 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     const eventTitle = typeof customTitle === 'string' && customTitle.trim() ? customTitle.trim() : ('Call ' + startTime);
-    const newEvent: PlannerEventItem = {
+    const newEvent: EventDraft<PlannerEventItem> = {
       id: eventId,
       type: 'call',
       title: eventTitle,

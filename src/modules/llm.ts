@@ -32,7 +32,7 @@ import type {
   NoteEditorAiActionState,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
-import { addPlannerEvents, setPlannerEvents } from '../store/domain/plannerDataStore';
+import { addPlannerEvents, setPlannerEvents, type EventDraft } from '../store/domain/plannerDataStore';
 
 interface LLMNoteRecord {
   id?: string;
@@ -7094,7 +7094,7 @@ Return ONLY a raw JSON object conforming exactly to this schema (no markdown wra
     'Agenda Structure Generation'
   );
 
-  const events: LLMPlannerEventRecord[] = agendaRes.parsed?.events || [];
+  const events: Array<EventDraft<LLMPlannerEventRecord>> = agendaRes.parsed?.events || [];
   console.log(`Step 3 complete. Generated ${events.length} events.`);
 
   const startLastWeekStr = formatDate(lastMon);
@@ -7123,7 +7123,7 @@ Return ONLY a raw JSON object conforming exactly to this schema (no markdown wra
   // Step 4: Generate meeting notes for Last Week and Current Week ONLY (Next Week is future scheduled blocks only)
   console.log(`Step 4: Generating meeting notes for past/present events with concurrency ${concurrency}... (Next week events will only have calendar blocks)`);
 
-  const processEvent = async (event: LLMPlannerEventRecord, workerIdx: number): Promise<void> => {
+  const processEvent = async (event: EventDraft<LLMPlannerEventRecord>, workerIdx: number): Promise<void> => {
     // Only generate meeting notes for past/present days (Last Week & Current Week), never for Next Week
     const isFutureNextWeek = Boolean(event.date && event.date > endCurrentWeekStr);
 

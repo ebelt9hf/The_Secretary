@@ -16,7 +16,7 @@ import type {
   PlannerAutoBalanceLimit,
   PlannerAutoBalanceScope,
 } from '../types/secretary';
-import { addPlannerEvents, setPlannerEvents } from '../store/domain/plannerDataStore';
+import { addPlannerEvents, changePlannerEvent, setPlannerEvents, type EventDraft } from '../store/domain/plannerDataStore';
 
 const _plannerDialogsBridge = plannerDialogsStoreBridge;
 
@@ -153,8 +153,8 @@ declare function t(key: string, params?: Record<string, unknown>): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function _renderPlannerBlocksForNote(noteId: string): void;
 declare function renderInspectorPanel(): Promise<void> | void;
-declare function normalizePlannerLinkedNoteIds(ids: unknown[], primaryId?: string): string[];
-declare function normalizePlannerLinkedTodoIds(ids: unknown[]): string[];
+declare function normalizePlannerLinkedNoteIds(ids: readonly unknown[], primaryId?: string): string[];
+declare function normalizePlannerLinkedTodoIds(ids: readonly unknown[]): string[];
 declare function loadPlannerProposals(): Promise<void>;
 declare function broadcastSync(msg: { type: string }): void;
 
@@ -606,7 +606,7 @@ function duplicatePlannerSelectedEvent(): void {
   const evt = plannerEvents.find(e => e.id === selectedPlannerEventId);
   if (!evt) return;
   pushPlannerUndoState('Duplicate event');
-  const clone = JSON.parse(JSON.stringify(evt)) as PlannerEventItem;
+  const clone = JSON.parse(JSON.stringify(evt)) as EventDraft<PlannerEventItem>;
   clone.id = 'evt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
   clone.title = t('planner.copyTitle', { title: clone.title || t('planner.event') });
   delete clone.recurrenceRule;
@@ -641,8 +641,10 @@ function nudgePlannerSelectedEventTime(deltaMins: number): void {
 
   const newStart = Math.max(0, Math.min(isOvernight ? 1439 : 1440 - dur, startMins + deltaMins));
   const newEnd = newStart + dur;
-  evt.startTime = minutesToTime(newStart);
-  evt.endTime = minutesToTime(newEnd > 1440 ? newEnd - 1440 : newEnd);
+  changePlannerEvent(evt, {
+    startTime: minutesToTime(newStart),
+    endTime: minutesToTime(newEnd > 1440 ? newEnd - 1440 : newEnd),
+  });
 
   void savePlanner();
   renderPlanner();
@@ -657,28 +659,24 @@ function recordPlannerSeriesMoveException(evt: PlannerEventItem | null | undefin
     ? parseLocalDateValue
     : (typeof window !== 'undefined' && typeof paWin().parseLocalDateValue === 'function' ? paWin().parseLocalDateValue! : ((s: string) => new Date(s)));
 
+  const excludeMovedDate = (holder: PlannerEventItem, seriesStart: string): void => changePlannerEvent(holder, (e) => {
+    const rule = { ...e.recurrenceRule! };
+    if (!rule.startDate) rule.startDate = seriesStart;
+    if (rule.unit === 'week' && (!Array.isArray(rule.weekdays) || rule.weekdays.length === 0)) {
+      const start = parseFn(seriesStart);
+      if (start) rule.weekdays = [start.getDay()];
+    }
+    e.recurrenceRule = rule;
+    const exceptions = Array.isArray(e.recurrenceExceptions) ? [...e.recurrenceExceptions] : [];
+    if (typeof shouldEventOccurOnDate === 'function' && shouldEventOccurOnDate(e, prevDate) && !exceptions.includes(prevDate)) {
+      exceptions.push(prevDate);
+    }
+    e.recurrenceExceptions = exceptions.filter(d => d !== newDate);
+  });
+
   // If this event itself is the master parent holding recurrenceRule
   if (evt.recurrenceRule) {
-    if (!evt.recurrenceRule.startDate) {
-      evt.recurrenceRule.startDate = prevDate;
-    }
-    if (evt.recurrenceRule.unit === 'week' && (!Array.isArray(evt.recurrenceRule.weekdays) || evt.recurrenceRule.weekdays.length === 0)) {
-      const prevD = parseFn(prevDate);
-      if (prevD) {
-        evt.recurrenceRule.weekdays = [prevD.getDay()];
-      }
-    }
-    if (!Array.isArray(evt.recurrenceExceptions)) {
-      evt.recurrenceExceptions = [];
-    }
-    if (typeof shouldEventOccurOnDate === 'function' && shouldEventOccurOnDate(evt, prevDate)) {
-      if (!evt.recurrenceExceptions.includes(prevDate)) {
-        evt.recurrenceExceptions.push(prevDate);
-      }
-    }
-    if (evt.recurrenceExceptions.includes(newDate)) {
-      evt.recurrenceExceptions = evt.recurrenceExceptions.filter(d => d !== newDate);
-    }
+    excludeMovedDate(evt, prevDate);
     return;
   }
 
@@ -686,26 +684,7 @@ function recordPlannerSeriesMoveException(evt: PlannerEventItem | null | undefin
   const parent = findPlannerSeriesRuleEvent(seriesRecId, prevDate);
   // A prep block shares the id of its call's series, but moving it does not change the dates of the calls
   if (parent && parent.recurrenceRule && (evt.type === 'prep') === (parent.type === 'prep')) {
-    if (!parent.recurrenceRule.startDate) {
-      parent.recurrenceRule.startDate = parent.date;
-    }
-    if (parent.recurrenceRule.unit === 'week' && (!Array.isArray(parent.recurrenceRule.weekdays) || parent.recurrenceRule.weekdays.length === 0)) {
-      const parentD = parseFn(parent.date);
-      if (parentD) {
-        parent.recurrenceRule.weekdays = [parentD.getDay()];
-      }
-    }
-    if (!Array.isArray(parent.recurrenceExceptions)) {
-      parent.recurrenceExceptions = [];
-    }
-    if (typeof shouldEventOccurOnDate === 'function' && shouldEventOccurOnDate(parent, prevDate)) {
-      if (!parent.recurrenceExceptions.includes(prevDate)) {
-        parent.recurrenceExceptions.push(prevDate);
-      }
-    }
-    if (parent.recurrenceExceptions.includes(newDate)) {
-      parent.recurrenceExceptions = parent.recurrenceExceptions.filter(d => d !== newDate);
-    }
+    excludeMovedDate(parent, parent.date);
   }
 }
 
@@ -719,7 +698,7 @@ function shiftPlannerSelectedEventDay(daysOffset: number): void {
   if (!d) return;
   d.setDate(d.getDate() + daysOffset);
   const newDate = formatLocalDateValue(d);
-  evt.date = newDate;
+  changePlannerEvent(evt, { date: newDate });
 
   if (prevDate !== newDate) {
     recordPlannerSeriesMoveException(evt, prevDate, newDate);
@@ -729,7 +708,7 @@ function shiftPlannerSelectedEventDay(daysOffset: number): void {
   const prepEvents = (plannerEvents || []).filter(pe => pe && pe.prepForEventId === evt.id);
   prepEvents.forEach(pe => {
     const prevPrepDate = pe.date;
-    pe.date = shiftPlannerPrepDate(prevPrepDate, prevDate, newDate);
+    changePlannerEvent(pe, { date: shiftPlannerPrepDate(prevPrepDate, prevDate, newDate) });
     if (prevPrepDate !== pe.date) {
       recordPlannerSeriesMoveException(pe, prevPrepDate, pe.date);
     }
@@ -750,12 +729,8 @@ function deletePlannerEventWithDissolve(eventId: string): void {
     } else if (target.recurrenceId) {
       const parent = findPlannerSeriesRuleEvent(target.recurrenceId, target.date);
       if (parent && target.date && (target.type === 'prep') === (parent.type === 'prep')) {
-        if (!Array.isArray(parent.recurrenceExceptions)) {
-          parent.recurrenceExceptions = [];
-        }
-        if (!parent.recurrenceExceptions.includes(target.date)) {
-          parent.recurrenceExceptions.push(target.date);
-        }
+        const exceptions = Array.isArray(parent.recurrenceExceptions) ? parent.recurrenceExceptions : [];
+        changePlannerEvent(parent, { recurrenceExceptions: [...new Set([...exceptions, target.date])] });
       }
     }
   };
@@ -835,7 +810,7 @@ function setPlannerEventDuration(eventId: string, durationMins: number): void {
   pushPlannerUndoState('Change duration');
   const startMin = timeToMinutes(evt.startTime);
   const endMin = Math.min(1440, startMin + durationMins);
-  evt.endTime = minutesToTime(endMin);
+  changePlannerEvent(evt, { endTime: minutesToTime(endMin) });
   void savePlanner();
   renderPlanner();
   toast((t('planner.durationUpdated') || 'Duration set to {mins}m').replace('{mins}', String(durationMins)));
@@ -845,7 +820,7 @@ function setPlannerEventType(eventId: string, newType: string): void {
   const evt = plannerEvents.find(e => e.id === eventId);
   if (!evt) return;
   pushPlannerUndoState('Change event type');
-  evt.type = newType;
+  changePlannerEvent(evt, { type: newType });
   void savePlanner();
   renderPlanner();
   toast(t('planner.typeUpdated') || 'Event category updated');
@@ -1382,7 +1357,7 @@ function refreshOverlayPlannerBlocksIfOpen(): void {
 
 function normalizePlannerEventsStrict(events: PlannerEventItem[]): { events: PlannerEventItem[]; mutated: boolean } {
   const source = Array.isArray(events) ? events : [];
-  const normalized: PlannerEventItem[] = source.map(e => ({ ...(e || {}) }));
+  const normalized: Array<EventDraft<PlannerEventItem>> = source.map(e => ({ ...(e || {}) }));
   let mutated = false;
 
   const validTypes = new Set(['call', 'sync', 'prep', 'todo', 'work', 'ooo', 'custom', 'personal']);
@@ -1444,7 +1419,7 @@ function normalizePlannerEventsStrict(events: PlannerEventItem[]): { events: Pla
     });
   };
 
-  const clearPrimaryForEvent = (event: PlannerEventItem, noteIdToClear: string): void => {
+  const clearPrimaryForEvent = (event: EventDraft<PlannerEventItem>, noteIdToClear: string): void => {
     if (!event) return;
     const beforePrimary = String(event.noteId || '');
     const nextLinked = normalizePlannerLinkedNoteIds(event.linkedNoteIds || []).filter(id => id !== noteIdToClear);
@@ -1541,7 +1516,7 @@ function normalizePlannerEventsStrict(events: PlannerEventItem[]): { events: Pla
   // Pass 2: enforce strict uniqueness: a note can be primary for only one bloc.
   interface OwnerEntry {
     idx: number;
-    event: PlannerEventItem;
+    event: EventDraft<PlannerEventItem>;
     distance: number;
   }
   const ownerByNoteId = new Map<string, OwnerEntry>();

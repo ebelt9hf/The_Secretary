@@ -16,7 +16,7 @@ import { closePlannerContextMenuStore } from '../store/plannerContextMenuStore';
 import { closeTodoContextMenuStore } from '../store/todosOverlaysStore';
 import { markdownToHtml, sanitizeHtml as sanitizeHtmlFromService } from '../services/richText';
 import { touchCollabData } from '../store/domain/collabDataStore';
-import { addPlannerEvents, touchPlannerEvents } from '../store/domain/plannerDataStore';
+import { addPlannerEvents, changePlannerEvent, touchPlannerEvents, type EventDraft } from '../store/domain/plannerDataStore';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 import type {
   AssignTagGroupEvaluation,
@@ -1271,11 +1271,11 @@ async function dedupeColleaguesWorkspaceData(options: { persist?: boolean } = {}
       const prevIds = Array.isArray(event.collaboratorIds) ? event.collaboratorIds : [];
       const prevNames = Array.isArray(event.collaborators) ? event.collaborators : [];
       if (prevIds.length !== nextIds.length || prevIds.some((id, idx) => id !== nextIds[idx])) {
-        event.collaboratorIds = nextIds;
+        changePlannerEvent(event, { collaboratorIds: nextIds });
         plannerChanged = true;
       }
       if (prevNames.length !== nextNames.length || prevNames.some((name, idx) => name !== nextNames[idx])) {
-        event.collaborators = nextNames;
+        changePlannerEvent(event, { collaborators: nextNames });
         plannerChanged = true;
       }
     });
@@ -1394,11 +1394,11 @@ async function migrateCollaboratorReferencesToIds(): Promise<void> {
       const prevIds = Array.isArray(event.collaboratorIds) ? event.collaboratorIds : [];
       const prevNames = Array.isArray(event.collaborators) ? event.collaborators : [];
       if (prevIds.length !== nextIds.length || prevIds.some((id, i) => id !== nextIds[i])) {
-        event.collaboratorIds = nextIds;
+        changePlannerEvent(event, { collaboratorIds: nextIds });
         plannerChanged = true;
       }
       if (prevNames.length !== nextNames.length || prevNames.some((name, i) => name !== nextNames[i])) {
-        event.collaborators = nextNames;
+        changePlannerEvent(event, { collaborators: nextNames });
         plannerChanged = true;
       }
     });
@@ -6418,7 +6418,7 @@ async function _applySuggestedContext(suggestion: WorkstreamSuggestedMeeting): P
     suggestion.proposedContext ? `\nContext: ${suggestion.proposedContext}` : '',
     agenda.length > 0 ? `\nAgenda:\n${agenda.map(a => `- ${a}`).join('\n')}` : ''
   ].filter(Boolean).join('\n');
-  event.description = `${event.description || ''}\n${context}`.trim();
+  changePlannerEvent(event, { description: `${event.description || ''}\n${context}`.trim() });
   touchPlannerEvents();
   if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) {
     await StorageAPI.writePlanner({ events });
@@ -6519,7 +6519,7 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
     if (!b) return;
     const agendaDesc = `${t('workstream.meetingObjective')}: ${b.objective || ''}\n\n${t('workstream.agendaHeading')}:\n${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}`;
     const liveEvent = getLiveEvent();
-    liveEvent.description = (liveEvent.description ? liveEvent.description + '\n\n' : '') + agendaDesc;
+    changePlannerEvent(liveEvent, { description: (liveEvent.description ? liveEvent.description + '\n\n' : '') + agendaDesc });
     await persistPlanner();
     toast(t('workstream.agendaInjectedToast') || 'Description du Planner mise à jour !');
     bridge.closeMeetingPrepBriefingModal();
@@ -6576,8 +6576,10 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
       await saveManifest({ force: true });
 
       const liveEvent = getLiveEvent();
-      liveEvent.linkedNoteIds = normalizePlannerLinkedNoteIds([noteId, ...getPlannerEventLinkedNoteIds(liveEvent)], noteId);
-      liveEvent.noteId = noteId;
+      changePlannerEvent(liveEvent, {
+        linkedNoteIds: normalizePlannerLinkedNoteIds([noteId, ...getPlannerEventLinkedNoteIds(liveEvent)], noteId),
+        noteId,
+      });
       await persistPlanner();
 
       toast(t('workstream.agendaInjectedToast') || 'Note de préparation créée et liée à la réunion !');
@@ -6706,7 +6708,7 @@ async function openScheduleMeetingModal(suggestion: WorkstreamSuggestedMeeting |
       const startMins = toMins(startTime);
       const endTime = toTimeStr(startMins + dur);
 
-      const newMeetingEvt: CollabPlannerEventRecord = {
+      const newMeetingEvt: EventDraft<CollabPlannerEventRecord> = {
         id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         type: 'call',
         title,

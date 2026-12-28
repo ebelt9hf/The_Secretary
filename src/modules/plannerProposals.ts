@@ -1,4 +1,4 @@
-import { addPlannerEvents } from '../store/domain/plannerDataStore';
+import { addPlannerEvents, type EventDraft } from '../store/domain/plannerDataStore';
 // Extracted companion module from js/app-planner.js (lines 1795-2346)
 // Replaces legacy `js/app-planner-proposals.js`.
 // ═══ External Agent Planner Proposals Engine ═══
@@ -596,7 +596,7 @@ async function savePlannerProposals(): Promise<void> {
 async function quickAcceptPlannerProposal(proposalId: string): Promise<void> {
   const proposal = getPlannerProposals().find(p => p.id === proposalId);
   if (!proposal) return;
-  const newEvent: PlannerEventLike = {
+  const newEvent: EventDraft<PlannerEventLike> = {
     id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
     proposalId: proposal.id,
     title: proposal.title || t('planner.event'),

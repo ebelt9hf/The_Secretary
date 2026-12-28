@@ -183,6 +183,23 @@ describe('Note Templates Simplification and Overlap Architecture', () => {
       expect(writtenHTML).toContain('<h1>Action Items</h1>');
     });
 
+    it('gives the new note tag lists of its own, so that changing them leaves the event alone', async () => {
+      const event = { id: 'e-tags', title: 'Tag lists', type: 'sync', date: '2026-10-14', group_tags: ['g'], major_topic_tags: ['m'], topic_tags: ['t'] };
+      await openNoteForEvent(event);
+      const note = globalThis.manifest.find((n) => n.title.includes('Tag lists'));
+      expect(note.major_topic_tags).toEqual(['m']);
+      for (const list of ['group_tags', 'major_topic_tags', 'topic_tags']) note[list].push('new');
+      expect([event.group_tags, event.major_topic_tags, event.topic_tags]).toEqual([['g'], ['m'], ['t']]);
+    });
+
+    it('removing a workstream in the event dialog leaves the lists of the event in the calendar alone', async () => {
+      const inCalendar = { id: 'e-ws', type: 'sync', workstreams: ['A', 'B'], excluded_workstreams: ['C'] };
+      const inDialog = { ...inCalendar };
+      await window.removeWorkstreamFromPlannerEvent(inDialog, 'A', []);
+      expect(inDialog).toMatchObject({ workstreams: ['B'], excluded_workstreams: ['C', 'A'] });
+      expect(inCalendar).toMatchObject({ workstreams: ['A', 'B'], excluded_workstreams: ['C'] });
+    });
+
     it('injects additional context into existing Goal section for kickoff block', async () => {
       const kickoffBlock = {
         id: 'kickoff-event-101',
