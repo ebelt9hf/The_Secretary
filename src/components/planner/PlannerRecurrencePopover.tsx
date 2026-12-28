@@ -107,7 +107,7 @@ export function PlannerRecurrencePopover({
         style={{ display: 'flex' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 style={{ marginTop: 0, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <h3 style={{ marginTop: 0, color: 'var(--accent-text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <RefreshIcon size={16} />
           <span>{t('planner.recurrence') || 'Recurrence'}</span>
         </h3>
@@ -132,7 +132,7 @@ export function PlannerRecurrencePopover({
             display: 'flex',
             flexDirection: 'column',
             gap: '0.75rem',
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-ui)',
             opacity: value.enabled ? 1 : 0.5,
             pointerEvents: value.enabled ? 'auto' : 'none',
           }}
@@ -188,7 +188,7 @@ export function PlannerRecurrencePopover({
 
           {value.unit === 'week' ? (
             <div id="pe-recurrence-weekly-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>
                 {t('planner.repeatDaysLabel') || 'Repeat on'}:
               </span>
               <div id="pe-recurrence-weekdays" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
@@ -205,10 +205,10 @@ export function PlannerRecurrencePopover({
                       style={{
                         minWidth: '32px',
                         padding: '2px 6px',
-                        fontSize: '0.75rem',
+                        fontSize: 'var(--font-size-caption)',
                         fontWeight: 600,
                         textAlign: 'center',
-                        borderRadius: 'var(--radius-sm, 6px)',
+                        borderRadius: 'var(--radius-sm)',
                         ...(isSel
                           ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' }
                           : {}),
@@ -225,7 +225,7 @@ export function PlannerRecurrencePopover({
           {value.unit === 'month' ? (
             <div id="pe-recurrence-monthly-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>
                   {t('planner.monthlyPatternLabel') || 'Monthly pattern'}:
                 </span>
                 <select
@@ -233,7 +233,7 @@ export function PlannerRecurrencePopover({
                   className="field-input"
                   value={value.monthlyType}
                   onChange={(e) => update({ monthlyType: e.target.value as PlannerRecurrenceDraft['monthlyType'] })}
-                  style={{ flex: 1, minWidth: '170px', fontSize: '0.78rem' }}
+                  style={{ flex: 1, minWidth: '170px', fontSize: 'var(--font-size-small)' }}
                   title={t('planner.monthlyPatternLabel') || 'Monthly pattern'}
                 >
                   <option value="day_of_month">{t('planner.monthlyOnDay') || 'On day of the month'}</option>
@@ -244,7 +244,7 @@ export function PlannerRecurrencePopover({
 
               {value.monthlyType === 'day_of_month' ? (
                 <div id="pe-recurrence-monthly-day-sub" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.78rem' }}>{t('planner.onDayLabel') || 'on day'}:</span>
+                  <span style={{ fontSize: 'var(--font-size-small)' }}>{t('planner.onDayLabel') || 'on day'}:</span>
                   <input
                     type="number"
                     id="pe-recurrence-monthly-day"
@@ -253,7 +253,7 @@ export function PlannerRecurrencePopover({
                     min={1}
                     max={31}
                     onChange={(e) => update({ monthlyDay: Math.min(31, Math.max(1, parseInt(e.target.value || '1', 10) || 1)) })}
-                    style={{ width: '55px', textAlign: 'center', fontSize: '0.78rem' }}
+                    style={{ width: '55px', textAlign: 'center', fontSize: 'var(--font-size-small)' }}
                     title={t('planner.monthlyOnDayTooltip') || 'Day number of the month'}
                   />
                 </div>
@@ -261,13 +261,13 @@ export function PlannerRecurrencePopover({
 
               {value.monthlyType === 'nth_workday' ? (
                 <div id="pe-recurrence-monthly-nth-workday-sub" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.78rem' }}>{t('planner.onTheLabel') || 'on the'}:</span>
+                  <span style={{ fontSize: 'var(--font-size-small)' }}>{t('planner.onTheLabel') || 'on the'}:</span>
                   <select
                     id="pe-recurrence-monthly-workday-nth"
                     className="field-input"
                     value={String(value.monthlyWorkdayNth)}
                     onChange={(e) => update({ monthlyWorkdayNth: parseInt(e.target.value, 10) || 1 })}
-                    style={{ width: '90px', fontSize: '0.78rem' }}
+                    style={{ width: '90px', fontSize: 'var(--font-size-small)' }}
                     title={t('planner.monthlyOnNthWorkdayTooltip') || 'Ordinal workday of month'}
                   >
                     {monthlyNthOrderOpts.map((opt) => (
@@ -276,19 +276,19 @@ export function PlannerRecurrencePopover({
                       </option>
                     ))}
                   </select>
-                  <span style={{ fontSize: '0.78rem' }}>{t('planner.workdayLabel') || 'work day'}</span>
+                  <span style={{ fontSize: 'var(--font-size-small)' }}>{t('planner.workdayLabel') || 'work day'}</span>
                 </div>
               ) : null}
 
               {value.monthlyType === 'nth_weekday' ? (
                 <div id="pe-recurrence-monthly-nth-weekday-sub" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.78rem' }}>{t('planner.onTheLabel') || 'on the'}:</span>
+                  <span style={{ fontSize: 'var(--font-size-small)' }}>{t('planner.onTheLabel') || 'on the'}:</span>
                   <select
                     id="pe-recurrence-monthly-weekday-nth"
                     className="field-input"
                     value={String(value.monthlyWeekdayNth)}
                     onChange={(e) => update({ monthlyWeekdayNth: parseInt(e.target.value, 10) || 1 })}
-                    style={{ width: '85px', fontSize: '0.78rem' }}
+                    style={{ width: '85px', fontSize: 'var(--font-size-small)' }}
                     title={t('planner.monthlyOnNthWeekdayTooltip') || 'Ordinal weekday of month'}
                   >
                     {monthlyNthOrderOpts.map((opt) => (
@@ -302,7 +302,7 @@ export function PlannerRecurrencePopover({
                     className="field-input"
                     value={String(value.monthlyWeekday)}
                     onChange={(e) => update({ monthlyWeekday: parseInt(e.target.value, 10) })}
-                    style={{ flex: 1, minWidth: '100px', fontSize: '0.78rem' }}
+                    style={{ flex: 1, minWidth: '100px', fontSize: 'var(--font-size-small)' }}
                     title={t('planner.monthlyOnNthWeekdayTooltip') || 'Weekday of month'}
                   >
                     {PLANNER_WEEKDAY_DEFS.map((d) => (

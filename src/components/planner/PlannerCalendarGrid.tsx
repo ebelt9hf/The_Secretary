@@ -553,7 +553,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
             <span
               className="planner-event-collabs"
               style={{
-                fontSize: '0.72rem',
+                fontSize: 'var(--font-size-caption)',
                 opacity: 0.85,
                 display: 'block',
                 marginTop: '2px',

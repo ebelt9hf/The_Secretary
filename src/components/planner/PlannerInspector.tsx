@@ -306,7 +306,7 @@ export function PlannerInspector(): React.ReactElement {
               <button
                 type="button"
                 className="btn btn-sm"
-                style={{ padding: '2px 8px', fontSize: '0.75rem' }}
+                style={{ padding: '2px 8px', fontSize: 'var(--font-size-caption)' }}
                 onClick={() => window.openPlannerSeriesModal?.(state.recurrenceId!, state.eventId)}
                 title={t('planner.editSeriesTooltip', 'Edit this recurring series across sessions')}
               >

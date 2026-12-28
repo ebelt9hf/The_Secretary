@@ -218,12 +218,12 @@ export function PlannerPanel(): React.ReactElement {
                     <span
                       className="badge badge-subtle"
                       style={{
-                        fontSize: '0.75rem',
+                        fontSize: 'var(--font-size-caption)',
                         padding: '2px 7px',
-                        borderRadius: '10px',
+                        borderRadius: 'var(--radius-md)',
                         fontWeight: 600,
                         background: 'color-mix(in srgb, var(--accent) 12%, var(--card-bg))',
-                        color: 'var(--accent)',
+                        color: 'var(--accent-text)',
                         marginLeft: '6px',
                       }}
                       title={t('planner.weekNumberTooltip', `Week ${grid.weekTitle.weekNum ?? ''}`, {

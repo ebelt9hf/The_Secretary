@@ -456,8 +456,8 @@ export function PlannerSeriesModal({
             <div
               style={{
                 fontWeight: 700,
-                fontSize: '0.95rem',
-                color: 'var(--accent)',
+                fontSize: 'var(--font-size-body)',
+                color: 'var(--accent-text)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
@@ -506,7 +506,7 @@ export function PlannerSeriesModal({
             <div
               style={{
                 fontWeight: 700,
-                fontSize: '0.88rem',
+                fontSize: 'var(--font-size-ui)',
                 color: 'var(--text)',
                 marginTop: '0.4rem',
                 display: 'flex',
@@ -523,7 +523,7 @@ export function PlannerSeriesModal({
                 <label
                   htmlFor="ps-start-time"
                   className="field-label"
-                  style={{ fontSize: '0.78rem' }}
+                  style={{ fontSize: 'var(--font-size-small)' }}
                 >
                   {t('planner.startTime', 'Start')}
                 </label>
@@ -543,7 +543,7 @@ export function PlannerSeriesModal({
                 <label
                   htmlFor="ps-duration"
                   className="field-label"
-                  style={{ fontSize: '0.78rem' }}
+                  style={{ fontSize: 'var(--font-size-small)' }}
                 >
                   {t('planner.durationLabel', 'Duration')}
                 </label>
@@ -578,7 +578,7 @@ export function PlannerSeriesModal({
                 <label
                   htmlFor="ps-end-time"
                   className="field-label"
-                  style={{ fontSize: '0.78rem' }}
+                  style={{ fontSize: 'var(--font-size-small)' }}
                 >
                   {t('planner.endTime', 'End')}
                 </label>
@@ -599,7 +599,7 @@ export function PlannerSeriesModal({
               style={{
                 background: 'var(--card-bg-alt)',
                 padding: '0.65rem 0.75rem',
-                borderRadius: 'var(--radius-sm, 6px)',
+                borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--card-border)',
                 marginTop: '0.35rem',
               }}
@@ -607,7 +607,7 @@ export function PlannerSeriesModal({
               <div
                 style={{
                   fontWeight: 700,
-                  fontSize: '0.85rem',
+                  fontSize: 'var(--font-size-ui)',
                   color: 'var(--text)',
                   marginBottom: '0.45rem',
                   display: 'flex',
@@ -628,7 +628,7 @@ export function PlannerSeriesModal({
                   marginBottom: '0.45rem',
                 }}
               >
-                <label htmlFor="ps-recurrence-interval" style={{ fontSize: '0.8rem' }}>
+                <label htmlFor="ps-recurrence-interval" style={{ fontSize: 'var(--font-size-small)' }}>
                   {t('planner.repeatLabel', 'Every')}
                 </label>
                 <input
@@ -684,7 +684,7 @@ export function PlannerSeriesModal({
                     onChange={(e) => setWorkdaysOnly(e.target.checked)}
                     style={{ accentColor: 'var(--accent)' }}
                   />
-                  <span style={{ fontSize: '0.8rem' }}>
+                  <span style={{ fontSize: 'var(--font-size-small)' }}>
                     {t('planner.repeatWorkdaysOnly', 'Workdays only (Mon-Fri)')}
                   </span>
                 </label>
@@ -699,7 +699,7 @@ export function PlannerSeriesModal({
                   marginBottom: '0.45rem',
                 }}
               >
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>
                   {t('planner.repeatDaysLabel', 'Repeat on')}:
                 </span>
                 <div
@@ -722,10 +722,10 @@ export function PlannerSeriesModal({
                         style={{
                           minWidth: '32px',
                           padding: '2px 6px',
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           fontWeight: 600,
                           textAlign: 'center',
-                          borderRadius: 'var(--radius-sm, 6px)',
+                          borderRadius: 'var(--radius-sm)',
                           ...(isSel
                             ? {
                                 background: 'var(--accent)',
@@ -754,7 +754,7 @@ export function PlannerSeriesModal({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <label
                     htmlFor="ps-recurrence-monthly-type"
-                    style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}
+                    style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}
                   >
                     {t('planner.monthlyPatternLabel', 'Monthly pattern')}:
                   </label>
@@ -767,7 +767,7 @@ export function PlannerSeriesModal({
                       setMonthlyType(e.target.value);
                       window._togglePlannerMonthlyType?.(e.target.value, 'ps');
                     }}
-                    style={{ flex: 1, minWidth: '170px', fontSize: '0.78rem' }}
+                    style={{ flex: 1, minWidth: '170px', fontSize: 'var(--font-size-small)' }}
                     title={t('planner.monthlyPatternLabel', 'Monthly pattern')}
                   >
                     <option value="day_of_month">
@@ -790,7 +790,7 @@ export function PlannerSeriesModal({
                     gap: '0.5rem',
                   }}
                 >
-                  <label htmlFor="ps-recurrence-monthly-day" style={{ fontSize: '0.78rem' }}>
+                  <label htmlFor="ps-recurrence-monthly-day" style={{ fontSize: 'var(--font-size-small)' }}>
                     {t('planner.onDayLabel', 'on day')}:
                   </label>
                   <input
@@ -802,7 +802,7 @@ export function PlannerSeriesModal({
                     min={1}
                     max={31}
                     onChange={(e) => setMonthlyDay(parseInt(e.target.value, 10) || 1)}
-                    style={{ width: '55px', textAlign: 'center', fontSize: '0.78rem' }}
+                    style={{ width: '55px', textAlign: 'center', fontSize: 'var(--font-size-small)' }}
                     title={t('planner.monthlyOnDayTooltip', 'Day of the month')}
                   />
                 </div>
@@ -815,7 +815,7 @@ export function PlannerSeriesModal({
                     gap: '0.5rem',
                   }}
                 >
-                  <label htmlFor="ps-recurrence-monthly-workday-nth" style={{ fontSize: '0.78rem' }}>
+                  <label htmlFor="ps-recurrence-monthly-workday-nth" style={{ fontSize: 'var(--font-size-small)' }}>
                     {t('planner.onTheLabel', 'on the')}:
                   </label>
                   <select
@@ -824,7 +824,7 @@ export function PlannerSeriesModal({
                     className="field-input"
                     value={String(monthlyWorkdayNth)}
                     onChange={(e) => setMonthlyWorkdayNth(parseInt(e.target.value, 10) || 1)}
-                    style={{ width: '90px', fontSize: '0.78rem' }}
+                    style={{ width: '90px', fontSize: 'var(--font-size-small)' }}
                     title={t('planner.monthlyOnNthWorkdayTooltip', 'Workday ordinal')}
                   >
                     <option value="1">{t('planner.nthFirst', '1st')}</option>
@@ -833,7 +833,7 @@ export function PlannerSeriesModal({
                     <option value="4">{t('planner.nthFourth', '4th')}</option>
                     <option value="-1">{t('planner.nthLast', 'Last')}</option>
                   </select>
-                  <span style={{ fontSize: '0.78rem' }}>
+                  <span style={{ fontSize: 'var(--font-size-small)' }}>
                     {t('planner.workdayLabel', 'work day')}
                   </span>
                 </div>
@@ -847,7 +847,7 @@ export function PlannerSeriesModal({
                     flexWrap: 'wrap',
                   }}
                 >
-                  <label htmlFor="ps-recurrence-monthly-weekday-nth" style={{ fontSize: '0.78rem' }}>
+                  <label htmlFor="ps-recurrence-monthly-weekday-nth" style={{ fontSize: 'var(--font-size-small)' }}>
                     {t('planner.onTheLabel', 'on the')}:
                   </label>
                   <select
@@ -856,7 +856,7 @@ export function PlannerSeriesModal({
                     className="field-input"
                     value={String(monthlyWeekdayNth)}
                     onChange={(e) => setMonthlyWeekdayNth(parseInt(e.target.value, 10) || 1)}
-                    style={{ width: '85px', fontSize: '0.78rem' }}
+                    style={{ width: '85px', fontSize: 'var(--font-size-small)' }}
                     title={t('planner.monthlyOnNthWeekdayTooltip', 'Weekday ordinal')}
                   >
                     <option value="1">{t('planner.nthFirst', '1st')}</option>
@@ -871,7 +871,7 @@ export function PlannerSeriesModal({
                     className="field-input"
                     value={String(monthlyWeekday)}
                     onChange={(e) => setMonthlyWeekday(parseInt(e.target.value, 10))}
-                    style={{ flex: 1, minWidth: '100px', fontSize: '0.78rem' }}
+                    style={{ flex: 1, minWidth: '100px', fontSize: 'var(--font-size-small)' }}
                     title={t('planner.monthlyOnNthWeekdayTooltip', 'Weekday of month')}
                   >
                     {payload.weekdays.map((d) => (
@@ -888,7 +888,7 @@ export function PlannerSeriesModal({
               style={{
                 background: 'var(--card-bg-alt)',
                 padding: '0.65rem 0.75rem',
-                borderRadius: 'var(--radius-sm, 6px)',
+                borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--card-border)',
                 marginTop: '0.2rem',
               }}
@@ -903,7 +903,7 @@ export function PlannerSeriesModal({
               >
                 <label
                   htmlFor="ps-until-date"
-                  style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text)' }}
+                  style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text)' }}
                 >
                   {t('planner.endDateLabel', 'End date')}
                 </label>
@@ -913,7 +913,7 @@ export function PlannerSeriesModal({
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '4px',
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     cursor: 'pointer',
                   }}
                   title={t(
@@ -1019,7 +1019,6 @@ export function PlannerSeriesModal({
               >
                 {payload.availableTemplates.map((tmpl) => (
                   <option key={tmpl.id} value={tmpl.id}>
-                    {tmpl.icon ? `${tmpl.icon} ` : ''}
                     {tmpl.name}
                   </option>
                 ))}
@@ -1030,7 +1029,7 @@ export function PlannerSeriesModal({
               <div
                 style={{
                   fontWeight: 700,
-                  fontSize: '0.88rem',
+                  fontSize: 'var(--font-size-ui)',
                   color: 'var(--text)',
                   marginBottom: '0.35rem',
                   display: 'flex',
@@ -1042,19 +1041,19 @@ export function PlannerSeriesModal({
                 <span>{t('planner.tags', 'Tags')}</span>
               </div>
               <div className="field-row" style={{ marginBottom: '0.4rem' }}>
-                <span className="field-label" style={{ fontSize: '0.78rem' }}>
+                <span className="field-label" style={{ fontSize: 'var(--font-size-small)' }}>
                   {t('planner.groupTags', 'Groups')}
                 </span>
                 <div id="ps-group-tags" ref={getContainerRefRegistrar('ps-group-tags')} className="tag-editor-container" style={{ flex: 1 }} />
               </div>
               <div className="field-row" style={{ marginBottom: '0.4rem' }}>
-                <span className="field-label" style={{ fontSize: '0.78rem' }}>
+                <span className="field-label" style={{ fontSize: 'var(--font-size-small)' }}>
                   {t('planner.majorTopicTags', 'Majors')}
                 </span>
                 <div id="ps-major-tags" ref={getContainerRefRegistrar('ps-major-tags')} className="tag-editor-container" style={{ flex: 1 }} />
               </div>
               <div className="field-row" style={{ marginBottom: '0.4rem' }}>
-                <span className="field-label" style={{ fontSize: '0.78rem' }}>
+                <span className="field-label" style={{ fontSize: 'var(--font-size-small)' }}>
                   {t('planner.topicTags', 'Topics')}
                 </span>
                 <div id="ps-topic-tags" ref={getContainerRefRegistrar('ps-topic-tags')} className="tag-editor-container" style={{ flex: 1 }} />
@@ -1065,7 +1064,7 @@ export function PlannerSeriesModal({
               <div
                 style={{
                   fontWeight: 700,
-                  fontSize: '0.88rem',
+                  fontSize: 'var(--font-size-ui)',
                   color: 'var(--text)',
                   marginBottom: '0.35rem',
                   display: 'flex',
@@ -1083,7 +1082,7 @@ export function PlannerSeriesModal({
               style={{
                 background: 'color-mix(in srgb, var(--accent) 8%, var(--card-bg-alt))',
                 padding: '0.75rem 0.85rem',
-                borderRadius: 'var(--radius-md, 8px)',
+                borderRadius: 'var(--radius-md)',
                 border: '1px solid color-mix(in srgb, var(--accent) 25%, var(--card-border))',
                 marginTop: '0.5rem',
               }}
@@ -1091,8 +1090,8 @@ export function PlannerSeriesModal({
               <div
                 style={{
                   fontWeight: 700,
-                  fontSize: '0.85rem',
-                  color: 'var(--accent)',
+                  fontSize: 'var(--font-size-ui)',
+                  color: 'var(--accent-text)',
                   marginBottom: '0.5rem',
                   display: 'flex',
                   alignItems: 'center',
@@ -1142,7 +1141,7 @@ export function PlannerSeriesModal({
                 </option>
               </select>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.78rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: 'var(--font-size-small)' }}>
                 {SCOPE_DIMENSIONS.map((dim) => {
                   const isDirty = Boolean(dirtyMap[dim.key]);
                   return (
@@ -1173,7 +1172,7 @@ export function PlannerSeriesModal({
                         }}
                         style={{
                           padding: '2px 6px',
-                          fontSize: '0.75rem',
+                          fontSize: 'var(--font-size-caption)',
                           width: '180px',
                           opacity: isDirty ? 1 : 0.55,
                           cursor: isDirty ? 'pointer' : 'not-allowed',
@@ -1215,7 +1214,7 @@ export function PlannerSeriesModal({
               <div
                 style={{
                   fontWeight: 700,
-                  fontSize: '0.95rem',
+                  fontSize: 'var(--font-size-body)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
@@ -1225,12 +1224,12 @@ export function PlannerSeriesModal({
                 <span>{t('planner.sessionsExplorerTitle', 'Series Sessions')}</span>
                 <span
                   style={{
-                    fontSize: '0.78rem',
+                    fontSize: 'var(--font-size-small)',
                     fontWeight: 600,
                     padding: '0.1rem 0.5rem',
                     background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
-                    color: 'var(--accent)',
-                    borderRadius: '999px',
+                    color: 'var(--accent-text)',
+                    borderRadius: 'var(--radius-full)',
                   }}
                 >
                   {payload.sessions.length}
@@ -1334,7 +1333,7 @@ export function PlannerSeriesModal({
                           </span>
                           <span
                             style={{
-                              fontSize: '0.8rem',
+                              fontSize: 'var(--font-size-small)',
                               fontWeight: 500,
                               color: 'var(--text)',
                               overflow: 'hidden',

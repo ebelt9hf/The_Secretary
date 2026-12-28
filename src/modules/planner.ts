@@ -42,6 +42,7 @@ import type {
   PlannerSideTodoItem,
   PlannerWorkstreamChipInfo,
 } from '../types/secretary';
+import { iconHtml } from '../services/iconHtml';
 
 // ─── File-Local Types & Legacy Global Declarations ──────────────────────────
 
@@ -788,7 +789,7 @@ function _plannerTodoCardHTML(todo: PlannerTodoItem, { scheduledTodoIds = null, 
       oncontextmenu="return showTodoCardContextMenu(event, ${jq(todo.id)})"
       title="${escA(t('todo.clickToOpen'))}">
       <div class="planner-todo-card-title">${isHighStar ? '<span class="planner-star-icon" title="Priority"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span> ' : ''}${escH(displayTitle)}</div>
-      ${isManagerTask ? `<div style="font-size:0.62rem; color:#92400e; font-weight:700; margin-top:2px;">${escH(t('todo.fromManager') || 'Manager Requested')}</div>` : ''}
+      ${isManagerTask ? `<div style="font-size:var(--font-size-micro); color:#92400e; font-weight:700; margin-top:2px;">${escH(t('todo.fromManager') || 'Manager Requested')}</div>` : ''}
       ${dueInfo ? `<div class="planner-todo-card-due ${escA(dueInfo.urgencyClass || '')}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> ${escH(dueInfo.date || '')} ${escH(dueInfo.bracket || '')}</div>` : ''}
       <div class="planner-todo-card-footer" style="margin-top:4px;">
         <span class="planner-todo-card-badge ${badgeCls}" style="font-weight:700;">${qIcon ? `<span class="planner-side-pill-icon">${qIcon}</span> ` : ''}${escH(qLabel)}</span>
@@ -1970,7 +1971,7 @@ function renderPlannerEventsForDayHTML(dateStr: string): string {
     if (item.isTimeInvalid) cardClsFinal += ' invalid-time';
 
     const collabText = (item.collaborators.length > 0)
-      ? `<span style="font-size:0.72rem;opacity:0.85;display:block;margin-top:2px;">👥 ${escH(item.collaborators.join(', '))}</span>`
+      ? `<span style="font-size:var(--font-size-caption);opacity:0.85;display:block;margin-top:2px;">${iconHtml('users', 11)} ${escH(item.collaborators.join(', '))}</span>`
       : '';
 
     const contBadge = item.isContinuationFromYesterday
@@ -5024,7 +5025,7 @@ async function deleteLinkedPrepSession(eventId: string): Promise<void> {
 
   const confirmed = await showConfirmDialog(
     t('planner.deletePrepConfirm', { title: event.title }) || `Delete the prep session for "${event.title}"?`,
-    { isDanger: true, confirmLabel: '🗑️ Delete' }
+    { isDanger: true, confirmLabel: t('common.delete') || 'Delete' }
   );
   if (!confirmed) return;
 

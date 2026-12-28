@@ -11,7 +11,15 @@ import type {
   PlannerEventTodoOption,
   PlannerRecurrenceDraft,
 } from '../../types/secretary';
-import { CloseIcon, ClockIcon, DocIcon, RefreshIcon, SettingsIcon, TrashIcon } from '../ui/Icons';
+import {
+  ChevronDownIcon,
+  ClockIcon,
+  CloseIcon,
+  DocIcon,
+  RefreshIcon,
+  SettingsIcon,
+  TrashIcon,
+} from '../ui/Icons';
 import { PickerList } from '../ui/SearchableCombobox';
 import { formatPlannerRecurrenceSummary, PlannerRecurrencePopover } from './PlannerRecurrencePopover';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
@@ -612,7 +620,7 @@ export function PlannerEventModal({
                 background: 'color-mix(in srgb, var(--accent) 15%, var(--card-bg))',
                 border: '1.5px dashed var(--accent)',
                 borderRadius: 'var(--radius-sm)',
-                fontSize: '0.85rem',
+                fontSize: 'var(--font-size-ui)',
                 color: 'var(--text)',
               }}
             >
@@ -667,7 +675,7 @@ export function PlannerEventModal({
             <div
               id="pe-type-explanation"
               style={{
-                fontSize: '0.75rem',
+                fontSize: 'var(--font-size-caption)',
                 color: 'var(--text-muted)',
                 background: 'var(--card-bg)',
                 padding: '0.5rem 0.75rem',
@@ -685,7 +693,7 @@ export function PlannerEventModal({
           <div className="pe-modal-card-group" id="pe-section-schedule">
             <div className="pe-modal-card-group-header">
               <ClockIcon size={15} />
-              <span>{t('planner.seriesScheduleSettings') || 'Schedule & Timing'}</span>
+              <span>{t('planner.scheduleAndTime') || 'Date & Time'}</span>
             </div>
 
             <div
@@ -787,7 +795,7 @@ export function PlannerEventModal({
                 border: '1px dashed color-mix(in srgb, var(--accent) 35%, transparent)',
               }}
             >
-              <label htmlFor="pe-create-prep" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', cursor: 'pointer', fontWeight: 500 }}>
+              <label htmlFor="pe-create-prep" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: 'var(--font-size-small)', cursor: 'pointer', fontWeight: 500 }}>
                 <input
                   type="checkbox"
                   id="pe-create-prep"
@@ -802,7 +810,7 @@ export function PlannerEventModal({
 
             {values.type === 'ooo' ? (
               <div id="pe-ooo-controls" style={{ marginBottom: '0.5rem', marginTop: '0.2rem' }}>
-                <label htmlFor="pe-ooo-allday" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 500, fontSize: '0.85rem', marginBottom: '0.5rem' }}>
+                <label htmlFor="pe-ooo-allday" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 500, fontSize: 'var(--font-size-ui)', marginBottom: '0.5rem' }}>
                   <input
                     type="checkbox"
                     id="pe-ooo-allday"
@@ -814,7 +822,7 @@ export function PlannerEventModal({
                   <span>{t('planner.oooFullDay') || 'Full day (covers entire day)'}</span>
                 </label>
                 {values.allDay ? (
-                  <div id="pe-ooo-enddate-row" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', fontSize: '0.85rem' }}>
+                  <div id="pe-ooo-enddate-row" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', fontSize: 'var(--font-size-ui)' }}>
                     <label className="field-label" htmlFor="pe-ooo-enddate" style={{ width: 'auto', marginRight: 0 }}>
                       {t('planner.oooEndDate') || 'End date'}
                     </label>
@@ -878,7 +886,7 @@ export function PlannerEventModal({
             />
 
             {!isOooAllDay ? (
-              <div id="pe-time-suggestions" style={{ marginTop: '0.15rem', fontSize: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', minHeight: '18px' }}>
+              <div id="pe-time-suggestions" style={{ marginTop: '0.15rem', fontSize: 'var(--font-size-caption)', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', minHeight: '18px' }}>
                 {suggestions.length > 0 ? (
                   <>
                     <span style={{ color: 'var(--text-muted)', fontWeight: 600, marginRight: '4px' }}>
@@ -945,15 +953,15 @@ export function PlannerEventModal({
                     {selectedCall ? (
                       <div
                         id="pe-call-selected-display"
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.4rem 0.6rem', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', background: 'color-mix(in srgb, var(--accent) 10%, var(--card-bg))', fontSize: '0.85rem', width: '100%' }}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.4rem 0.6rem', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', background: 'color-mix(in srgb, var(--accent) 10%, var(--card-bg))', fontSize: 'var(--font-size-ui)', width: '100%' }}
                       >
-                        <span id="pe-call-selected-title" style={{ fontWeight: 600, color: 'var(--accent)' }}>
+                        <span id="pe-call-selected-title" style={{ fontWeight: 600, color: 'var(--accent-text)' }}>
                           {`${selectedCall.date} ${selectedCall.startTime} - ${selectedCall.title}`}
                         </span>
                         <button
                           type="button"
                           className="btn"
-                          style={{ padding: '2px 6px', fontSize: '0.72rem', borderColor: 'var(--accent)', color: 'var(--accent)' }}
+                          style={{ padding: '2px 6px', fontSize: 'var(--font-size-caption)', borderColor: 'var(--accent)', color: 'var(--accent-text)' }}
                           onClick={() => setValues((prev) => ({ ...prev, prepForEventId: '' }))}
                           title={t('planner.clearLinkedCallTooltip') || 'Clear linked call association'}
                         >
@@ -1005,13 +1013,13 @@ export function PlannerEventModal({
                     {selectedTodo ? (
                       <div
                         id="pe-todo-selected-display"
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.5rem 0.75rem', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', background: 'color-mix(in srgb, var(--accent) 10%, var(--card-bg))', fontSize: '0.85rem', width: '100%', fontWeight: 600, color: 'var(--accent)' }}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.5rem 0.75rem', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', background: 'color-mix(in srgb, var(--accent) 10%, var(--card-bg))', fontSize: 'var(--font-size-ui)', width: '100%', fontWeight: 600, color: 'var(--accent-text)' }}
                       >
                         <span id="pe-todo-selected-title">{selectedTodo.title}</span>
                         <button
                           type="button"
                           className="btn"
-                          style={{ padding: '2px 6px', fontSize: '0.72rem', borderColor: 'var(--accent)', color: 'var(--accent)' }}
+                          style={{ padding: '2px 6px', fontSize: 'var(--font-size-caption)', borderColor: 'var(--accent)', color: 'var(--accent-text)' }}
                           onClick={() => {
                             setValues((prev) => ({ ...prev, todoId: '' }));
                             setTodoQuery('');
@@ -1063,13 +1071,13 @@ export function PlannerEventModal({
                                       paddingRight: '0.4rem',
                                     }}
                                   >
-                                    <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: qColors[qKey], marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                    <div style={{ fontSize: 'var(--font-size-caption)', fontWeight: 700, textTransform: 'uppercase', color: qColors[qKey], marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                       <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: qColors[qKey] }} />
                                       <span>{qLabels[qKey]} ({laneItems.length})</span>
                                     </div>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                                       {laneItems.length === 0 ? (
-                                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.2rem 0' }}>
+                                        <div style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.2rem 0' }}>
                                           {t('planner.noTasksShort') || 'No tasks'}
                                         </div>
                                       ) : (
@@ -1088,7 +1096,7 @@ export function PlannerEventModal({
                                               title={t('planner.selectTodoHover') || 'Select todo for this event'}
                                               style={{
                                                 padding: '0.35rem 0.5rem',
-                                                fontSize: '0.75rem',
+                                                fontSize: 'var(--font-size-caption)',
                                                 borderRadius: 'var(--radius-sm)',
                                                 background: 'var(--card-bg)',
                                                 border: '1px solid var(--card-border)',
@@ -1457,12 +1465,12 @@ export function PlannerEventModal({
                                     paddingRight: '0.4rem',
                                   }}
                                 >
-                                  <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: prioColors[prio], marginBottom: '0.2rem' }}>
+                                  <div style={{ fontSize: 'var(--font-size-caption)', fontWeight: 700, textTransform: 'uppercase', color: prioColors[prio], marginBottom: '0.2rem' }}>
                                     {t(`todo.priority${prio}`) || prio} ({laneTodos.length})
                                   </div>
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', overflowY: 'auto', flex: 1 }}>
                                     {laneTodos.length === 0 ? (
-                                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                                      <div style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)', fontStyle: 'italic' }}>
                                         {t('planner.noTasksShort') || 'No tasks'}
                                       </div>
                                     ) : (
@@ -1472,7 +1480,7 @@ export function PlannerEventModal({
                                           type="button"
                                           className="todo-selector-card"
                                           title={todoOpt.title}
-                                          style={{ padding: '0.35rem 0.5rem', fontSize: '0.75rem', borderRadius: 'var(--radius-sm)', background: 'var(--card-bg)', border: '1px solid var(--card-border)', color: 'var(--text)', cursor: 'pointer', textAlign: 'left' }}
+                                          style={{ padding: '0.35rem 0.5rem', fontSize: 'var(--font-size-caption)', borderRadius: 'var(--radius-sm)', background: 'var(--card-bg)', border: '1px solid var(--card-border)', color: 'var(--text)', cursor: 'pointer', textAlign: 'left' }}
                                           onClick={() => {
                                             setValues((prev) => ({
                                               ...prev,
@@ -1503,7 +1511,7 @@ export function PlannerEventModal({
                     <span className="field-label">{t('planner.preparationSessions') || 'Preparation Sessions'}</span>
                     <div id="pe-prep-sessions-list" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '0.45rem' }}>
                       {prepSessions.length === 0 ? (
-                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                        <div style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', fontStyle: 'italic' }}>
                           {t('planner.noPrepSessionsLinked') || 'No preparation session linked'}
                         </div>
                       ) : (
@@ -1514,7 +1522,7 @@ export function PlannerEventModal({
                             style={{ border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: '0.35rem 0.55rem', background: 'color-mix(in srgb, var(--accent) 8%, var(--card-bg))' }}
                           >
                             <span>{prep.title}</span>
-                            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                               {`${prep.date} ${prep.startTime}-${prep.endTime}`}
                             </span>
                           </div>
@@ -1646,8 +1654,8 @@ export function PlannerEventModal({
                                       setWsDropdownOpen((prev) => !prev);
                                     }}
                                   >
-                                    <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>+</span>{' '}
-                                    <span style={{ fontSize: '0.65rem', opacity: 0.6 }}>▾</span>
+                                    <span style={{ fontSize: 'var(--font-size-ui)', fontWeight: 700 }}>+</span>{' '}
+                                    <ChevronDownIcon size={12} />
                                   </button>
                                 </>
                               ) : (
@@ -1663,7 +1671,7 @@ export function PlannerEventModal({
                                   }}
                                 >
                                   <span>{t('editor.noWorkstream') || 'None'}</span>{' '}
-                                  <span style={{ fontSize: '0.65rem', opacity: 0.6 }}>▾</span>
+                                  <ChevronDownIcon size={12} />
                                 </span>
                               )}
 
@@ -1736,7 +1744,7 @@ export function PlannerEventModal({
                                       className="workstream-dropdown-empty"
                                       style={{
                                         padding: '6px 10px',
-                                        fontSize: '0.8rem',
+                                        fontSize: 'var(--font-size-small)',
                                         color: 'var(--text-muted)',
                                         fontStyle: 'italic',
                                       }}

@@ -63,7 +63,7 @@ function ScopePromptDialog({ req }: { req: PlannerScopePromptRequest }): React.R
         aria-labelledby="planner-scope-dialog-title"
         style={{ width: '450px' }}
       >
-        <h3 id="planner-scope-dialog-title" style={{ margin: '0 0 10px 0', color: 'var(--accent)' }}>
+        <h3 id="planner-scope-dialog-title" style={{ margin: '0 0 10px 0', color: 'var(--accent-text)' }}>
           {req.title}
         </h3>
         <div className="dialog-message">{req.message}</div>
@@ -172,7 +172,7 @@ function DeleteConfirmDialog({ req }: { req: PlannerDeleteConfirmRequest }): Rea
               alignItems: 'flex-start',
               gap: '0.5rem',
               marginTop: '0.55rem',
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-small)',
               color: 'var(--text)',
               cursor: 'pointer',
             }}
@@ -187,7 +187,7 @@ function DeleteConfirmDialog({ req }: { req: PlannerDeleteConfirmRequest }): Rea
             />
             <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
               <span>{t('planner.deleteBlocNoteCheckbox', 'Also delete the bloc note from disk')}</span>
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)' }}>
                 {t('planner.deleteBlocNoteHint', 'Note: {title}', { title: req.noteTitle })}
               </span>
             </span>
@@ -326,7 +326,7 @@ export function PlannerDialogsHost(): React.ReactElement | null {
           zIndex={99999}
           dataAttrs={{ 'data-react-planner-progress': 'true' }}
           percentStyle={{
-            fontSize: '0.75rem',
+            fontSize: 'var(--font-size-caption)',
             fontWeight: 600,
             color: 'var(--accent, #4f46e5)',
             textAlign: 'right',

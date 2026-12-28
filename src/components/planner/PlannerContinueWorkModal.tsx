@@ -256,7 +256,7 @@ export function PlannerContinueWorkModal({
               display: 'flex',
               alignItems: 'center',
               gap: '0.5rem',
-              fontSize: '0.8rem',
+              fontSize: 'var(--font-size-small)',
               cursor: 'pointer',
               marginTop: '0.6rem',
             }}

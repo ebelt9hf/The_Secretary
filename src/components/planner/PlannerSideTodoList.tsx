@@ -234,7 +234,7 @@ export function PlannerSideTodoList({
               {item.isManagerTask ? (
                 <div
                   style={{
-                    fontSize: '0.62rem',
+                    fontSize: 'var(--font-size-micro)',
                     color: '#92400e',
                     fontWeight: 700,
                     marginTop: '2px',
