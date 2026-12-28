@@ -5,7 +5,7 @@ import { definePart } from './controller';
 import type { DailyReviewNoteItem, DailyReviewPlannerEvent, StorageAPIShape } from './types';
 
 declare let manifest: DailyReviewNoteItem[];
-declare let plannerEvents: DailyReviewPlannerEvent[];
+declare const plannerEvents: DailyReviewPlannerEvent[];
 declare let plannerRightSidebarCollapsed: boolean | undefined;
 declare const StorageAPI: StorageAPIShape;
 declare function t(key: string, params?: Record<string, unknown>): string;

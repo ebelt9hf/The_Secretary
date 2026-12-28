@@ -32,6 +32,7 @@ import type {
   NoteEditorAiActionState,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
+import { addPlannerEvents, setPlannerEvents } from '../store/domain/plannerDataStore';
 
 interface LLMNoteRecord {
   id?: string;
@@ -304,7 +305,7 @@ interface LLMDummyWeekOptions {
 declare let currentNote: LLMNoteRecord | null | undefined;
 declare let manifest: LLMNoteRecord[];
 declare let todosManifest: LLMTodoRecord[];
-declare let plannerEvents: LLMPlannerEventRecord[];
+declare const plannerEvents: LLMPlannerEventRecord[];
 declare let activeInspectorTab: string;
 
 declare const settings: {
@@ -7100,9 +7101,9 @@ Return ONLY a raw JSON object conforming exactly to this schema (no markdown wra
   const endNextWeekStr = formatDate(new Date(nextMon.getTime() + 6 * 24 * 60 * 60 * 1000));
 
   // Filter out existing events within this 3-week boundary to overwrite with the new simulation
-  plannerEvents = plannerEvents.filter(e => {
+  setPlannerEvents(plannerEvents.filter(e => {
     return !e || !e.date || e.date < startLastWeekStr || e.date > endNextWeekStr;
-  });
+  }));
 
   // Assign IDs to events upfront so they are ready for the planner array
   for (const event of events) {
@@ -7230,7 +7231,7 @@ Return ONLY the raw markdown content. Do not wrap the response in markdown block
       }
     }
 
-    plannerEvents = [...plannerEvents, event];
+    addPlannerEvents(event);
   };
 
   // Implement the worker queue (will process sequentially if concurrency === 1)

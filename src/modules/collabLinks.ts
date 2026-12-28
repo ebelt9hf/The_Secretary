@@ -112,7 +112,7 @@ declare let noteContentCache: Record<string, NoteContentCacheEntry>;
 declare let currentNote: NoteRecord | null;
 declare let todosManifest: TodoRecord[];
 declare let decisionsList: DecisionEntry[];
-declare let plannerEvents: PlannerEventRecord[];
+declare const plannerEvents: PlannerEventRecord[];
 declare let collaboratorsMap: Record<string, CollaboratorMapEntry>;
 declare let colleaguesDb: ColleaguesDbShape;
 declare let colleaguesById: Map<string, ColleagueRecord>;

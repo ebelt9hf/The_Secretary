@@ -10,6 +10,7 @@ import { notifyNoteWindowReady } from '../services/platformGateway';
 import { navigationRepository } from '../store/navigationStore';
 import { cloudSyncRepository } from '../store/ui/cloudSyncRepository';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
+import { setPlannerEvents } from '../store/domain/plannerDataStore';
 /**
  * Workspace mounting, folder picker, landing screen, and electron open-note handling.
  * Replaces legacy `js/app-workspace.js`.
@@ -166,7 +167,7 @@ declare let _syncChannel: BroadcastChannel | null;
 declare let _unsubscribeElectronSync: (() => void) | null;
 declare let manifest: unknown[];
 declare let todosManifest: unknown[];
-declare let plannerEvents: unknown[];
+declare const plannerEvents: unknown[];
 declare let colleaguesDb: unknown;
 declare let metadataBuffer: unknown[];
 declare let metadataById: Map<unknown, unknown>;
@@ -401,7 +402,7 @@ export async function mountFolder(
   storage?.clearNoteCache?.();
   manifest = [];
   todosManifest = [];
-  plannerEvents = [];
+  setPlannerEvents([]);
   colleaguesDb = null;
   metadataBuffer = [];
   metadataById = new Map();

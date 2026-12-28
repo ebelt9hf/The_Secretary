@@ -214,7 +214,7 @@ declare function openLaneFocus(lane: string): void;
 declare function openNoteOverlay(path: string, ...args: unknown[]): Promise<void>;
 declare const openTodoOverlay: ((file: string) => void) | undefined;
 declare const perfTelemetry: Record<string, Record<string, number>> | undefined;
-declare let plannerEvents: UtilsPlannerEventRecord[];
+declare const plannerEvents: UtilsPlannerEventRecord[];
 declare const populateTagEditor: ((id: string, tags: string[], type: string) => void) | undefined;
 declare const previewLRUCache: Map<unknown, unknown> | undefined;
 declare const renderBoard: (() => void) | undefined;

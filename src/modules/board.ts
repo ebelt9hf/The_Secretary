@@ -144,7 +144,7 @@ interface BoardTopicMemoryEntry {
 
 declare let manifest: BoardNoteRecord[];
 declare let todosManifest: BoardTodoRecord[];
-declare let plannerEvents: BoardPlannerEvent[];
+declare const plannerEvents: BoardPlannerEvent[];
 declare let currentNote: BoardNoteRecord | null | undefined;
 declare let activeFilter: { type: string; value: string } | null;
 declare let activeGroup: string;

@@ -12,9 +12,10 @@ import type {
   EisenhowerUtilsShape,
   TaskGraphEngineShape,
 } from './types';
+import { addPlannerEvents } from '../../store/domain/plannerDataStore';
 
 declare let currentNote: DailyReviewNoteItem | null | undefined;
-declare let plannerEvents: DailyReviewPlannerEvent[];
+declare const plannerEvents: DailyReviewPlannerEvent[];
 declare let todosManifest: DailyReviewTodoItem[];
 declare const WorkstreamMemoryEngine: WorkstreamMemoryEngineShape | undefined;
 declare const EisenhowerUtils: EisenhowerUtilsShape | undefined;
@@ -432,7 +433,7 @@ export const suggestionsPart = definePart({
       };
       item.eventId = newEvent.id;
       
-      plannerEvents = [...plannerEvents, newEvent];
+      addPlannerEvents(newEvent);
       if (typeof savePlanner === 'function') await savePlanner();
       if (typeof renderPlanner === 'function') renderPlanner();
 

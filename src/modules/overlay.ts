@@ -315,7 +315,7 @@ interface OverlayDailyReviewControllerExtra {
 declare let currentNote: OverlayNoteRecord | null | undefined;
 declare let manifest: OverlayNoteRecord[];
 declare let todosManifest: OverlayTodoRecord[];
-declare let plannerEvents: OverlayPlannerEvent[];
+declare const plannerEvents: OverlayPlannerEvent[];
 declare let plannerLoadState: string;
 declare let activeTab: string;
 declare let activeCollabView: string;

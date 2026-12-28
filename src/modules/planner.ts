@@ -44,6 +44,7 @@ import type {
   PlannerWorkstreamChipInfo,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
+import { addPlannerEvents, setPlannerEvents } from '../store/domain/plannerDataStore';
 
 // ─── File-Local Types & Legacy Global Declarations ──────────────────────────
 
@@ -326,7 +327,7 @@ interface PlannerGlobalScope {
 const plWin = (): PlannerWindow => window as unknown as PlannerWindow;
 const plGlobal = (): PlannerGlobalScope => globalThis as unknown as PlannerGlobalScope;
 
-declare let plannerEvents: PlannerEventItem[];
+declare const plannerEvents: PlannerEventItem[];
 declare let selectedPlannerEventId: string | null;
 declare let currentPlannerWeekStart: Date | null;
 declare let plannerViewMode: PlannerShellState['viewMode'];
@@ -899,7 +900,7 @@ function duplicatePlannerEventById(id: string) {
   const dur = (endMins > startMins) ? (endMins - startMins) : 30;
   clone.startTime = minutesToTime(Math.min(1440 - dur, endMins));
   clone.endTime = minutesToTime(Math.min(1440, endMins + dur));
-  plannerEvents = [...plannerEvents, clone];
+  addPlannerEvents(clone);
   savePlanner();
   renderPlanner();
   toast(t('planner.quickDuplicate') || 'Event duplicated');
@@ -3094,7 +3095,7 @@ async function promptCancelOverlappingBlocs(oooEvent: PlannerEventItem): Promise
   if (!confirmed) return;
 
   const toRemove = new Set(overlapping.map(e => e.id));
-  plannerEvents = plannerEvents.filter(e => !toRemove.has(e.id));
+  setPlannerEvents(plannerEvents.filter(e => !toRemove.has(e.id)));
   await savePlanner();
   renderPlanner();
   const toastTemplate = t('planner.oooOverlappingRemovedToast') || '{count} event(s) removed.';
@@ -3972,7 +3973,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
             event.recurrenceRule = recurrenceRule;
             event.recurrenceId = recurrenceId;
           }
-          plannerEvents = [...plannerEvents, event];
+          addPlannerEvents(event);
           if (plWin().AIChatController && AIChatController.activeSuggestionRoute) {
             const { msgIdx, actIdx } = AIChatController.activeSuggestionRoute;
             const msg = typeof msgIdx === 'number' ? AIChatController.messages?.[msgIdx] : undefined;
@@ -3986,7 +3987,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
           }
           if ((type === 'call' || type === 'sync') && values.createPrep) {
             const prepSlot = _findSmartPrepSlot(date, startTime, 30);
-            plannerEvents = [...plannerEvents, {
+            addPlannerEvents({
               id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
               type: 'prep',
               title: t('planner.prepTitle', { title: event.title }),
@@ -3999,7 +4000,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
               linkedNoteIds: getPlannerEventLinkedNoteIds(event),
               linkedTodoIds: normalizePlannerLinkedTodoIds(event.linkedTodoIds || []),
               autoPlaced: true
-            }];
+            });
           }
         } else {
           if (recurrenceRule) {
@@ -4013,7 +4014,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
             recordPlannerSeriesMoveException(event, initialEventDate, date);
           }
           const idx = plannerEvents.findIndex(e => e && e.id === event.id);
-          if (idx >= 0) plannerEvents = plannerEvents.map((e, i) => (i === idx ? event : e));
+          if (idx >= 0) setPlannerEvents(plannerEvents.map((e, i) => (i === idx ? event : e)));
           if (event.noteId) syncPlannerEventTagsToLinkedNote(event);
         }
 
@@ -4225,7 +4226,7 @@ async function deletePlannerSeries(recurrenceId: string): Promise<void> {
   if (!confirmed) return;
 
   pushPlannerUndoState('Delete series');
-  plannerEvents = _withoutPlannerSeries(recurrenceId);
+  setPlannerEvents(_withoutPlannerSeries(recurrenceId));
   closePlannerSeriesModal();
   await savePlanner();
   renderPlanner();
@@ -4777,10 +4778,10 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
 
   // Prune future occurrences if until date was set and events exist beyond it
   if (newUntilDate) {
-    plannerEvents = plannerEvents.filter(e => {
+    setPlannerEvents(plannerEvents.filter(e => {
       if (e.recurrenceId !== recurrenceId) return true;
       return (e.date || '') <= newUntilDate;
-    });
+    }));
   }
 
   // If recurrence rule or schedule changed and schedule scope applies to upcoming/all, prune upcoming non-master occurrences and reschedule
@@ -4788,16 +4789,16 @@ async function savePlannerSeriesFromModal(recurrenceId: string, values: Partial<
     const anchorId = activeMasterForRecurrence.id;
     const removedOccIds = new Set<string>();
     // Times were already changed in place, so only sessions that no longer fit a new pattern go. The others keep their notes.
-    plannerEvents = plannerEvents.filter(e => {
+    setPlannerEvents(plannerEvents.filter(e => {
       if (!ruleChanged || e.recurrenceId !== recurrenceId || e.type === 'prep') return true;
       if (e.id === anchorId) return true;
       if ((e.date || '') < todayStr) return true; // preserve past sessions
       if (shouldEventOccurOnDate(activeMasterForRecurrence, e.date || '')) return true;
       removedOccIds.add(e.id);
       return false;
-    });
+    }));
     if (removedOccIds.size > 0) {
-      plannerEvents = plannerEvents.filter(e => !(e.type === 'prep' && e.prepForEventId && removedOccIds.has(e.prepForEventId)));
+      setPlannerEvents(plannerEvents.filter(e => !(e.type === 'prep' && e.prepForEventId && removedOccIds.has(e.prepForEventId))));
     }
 
     if (typeof precreateRecurringEventsForWeek === 'function') {
@@ -4957,9 +4958,9 @@ async function deletePlannerEvent(eventId: string): Promise<void> {
           parent.recurrenceExceptions = Array.from(new Set([...(parent.recurrenceExceptions || []), event.date]));
         }
       }
-      plannerEvents = plannerEvents.filter(e => e.id !== eventId && !(shouldRemoveLinkedPrep && e.type === 'prep' && e.prepForEventId === event.id));
+      setPlannerEvents(plannerEvents.filter(e => e.id !== eventId && !(shouldRemoveLinkedPrep && e.type === 'prep' && e.prepForEventId === event.id)));
     } else if (scope === 'all') {
-      plannerEvents = _withoutPlannerSeries(recurrenceId);
+      setPlannerEvents(_withoutPlannerSeries(recurrenceId));
     } else if (scope === 'following') {
       const targetDate = event.date;
       const isPrepSeries = _isPrepSeries(recurrenceId);
@@ -4968,11 +4969,11 @@ async function deletePlannerEvent(eventId: string): Promise<void> {
           .filter(e => e.recurrenceId === recurrenceId && (isPrepSeries || e.type !== 'prep') && e.date >= targetDate)
           .map(e => e.id)
       );
-      plannerEvents = plannerEvents.filter(e => {
+      setPlannerEvents(plannerEvents.filter(e => {
         if (removedIds.has(e.id)) return false;
         if (e.type === 'prep' && e.prepForEventId && removedIds.has(e.prepForEventId)) return false;
         return true;
-      });
+      }));
       // Limit the parent's recurrence rule to stop before targetDate so it won't regenerate removed occurrences
       const parent = findPlannerSeriesRuleEvent(recurrenceId, targetDate);
       if (parent) {
@@ -4987,7 +4988,7 @@ async function deletePlannerEvent(eventId: string): Promise<void> {
     const confirmResult = await showPlannerDeleteConfirmDialog(event, 'only');
     if (!confirmResult?.confirmed) return;
     shouldDeleteBlocNotes = !!confirmResult.deleteBlocNote;
-    plannerEvents = plannerEvents.filter(e => e.id !== eventId && !(shouldRemoveLinkedPrep && e.type === 'prep' && e.prepForEventId === event.id));
+    setPlannerEvents(plannerEvents.filter(e => e.id !== eventId && !(shouldRemoveLinkedPrep && e.type === 'prep' && e.prepForEventId === event.id)));
   }
 
   if (shouldDeleteBlocNotes) {
@@ -5029,7 +5030,7 @@ async function deleteLinkedPrepSession(eventId: string): Promise<void> {
   if (!confirmed) return;
 
   const linkedIds = new Set(linkedPreps.map(e => e.id));
-  plannerEvents = plannerEvents.filter(e => !linkedIds.has(e.id));
+  setPlannerEvents(plannerEvents.filter(e => !linkedIds.has(e.id)));
   if (selectedPlannerEventId && linkedIds.has(selectedPlannerEventId)) selectedPlannerEventId = null;
   await savePlanner();
   renderPlanner();
@@ -5064,7 +5065,7 @@ function schedulePrepBeforeCall(eventId: string): void {
     linkedNoteIds: getPlannerEventLinkedNoteIds(callEv)
   };
 
-  plannerEvents = [...plannerEvents, prepEv];
+  addPlannerEvents(prepEv);
   savePlanner();
   renderPlanner();
   toast(t('planner.prepScheduled'));
@@ -5102,7 +5103,7 @@ function schedulePrepAfterCall(eventId: string): void {
     linkedNoteIds: getPlannerEventLinkedNoteIds(callEv)
   };
 
-  plannerEvents = [...plannerEvents, prepEv];
+  addPlannerEvents(prepEv);
   savePlanner();
   renderPlanner();
   toast(t('planner.prepFollowupScheduled'));
@@ -5835,7 +5836,7 @@ async function _pastePlannerEvent(dateStr: string, startTime: string): Promise<v
     // (both original and paste will reference the same todo)
   }
 
-  plannerEvents = [...plannerEvents, newEvent];
+  addPlannerEvents(newEvent);
   savePlanner();
   renderPlanner();
   toast(t('planner.eventPasted'));
@@ -5938,7 +5939,7 @@ async function _plannerCloneMouseClick(e: MouseEvent): Promise<void> {
   delete newEvent.recurrenceId;
   delete newEvent.recurrenceExceptions;
 
-  plannerEvents = [...plannerEvents, newEvent];
+  addPlannerEvents(newEvent);
   savePlanner();
   renderPlanner();
   toast(t('planner.eventCloned'));
@@ -6110,7 +6111,7 @@ async function handlePlannerDayColDrop(e: DragEvent, dateStr: string): Promise<v
         tags: [...new Set([...todoTags, ...todoGroupTags, ...todoMajorTags, ...todoTopicTags])],
         context: String(todoContext)
       };
-      plannerEvents = [...plannerEvents, newEvent];
+      addPlannerEvents(newEvent);
       savePlanner();
       renderPlanner();
       toast(t('planner.todoScheduled'));
@@ -6617,7 +6618,7 @@ function precreateRecurringEventsForWeek(days: string[], options: { skipSave?: b
   }
 
   // Also runs on every planner render, so announce a new list only when occurrences were added.
-  if (events.length > plannerEvents.length) plannerEvents = events;
+  if (events.length > plannerEvents.length) setPlannerEvents(events);
   if (changed && !options?.skipSave) {
     return savePlanner();
   }
@@ -6670,7 +6671,7 @@ async function _saveContinueWorkFollowUp(
     recurrenceId
   };
 
-  plannerEvents = [...plannerEvents, newEvent];
+  addPlannerEvents(newEvent);
   await savePlanner();
   selectPlannerEventAndFocus(newEvent.id);
   toast(t('planner.followUpPlanned') || 'Follow-up session planned');
@@ -7181,7 +7182,7 @@ async function quickCreateCallAndOpenNote(customTitle = ''): Promise<void> {
     newEvent.noteId = noteId;
     
     // Add to plannerEvents and save
-    plannerEvents = [...plannerEvents, newEvent];
+    addPlannerEvents(newEvent);
     await savePlanner();
     
     if (typeof renderPlanner === 'function') renderPlanner();

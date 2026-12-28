@@ -4,7 +4,7 @@ import { definePart } from './controller';
 import type { DailyReviewNoteItem, DailyReviewPlannerEvent, StashServiceShape, LLMServiceShape } from './types';
 
 declare let manifest: DailyReviewNoteItem[];
-declare let plannerEvents: DailyReviewPlannerEvent[];
+declare const plannerEvents: DailyReviewPlannerEvent[];
 declare const StashService: StashServiceShape;
 declare const LLMService: LLMServiceShape;
 declare function t(key: string, params?: Record<string, unknown>): string;

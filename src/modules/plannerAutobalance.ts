@@ -16,6 +16,7 @@ import type {
   PlannerAutoBalanceLimit,
   PlannerAutoBalanceScope,
 } from '../types/secretary';
+import { addPlannerEvents, setPlannerEvents } from '../store/domain/plannerDataStore';
 
 const _plannerDialogsBridge = plannerDialogsStoreBridge;
 
@@ -102,7 +103,7 @@ interface PlannerAutobalanceGlobalScope {
 const paWin = (): PlannerAutobalanceWindow => window as unknown as PlannerAutobalanceWindow;
 const paGlobal = (): PlannerAutobalanceGlobalScope => globalThis as unknown as PlannerAutobalanceGlobalScope;
 
-declare let plannerEvents: PlannerEventItem[];
+declare const plannerEvents: PlannerEventItem[];
 declare let selectedPlannerEventId: string | null;
 declare let plannerLoadState: string;
 declare let _lastPlannerSelfSavedAt: number;
@@ -402,7 +403,7 @@ const PlannerScheduler = {
         color: (typeof getQuadrantMeta === 'function' && typeof getTodoQuadrant === 'function' ? getQuadrantMeta(getTodoQuadrant(todo))?.color : '#3b82f6') || '#3b82f6'
       };
     });
-    plannerEvents = [...plannerEvents, ...newEvents];
+    addPlannerEvents(...newEvents);
 
     await savePlanner();
     renderPlanner();
@@ -620,7 +621,7 @@ function duplicatePlannerSelectedEvent(): void {
   clone.startTime = minutesToTime(newStart);
   clone.endTime = minutesToTime(newStart + dur);
 
-  plannerEvents = [...plannerEvents, clone];
+  addPlannerEvents(clone);
   selectedPlannerEventId = clone.id;
   void savePlanner();
   renderPlanner();
@@ -765,7 +766,7 @@ function deletePlannerEventWithDissolve(eventId: string): void {
       removeDissolvingPlannerEventId(eventId);
       pushPlannerUndoState('Delete event');
       recordRecurrenceException();
-      plannerEvents = plannerEvents.filter(e => e.id !== eventId && !isPrepOfDeleted(e));
+      setPlannerEvents(plannerEvents.filter(e => e.id !== eventId && !isPrepOfDeleted(e)));
       if (typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId === eventId) selectedPlannerEventId = null;
       void savePlanner();
       renderPlanner();
@@ -774,7 +775,7 @@ function deletePlannerEventWithDissolve(eventId: string): void {
   } else {
     pushPlannerUndoState('Delete event');
     recordRecurrenceException();
-    plannerEvents = plannerEvents.filter(e => e.id !== eventId && !isPrepOfDeleted(e));
+    setPlannerEvents(plannerEvents.filter(e => e.id !== eventId && !isPrepOfDeleted(e)));
     if (typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId === eventId) selectedPlannerEventId = null;
     void savePlanner();
     renderPlanner();
@@ -799,7 +800,7 @@ function undoPlannerAction(): void {
     events: JSON.parse(JSON.stringify(plannerEvents || [])) as PlannerEventItem[]
   });
   const prev = _plannerUndoStack.pop()!;
-  plannerEvents = prev.events;
+  setPlannerEvents(prev.events);
   void savePlanner();
   renderPlanner();
   toast((t('planner.undoneAction') || 'Undone: {action}').replace('{action}', prev.description));
@@ -815,7 +816,7 @@ function redoPlannerAction(): void {
     events: JSON.parse(JSON.stringify(plannerEvents || [])) as PlannerEventItem[]
   });
   const next = _plannerRedoStack.pop()!;
-  plannerEvents = next.events;
+  setPlannerEvents(next.events);
   void savePlanner();
   renderPlanner();
   toast(t('planner.redoneAction') || 'Action redone');
@@ -1245,7 +1246,7 @@ function importPlannerICS(): void {
         });
 
         if (importedCount > 0) {
-          plannerEvents = events;
+          setPlannerEvents(events);
           void savePlanner();
           renderPlanner();
         }
@@ -1666,13 +1667,13 @@ async function loadPlanner(): Promise<void> {
       const data = await StorageAPI.readPlanner();
       if (StorageAPI.isLoadOutdated?.(load)) return;
       const result = normalizePlannerEventsStrict(data?.events || []);
-      plannerEvents = result.events;
+      setPlannerEvents(result.events);
       StorageAPI.allowListSaves?.('planner', load, { events: plannerEvents });
       if (result.mutated && typeof StorageAPI.writePlanner === 'function') {
         await StorageAPI.writePlanner({ events: plannerEvents });
       }
     } else if (!StorageAPI.isLoadOutdated?.(load)) {
-      plannerEvents = [];
+      setPlannerEvents([]);
     }
     if (StorageAPI.isLoadOutdated?.(load)) return;
     try {
@@ -1689,7 +1690,7 @@ async function loadPlanner(): Promise<void> {
   } catch (e) {
     if (StorageAPI.isLoadOutdated?.(load)) return;
     console.warn('Could not load planner.json, initializing empty:', e);
-    plannerEvents = [];
+    setPlannerEvents([]);
     if (typeof plannerLoadState !== 'undefined') {
       plannerLoadState = 'error';
     } else if (typeof window !== 'undefined') {
@@ -1706,7 +1707,7 @@ async function savePlanner(): Promise<void> {
   try {
     _lastPlannerSelfSavedAt = Date.now();
     const result = normalizePlannerEventsStrict(plannerEvents);
-    plannerEvents = result.events;
+    setPlannerEvents(result.events);
     const data = { events: plannerEvents };
     await Promise.race([
       StorageAPI.writePlanner(data),

@@ -16,7 +16,7 @@ import { closePlannerContextMenuStore } from '../store/plannerContextMenuStore';
 import { closeTodoContextMenuStore } from '../store/todosOverlaysStore';
 import { markdownToHtml, sanitizeHtml as sanitizeHtmlFromService } from '../services/richText';
 import { touchCollabData } from '../store/domain/collabDataStore';
-import { touchPlannerEvents } from '../store/domain/plannerDataStore';
+import { addPlannerEvents, touchPlannerEvents } from '../store/domain/plannerDataStore';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 import type {
   AssignTagGroupEvaluation,
@@ -435,7 +435,7 @@ declare let notesManifest: CollabNoteRecord[];
 declare let todosManifest: CollabTodoRecord[];
 declare let todosList: CollabTodoRecord[];
 declare let todosLoadState: string;
-declare let plannerEvents: CollabPlannerEventRecord[];
+declare const plannerEvents: CollabPlannerEventRecord[];
 declare let currentNote: CollabNoteRecord | null | undefined;
 declare let settings: CollabSettingsShape;
 declare let activeTab: string;
@@ -6744,7 +6744,7 @@ async function openScheduleMeetingModal(suggestion: WorkstreamSuggestedMeeting |
       }
 
       newEvents.push(newMeetingEvt);
-      plannerEvents = [...plannerEvents, ...newEvents];
+      addPlannerEvents(...newEvents);
 
       if (typeof savePlanner === 'function') await savePlanner();
       else if (typeof StorageAPI !== 'undefined' && StorageAPI.writePlanner) await StorageAPI.writePlanner({ events: plannerEvents });

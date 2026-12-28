@@ -11,7 +11,7 @@ import type { DailyReviewNoteItem, DailyReviewPlannerEvent, DailyReviewParsedNot
 
 declare let manifest: DailyReviewNoteItem[];
 declare let currentNote: DailyReviewNoteItem | null | undefined;
-declare let plannerEvents: DailyReviewPlannerEvent[];
+declare const plannerEvents: DailyReviewPlannerEvent[];
 declare let relatedNotesOpen: boolean | null | undefined;
 declare let metadataCollapsed: boolean;
 declare const StorageAPI: StorageAPIShape;

@@ -1,3 +1,4 @@
+import { addPlannerEvents } from '../store/domain/plannerDataStore';
 // Extracted companion module from js/app-planner.js (lines 1795-2346)
 // Replaces legacy `js/app-planner-proposals.js`.
 // ═══ External Agent Planner Proposals Engine ═══
@@ -42,7 +43,7 @@ interface PlannerEventLike {
 declare let plannerProposals: PlannerProposal[];
 declare let showPlannerProposals: boolean;
 declare let _lastProposalsJSON: string;
-declare let plannerEvents: PlannerEventLike[];
+declare const plannerEvents: PlannerEventLike[];
 
 declare const StorageAPI: {
   hasPlannerProposals?: () => Promise<boolean>;
@@ -617,7 +618,7 @@ async function quickAcceptPlannerProposal(proposalId: string): Promise<void> {
   if (proposal.originalTimezone) newEvent.originalTimezone = proposal.originalTimezone;
   if (proposal.originalStartTime) newEvent.originalStartTime = proposal.originalStartTime;
   if (proposal.originalDate) newEvent.originalDate = proposal.originalDate;
-  plannerEvents = [...plannerEvents, newEvent];
+  addPlannerEvents(newEvent);
   await savePlanner();
   await markPlannerProposalAccepted(proposal.id);
   _emitPlannerProposalEvent('planner:changed', {

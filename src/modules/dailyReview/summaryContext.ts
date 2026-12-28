@@ -9,7 +9,7 @@ import type {
 } from './types';
 
 declare let manifest: DailyReviewNoteItem[];
-declare let plannerEvents: DailyReviewPlannerEvent[];
+declare const plannerEvents: DailyReviewPlannerEvent[];
 declare let todosManifest: DailyReviewTodoItem[];
 declare const StorageAPI: StorageAPIShape;
 declare const WorkstreamMemoryEngine: WorkstreamMemoryEngineShape | undefined;

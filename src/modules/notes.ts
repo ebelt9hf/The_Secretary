@@ -17,6 +17,7 @@ import {
 import { touchNotes } from '../store/domain/notesStore';
 import { touchTodos } from '../store/domain/todosStore';
 import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
+import { addPlannerEvents } from '../store/domain/plannerDataStore';
 
 interface NotesTodoRecord {
   id: string;
@@ -218,7 +219,7 @@ declare let _manifestSaveInFlight: boolean;
 declare let _manifestSavePending: boolean;
 declare let _manifestSavePendingWaiters: Array<{ resolve: () => void; reject: (err: unknown) => void }>;
 declare let currentNote: NotesRecord | null | undefined;
-declare let plannerEvents: NotesPlannerEvent[];
+declare const plannerEvents: NotesPlannerEvent[];
 declare let noteGraphIndex: NoteGraphIndexState;
 
 declare const activeTab: string;
@@ -3484,7 +3485,7 @@ async function handleTodoScheduling(todoId: string, todoTitle: string, scheduleO
         linkedNoteIds: [],
         linkedTodoIds: []
       };
-      plannerEvents = [...plannerEvents, newEvent];
+      addPlannerEvents(newEvent);
       if (typeof savePlanner === 'function') {
         await savePlanner();
       }

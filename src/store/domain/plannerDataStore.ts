@@ -12,8 +12,33 @@ export const plannerDataRepository = createStateRepository({
 });
 
 export const getPlannerEvents = (): RetroPlannerEvent[] => plannerDataRepository.get('plannerEvents');
-export const setPlannerEvents = (events: RetroPlannerEvent[]): void =>
-  plannerDataRepository.set('plannerEvents', events);
+
+// The only place that changes the planner's events. Everything that shows them hears about each change.
+// `ensureGlobals` takes over a list that was put on the window directly, as tests do.
+
+/** Replaces the whole list, for example after loading, or without the events that were deleted. */
+export function setPlannerEvents(events: readonly object[]): void {
+  plannerDataRepository.ensureGlobals();
+  plannerDataRepository.set('plannerEvents', events as RetroPlannerEvent[]);
+}
+
+export function addPlannerEvents(...events: object[]): void {
+  plannerDataRepository.ensureGlobals();
+  setPlannerEvents([...getPlannerEvents(), ...events]);
+}
+
+/**
+ * Changes one event, with new values or with a function that changes it. The event stays the same object, because
+ * dialogs and series hold on to it.
+ */
+export function changePlannerEvent<T extends object>(event: T, change: Partial<Writable<T>> | ((event: Writable<T>) => void)): void {
+  if (typeof change === 'function') change(event as Writable<T>);
+  else Object.assign(event, change);
+  touchPlannerEvents();
+}
+
+type Writable<T> = { -readonly [K in keyof T]: T[K] };
+
 export const touchPlannerEvents = plannerDataRepository.touch;
 export const subscribeToPlannerEvents = plannerDataRepository.subscribe;
 export const usePlannerEvents = (): RetroPlannerEvent[] => plannerDataRepository.useValue('plannerEvents');

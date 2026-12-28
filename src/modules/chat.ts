@@ -40,6 +40,7 @@ import type {
 } from '../types/secretary';
 import { getLanguageName } from '../services/constants';
 import { iconHtml } from '../services/iconHtml';
+import { addPlannerEvents } from '../store/domain/plannerDataStore';
 
 interface ChatNoteEntry extends RetroNoteEntry {
   group?: string;
@@ -453,7 +454,7 @@ declare function populateThinkingEffortSelect(select: HTMLSelectElement, scopeKe
 
 declare let manifest: ChatNoteEntry[];
 declare let currentNote: ChatNoteEntry | null | undefined;
-declare let plannerEvents: ChatPlannerEvent[];
+declare const plannerEvents: ChatPlannerEvent[];
 declare let todosManifest: ChatTodoEntry[];
 declare let colleaguesDb: ChatColleaguesDb | undefined;
 declare let colleaguesById: Map<string, ChatColleagueRecord> | undefined;
@@ -2015,7 +2016,7 @@ const AIChatController = {
           collaborators: collaborators
         };
         
-        plannerEvents = [...plannerEvents, event];
+        addPlannerEvents(event);
         if (typeof savePlanner === 'function') {
           await savePlanner();
         } else {
@@ -2592,7 +2593,7 @@ const AIChatController = {
       collaborators: extra.collaborators || []
     };
     
-    plannerEvents = [...plannerEvents, newEvent];
+    addPlannerEvents(newEvent);
     if (typeof savePlanner === 'function') {
       await savePlanner();
     } else {
