@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n } from '../../bridge/useI18n';
 import { CloseIcon } from './Icons';
 
 export type TagChipVariant =
@@ -52,6 +53,12 @@ export function TagChip({
   removeTooltip,
   removeClassName = 'tag-remove-btn',
 }: TagChipProps): React.ReactElement {
+  const { t } = useI18n();
+  const removeLabel =
+    removeTooltip ||
+    (typeof label === 'string'
+      ? t('common.removeTag', 'Remove {tag}', { tag: label })
+      : t('common.remove', 'Remove'));
   const baseClass = VARIANT_CLASSES[variant];
   const classes = [baseClass, className || ''].filter(Boolean).join(' ');
   const resolvedStyle: React.CSSProperties | undefined =
@@ -74,8 +81,8 @@ export function TagChip({
         <button
           type="button"
           className={removeClassName}
-          title={removeTooltip || (typeof label === 'string' ? `Remove ${label}` : 'Remove')}
-          aria-label={removeTooltip || (typeof label === 'string' ? `Remove ${label}` : 'Remove')}
+          title={removeLabel}
+          aria-label={removeLabel}
           onClick={(e) => {
             e.stopPropagation();
             onRemove(e);
