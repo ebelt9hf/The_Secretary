@@ -267,7 +267,7 @@ export function toggleShowDone(): void {
 export async function confirmClearDone(): Promise<void> {
   const n = getTodosByPriority('Done').length;
   if (!n) { toast(t('common.noDoneTodos')); return; }
-  const confirmed = await showConfirmDialog(t('confirm.deleteDoneTodos', { count: n }), { isDanger: true, confirmLabel: '🗑️ ' + (t('todo.delete') || 'Delete') });
+  const confirmed = await showConfirmDialog(t('confirm.deleteDoneTodos', { count: n }), { isDanger: true, confirmLabel: t('todo.delete') || 'Delete' });
   if (!confirmed) return;
   await clearDone();
 }

@@ -134,7 +134,7 @@ export function SegmentedControl<T extends string = string>({
         padding: '3px',
         background: 'var(--card-bg-alt)',
         border: '1px solid var(--card-border)',
-        borderRadius: '8px',
+        borderRadius: 'var(--radius-md)',
         ...style,
       }}
       tabClassName={optionClassName}

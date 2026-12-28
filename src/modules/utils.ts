@@ -1928,7 +1928,7 @@ export function showProgressDialog(title: string, steps: ProgressStep[]): Promis
     
     const statusEl = document.createElement('div');
     statusEl.className = 'dialog-message';
-    statusEl.style.fontSize = '0.85rem';
+    statusEl.style.fontSize = 'var(--font-size-ui)';
     statusEl.style.color = 'var(--text-muted)';
     statusEl.textContent = steps[0].label;
     box.appendChild(statusEl);

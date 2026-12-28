@@ -4,7 +4,7 @@ import { ModalHeader, type ModalHeaderProps } from './ModalPrimitives';
 
 const FORM_DIALOG_STYLE: React.CSSProperties = {
   width: '90%',
-  borderRadius: '12px',
+  borderRadius: 'var(--radius-lg)',
   boxShadow: '0 12px 36px rgba(0,0,0,0.35)',
 };
 
@@ -58,7 +58,7 @@ export function FormModal({
         <p
           style={{
             margin: '0.2rem 0 0.8rem 0',
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-ui)',
             color: 'var(--text-muted)',
             lineHeight: 1.45,
             ...descriptionStyle,

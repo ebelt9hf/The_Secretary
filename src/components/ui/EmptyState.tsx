@@ -46,13 +46,13 @@ export function EmptyState({
           {icon}
         </div>
       ) : null}
-      <div className="sc-empty-state-title" style={{ fontSize: '0.95rem', fontWeight: 600 }}>
+      <div className="sc-empty-state-title" style={{ fontSize: 'var(--font-size-body)', fontWeight: 600 }}>
         {title}
       </div>
       {description ? (
         <div
           className="sc-empty-state-desc"
-          style={{ fontSize: '0.82rem', maxWidth: '360px', lineHeight: 1.4 }}
+          style={{ fontSize: 'var(--font-size-small)', maxWidth: '360px', lineHeight: 1.4 }}
         >
           {description}
         </div>

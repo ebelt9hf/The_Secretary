@@ -69,7 +69,7 @@ const DEFAULT_SEPARATOR_STYLE: React.CSSProperties = {
 };
 
 const DEFAULT_LABEL_STYLE: React.CSSProperties = {
-  fontSize: '0.7rem',
+  fontSize: 'var(--font-size-micro)',
   color: 'var(--text-muted)',
   padding: '3px 8px',
   textTransform: 'uppercase',

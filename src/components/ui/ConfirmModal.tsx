@@ -11,7 +11,7 @@ const DIALOG_STYLE: React.CSSProperties = {
   gap: '1rem',
   padding: '1.4rem 1.6rem',
   boxSizing: 'border-box',
-  borderRadius: '12px',
+  borderRadius: 'var(--radius-lg)',
   boxShadow: '0 16px 40px rgba(0,0,0,0.4)',
 };
 
