@@ -17,6 +17,7 @@ import {
   parseCommandLineAction
 } from './window-utils.js';
 import { isAppUrl, isExternalUrl, resolveInsideFolder } from './access-rules.js';
+import { createAppUpdater } from './app-update.js';
 import { downloadCalendar } from './remote-calendar.js';
 import { downloadImage } from './remote-image.js';
 import { createWorkspaceAccess, saveAndCloseWindows, saveBeforeClosing } from './workspace-windows.js';
@@ -682,6 +683,35 @@ ipcMain.on('window-hide', (event) => {
     win.hide();
   }
 });
+
+const appUpdater = createAppUpdater({
+  currentVersion: app.getVersion(),
+  platform: process.platform,
+  arch: process.arch,
+  execPath: process.execPath,
+  downloadsPath: app.getPath('downloads'),
+  fetchFn: (address, options) => net.fetch(address, options),
+  showFile: (filePath) => shell.showItemInFolder(filePath),
+});
+
+ipcMain.handle('check-for-update', async (event) => {
+  if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
+  return app.isPackaged ? appUpdater.check() : null;
+});
+
+ipcMain.handle('download-update', async (event) => {
+  if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
+  return appUpdater.download((percent) => {
+    if (!event.sender.isDestroyed()) event.sender.send('update-progress', percent);
+  });
+});
+
+ipcMain.handle('restart-for-update', (event, isWanted) => {
+  if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
+  appUpdater.setRestart(isWanted);
+});
+
+app.on('will-quit', () => appUpdater.installOnQuit(process.pid, process.argv.slice(1).filter((arg) => arg.startsWith('--'))));
 
 ipcMain.on('app-close-confirmed', (event) => {
   if (!isAuthorizedSender(event.sender)) return;
