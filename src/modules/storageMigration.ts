@@ -15,19 +15,19 @@
  * Decoupled from normal application runtime execution to maintain clean separation of concerns.
  */
 interface MigrationNoteEntry {
-  id: string;
-  path: string;
-  title?: string;
-  date?: string;
-  tags?: string[];
-  workstream?: string;
-  contentHtml?: string;
-  html?: string;
-  updatedAt?: number;
-  bodyHash?: string;
-  deleted?: boolean;
-  _fromBackup?: boolean;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly tags?: readonly string[];
+  readonly workstream?: string;
+  readonly contentHtml?: string;
+  readonly html?: string;
+  readonly updatedAt?: number;
+  readonly bodyHash?: string;
+  readonly deleted?: boolean;
+  readonly _fromBackup?: boolean;
+  readonly [key: string]: unknown;
 }
 
 interface MigrationParsedNote {

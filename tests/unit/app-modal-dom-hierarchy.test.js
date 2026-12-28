@@ -98,8 +98,8 @@ describe('Modal DOM Hierarchy & Tag Parity (tests/unit/app-modal-dom-hierarchy.t
     const jsFiles = [
       'src/modules/board.ts',
       'src/modules/collab.ts',
-      ...fs.readdirSync(path.join(process.cwd(), 'src/modules/dailyReview')).map((name) => `src/modules/dailyReview/${name}`),
-      'src/modules/planner.ts',
+      ...['dailyReview', 'planner'].flatMap((dir) =>
+        fs.readdirSync(path.join(process.cwd(), 'src/modules', dir)).map((name) => `src/modules/${dir}/${name}`)),
       'src/modules/tutorial.ts'
     ];
     const invalidLabels = [];

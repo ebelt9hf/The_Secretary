@@ -4,7 +4,7 @@ import { definePart } from './controller';
 import { drWin } from './shared';
 import type { DailyReviewNoteItem, DailyReviewPlannerEvent } from './types';
 
-declare let currentNote: DailyReviewNoteItem | null | undefined;
+declare const currentNote: DailyReviewNoteItem | null | undefined;
 declare let relatedNotesOpen: boolean | null | undefined;
 declare let plannerViewMode: string | undefined;
 declare let currentPlannerWeekStart: Date | null | undefined;

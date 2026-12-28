@@ -10,8 +10,13 @@ export const selectionRepository = createStateRepository({
   expandedLaneVal: null as string | null,
 });
 
-/** The editor updates this object in place while saving, so read it when needed instead of keeping it. */
+/** `changeNote` updates this object in place while the editor saves, so read it when needed instead of keeping it. */
 export const getCurrentNote = (): OpenNote | null => selectionRepository.get('currentNote');
+/** Opens, replaces or closes (null) the note that the editor works on. The only place that does. */
+export function setCurrentNote(note: object | null): void {
+  selectionRepository.ensureGlobals();
+  selectionRepository.set('currentNote', note as OpenNote | null);
+}
 /** Re-renders when a note is opened, replaced or closed, not while it is being edited. */
 export const useCurrentNote = () => selectionRepository.useValue('currentNote');
 

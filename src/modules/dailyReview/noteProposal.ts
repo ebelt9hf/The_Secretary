@@ -13,9 +13,10 @@ import type {
   LLMServiceShape,
   RefactorModalControllerShape,
 } from './types';
+import { changeNote } from '../../store/domain/notesStore';
 
-declare let manifest: DailyReviewNoteItem[];
-declare let currentNote: DailyReviewNoteItem | null | undefined;
+declare const manifest: DailyReviewNoteItem[];
+declare const currentNote: DailyReviewNoteItem | null | undefined;
 declare const settings: DailyReviewSettingsShape | undefined;
 declare const StorageAPI: StorageAPIShape;
 declare const LLMService: LLMServiceShape;
@@ -318,9 +319,9 @@ export const noteProposalPart = definePart({
     // Update active in-memory currentNote if open
     const editor = getMainEditorElement();
     if (typeof currentNote !== 'undefined' && currentNote && currentNote.path === notePath) {
-      currentNote.mainHTML = chosenHtml;
+      changeNote(currentNote, { mainHTML: chosenHtml });
       if (chosenSummary) {
-        currentNote.summary = chosenSummary;
+        changeNote(currentNote, { summary: chosenSummary });
         if (typeof writeSummaryMetadataHTML === 'function') writeSummaryMetadataHTML(chosenSummary);
         this.updateNoteSummaryBadge(notePath, chosenSummary);
       }

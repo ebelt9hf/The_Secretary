@@ -671,8 +671,8 @@ function getPriorityPinColor(priority: string): string {
 }
 
 function uniqueOrderedTags(
-  notes: Array<{ group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[] }>,
-  picker: (note: { group_tags?: string[]; major_topic_tags?: string[]; topic_tags?: string[] }) => string[] | undefined,
+  notes: Array<{ group_tags?: readonly string[]; major_topic_tags?: readonly string[]; topic_tags?: readonly string[] }>,
+  picker: (note: { group_tags?: readonly string[]; major_topic_tags?: readonly string[]; topic_tags?: readonly string[] }) => readonly string[] | undefined,
 ): string[] {
   const seen = new Set<string>();
   const out: string[] = [];

@@ -11,6 +11,8 @@ import { navigationRepository } from '../store/navigationStore';
 import { cloudSyncRepository } from '../store/ui/cloudSyncRepository';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 import { setPlannerEvents } from '../store/domain/plannerDataStore';
+import { setTodos } from '../store/domain/todosStore';
+import { setNotes } from '../store/domain/notesStore';
 /**
  * Workspace mounting, folder picker, landing screen, and electron open-note handling.
  * Replaces legacy `js/app-workspace.js`.
@@ -42,9 +44,9 @@ interface WorkspaceSettings {
 }
 
 interface WorkspaceNoteEntry {
-  id: string;
-  path: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly path: string;
+  readonly [key: string]: unknown;
 }
 
 interface WorkspaceStorageAPI {
@@ -165,8 +167,8 @@ declare let _isFocusedMode: boolean;
 declare let _isApplyingHash: boolean;
 declare let _syncChannel: BroadcastChannel | null;
 declare let _unsubscribeElectronSync: (() => void) | null;
-declare let manifest: unknown[];
-declare let todosManifest: unknown[];
+declare const manifest: unknown[];
+declare const todosManifest: unknown[];
 declare const plannerEvents: unknown[];
 declare let colleaguesDb: unknown;
 declare let metadataBuffer: unknown[];
@@ -182,7 +184,7 @@ declare let previewLRUCache: Map<unknown, unknown>;
 declare let collabLRUCache: Map<unknown, unknown>;
 declare let activeTab: string;
 declare let appLanguage: string;
-declare let currentNote: WorkspaceNoteEntry | null;
+declare const currentNote: WorkspaceNoteEntry | null;
 declare let perfTelemetry: {
   startup?: {
     mountStartedAt?: number;
@@ -400,8 +402,8 @@ export async function mountFolder(
   // must not save a list until the new workspace's data is in it.
   storage?.blockListSavesUntilLoaded?.();
   storage?.clearNoteCache?.();
-  manifest = [];
-  todosManifest = [];
+  setNotes([]);
+  setTodos([]);
   setPlannerEvents([]);
   colleaguesDb = null;
   metadataBuffer = [];

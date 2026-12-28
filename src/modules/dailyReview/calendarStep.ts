@@ -5,7 +5,7 @@ import { definePart } from './controller';
 import type { DailyReviewNoteItem, DailyReviewPlannerEvent, StorageAPIShape } from './types';
 import { changePlannerEvent } from '../../store/domain/plannerDataStore';
 
-declare let manifest: DailyReviewNoteItem[];
+declare const manifest: DailyReviewNoteItem[];
 declare const plannerEvents: DailyReviewPlannerEvent[];
 declare let plannerRightSidebarCollapsed: boolean | undefined;
 declare const StorageAPI: StorageAPIShape;

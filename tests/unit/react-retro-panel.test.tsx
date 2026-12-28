@@ -5,7 +5,7 @@ import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-libra
 import { RetroPanel } from '../../src/components/RetroPanel';
 import { resetRetroStore } from '../../src/store/retroStore';
 import { changePlannerEvent } from '../../src/store/domain/plannerDataStore';
-import { touchTodos } from '../../src/store/domain/todosStore';
+import { changeTodo } from '../../src/store/domain/todosStore';
 import { navigationRepository } from '../../src/store/navigationStore';
 
 /**
@@ -165,8 +165,7 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
 
     act(() => {
       window.todosManifest = window.todosManifest!.filter((todo) => todo.id !== 'todo-debt-1');
-      window.todosManifest[0].title = 'Renamed Feature';
-      touchTodos();
+      changeTodo(window.todosManifest[0], { title: 'Renamed Feature' });
       changePlannerEvent(window.plannerEvents![0], { endTime: '12:00' });
     });
 

@@ -8,9 +8,9 @@ import type {
   WorkstreamMemoryEngineShape,
 } from './types';
 
-declare let manifest: DailyReviewNoteItem[];
+declare const manifest: DailyReviewNoteItem[];
 declare const plannerEvents: DailyReviewPlannerEvent[];
-declare let todosManifest: DailyReviewTodoItem[];
+declare const todosManifest: DailyReviewTodoItem[];
 declare const StorageAPI: StorageAPIShape;
 declare const WorkstreamMemoryEngine: WorkstreamMemoryEngineShape | undefined;
 declare const turndownService: { turndown: (html: string) => string } | undefined;

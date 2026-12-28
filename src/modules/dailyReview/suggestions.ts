@@ -13,10 +13,12 @@ import type {
   TaskGraphEngineShape,
 } from './types';
 import { addPlannerEvents } from '../../store/domain/plannerDataStore';
+import { addTodos, changeTodo } from '../../store/domain/todosStore';
+import { changeNote } from '../../store/domain/notesStore';
 
-declare let currentNote: DailyReviewNoteItem | null | undefined;
+declare const currentNote: DailyReviewNoteItem | null | undefined;
 declare const plannerEvents: DailyReviewPlannerEvent[];
-declare let todosManifest: DailyReviewTodoItem[];
+declare const todosManifest: DailyReviewTodoItem[];
 declare const WorkstreamMemoryEngine: WorkstreamMemoryEngineShape | undefined;
 declare const EisenhowerUtils: EisenhowerUtilsShape | undefined;
 declare const TaskGraphEngine: TaskGraphEngineShape | undefined;
@@ -152,7 +154,7 @@ export const suggestionsPart = definePart({
     const isCurrentNoteSummary = (typeof currentNote !== 'undefined' && currentNote && 
       (currentNote.id === `summary-${reviewDateStr}` || currentNote.path === `notes/daily-summary-${reviewDateStr}.html`));
     if (isCurrentNoteSummary && currentNote) {
-      currentNote.mainHTML = updatedHTML;
+      changeNote(currentNote, { mainHTML: updatedHTML });
     }
     this.scheduleAutosaveAISummaryNote();
   },
@@ -175,25 +177,24 @@ export const suggestionsPart = definePart({
 
     if (existingTodo) {
       item.todoId = existingTodo.id;
-      existingTodo.priority = 'High';
-      existingTodo.eisenhowerQuadrant = 'Q1';
+      changeTodo(existingTodo, { priority: 'High', eisenhowerQuadrant: 'Q1' });
       if (typeof existingTodo.eisenhowerY === 'number') {
-        existingTodo.eisenhowerY = Math.min(existingTodo.eisenhowerY, 25);
+        changeTodo(existingTodo, { eisenhowerY: Math.min(existingTodo.eisenhowerY, 25) });
       }
       // Add dependency if specified and not circular
       if (item.dependsOn) {
-        if (!Array.isArray(existingTodo.depends_on)) existingTodo.depends_on = [];
+        const dependsOn = Array.isArray(existingTodo.depends_on) ? existingTodo.depends_on : [];
         const candidatePrereqId = item.dependsOn;
         let isValid = true;
         if (typeof TaskGraphEngine !== 'undefined' && typeof TaskGraphEngine.validateNoCircularDependency === 'function') {
           const res = TaskGraphEngine.validateNoCircularDependency(existingTodo.id, candidatePrereqId);
           if (res && res.valid === false) isValid = false;
         }
-        if (isValid && !existingTodo.depends_on.includes(candidatePrereqId)) {
-          existingTodo.depends_on.push(candidatePrereqId);
+        if (isValid && !dependsOn.includes(candidatePrereqId)) {
+          changeTodo(existingTodo, { depends_on: [...dependsOn, candidatePrereqId] });
         }
       }
-      existingTodo.modified = date;
+      changeTodo(existingTodo, { modified: date });
       if (typeof saveTodosManifest === 'function') await saveTodosManifest();
       if (typeof refreshTodoViews === 'function') refreshTodoViews();
 
@@ -278,7 +279,7 @@ export const suggestionsPart = definePart({
     
     try {
       if (!todosManifest.some(todoItem => todoItem && todoItem.id === todoId)) {
-        todosManifest = [...todosManifest, todo];
+        addTodos(todo);
         if (typeof saveTodosManifest === 'function') await saveTodosManifest();
       }
       if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -373,13 +374,11 @@ export const suggestionsPart = definePart({
 
       let todoId: string;
       if (existingTodo) {
-        existingTodo.priority = 'High';
-        existingTodo.eisenhowerQuadrant = 'Q1';
+        changeTodo(existingTodo, { priority: 'High', eisenhowerQuadrant: 'Q1' });
         if (typeof existingTodo.eisenhowerY === 'number') {
-          existingTodo.eisenhowerY = Math.min(existingTodo.eisenhowerY, 25);
+          changeTodo(existingTodo, { eisenhowerY: Math.min(existingTodo.eisenhowerY, 25) });
         }
-        existingTodo.dueDate = dateStr;
-        existingTodo.modified = date;
+        changeTodo(existingTodo, { dueDate: dateStr, modified: date });
         if (typeof saveTodosManifest === 'function') await saveTodosManifest();
         if (typeof refreshTodoViews === 'function') refreshTodoViews();
         todoId = existingTodo.id;
@@ -414,7 +413,7 @@ export const suggestionsPart = definePart({
         };
 
         if (!todosManifest.some(todoItem => todoItem && todoItem.id === todoId)) {
-          todosManifest = [...todosManifest, todo];
+          addTodos(todo);
           if (typeof saveTodosManifest === 'function') await saveTodosManifest();
         }
         if (typeof refreshTodoViews === 'function') refreshTodoViews();
@@ -563,7 +562,7 @@ export const suggestionsPart = definePart({
       created: date,
       modified: date
     };
-    todosManifest = [...todosManifest, todo];
+    addTodos(todo);
     if (typeof saveTodosManifest === 'function') await saveTodosManifest();
     if (typeof refreshTodoViews === 'function') refreshTodoViews();
     toast(`✓ ${t('dailyreview.aiSuggestionCreated') || 'Task created'}: "${title}"`);

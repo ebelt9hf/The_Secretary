@@ -1,6 +1,6 @@
 import type { DailyReviewSuggestionEntry, DailyReviewTodoItem, LLMServiceShape } from './types';
 
-declare let todosManifest: DailyReviewTodoItem[];
+declare const todosManifest: DailyReviewTodoItem[];
 declare const LLMService: LLMServiceShape;
 
 type LLMAnswer = Awaited<ReturnType<LLMServiceShape['chat']>>;

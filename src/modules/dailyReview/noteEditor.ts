@@ -9,8 +9,9 @@ import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import { definePart } from './controller';
 import { drWin } from './shared';
 import type { DailyReviewNoteItem } from './types';
+import { changeNote } from '../../store/domain/notesStore';
 
-declare let manifest: DailyReviewNoteItem[];
+declare const manifest: DailyReviewNoteItem[];
 declare let relatedNotesOpen: boolean | null | undefined;
 declare function updateLLMToolbarVisibility(): void;
 
@@ -86,7 +87,7 @@ export const noteEditorPart = definePart({
     if (Array.isArray(this.todayNotes)) {
       const targetNote = this.todayNotes.find(n => n.path === notePath || n.id === notePath);
       if (targetNote) {
-        targetNote.summary = summaryText;
+        changeNote(targetNote, { summary: summaryText });
       }
     }
 

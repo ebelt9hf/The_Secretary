@@ -8,10 +8,10 @@ import {
 } from '../store/knowledgeGraphStore';
 
 export interface GraphNoteInput {
-  path: string;
-  title?: string;
-  group_tags?: string[];
-  workstream?: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly group_tags?: readonly string[];
+  readonly workstream?: string;
 }
 
 export interface GraphNode {

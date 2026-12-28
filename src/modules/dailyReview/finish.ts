@@ -2,7 +2,7 @@ import { definePart } from './controller';
 import { drWin } from './shared';
 import type { DailyReviewNoteItem } from './types';
 
-declare let manifest: DailyReviewNoteItem[];
+declare const manifest: DailyReviewNoteItem[];
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function markDailyReviewDateReviewed(dateStr: string): void;

@@ -3,25 +3,25 @@ import type { DailyReviewSuggestionActionState } from '../../types/secretary';
 import type { DailyReview } from './controller';
 
 export interface DailyReviewNoteItem {
-  id?: string;
-  path: string;
-  title?: string;
-  date?: string;
-  group?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  workstream?: string;
-  summary?: string;
-  preview?: string;
-  mainHTML?: string;
-  content?: string;
-  reviewed?: boolean;
-  updatedAt?: string;
-  modified?: string;
-  originalHTML?: string;
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly group?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly workstream?: string;
+  readonly summary?: string;
+  readonly preview?: string;
+  readonly mainHTML?: string;
+  readonly content?: string;
+  readonly reviewed?: boolean;
+  readonly updatedAt?: string;
+  readonly modified?: string;
+  readonly originalHTML?: string;
+  readonly [key: string]: unknown;
 }
 
 export interface DailyReviewPlannerEvent {
@@ -47,24 +47,24 @@ export interface DailyReviewPlannerEvent {
 }
 
 export interface DailyReviewTodoItem {
-  id: string;
-  title: string;
-  priority?: string;
-  eisenhowerQuadrant?: string;
-  eisenhowerX?: number;
-  eisenhowerY?: number;
-  ownerId?: string;
-  owner?: string;
-  askedById?: string;
-  askedBy?: string;
-  dueDate?: string;
-  noteId?: string;
-  noteTodoMarkerId?: string;
-  depends_on?: string[];
-  context?: string;
-  created?: string;
-  modified?: string;
-  [key: string]: unknown;
+  readonly id: string;
+  readonly title: string;
+  readonly priority?: string;
+  readonly eisenhowerQuadrant?: string;
+  readonly eisenhowerX?: number;
+  readonly eisenhowerY?: number;
+  readonly ownerId?: string;
+  readonly owner?: string;
+  readonly askedById?: string;
+  readonly askedBy?: string;
+  readonly dueDate?: string;
+  readonly noteId?: string;
+  readonly noteTodoMarkerId?: string;
+  readonly depends_on?: readonly string[];
+  readonly context?: string;
+  readonly created?: string;
+  readonly modified?: string;
+  readonly [key: string]: unknown;
 }
 
 export interface DailyReviewStashEntry {

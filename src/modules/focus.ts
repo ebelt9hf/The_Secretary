@@ -25,19 +25,20 @@ import type {
   FocusLaneTreeGroupNode,
   FocusLaneViewState,
 } from '../types/secretary';
+import { changeNote } from '../store/domain/notesStore';
 
 interface FocusNoteEntry {
-  id?: string;
-  path: string;
-  title?: string;
-  date?: string;
-  modified?: string;
-  summary?: string;
-  preview?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
+  readonly id?: string;
+  readonly path: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly modified?: string;
+  readonly summary?: string;
+  readonly preview?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
 }
 
 interface FocusPreviewHighlight {
@@ -909,7 +910,7 @@ async function addTagToNote(path: string, type: string, tagValue: string): Promi
     const updated = applyNoteEdits(html, changes);
     await StorageAPI.writeNoteContent(path, updated);
     const entry = manifest.find(m => m.path === path);
-    if (entry) entry[field] = changes[field];
+    if (entry) changeNote(entry, { [field]: changes[field] });
     await saveManifest();
     renderFilterChips();
     toast(t('common.tagAdded', { tag: tagValue }));
@@ -1010,7 +1011,7 @@ async function saveFocusNote(path: string): Promise<void> {
     const updated = applyNoteEdits(cache.html, changes);
     await StorageAPI.writeNoteContent(path, updated);
     cache.html = updated;
-    if (entry) { entry.modified = new Date().toISOString(); }
+    if (entry) { changeNote(entry, { modified: new Date().toISOString() }); }
     await saveManifest();
     if (ind) { ind.textContent = t('common.saveIndicatorSaved'); ind.className = 'fl-save-ind fl-si-saved'; }
     setTimeout(() => { const el = getFocusNoteSaveIndicator(path); if (el) el.textContent = ''; }, 2000);
@@ -1102,7 +1103,7 @@ async function focusTagDrop(e: DragEvent): Promise<void> {
     const updated = applyNoteEdits(cache.html, changes);
     await StorageAPI.writeNoteContent(path, updated);
     cache.html = updated;
-    if (entry) { Object.assign(entry, { group_tags: changes.group_tags, major_topic_tags: changes.major_topic_tags, topic_tags: changes.topic_tags, modified: new Date().toISOString() }); }
+    if (entry) changeNote(entry, { group_tags: changes.group_tags, major_topic_tags: changes.major_topic_tags, topic_tags: changes.topic_tags, modified: new Date().toISOString() });
     await saveManifest();
     toast(t('common.tagAdded', { tag }));
 
@@ -1159,7 +1160,7 @@ async function focusApplyTagToNode(targetType: string, targetValue: string, tagV
       else changes.topic_tags.push(tagValue);
       const updated = applyNoteEdits(html, changes);
       await StorageAPI.writeNoteContent(path, updated);
-      if (entry) { Object.assign(entry, { group_tags: changes.group_tags, major_topic_tags: changes.major_topic_tags, topic_tags: changes.topic_tags, modified: new Date().toISOString() }); }
+      if (entry) changeNote(entry, { group_tags: changes.group_tags, major_topic_tags: changes.major_topic_tags, topic_tags: changes.topic_tags, modified: new Date().toISOString() });
       changed++;
     } catch(err) { console.warn('focusApplyTagToNode error', err); }
   }

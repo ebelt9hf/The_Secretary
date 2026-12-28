@@ -10,7 +10,7 @@ describe('Planner two-finger trackpad swipe navigation', () => {
 
   beforeEach(() => {
     document.body.innerHTML = '';
-    plannerCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/planner.ts'), 'utf8');
+    plannerCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/planner/render.ts'), 'utf8');
     plannerCss = fs.readFileSync(path.resolve(__dirname, '../../css/app-planner.css'), 'utf8');
     window.t = (k) => k;
     installPlannerModule();

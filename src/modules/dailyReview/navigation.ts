@@ -3,7 +3,7 @@ import type { DailyReviewStepDomId } from '../../store/dailyReviewStore';
 import { definePart } from './controller';
 import type { DailyReviewNoteItem, DailyReviewPlannerEvent, StashServiceShape, LLMServiceShape } from './types';
 
-declare let manifest: DailyReviewNoteItem[];
+declare const manifest: DailyReviewNoteItem[];
 declare const plannerEvents: DailyReviewPlannerEvent[];
 declare const StashService: StashServiceShape;
 declare const LLMService: LLMServiceShape;

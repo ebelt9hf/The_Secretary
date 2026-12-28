@@ -8,7 +8,7 @@ import type {
   LLMServiceShape,
 } from './types';
 
-declare let currentNote: DailyReviewNoteItem | null | undefined;
+declare const currentNote: DailyReviewNoteItem | null | undefined;
 declare const settings: DailyReviewSettingsShape | undefined;
 declare const StorageAPI: StorageAPIShape;
 declare const LLMService: LLMServiceShape;

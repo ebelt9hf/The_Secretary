@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { LinkNotePicker } from '../../src/components/LinkNotePicker';
-import { touchNotes } from '../../src/store/domain/notesStore';
+import { changeNote } from '../../src/store/domain/notesStore';
 import { selectionRepository } from '../../src/store/selectionStore';
 import { linkNotePickerStoreBridge, resetLinkNotePickerStore } from '../../src/store/linkNotePickerStore';
 import type { RetroNoteEntry } from '../../src/types/secretary';
@@ -143,8 +143,7 @@ describe('LinkNotePicker & linkNotePickerStore', () => {
     expect(titles()).toEqual(['Alpha Review (2026-09-12)', 'Alpha Kickoff (2026-08-01)']);
 
     act(() => {
-      window.manifest![3].title = 'Alpha Retro';
-      touchNotes();
+      changeNote(window.manifest![3], { title: 'Alpha Retro' });
     });
     expect(titles()).toEqual(['Alpha Retro (2026-09-12)', 'Alpha Kickoff (2026-08-01)']);
 

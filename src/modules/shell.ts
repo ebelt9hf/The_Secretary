@@ -18,18 +18,20 @@ import { closeElectronWindow, getElectronApi } from '../services/platformGateway
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import { overlaysRepository } from '../store/ui/overlaysRepository';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
+import { changeNote } from '../store/domain/notesStore';
+import { setCurrentNote } from '../store/selectionStore';
 
 interface ShellNoteItem {
-  id?: string;
-  path?: string;
-  mainHTML?: string;
-  originalHTML?: string;
-  title?: string;
-  group_tags?: string[];
-  major_topic_tags?: string[];
-  topic_tags?: string[];
-  extra_tags?: string[];
-  [key: string]: unknown;
+  readonly id?: string;
+  readonly path?: string;
+  readonly mainHTML?: string;
+  readonly originalHTML?: string;
+  readonly title?: string;
+  readonly group_tags?: readonly string[];
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly extra_tags?: readonly string[];
+  readonly [key: string]: unknown;
 }
 
 declare let laneAxis: string;
@@ -37,7 +39,7 @@ declare let weekSubGrouping: string;
 declare let activeTab: string;
 declare let boardMode: string;
 declare let expandedLaneVal: string | null;
-declare let currentNote: ShellNoteItem | null;
+declare const currentNote: ShellNoteItem | null;
 declare const lastActiveNoteForTab: Record<string, string | null | undefined>;
 declare let showDoneTodos: boolean;
 declare let activeCollabView: string | undefined;
@@ -80,7 +82,7 @@ declare function parseNoteHTML(html: string): Partial<ShellNoteItem>;
 declare function resolveNoteImages(html: string): Promise<string>;
 declare function syncPreview(): void;
 declare function dismissReloadBanner(): void;
-declare function populateTagEditor(id: string, tags: string[] | undefined, type: string): void;
+declare function populateTagEditor(id: string, tags: readonly string[] | undefined, type: string): void;
 declare function saveCurrentNote(): void;
 declare function closeNoteOverlay(): void;
 declare function getAiActionState(): string;
@@ -254,7 +256,7 @@ export async function switchTab(tab: string): Promise<void> {
       await openNoteOverlay(nextNotePath);
     }
   } else {
-    currentNote = null;
+    setCurrentNote(null);
     updateUrlHash();
   }
 }
@@ -359,7 +361,7 @@ export async function refreshOpenNoteIfChanged(reason = 'focus'): Promise<void> 
 
     const isViewMode = getOverlayPanelElement()?.classList.contains('overlay-view-mode');
     if (isViewMode) {
-      currentNote = { ...currentNote, originalHTML: html, ...parsed };
+      setCurrentNote({ ...currentNote, originalHTML: html, ...parsed });
       const ta = getMainEditorElement();
       if (ta) {
         let cleanHTML = parsed.mainHTML || '<p><br></p>';
@@ -381,11 +383,13 @@ export async function refreshOpenNoteIfChanged(reason = 'focus'): Promise<void> 
 
       if (diskMainHTML === currentMainHTML && diskTitle === currentTitle) {
         // Only metadata or tags changed on disk (e.g. from planner sync)
-        currentNote.originalHTML = html;
-        currentNote.group_tags = parsed.group_tags || [];
-        currentNote.major_topic_tags = parsed.major_topic_tags || [];
-        currentNote.topic_tags = parsed.topic_tags || [];
-        currentNote.extra_tags = parsed.extra_tags || [];
+        changeNote(currentNote, {
+          originalHTML: html,
+          group_tags: parsed.group_tags || [],
+          major_topic_tags: parsed.major_topic_tags || [],
+          topic_tags: parsed.topic_tags || [],
+          extra_tags: parsed.extra_tags || [],
+        });
         if (typeof populateTagEditor === 'function') {
           const activeEl = document.activeElement;
           const isFocusingTags = activeEl && activeEl.closest && activeEl.closest('.tags-editor');

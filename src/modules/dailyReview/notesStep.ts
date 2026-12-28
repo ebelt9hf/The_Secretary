@@ -3,9 +3,10 @@ import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import { definePart } from './controller';
 import { drWin, _stripHtml } from './shared';
 import type { DailyReviewNoteItem, DailyReviewPlannerEvent, DailyReviewParsedNote, StorageAPIShape } from './types';
+import { changeNote } from '../../store/domain/notesStore';
 
-declare let manifest: DailyReviewNoteItem[];
-declare let currentNote: DailyReviewNoteItem | null | undefined;
+declare const manifest: DailyReviewNoteItem[];
+declare const currentNote: DailyReviewNoteItem | null | undefined;
 declare let metadataCollapsed: boolean;
 declare const StorageAPI: StorageAPIShape;
 declare function t(key: string, params?: Record<string, unknown>): string;
@@ -216,7 +217,7 @@ export const notesStepPart = definePart({
     this._finalizingNotePath = finalizing ? notePath : (this._finalizingNotePath === notePath ? null : this._finalizingNotePath);
     if (Array.isArray(this.todayNotes) && reviewed !== null) {
       const target = this.todayNotes.find(n => n && n.path === notePath);
-      if (target) target.reviewed = Boolean(reviewed);
+      if (target) changeNote(target, { reviewed: Boolean(reviewed) });
     }
     this._syncStep3NotesListToReact();
   },
@@ -239,7 +240,7 @@ export const notesStepPart = definePart({
     
     if (activeNote && activeNote.path === notePath) {
       noteSnapshot = { ...activeNote, reviewed: isReviewed };
-      activeNote.reviewed = isReviewed;
+      changeNote(activeNote, { reviewed: isReviewed });
     } else {
       const found = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.path === notePath);
       if (!found) return;
@@ -288,7 +289,7 @@ export const notesStepPart = definePart({
       });
 
       const noteEntry = this.todayNotes.find(n => n.path === notePath);
-      if (noteEntry) noteEntry.reviewed = isReviewed;
+      if (noteEntry) changeNote(noteEntry, { reviewed: isReviewed });
       
       this.setStep3NoteItemState(notePath, { finalizing: false, reviewed: isReviewed });
       this.updateMarkReviewedButtonState();
@@ -322,7 +323,7 @@ export const notesStepPart = definePart({
     const notePath = this.activeNotePath;
     const noteSnapshot = { ...activeNote, reviewed: true };
 
-    activeNote.reviewed = true;
+    changeNote(activeNote, { reviewed: true });
     this.setStep3NoteItemState(notePath, { finalizing: true });
 
     const savePromise = typeof finalizeReviewedNoteSnapshot === 'function'
@@ -341,12 +342,12 @@ export const notesStepPart = definePart({
     this.setStep3NoteItemState(notePath, { finalizing: false, reviewed: saved ? true : false });
     if (saved) {
       const noteEntry = this.todayNotes.find(n => n.path === notePath);
-      if (noteEntry) noteEntry.reviewed = true;
+      if (noteEntry) changeNote(noteEntry, { reviewed: true });
       toast(t('dailyreview.noteValidatedToast'));
     } else {
-      activeNote.reviewed = false;
+      changeNote(activeNote, { reviewed: false });
       const noteEntry = this.todayNotes.find(n => n.path === notePath);
-      if (noteEntry) noteEntry.reviewed = false;
+      if (noteEntry) changeNote(noteEntry, { reviewed: false });
       toast(t('dailyreview.noteReviewSaveFailed'), true);
     }
     if (typeof updateReviewNoteButtonState === 'function') {
