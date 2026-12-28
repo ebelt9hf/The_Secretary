@@ -607,7 +607,7 @@ function duplicatePlannerSelectedEvent(): void {
   pushPlannerUndoState('Duplicate event');
   const clone = JSON.parse(JSON.stringify(evt)) as PlannerEventItem;
   clone.id = 'evt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-  clone.title = (clone.title || 'Event') + ' (Copy)';
+  clone.title = t('planner.copyTitle', { title: clone.title || t('planner.event') });
   delete clone.recurrenceRule;
   delete clone.recurrenceId;
   delete clone.recurrenceExceptions;
@@ -811,7 +811,7 @@ function redoPlannerAction(): void {
     return;
   }
   _plannerUndoStack.push({
-    description: 'Redo',
+    description: t('planner.shortcutRedo'),
     events: JSON.parse(JSON.stringify(plannerEvents || [])) as PlannerEventItem[]
   });
   const next = _plannerRedoStack.pop()!;
@@ -1307,7 +1307,7 @@ function exportPlannerWeekToICS(): void {
   } catch (err: unknown) {
     console.error('Failed to export ICS:', err);
     const msg = err instanceof Error ? err.message : String(err ?? '');
-    toast('Export failed: ' + msg, true);
+    toast(t('sync.exportFailed') + ': ' + msg, true);
   }
 }
 
@@ -1720,7 +1720,7 @@ async function savePlanner(): Promise<void> {
     }
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e ?? '');
-    toast('Failed to save planner data: ' + msg, true);
+    toast(t('common.saveFailed', { message: msg }), true);
   }
 }
 paWin().recordPlannerSeriesMoveException = recordPlannerSeriesMoveException;

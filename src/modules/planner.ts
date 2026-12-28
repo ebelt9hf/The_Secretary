@@ -779,8 +779,8 @@ function _plannerTodoCardHTML(todo: PlannerTodoItem, { scheduledTodoIds = null, 
   const actionHtml = hideWhenScheduled && isScheduled
     ? `<span class="planner-todo-pill scheduled">${escH(_plannerText('planner.assigned', 'Assigned'))}</span>`
     : `
-      <button class="planner-todo-card-btn btn-plan-work" onclick="event.stopPropagation(); quickScheduleTodo(${jq(todo.id)}, ${jq(displayTitle)})" title="${escA(t('todo.scheduleWorkSession'))}">+ Work</button>
-      <button class="planner-todo-card-btn btn-plan-sync" onclick="event.stopPropagation(); openPlanSyncModalForTodo(${jq(todo.id)})" title="${escA(t('todo.scheduleSyncCall'))}">+ Sync</button>
+      <button class="planner-todo-card-btn btn-plan-work" onclick="event.stopPropagation(); quickScheduleTodo(${jq(todo.id)}, ${jq(displayTitle)})" title="${escA(t('todo.scheduleWorkSession'))}">+ ${escH(t('planner.workShort'))}</button>
+      <button class="planner-todo-card-btn btn-plan-sync" onclick="event.stopPropagation(); openPlanSyncModalForTodo(${jq(todo.id)})" title="${escA(t('todo.scheduleSyncCall'))}">+ ${escH(t('team.syncButton'))}</button>
     `;
 
   return `
@@ -1364,7 +1364,7 @@ function _buildPlannerGridState(): PlannerGridState {
       : (coveringOooHeaders.length > 0);
     const oooHeaders = coveringOooHeaders.map(ev => ({
       id: ev.id,
-      title: ev.title || 'Out of Office',
+      title: ev.title || t('planner.oooFullDayBanner'),
     }));
 
     const { offHoursZones, unplannedSlots } = _computePlannerDayZonesData(colDateStr);
@@ -2638,7 +2638,7 @@ function renderPlannerInspector() {
   {
     const prepRows = prepAssociationEntries.map(prep => ({
       id: `prep-${prep.id}`,
-      title: prep.title || 'Prep',
+      title: prep.title || t('planner.prepHours'),
       subtitle: `${prep.date || ''} · ${prep.startTime || ''}-${prep.endTime || ''}`.trim(),
       rowTitle: t('planner.focusPrepSessionTooltip') || 'Click or double-click to focus preparation session',
       removeTitle: t('planner.removePreparationSession') || 'Remove preparation session',
@@ -2664,7 +2664,7 @@ function renderPlannerInspector() {
       const noteIdStr = String(note.id || '');
       noteRows.push({
         id: `note-${noteIdStr}`,
-        title: note.title || 'Untitled',
+        title: note.title || t('common.untitled'),
         subtitle: _plannerNoteSubtitle(note, event),
         selected: !!entry.selected,
         rowTitle: t('planner.openLinkedNoteTooltip') || 'Click or double-click to open note',
@@ -3458,7 +3458,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
     const owner = linkedNoteMap.get(noteIdStr.trim());
     return {
       id: noteIdStr,
-      title: n.title || 'Untitled',
+      title: n.title || t('common.untitled'),
       date: n.date || '',
       path: n.path || '',
       ownerEventId: owner ? String(owner.id || '') : undefined,
@@ -3497,12 +3497,12 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
 
   const callOptions: PlannerEventCallOption[] = (plannerEvents || [])
     .filter(e => e && e.type === 'call')
-    .map(c => ({ id: c.id, title: c.title || 'Call', date: c.date || '', startTime: c.startTime || '', endTime: c.endTime || '' }));
+    .map(c => ({ id: c.id, title: c.title || t('planner.call'), date: c.date || '', startTime: c.startTime || '', endTime: c.endTime || '' }));
 
   const buildPrepSessionsList = (evtId: string): PlannerEventPrepSessionItem[] => (plannerEvents || [])
     .filter(pe => pe && pe.type === 'prep' && pe.prepForEventId === evtId)
     .sort((a, b) => `${a.date || ''} ${a.startTime || ''}`.localeCompare(`${b.date || ''} ${b.startTime || ''}`))
-    .map(p => ({ id: p.id, title: p.title || 'Prep', date: p.date || '', startTime: p.startTime || '', endTime: p.endTime || '' }));
+    .map(p => ({ id: p.id, title: p.title || t('planner.prepHours'), date: p.date || '', startTime: p.startTime || '', endTime: p.endTime || '' }));
 
   const todoOverlayOpen = Boolean(overlaysRepository.get('todoEdit'));
   const drOverlayOpen = Boolean(overlaysRepository.get('dailyReview'));
@@ -3766,10 +3766,10 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
       const isAllDay = type === 'ooo' && Boolean(values.allDay);
 
       if (isAllDay) {
-        if (!date) throw new Error('Please fill in Date.');
+        if (!date) throw new Error(t('common.fillRequiredFields'));
       } else {
-        if (!date || !startTime || !endTime) throw new Error('Please fill in Date, Start Time and End Time.');
-        if (timeToMinutes(endTime) <= timeToMinutes(startTime)) throw new Error('End Time must be after Start Time.');
+        if (!date || !startTime || !endTime) throw new Error(t('planner.fillDateTimeError'));
+        if (timeToMinutes(endTime) <= timeToMinutes(startTime)) throw new Error(t('planner.endAfterStartError'));
       }
 
       const closeCreateProgress = !isEdit ? (plWin().showPlannerBlocCreationProgress || showPlannerBlocCreationProgress)() : null;
@@ -3839,15 +3839,15 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
         event.context = rawContext;
 
         if (type === 'call' || type === 'sync') {
-          event.title = rawTitle || (type === 'sync' ? (t('planner.sync') || 'Sync Up') : 'Call');
+          event.title = rawTitle || (type === 'sync' ? (t('planner.sync') || 'Sync Up') : t('planner.call'));
           event.todoId = '';
           event.prepForEventId = '';
         } else if (type === 'prep') {
           const callId = /^[a-zA-Z0-9_\-.]+$/.test(values.prepForEventId || '') ? values.prepForEventId : '';
-          if (!callId) throw new Error('Please select a linked Call.');
+          if (!callId) throw new Error(t('planner.selectCall'));
           event.prepForEventId = callId;
           const linkedCall = plannerEvents.find(c => c.id === callId);
-          event.title = `Prep: ${String(linkedCall?.title || 'Prep').replace(/^Prep:\s*/i, '')}`;
+          event.title = t('planner.prepTitle', { title: String(linkedCall?.title || t('planner.call')).replace(/^Prep:\s*/i, '') });
           event.todoId = '';
           event.noteId = linkedCall?.noteId || '';
           event.linkedNoteIds = getPlannerEventLinkedNoteIds(linkedCall);
@@ -3990,7 +3990,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
             plannerEvents = [...plannerEvents, {
               id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
               type: 'prep',
-              title: `Prep: ${event.title}`,
+              title: t('planner.prepTitle', { title: event.title }),
               date: prepSlot.date,
               startTime: prepSlot.startTime,
               endTime: prepSlot.endTime,
@@ -4130,7 +4130,7 @@ function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
       return true;
     },
     onDelete: (isEdit && !isProposal && event.id) ? async () => {
-      const confirmMsg = t('planner.deleteEventNamed', { title: event.title || 'Event' }) || `Delete "${event.title || 'Event'}"?`;
+      const confirmMsg = t('planner.deleteEventNamed', { title: event.title || t('planner.event') }) || `Delete "${event.title || 'Event'}"?`;
       const confirmed = await showConfirmDialog(confirmMsg, {
         title: t('planner.deleteBlock') || 'Delete Block',
         confirmLabel: t('planner.deleteBlock') || 'Delete',
@@ -5056,7 +5056,7 @@ function schedulePrepBeforeCall(eventId: string): void {
   const prepEv: PlannerEventItem = {
     id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
     type: 'prep',
-    title: `Prep: ${callEv.title}`,
+    title: t('planner.prepTitle', { title: callEv.title }),
     date: callEv.date,
     startTime: prepStartTime,
     endTime: prepEndTime,
@@ -5094,7 +5094,7 @@ function schedulePrepAfterCall(eventId: string): void {
   const prepEv: PlannerEventItem = {
     id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
     type: 'prep',
-    title: `Prep: ${callEv.title}`,
+    title: t('planner.prepTitle', { title: callEv.title }),
     date: callEv.date,
     startTime: prepStartTime,
     endTime: prepEndTime,
@@ -6653,7 +6653,7 @@ function precreateRecurringEventsForWeek(days: string[], options: { skipSave?: b
             const prepEvent: PlannerEventItem = {
               id: 'evt-' + Date.now() + '-prep-' + Math.random().toString(36).slice(2, 6),
               type: 'prep',
-              title: `Prep: ${parent.title}`,
+              title: t('planner.prepTitle', { title: parent.title }),
               date: prepSlot.date,
               startTime: prepSlot.startTime,
               endTime: prepSlot.endTime,
@@ -7039,7 +7039,7 @@ async function openNoteForEvent(event: PlannerEventItem | null | undefined): Pro
       if (typeof postInspectorFn === 'function') postInspectorFn();
     }).catch((err: unknown) => {
       console.error('Failed to persist note on demand:', err);
-      toast('Failed to create note: ' + (err instanceof Error ? err.message : String(err)), true);
+      toast(t('planner.createNoteFailed', { message: err instanceof Error ? err.message : String(err) }), true);
     });
     void persistPromise;
 
@@ -7049,7 +7049,7 @@ async function openNoteForEvent(event: PlannerEventItem | null | undefined): Pro
     }
   } catch (err: unknown) {
     console.error('Failed to create note on demand:', err);
-    toast('Failed to create note: ' + (err instanceof Error ? err.message : String(err)), true);
+    toast(t('planner.createNoteFailed', { message: err instanceof Error ? err.message : String(err) }), true);
   }
 }
 
@@ -7234,7 +7234,7 @@ async function quickCreateCallAndOpenNote(customTitle = ''): Promise<void> {
     openNoteOverlay(notePath);
   } catch (err: unknown) {
     console.error('Failed to quick-create call note:', err);
-    toast('Error: ' + (err instanceof Error ? err.message : String(err)), true);
+    toast(t('common.error') + ': ' + (err instanceof Error ? err.message : String(err)), true);
   }
 }
 

@@ -598,7 +598,7 @@ async function quickAcceptPlannerProposal(proposalId: string): Promise<void> {
   const newEvent: PlannerEventLike = {
     id: 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
     proposalId: proposal.id,
-    title: proposal.title || 'Event',
+    title: proposal.title || t('planner.event'),
     date: proposal.date,
     startTime: proposal.startTime,
     endTime: proposal.endTime,

@@ -246,7 +246,7 @@ export function installCalendarSyncModule(): void {
     async fetchFeedContent(url: string): Promise<string> {
       const normalizedUrl = this.normalizeCalendarUrl(url);
       if (!this.isValidCalendarUrl(normalizedUrl)) {
-        throw new Error('Invalid calendar URL. Please provide a valid webcal:// or https:// link.');
+        throw new Error(t('prefs.invalidCalendarUrl'));
       }
 
       // Step 1: Attempt direct fetch with AbortSignal timeout
@@ -291,7 +291,7 @@ export function installCalendarSyncModule(): void {
         console.warn(`CORS fallback calendar fetch failed for ${this.sanitizeUrlForLog(normalizedUrl)}:`, msg);
       }
 
-      throw new Error('Could not fetch calendar feed. Check URL access permissions or use the local macOS sync helper.');
+      throw new Error(t('planner.calendarFetchFailed'));
     },
 
     /**
@@ -707,7 +707,7 @@ export function installCalendarSyncModule(): void {
     async addFeed({ name, url, color = '#4f46e5', syncImmediately = true }: { name?: string; url: string; color?: string; syncImmediately?: boolean }): Promise<CalendarFeed> {
       const normalized = this.normalizeCalendarUrl(url);
       if (!this.isValidCalendarUrl(normalized)) {
-        throw new Error('Invalid calendar URL.');
+        throw new Error(t('prefs.invalidCalendarUrl'));
       }
 
       const config = this.getConfig();
@@ -1643,14 +1643,14 @@ Write-Host "✨ Sync complete!"
           } else {
             console.warn('Local calendar sync script exited with error or warning:', result);
             if (typeof toast === 'function') {
-              toast((result && result.error) || 'Calendar sync script failed', true);
+              toast((result && result.error) || t('planner.calendarSyncFailed'), true);
             }
           }
           return result;
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : String(err);
           console.error('Failed to run local sync script in separate process:', err);
-          if (typeof toast === 'function') toast(msg || 'Execution error', true);
+          if (typeof toast === 'function') toast(msg || t('planner.calendarSyncFailed'), true);
           return { success: false, error: msg };
         }
       }
@@ -1740,7 +1740,7 @@ Write-Host "✨ Sync complete!"
             toast(msg);
           }
         } else {
-          if (typeof toast === 'function') toast('No proposals found in file', true);
+          if (typeof toast === 'function') toast(t('planner.noProposalsInFile'), true);
         }
       } catch (err: unknown) {
         const errMsg = err instanceof Error ? err.message : '';
@@ -1762,7 +1762,7 @@ Write-Host "✨ Sync complete!"
       const showDirPicker = typeof window !== 'undefined' ? (calWinRec().showDirectoryPicker as ShowDirPickerFn | undefined) : undefined;
       if (typeof showDirPicker !== 'function') {
         if (typeof toast === 'function') {
-          toast('Folder picker not supported in this browser. Please use "Select File" instead.', true);
+          toast(t('planner.folderPickerUnsupported'), true);
         }
         return;
       }

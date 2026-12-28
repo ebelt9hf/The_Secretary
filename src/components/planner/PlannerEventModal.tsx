@@ -1271,7 +1271,7 @@ export function PlannerEventModal({
                                   type="button"
                                   className={`planner-dropdown-item${noteOpt.ownerEventId ? ' linked' : ''}`}
                                   style={{ width: '100%', textAlign: 'left', border: 'none', background: 'transparent' }}
-                                  title={noteOpt.ownerEventId ? `Linked to: ${noteOpt.ownerEventTitle}` : noteOpt.title}
+                                  title={noteOpt.ownerEventId ? t('planner.linkedTo', 'Linked to: {title}', { title: noteOpt.ownerEventTitle || '' }) : noteOpt.title}
                                   onClick={async () => {
                                     if (noteOpt.ownerEventId && payload.onConfirmNoteTransfer) {
                                       const ok = await payload.onConfirmNoteTransfer(noteOpt);

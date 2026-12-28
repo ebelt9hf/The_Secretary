@@ -21,6 +21,7 @@ describe('Planner Recurrence Engine & Comprehensive Series Coverage', () => {
       if (params && params.count !== undefined) {
         return key.replace('{count}', params.count);
       }
+      if (key === 'planner.prepTitle') return `Prep: ${params.title}`;
       return key;
     };
     window.escH = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
