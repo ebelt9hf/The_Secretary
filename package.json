@@ -1,6 +1,6 @@
 {
   "name": "secretary",
-  "version": "5.0.5",
+  "version": "5.0.6",
   "description": "Private local-first personal note manager and task organizer",
   "main": "electron/main.js",
   "type": "module",
@@ -69,7 +69,7 @@
         "zip"
       ],
       "icon": "icon.icns",
-      "identity": null,
+      "identity": "-",
       "hardenedRuntime": false,
       "gatekeeperAssess": false
     },
