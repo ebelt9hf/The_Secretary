@@ -97,6 +97,7 @@ const setUp = async (kind) => {
   window.AppBridge = kind === 'desktop' ? { fs: nativeFS, setProgressBar: () => {} } : undefined;
   window.FirebaseSyncService = undefined;
   toasts = [];
+  StorageAPI._unreadableNoticeTimer = null; // stopped after the test before
   window.__secretaryEventBus = { emit: (name, payload) => { if (name === 'app:toast') toasts.push(payload.message); } };
   settings.storageEngine = 'filesystem';
   StorageAPI.setStorageEngine('filesystem');

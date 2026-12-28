@@ -97,7 +97,7 @@ declare const CalendarSyncService: {
       lastError?: string | null;
     }>;
   };
-  addFeed: (feed: { name: string; url: string }) => Promise<void>;
+  addFeed: (feed: { name: string; url: string }) => Promise<{ lastError?: string | null; eventCount?: number }>;
   removeFeed: (feedId: string) => Promise<void>;
   toggleFeed: (feedId: string, enabled: boolean) => Promise<void>;
   syncFeed: (feedId: string) => Promise<{ totalEvents: number; feedName: string }>;
@@ -807,9 +807,10 @@ async function addCalendarFeedFromPrefs(feed: { url?: string; name?: string } = 
 
   try {
     if (typeof CalendarSyncService !== 'undefined') {
-      await CalendarSyncService.addFeed({ name, url });
+      const { lastError, eventCount } = await CalendarSyncService.addFeed({ name, url });
       renderCalendarSyncPrefs();
-      if (typeof toast === 'function') toast(t('prefs.feedSyncSuccess', { count: 'all', name }) || `Calendar feed "${name}" added and synced!`);
+      if (lastError) toast(lastError, true);
+      else toast(t('prefs.feedSyncSuccess', { count: eventCount || 0, name }));
       return true;
     }
   } catch (err) {

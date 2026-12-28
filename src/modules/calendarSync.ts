@@ -5,8 +5,8 @@
  * Supports:
  * 1. Subscribed WebCal / iCal URL Feeds (Google Calendar, Outlook.com/M365, Apple iCloud).
  *    - Automatic protocol scheme normalization (webcal:// -> https://)
- *    - Direct fetch with graceful CORS proxy fallback for browser sandboxes
- *    - RFC 5545 line unfolding, VEVENT parsing, all-day event detection & type inference
+ *    - Download by the desktop app; websites may not read other sites' calendars
+ *    - RFC 5545 line unfolding, VEVENT parsing, repeating events, all-day event detection & type inference
  *    - Deduplication against planner-proposals.json and active planner events
  * 2. Local OS Calendar Sync Helper (Corporate Outlook & macOS Calendar)
  *    - Status reporting for planner-proposals.json
@@ -14,6 +14,7 @@
  */
 
 import { getExternalAgentFilePicker, setCalendarExternalStatusStore } from '../store/prefsStore';
+import { daysBetween, occurrenceDates, shiftDate } from '../services/icsRecurrence';
 import { WINDOWS_TIMEZONES } from './utils';
 import type { CalendarExternalStatus } from '../types/secretary';
 
@@ -142,7 +143,12 @@ export function installCalendarSyncModule(): void {
 
   const MIN_POLL_INTERVAL_MINS = 5;
   const DEFAULT_POLL_INTERVAL_MINS = 15;
-  const FETCH_TIMEOUT_MS = 12000;
+  // As the local calendar helper: a whole calendar can hold years of events
+  const FEED_DAYS_BACK = 1;
+  const FEED_DAYS_AHEAD = 14;
+
+  const feedLoader = (): ((url: string) => Promise<string | null>) | undefined =>
+    (global.electronAPI as { downloadCalendar?: (url: string) => Promise<string | null> } | undefined)?.downloadCalendar;
 
   const CalendarSyncService = {
     _pollTimer: null as ReturnType<typeof setInterval> | null,
@@ -192,19 +198,6 @@ export function installCalendarSyncModule(): void {
     },
 
     /**
-     * Sanitize URL for logs or user display by stripping sensitive query parameters and secret tokens.
-     */
-    sanitizeUrlForLog(url: string): string {
-      if (!url || typeof url !== 'string') return '';
-      try {
-        const parsed = new URL(url);
-        return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
-      } catch (_e) {
-        return '[protected-url]';
-      }
-    },
-
-    /**
      * Retrieve calendar sync configuration from settings.
      */
     getConfig(): CalendarSyncConfig {
@@ -240,64 +233,39 @@ export function installCalendarSyncModule(): void {
       }
     },
 
-    /**
-     * Fetch raw iCal/ICS content from URL with timeout and CORS fallback.
-     */
+    /** Calendar servers do not let websites read them, so only the desktop app can load a subscription. */
+    canLoadFeeds(): boolean {
+      return Boolean(feedLoader());
+    },
+
     async fetchFeedContent(url: string): Promise<string> {
       const normalizedUrl = this.normalizeCalendarUrl(url);
       if (!this.isValidCalendarUrl(normalizedUrl)) {
         throw new Error(t('prefs.invalidCalendarUrl'));
       }
+      const load = feedLoader();
+      if (!load) throw new Error(t('planner.calendarLinksDesktopOnly'));
+      const text = await load(normalizedUrl).catch(() => null);
+      if (!text) throw new Error(t('planner.calendarFetchFailed'));
+      return text;
+    },
 
-      // Step 1: Attempt direct fetch with AbortSignal timeout
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-        const res = await fetch(normalizedUrl, {
-          headers: {
-            'Accept': 'text/calendar, text/plain, */*'
-          },
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-
-        if (res.ok) {
-          const text = await res.text();
-          if (text && text.includes('BEGIN:VCALENDAR')) {
-            return text;
-          }
-        }
-      } catch (directErr) {
-        // Direct fetch failed (e.g. CORS block, network restriction in browser)
-        console.warn(`Direct calendar fetch failed for ${this.sanitizeUrlForLog(normalizedUrl)}, trying CORS fallback...`);
-      }
-
-      // Step 2: Fallback via CORS gateway proxy (allorigins)
-      try {
-        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(normalizedUrl)}`;
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-        const res = await fetch(proxyUrl, { signal: controller.signal });
-        clearTimeout(timeoutId);
-
-        if (res.ok) {
-          const text = await res.text();
-          if (text && text.includes('BEGIN:VCALENDAR')) {
-            return text;
-          }
-        }
-      } catch (proxyErr: unknown) {
-        const msg = proxyErr instanceof Error ? proxyErr.message : String(proxyErr);
-        console.warn(`CORS fallback calendar fetch failed for ${this.sanitizeUrlForLog(normalizedUrl)}:`, msg);
-      }
-
-      throw new Error(t('planner.calendarFetchFailed'));
+    /** The events of a subscription around today, with every date of a repeating event. */
+    parseFeed(icsText: string, feedInfo: { id?: string; name?: string } = {}): ParsedCalendarEvent[] {
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      return this.parseICS(icsText, feedInfo, { from: shiftDate(today, -FEED_DAYS_BACK), to: shiftDate(today, FEED_DAYS_AHEAD) });
     },
 
     /**
-     * Parse raw ICS string into structured event objects.
+     * Parse raw ICS string into structured event objects. With a range, only its events are returned, and
+     * repeating events with each of their dates.
      */
-    parseICS(icsText: string, feedInfo: { id?: string; name?: string } = {}): ParsedCalendarEvent[] {
+    parseICS(
+      icsText: string,
+      feedInfo: { id?: string; name?: string } = {},
+      range: { from: string; to: string } | null = null,
+    ): ParsedCalendarEvent[] {
       if (!icsText || typeof icsText !== 'string') return [];
 
       // RFC 5545 Line unfolding: CRLF/LF followed by space or tab
@@ -305,6 +273,7 @@ export function installCalendarSyncModule(): void {
       const lines = unfolded.split(/\r?\n/);
 
       const events: ParsedCalendarEvent[] = [];
+      const entries: Array<Record<string, string>> = [];
       let inEvent = false;
       let nestedDepth = 0; // inside an alarm, which has a description of its own
       let currentProps: Record<string, string> = {};
@@ -426,87 +395,20 @@ export function installCalendarSyncModule(): void {
         if (line.toUpperCase() === 'END:VEVENT') {
           if (inEvent) {
             inEvent = false;
-            const status = (currentProps['STATUS'] || '').toUpperCase();
-            if (status === 'CANCELLED') continue;
-
-            const summary = currentProps['SUMMARY'] || (typeof t === 'function' ? t('planner.importedEvent') : 'Calendar Event');
-            const dtStartRaw = currentProps['DTSTART'];
-            const dtEndRaw = currentProps['DTEND'];
-            const dtStartTzid = currentProps['DTSTART_TZID'] || currentProps['TZID'];
-            const dtEndTzid = currentProps['DTEND_TZID'] || currentProps['TZID'] || dtStartTzid;
-            const description = currentProps['DESCRIPTION'] || '';
-            const location = currentProps['LOCATION'] || '';
-            const uid = currentProps['UID'] || '';
-
-            const startParsed = parseICSDate(dtStartRaw, dtStartTzid);
-            if (startParsed) {
-              let endParsed = parseICSDate(dtEndRaw, dtEndTzid);
-              let startTime = startParsed.time;
-              let endTime = '17:00';
-              let duration = 60;
-
-              if (startParsed.allDay) {
-                startTime = '00:00';
-                endTime = '23:59';
-                duration = 1440;
-              } else if (endParsed && endParsed.time) {
-                endTime = endParsed.time;
-                if (startParsed.timestamp && endParsed.timestamp && endParsed.timestamp > startParsed.timestamp) {
-                  duration = Math.round((endParsed.timestamp - startParsed.timestamp) / 60000);
-                } else if (endParsed.date === startParsed.date && endParsed.time !== startTime) {
-                  const [sh, sm] = startTime.split(':').map(Number);
-                  const [eh, em] = endTime.split(':').map(Number);
-                  const diff = (eh * 60 + em) - (sh * 60 + sm);
-                  duration = diff > 0 ? diff : 60;
-                } else {
-                  duration = 60;
-                }
-              } else {
-                const [sh, sm] = startTime.split(':').map(Number);
-                const parseLength = calWinRec().parsePlannerDuration as ((raw: unknown, fallback: number) => number | null) | undefined;
-                duration = parseLength?.(currentProps['DURATION'], 60) || 60;
-                const endMins = (sh * 60 + sm) + duration;
-                const eh = String(Math.floor(endMins / 60) % 24).padStart(2, '0');
-                const em = String(endMins % 60).padStart(2, '0');
-                endTime = `${eh}:${em}`;
-              }
-
-              // Infer event type using planner helper or keyword heuristic
-              const inferType = (typeof inferPlannerEventType === 'function')
-                ? inferPlannerEventType(summary, description)
-                : this._inferEventType(summary, description);
-
-              const stableHash = this._hashString(`${summary}-${startParsed.date}-${startTime}`);
-              const proposalId = uid ? `webcal-${feedInfo.id || 'feed'}-${uid.replace(/[^a-zA-Z0-9_-]/g, '_')}` : `webcal-${feedInfo.id || 'feed'}-${stableHash}`;
-
-              events.push({
-                id: proposalId,
-                title: summary.slice(0, 300),
-                date: startParsed.date,
-                startTime,
-                endTime,
-                duration,
-                type: inferType,
-                description: description.slice(0, 1000) || (location ? `Location: ${location}` : ''),
-                source: feedInfo.name ? `WebCal: ${feedInfo.name}` : 'WebCal Calendar',
-                status: 'pending',
-                allDay: startParsed.allDay || false,
-                ...(startParsed.allDay && endParsed ? { endDate: dayBefore(endParsed.date) } : {}),
-                ...(startParsed.timezone ? { timezone: startParsed.timezone } : {})
-              });
-            }
+            entries.push(currentProps);
           }
           continue;
         }
 
         if (inEvent) {
-          const colonIdx = line.indexOf(':');
-          if (colonIdx > 0) {
+          const colonIdx = line.match(/^(?:"[^"]*"|[^":])*/)![0].length; // a quoted time zone name can contain one
+          if (colonIdx > 0 && colonIdx < line.length) {
             const keyPart = line.substring(0, colonIdx);
             const valPart = line.substring(colonIdx + 1);
             const keyName = keyPart.split(';')[0].trim().toUpperCase();
-            currentProps[keyName] = unescapeICS(valPart);
-            const tzidMatch = keyPart.match(/TZID=([^;:]+)/i);
+            const isFurtherException = keyName === 'EXDATE' && currentProps[keyName];
+            currentProps[keyName] = isFurtherException ? `${currentProps[keyName]},${valPart}` : unescapeICS(valPart);
+            const tzidMatch = keyPart.match(/TZID=("[^"]*"|[^;:]+)/i);
             if (tzidMatch) {
               currentProps[keyName + '_TZID'] = tzidMatch[1].replace(/["']/g, '').trim();
             }
@@ -514,7 +416,136 @@ export function installCalendarSyncModule(): void {
         }
       }
 
-      return events;
+      // The same moment, however it is written: exceptions often name it in another time zone
+      const momentOf = (raw: string | undefined, tzid: string | undefined): string => {
+        const parsed = parseICSDate(raw, tzid);
+        if (!parsed) return '';
+        return parsed.allDay || !parsed.timestamp ? parsed.date : new Date(parsed.timestamp).toISOString().slice(0, 16);
+      };
+      const toRaw = (date: string, raw: string): string => date.replace(/-/g, '') + raw.trim().slice(8);
+      const toDate = (raw: string): string => raw.trim().replace(/^(\d{4})(\d{2})(\d{2}).*$/, '$1-$2-$3');
+
+      const datesInRange = ({ from, to }: { from: string; to: string }): Array<Record<string, string>> => {
+        const exceptions = new Map<string, Set<string>>();
+        const addException = (uid: string, moment: string): void => {
+          if (!exceptions.has(uid)) exceptions.set(uid, new Set());
+          exceptions.get(uid)!.add(moment);
+        };
+        for (const entry of entries) {
+          const uid = entry['UID'] || '';
+          if (entry['RECURRENCE-ID']) addException(uid, momentOf(entry['RECURRENCE-ID'], entry['RECURRENCE-ID_TZID']));
+          for (const raw of (entry['EXDATE'] || '').split(',')) if (raw) addException(uid, momentOf(raw, entry['EXDATE_TZID']));
+        }
+        return entries.flatMap((entry): Array<Record<string, string>> => {
+          if (entry['RECURRENCE-ID']) return [{ ...entry, OCCURRENCE: momentOf(entry['RECURRENCE-ID'], entry['RECURRENCE-ID_TZID']) }];
+          const startRaw = entry['DTSTART'];
+          if (!entry['RRULE'] || !startRaw) return [entry];
+          const start = toDate(startRaw);
+          const end = entry['DTEND'] ? toDate(entry['DTEND']) : start;
+          const length = daysBetween(start, end);
+          const tzid = entry['DTSTART_TZID'];
+          const untilRaw = entry['RRULE'].match(/UNTIL=([^;]+)/i)?.[1];
+          const until = momentOf(untilRaw, tzid);
+          // One day more on each side: the date can differ in the calendar's time zone
+          const dates = occurrenceDates(entry['RRULE'], start, shiftDate(from, -length - 1), shiftDate(to, 1)) || [start];
+          return dates.flatMap((date): Array<Record<string, string>> => {
+            const DTSTART = toRaw(date, startRaw);
+            const moment = momentOf(DTSTART, tzid);
+            const isOver = until && (until.length === 10 ? date : moment) > until;
+            const skipped = exceptions.get(entry['UID'] || '');
+            if (isOver || skipped?.has(moment) || skipped?.has(date)) return [];
+            const occurrence: Record<string, string> = { ...entry, DTSTART, OCCURRENCE: moment };
+            if (entry['DTEND']) occurrence['DTEND'] = toRaw(shiftDate(date, length), entry['DTEND']);
+            return [occurrence];
+          });
+        });
+      };
+
+      // Proposal ids are cut after 128 characters, and those of Outlook are long and differ only at the end
+      const feedEventId = (uid: string, occurrence = ''): string => {
+        const clean = (text: string): string => text.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const suffix = occurrence ? `-${occurrence.replace(/[-:]/g, '')}` : '';
+        const prefix = `webcal-${feedInfo.id || 'feed'}-`;
+        const full = `${prefix}${clean(uid)}${suffix}`;
+        return full.length <= 128 ? full : `${prefix}${clean(uid).slice(-40)}-${this._hashString(uid)}${suffix}`;
+      };
+
+      for (const props of range ? datesInRange(range) : entries) {
+        const status = (props['STATUS'] || '').toUpperCase();
+        if (status === 'CANCELLED') continue;
+
+        const summary = props['SUMMARY'] || (typeof t === 'function' ? t('planner.importedEvent') : 'Calendar Event');
+        const dtStartRaw = props['DTSTART'];
+        const dtEndRaw = props['DTEND'];
+        const dtStartTzid = props['DTSTART_TZID'] || props['TZID'];
+        const dtEndTzid = props['DTEND_TZID'] || props['TZID'] || dtStartTzid;
+        const description = props['DESCRIPTION'] || '';
+        const location = props['LOCATION'] || '';
+        const uid = props['UID'] || '';
+
+        const startParsed = parseICSDate(dtStartRaw, dtStartTzid);
+        if (startParsed) {
+          let endParsed = parseICSDate(dtEndRaw, dtEndTzid);
+          let startTime = startParsed.time;
+          let endTime = '17:00';
+          let duration = 60;
+
+          if (startParsed.allDay) {
+            startTime = '00:00';
+            endTime = '23:59';
+            duration = 1440;
+          } else if (endParsed && endParsed.time) {
+            endTime = endParsed.time;
+            if (startParsed.timestamp && endParsed.timestamp && endParsed.timestamp > startParsed.timestamp) {
+              duration = Math.round((endParsed.timestamp - startParsed.timestamp) / 60000);
+            } else if (endParsed.date === startParsed.date && endParsed.time !== startTime) {
+              const [sh, sm] = startTime.split(':').map(Number);
+              const [eh, em] = endTime.split(':').map(Number);
+              const diff = (eh * 60 + em) - (sh * 60 + sm);
+              duration = diff > 0 ? diff : 60;
+            } else {
+              duration = 60;
+            }
+          } else {
+            const [sh, sm] = startTime.split(':').map(Number);
+            const parseLength = calWinRec().parsePlannerDuration as ((raw: unknown, fallback: number) => number | null) | undefined;
+            duration = parseLength?.(props['DURATION'], 60) || 60;
+            const endMins = (sh * 60 + sm) + duration;
+            const eh = String(Math.floor(endMins / 60) % 24).padStart(2, '0');
+            const em = String(endMins % 60).padStart(2, '0');
+            endTime = `${eh}:${em}`;
+          }
+
+          // Infer event type using planner helper or keyword heuristic
+          const inferType = (typeof inferPlannerEventType === 'function')
+            ? inferPlannerEventType(summary, description)
+            : this._inferEventType(summary, description);
+
+          const stableHash = this._hashString(`${summary}-${startParsed.date}-${startTime}`);
+          const proposalId = range && uid
+            ? feedEventId(uid, props['OCCURRENCE'])
+            : `webcal-${feedInfo.id || 'feed'}-${uid ? uid.replace(/[^a-zA-Z0-9_-]/g, '_') : stableHash}`;
+
+          events.push({
+            id: proposalId,
+            title: summary.slice(0, 300),
+            date: startParsed.date,
+            startTime,
+            endTime,
+            duration,
+            type: inferType,
+            description: description.slice(0, 1000) || (location ? `Location: ${location}` : ''),
+            source: feedInfo.name ? `WebCal: ${feedInfo.name}` : 'WebCal Calendar',
+            status: 'pending',
+            allDay: startParsed.allDay || false,
+            ...(startParsed.allDay && endParsed ? { endDate: dayBefore(endParsed.date) } : {}),
+            ...(startParsed.timezone ? { timezone: startParsed.timezone } : {})
+          });
+        }
+      }
+
+      if (!range) return events;
+      return events.filter((event) => event.date <= range.to && (event.endDate || event.date) >= range.from);
     },
 
     /**
@@ -545,7 +576,7 @@ export function installCalendarSyncModule(): void {
      */
     async testCalendarFeed(url: string): Promise<{ success: boolean; eventCount: number; events: ParsedCalendarEvent[] }> {
       const text = await this.fetchFeedContent(url);
-      const parsed = this.parseICS(text, { name: 'Test Feed' });
+      const parsed = this.parseFeed(text, { name: 'Test Feed' });
       return {
         success: true,
         eventCount: parsed.length,
@@ -560,10 +591,12 @@ export function installCalendarSyncModule(): void {
       const config = this.getConfig();
       const feed = config.feeds.find(f => f.id === feedId);
       if (!feed) throw new Error('Feed not found');
+      // The settings are shared with the desktop app, where the subscription may work well
+      if (!this.canLoadFeeds()) throw new Error(t('planner.calendarLinksDesktopOnly'));
 
       try {
         const text = await this.fetchFeedContent(feed.url);
-        const parsedEvents = this.parseICS(text, feed);
+        const parsedEvents = this.parseFeed(text, feed);
 
         // Merge proposals into planner-proposals.json
         const mergeResult = await this._mergeIntoProposals(parsedEvents);
@@ -710,6 +743,8 @@ export function installCalendarSyncModule(): void {
         throw new Error(t('prefs.invalidCalendarUrl'));
       }
 
+      if (!this.canLoadFeeds()) throw new Error(t('planner.calendarLinksDesktopOnly'));
+
       const config = this.getConfig();
       const newFeed: CalendarFeed = {
         id: 'feed-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
@@ -730,8 +765,9 @@ export function installCalendarSyncModule(): void {
         try {
           await this.syncFeed(newFeed.id);
         } catch (err) {
-          console.warn('Initial feed sync encountered warning:', err);
+          console.warn('Initial feed sync encountered warning:', err); // the reason is in its lastError
         }
+        if (!this._pollTimer) this.startAutoSync(); // it does not start without a subscription
       }
 
       return newFeed;
@@ -764,7 +800,7 @@ export function installCalendarSyncModule(): void {
     startAutoSync(): void {
       this.stopAutoSync();
       const config = this.getConfig();
-      if (!config.enabled || !config.feeds.length) return;
+      if (!config.enabled || !config.feeds.length || !this.canLoadFeeds()) return;
 
       const intervalMs = config.pollIntervalMinutes * 60 * 1000;
       this._pollTimer = setInterval(() => {
