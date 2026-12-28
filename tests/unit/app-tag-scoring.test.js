@@ -109,9 +109,9 @@ describe('Bloc Editor Tag Scoring and Default Tag System', () => {
   });
 
   it('defaults to empty group tags for call blocks in openPlannerEventModal', () => {
-    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/planner.ts'), 'utf8');
+    const plannerCode = fs.readFileSync(path.resolve(__dirname, '../../src/modules/planner/eventModal.ts'), 'utf8');
 
-    // Extract the initialGroupTags logic from app-planner.js
+    // Extract the initialGroupTags logic from the event dialog
     const match = plannerCode.match(/let initialGroupTags = event\.group_tags && event\.group_tags\.length[\s\S]*?;/);
     expect(match).toBeTruthy();
     const snippet = match[0];
