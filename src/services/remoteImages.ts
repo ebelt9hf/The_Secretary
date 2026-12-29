@@ -50,6 +50,10 @@ async function download(url: string): Promise<string | null> {
 
 const isRemote = (img: HTMLImageElement): boolean => /^(?:https?:)?\/\//i.test((img.getAttribute('src') || '').trim());
 
+export function countRemoteImages(editor: HTMLElement | null | undefined): number {
+  return Array.from(editor?.querySelectorAll('img') || []).filter(isRemote).length;
+}
+
 /**
  * Replaces linked pictures in an editor with copies; the next save stores these as files of the note.
  * Resolves to the number of pictures that could not be downloaded. They stay linked.

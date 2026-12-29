@@ -1,3 +1,4 @@
+import { chatText, mailHtml } from './noteEditor/shareText';
 import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import { bindLiveGlobals } from './liveGlobals';
 import { noteEditorModalsStoreBridge } from '../store/noteEditorModalsStore';
@@ -3970,35 +3971,7 @@ if (typeof window !== 'undefined') {
 // ═══ Note Share & Export Formatter ═══
 const NoteShareFormatter = {
   formatForSlack(title: string | null | undefined, html: string | null | undefined): string {
-    const raw = String(html || '');
-    const text = `*${title || 'Note'}*\n\n`;
-    
-    let parsed = raw
-      .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '\n*$1*\n')
-      .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, '\n*$1*\n')
-      .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, '\n_$1_\n')
-      .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '• $1\n')
-      .replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, '$1\n\n')
-      .replace(/<strong>([\s\S]*?)<\/strong>/gi, '*$1*')
-      .replace(/<b>([\s\S]*?)<\/b>/gi, '*$1*')
-      .replace(/<em>([\s\S]*?)<\/em>/gi, '_$1_')
-      .replace(/<i>([\s\S]*?)<\/i>/gi, '_$1_')
-      .replace(/!decision:(?:active|replaced|superseded)\s+"([^"]+)"/gi, '📜 *Decision:* $1')
-      .replace(/#todo:([a-zA-Z0-9_-]+)/gi, '✅ *Task:*');
-
-    let prevParsed: string;
-    do {
-      prevParsed = parsed;
-      parsed = parsed.replace(/<[^>]+>/g, '');
-    } while (parsed !== prevParsed);
-
-    const shareEntityMap: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' };
-    parsed = parsed
-      .replace(/&(?:amp|lt|gt|quot|#39);/g, m => shareEntityMap[m] || m)
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-
-    return text + parsed;
+    return `*${title || 'Note'}*\n\n${chatText(String(html || ''))}`;
   },
 
   formatForEmail(title: string | null | undefined, html: string | null | undefined): string {
@@ -4012,7 +3985,7 @@ const NoteShareFormatter = {
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 680px; margin: 0 auto; padding: 20px;">
   <h1 style="color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 20px;">${cleanTitle}</h1>
   <div style="font-size: 15px;">
-    ${html || ''}
+    ${mailHtml(html || '')}
   </div>
 </body>
 </html>`;

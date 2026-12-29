@@ -1,5 +1,6 @@
 import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { dismissCodeNotice, dismissLinkedImages, downloadLinkedImages } from '../../modules/noteEditor/noteNotices';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import { refactorRepository } from '../../store/ui/refactorRepository';
 
@@ -13,6 +14,8 @@ export function NoteEditorBanners(): React.ReactElement {
   const { t } = useI18n();
   const isReloadBannerVisible = noteEditorRepository.useValue('isReloadBannerVisible');
   const isConflictBannerVisible = noteEditorRepository.useValue('isConflictBannerVisible');
+  const linkedImageCount = noteEditorRepository.useValue('linkedImageCount');
+  const isCodeBlocked = noteEditorRepository.useValue('isCodeBlocked');
   const progress = refactorRepository.useValue('progress');
   const isProposalsOpen = refactorRepository.useValue('isProposalsOpen');
   const editorProgress = isProposalsOpen ? null : progress;
@@ -111,6 +114,33 @@ export function NoteEditorBanners(): React.ReactElement {
           </button>
         </div>
       </div>
+
+      {isCodeBlocked ? (
+        <div id="note-code-banner" className="note-conflict-banner" role="status">
+          <span>
+            {t('editor.codeBlocked', 'This note contains program code. Secretary blocked it, so it cannot run. The rest of the note is safe to read.')}
+          </span>
+          <button type="button" className="btn btn-secondary btn-sm note-banner-actions" onClick={dismissCodeNotice}>
+            {t('common.ok', 'OK')}
+          </button>
+        </div>
+      ) : null}
+
+      {linkedImageCount ? (
+        <div id="note-linked-images-banner" className="note-conflict-banner" role="status">
+          <span>
+            {t('editor.linkedImages', 'Images that are only linked to the internet: {count}. Download them so that they stay in the note?', { count: linkedImageCount })}
+          </span>
+          <div className="note-banner-actions">
+            <button type="button" className="btn btn-primary btn-sm" id="btn-download-linked-images" onClick={() => void downloadLinkedImages()}>
+              {t('editor.downloadLinkedImages', 'Download')}
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={dismissLinkedImages}>
+              {t('sync.dismissConflict', 'Later')}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div
         id="note-editor-ai-progress"

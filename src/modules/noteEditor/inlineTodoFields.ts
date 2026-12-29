@@ -55,12 +55,11 @@ export function showInlineCollaboratorSelector(pill: Element): void {
   dropdown.style.position = 'absolute';
   dropdown.style.zIndex = '3000';
   
-  const rect = pill.getBoundingClientRect();
-  dropdown.style.top = (window.scrollY + rect.bottom) + 'px';
-  dropdown.style.left = (window.scrollX + rect.left) + 'px';
-  
   const collaborators = typeof getVisibleCollaboratorNames === 'function' ? getVisibleCollaboratorNames() : [];
-  if (!collaborators.length) return;
+  if (!collaborators.length) {
+    _activeInlineCollabSelector = null;
+    return;
+  }
   
   collaborators.forEach(name => {
     const btn = document.createElement('button');
@@ -70,7 +69,6 @@ export function showInlineCollaboratorSelector(pill: Element): void {
       ev.stopPropagation();
       
       const mentionData = typeof resolveMentionRenderData === 'function' ? resolveMentionRenderData(name) : { id: '', label: name };
-      const isDelegation = pill.classList.contains('pill-delegation');
       const isOwnerTag = pill.classList.contains('owner-tag') || pill.classList.contains('inline-reassign-owner');
       const selectedName = mentionData.label || name;
       const ownerId = mentionData.id || selectedName;
@@ -114,8 +112,6 @@ export function showInlineCollaboratorSelector(pill: Element): void {
           wrapper.setAttribute('data-colleague-name', selectedName);
           wrapper.setAttribute('data-owner', selectedName);
         }
-      } else if (isDelegation) {
-        pill.textContent = `⏳ Delegated to @${selectedName}`;
       } else {
         pill.textContent = `@${selectedName}`;
       }
@@ -130,6 +126,18 @@ export function showInlineCollaboratorSelector(pill: Element): void {
   });
   
   document.body.appendChild(dropdown);
+
+  // On the side with more room, and never larger than that room
+  const rect = pill.getBoundingClientRect();
+  const below = window.innerHeight - rect.bottom - 8;
+  const above = rect.top - 8;
+  const isBelow = below >= Math.min(dropdown.offsetHeight, above);
+  dropdown.style.maxHeight = `${Math.max(80, isBelow ? below : above)}px`;
+  dropdown.style.overflowY = 'auto';
+  const top = isBelow ? rect.bottom : rect.top - dropdown.offsetHeight;
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - dropdown.offsetWidth - 8));
+  dropdown.style.top = `${window.scrollY + top}px`;
+  dropdown.style.left = `${window.scrollX + left}px`;
   
   const dismiss = (ev: MouseEvent) => {
     if (!dropdown.contains(ev.target as Node | null)) {

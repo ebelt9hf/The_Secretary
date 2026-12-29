@@ -150,3 +150,8 @@ document.addEventListener('mousedown', (e: MouseEvent) => {
     }
   }
 });
+
+// The toolbar stays beside the selected text while the page scrolls
+document.addEventListener('scroll', () => {
+  if (_floatingFormatToolbar) updateFloatingFormatToolbarPosition();
+}, { capture: true, passive: true });

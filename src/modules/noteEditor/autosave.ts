@@ -11,7 +11,7 @@ import { processAndExternalizeImages } from './images';
 import { renderInspectorPanel } from './inspector';
 import { updateNoteWindowTitle } from './noteWindow';
 import { classifySaveError, getNextRetryDelayMs, setSaveIndicator } from './saveStatus';
-import { appBridge, dailyReviewCtrl, getNoteEditorUI, overlayGlobal, overlayWin } from './shared';
+import { appBridge, dailyReviewCtrl, getNoteEditorUI, overlayGlobal, overlayWin, setNoteEditorUI } from './shared';
 import { editorState } from './state';
 import { flushTagEditorInputs, readTagEditor } from './tagEditor';
 import { createMissingTodosForCurrentNote } from './todoMarkers';
@@ -19,6 +19,7 @@ import type {
   OverlayNoteRecord, OverlayPlannerEvent, OverlaySaveChanges, OverlaySaveErrorInfo, OverlaySnapshotItem,
 } from './types';
 
+declare let _isFocusedMode: boolean;
 declare const currentNote: OverlayNoteRecord | null | undefined;
 declare const manifest: OverlayNoteRecord[];
 declare const plannerEvents: OverlayPlannerEvent[];
@@ -464,6 +465,7 @@ export async function _doFullNoteSave(changes: OverlaySaveChanges, targetNote: O
       topic_tags:       changes.topic_tags,
       extra_tags:       changes.extra_tags,
       mainHTML:         changes.mainHTML,
+      summary:          changes.summary || '',
     };
     const html = buildNewNoteHTML(note);
     await StorageAPI.writeNoteContent(path, html);
@@ -473,6 +475,9 @@ export async function _doFullNoteSave(changes: OverlaySaveChanges, targetNote: O
     changeNote(noteObj, { originalHTML: html, ...note });
     if (!currentNote || currentNote === noteObj) {
       setCurrentNote(noteObj);
+      // The note has a file now, so it can be deleted and opened in a window
+      setNoteEditorUI('isDeleteVisible', true);
+      setNoteEditorUI('isNewWindowVisible', !_isFocusedMode);
     }
     upsertManifest(noteObj);
     broadcastSync({ type: 'NOTE_SAVED', noteId: noteObj.id, path: noteObj.path, modified: new Date().toISOString() });

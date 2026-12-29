@@ -18,7 +18,7 @@ let _activeShareTab = 'slack';
 
 export function openNoteShareModal(): void {
   const defaultTitle = typeof t === 'function' ? (t('common.note') || 'Note') : 'Note';
-  const noteTitle = (currentNote && currentNote.title) || getTitleInputElement()?.value || getNoteEditorTitle() || defaultTitle;
+  const noteTitle = getTitleInputElement()?.value || (currentNote && currentNote.title) || getNoteEditorTitle() || defaultTitle;
   const ta = getMainEditorElement();
   const taInput = ta as unknown as { value?: string } | null;
   const rawHTML = (ta && ta.contentEditable === 'true') ? ta.innerHTML : (currentNote?.mainHTML || taInput?.value || '');
@@ -54,11 +54,12 @@ let _shareCopiedTimer: ReturnType<typeof setTimeout> | null = null;
 
 export async function copyFormattedShareText(): Promise<void> {
   const text = _uiRepo('shareExport')?.get('text') || '';
+  const data = overlayWin()._currentShareNoteData as { title: string; mainHTML: string } | undefined;
 
   try {
     if (_activeShareTab === 'email' && navigator.clipboard && typeof ClipboardItem !== 'undefined') {
       const blobHTML = new Blob([text], { type: 'text/html' });
-      const blobText = new Blob([text], { type: 'text/plain' });
+      const blobText = new Blob([NoteShareFormatter.formatForMarkdown(data?.title || '', data?.mainHTML || '')], { type: 'text/plain' });
       await navigator.clipboard.write([
         new ClipboardItem({
           'text/html': blobHTML,

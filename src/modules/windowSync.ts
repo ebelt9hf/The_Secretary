@@ -1,3 +1,4 @@
+import { resetUndo } from './noteEditor/undo';
 import { bindLiveGlobals } from './liveGlobals';
 import {
   getMainEditorElement,
@@ -323,6 +324,7 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
           if (sumEl) {
             sumEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
             if (typeof renderLatexInElement === 'function') renderLatexInElement(sumEl);
+            resetUndo(sumEl);
           }
           const ta = getMainEditorElement();
           if (ta) {
@@ -335,6 +337,7 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
             }
             ta.innerHTML = cleanHTML;
             if (typeof renderLatexInElement === 'function') renderLatexInElement(ta);
+            resetUndo(ta);
           }
           const activeEl = document.activeElement;
           const isFocusingTags = activeEl && activeEl.closest && activeEl.closest('.tags-editor');

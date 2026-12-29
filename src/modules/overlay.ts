@@ -10,7 +10,7 @@ import {
   retrySaveNote, saveCurrentNote, scheduleAutoSave,
 } from './noteEditor/autosave';
 import {
-  insertChecklistItemRichText, isSelectionInChecklist, removeChecklistItemRichText,
+  isSelectionInChecklist, removeChecklistItemRichText,
 } from './noteEditor/checklist';
 import { cleanHtmlBeforeSave, convertMentionsToPills } from './noteEditor/cleanHtml';
 import {
@@ -53,8 +53,8 @@ import {
 } from './noteEditor/imageStrip';
 import {
   _clearPendingInlineFormatting, _getClosestTag, _getEditorSelectionRange, _isNodeWithinSelector,
-  _isRangeInsideEditor, _isRangeWithText, _removeInlineTagFromSelection, _selectionHasInlineFormat,
-  _unwrapNodePreserveChildren, cleanHeaderFormatting, getSelectionTagNode, isSelectionInTag, toggleInlineTagSelection,
+  _isRangeInsideEditor, _isRangeWithText,
+  _unwrapNodePreserveChildren, cleanHeaderFormatting, getSelectionTagNode, isSelectionInTag,
 } from './noteEditor/inlineFormat';
 import { showInlineCollaboratorSelector } from './noteEditor/inlineTodoFields';
 import {
@@ -73,7 +73,7 @@ import {
 } from './noteEditor/links';
 import {
   checkAndConvertBlockPrefix, collectSelectedListItems, getCaretOffsetInLi, getFirstTextNode, getLastDeepNode,
-  indentListItem, insertHTMLIntoListItem, insertTextIntoListItem, normalizeListStructure, outdentListItem,
+  indentListItem, normalizeListStructure, outdentListItem,
   resolveLiFromBoundary, restoreCaretInLi, setCaretOffsetInLi,
 } from './noteEditor/lists';
 import { openMathFormulaEditor } from './noteEditor/mathEditor';
@@ -90,8 +90,7 @@ import {
   finalizeReviewedNoteSnapshot, toggleCurrentNoteReviewed, updateReviewNoteButtonState,
 } from './noteEditor/reviewed';
 import {
-  formatRichText, formatRichTextInEditor, insertTableRichText, insertTextIntoNoteEditor, wrapSelectionInCodeBlock,
-  wrapSelectionInTag,
+  formatRichText, formatRichTextInEditor, insertTextIntoNoteEditor,
 } from './noteEditor/richText';
 import { getCaretRangeFromPoint, handleEditorRowRightClick } from './noteEditor/rowMenu';
 import { classifySaveError, getNextRetryDelayMs, setSaveIndicator } from './noteEditor/saveStatus';
@@ -290,21 +289,14 @@ export function installOverlayModule(): void {
     _isRangeInsideEditor,
     _isNodeWithinSelector,
     _getClosestTag,
-    _removeInlineTagFromSelection,
-    _selectionHasInlineFormat,
     _clearPendingInlineFormatting,
-    toggleInlineTagSelection,
     ZOOM_LEVELS,
     initEditorZoom,
     applyEditorZoom,
     zoomEditor,
     sanitizePastedHTML,
     formatRichText,
-    wrapSelectionInTag,
-    wrapSelectionInCodeBlock,
-    insertTableRichText,
     openMathFormulaEditor,
-    insertChecklistItemRichText,
     isSelectionInChecklist,
     removeChecklistItemRichText,
     overlayBackdropClick,
@@ -327,8 +319,6 @@ export function installOverlayModule(): void {
     getCaretOffsetInLi,
     setCaretOffsetInLi,
     normalizeListStructure,
-    insertTextIntoListItem,
-    insertHTMLIntoListItem,
     checkAndConvertBlockPrefix,
     indentListItem,
     outdentListItem,

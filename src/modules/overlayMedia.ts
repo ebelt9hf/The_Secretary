@@ -1,6 +1,17 @@
 import { bindLiveGlobals } from './liveGlobals';
 import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
 import { keepRemoteImages } from '../services/remoteImages';
+import {
+  addImages, dropImages, isImageInline, isRichEditor, placeCaretAfterImage, rangeInEditor, setImageInline,
+} from './noteEditor/insertImages';
+import {
+  handleTableContext, hideTableToolbar, onlyTableIn, pasteTable, rowsFromText, showTableContextToolbar, tableAddColumn,
+  tableAddRow, tableDeleteColumn, tableDeleteRow, tableDeleteTable, tableFromRows,
+} from './noteEditor/tables';
+import { closestMarker } from './noteEditor/noteMarkers';
+import { insertTextInCode } from './noteEditor/textBlocks';
+import { pasteHtml, pasteText } from './noteEditor/pasteContent';
+import { renewCopiedTasks } from './noteEditor/pastedHtml';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
 import {
   getContainerElement,
@@ -56,10 +67,7 @@ declare function toast(msg: string, isError?: boolean): void;
 declare function escA(s: string): string;
 declare function escH(s: string): string;
 declare function syncImageStrip(): void;
-declare function resolveLiFromBoundary(node: Node, offset: number): HTMLLIElement | null;
 declare function sanitizePastedHTML(html: string): string;
-declare function insertHTMLIntoListItem(li: HTMLLIElement, html: string, editor: HTMLElement): void;
-declare function insertTextIntoListItem(li: HTMLLIElement, text: string, editor: HTMLElement): void;
 declare function normalizeListStructure(editor: HTMLElement): void;
 declare function showConfirmDialog(message: string, opts?: { isDanger?: boolean }): Promise<boolean>;
 
@@ -166,161 +174,18 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
   const items = [...(e.clipboardData?.items || [])];
 
   const rootEditor = _resolveActiveNoteEditor(e);
-  const isRich = rootEditor ? (
-    (rootEditor.isContentEditable || rootEditor.getAttribute?.('contenteditable') === 'true' || rootEditor.id === 'edit-textarea' || rootEditor.id === 'edit-summary')
-    && rootEditor.tagName !== 'TEXTAREA'
-  ) : false;
+  const isRich = isRichEditor(rootEditor);
 
-  // Synchronously capture cursor range before async FileReader read
-  let savedRange: Range | null = null;
-  const sel = window.getSelection();
-  if (sel && sel.rangeCount > 0 && rootEditor && rootEditor.contains(sel.anchorNode)) {
-    savedRange = sel.getRangeAt(0).cloneRange();
-  }
-
-  // Priority 1: image blob
-  const imgItem = items.find(i => i.type.startsWith('image/'));
-  if (imgItem) {
+  // Priority 1: pictures. A picture copied from a web page comes with its HTML and is only one.
+  // Excel and other programs add a picture of the copied cells or text, which is not meant.
+  const imageItems = items.filter(i => i.type.startsWith('image/'));
+  const pastedText = imageItems.length ? new DOMParser().parseFromString(e.clipboardData?.getData?.('text/html') || '', 'text/html').body : null;
+  pastedText?.querySelectorAll('style, script').forEach(el => el.remove());
+  if (imageItems.length && !(isRich && (pastedText?.textContent || '').trim())) {
     e.preventDefault();
-    const file = imgItem.getAsFile();
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      if (typeof reader.result !== 'string') return;
-      let ext = (file.type.split('/')[1] || 'png').replace('+xml', '');
-      const id  = 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-      let dataUrl = reader.result;
-      const optimizer = omWin().ImageOptimizer;
-      if (typeof window !== 'undefined' && optimizer?.compressImage) {
-        try {
-          const optimized = await optimizer.compressImage(dataUrl, 'standard');
-          if (optimized && typeof optimized === 'string' && optimized.startsWith('data:image/') && !optimized.startsWith('data:,') && optimized.length > 15) {
-            dataUrl = optimized;
-            const mimeSub = (dataUrl.match(/^data:image\/([a-zA-Z0-9+]+)/)?.[1] || ext).replace('+xml', '');
-            ext = mimeSub === 'jpeg' ? 'jpg' : mimeSub;
-          }
-        } catch (compErr) {
-          console.warn('ImageOptimizer paste compression fallback:', compErr);
-        }
-      }
-      let assetPath = `notes/_assets/${id}.${ext}`;
-
-      // Check if identical image asset already exists to avoid duplicate upload
-      const existingAssetPath = _findExistingAssetForDataUrl(rootEditor, dataUrl);
-      const alreadyUploaded = !!existingAssetPath || (assetPath && typeof _savedAssetPaths !== 'undefined' && _savedAssetPaths.has(assetPath) && typeof _savedAssetDataUrls !== 'undefined' && _savedAssetDataUrls.get(assetPath) === dataUrl);
-      if (existingAssetPath) {
-        assetPath = existingAssetPath;
-      }
-
-      if (typeof _assetDataUrlCache !== 'undefined') {
-        _assetDataUrlCache.set(assetPath, dataUrl);
-        _assetDataUrlCache.set(`${id}.${ext}`, dataUrl);
-        _assetDataUrlCache.set(assetPath.replace(/^notes\//, ''), dataUrl);
-      }
-
-      if (!alreadyUploaded) {
-        try {
-          if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.writeAsset === 'function') {
-            await StorageAPI.writeAsset(assetPath, dataUrl);
-          } else {
-            if (typeof window !== 'undefined' && omWin().FirebaseSyncService?.saveAsset && omWin().StorageAPI?.getStorageEngine?.() === 'firebase') {
-              await omWin().FirebaseSyncService?.saveAsset?.(assetPath, dataUrl);
-            }
-            if (typeof writeFile === 'function') {
-              await writeFile(assetPath, dataUrl);
-            }
-          }
-          if (typeof _savedAssetPaths !== 'undefined') {
-            _savedAssetPaths.add(assetPath);
-          }
-          if (typeof _savedAssetDataUrls !== 'undefined') {
-            _savedAssetDataUrls.set(assetPath, dataUrl);
-          }
-        } catch (err) {
-          console.warn('Failed to write pasted image asset:', err);
-        }
-      }
-
-      if (isRich && rootEditor) {
-        const img = document.createElement('img');
-        img.dataset.id = id;
-        img.dataset.assetPath = assetPath;
-        img.src = dataUrl;
-        img.title = (typeof t === 'function' ? t('editor.imageDblClickFullscreen') : null) || 'Double-click to view fullscreen';
-        img.style.maxWidth = '100%';
-        img.style.width = '600px';
-        img.style.display = 'block';
-        img.style.margin = '0.6rem 0';
-
-        let inserted = false;
-        if (savedRange && rootEditor.contains(savedRange.commonAncestorContainer)) {
-          try {
-            savedRange.deleteContents();
-            savedRange.insertNode(img);
-            savedRange.collapse(false);
-            const space = document.createTextNode(' ');
-            if (img.parentNode) {
-              img.parentNode.insertBefore(space, img.nextSibling);
-            }
-
-            const newSel = window.getSelection();
-            if (newSel) {
-              const afterRange = document.createRange();
-              afterRange.setStartAfter(space);
-              afterRange.collapse(true);
-              newSel.removeAllRanges();
-              newSel.addRange(afterRange);
-            }
-            inserted = true;
-          } catch {}
-        }
-
-        if (!inserted) {
-          const liveSel = window.getSelection();
-          if (liveSel && liveSel.rangeCount > 0 && rootEditor.contains(liveSel.anchorNode)) {
-            try {
-              const r = liveSel.getRangeAt(0);
-              r.deleteContents();
-              r.insertNode(img);
-              r.collapse(false);
-              const space = document.createTextNode(' ');
-              if (img.parentNode) {
-                img.parentNode.insertBefore(space, img.nextSibling);
-              }
-
-              const afterRange = document.createRange();
-              afterRange.setStartAfter(space);
-              afterRange.collapse(true);
-              liveSel.removeAllRanges();
-              liveSel.addRange(afterRange);
-              inserted = true;
-            } catch {}
-          }
-        }
-
-        if (!inserted) {
-          rootEditor.appendChild(img);
-          const space = document.createTextNode(' ');
-          rootEditor.appendChild(space);
-        }
-
-        try {
-          img.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          if (typeof selectEditorImage === 'function') {
-            selectEditorImage(img, rootEditor);
-          }
-        } catch {}
-      } else if (rootEditor && rootEditor instanceof HTMLTextAreaElement) {
-        const tag = `<img data-id="${id}" data-asset-path="${assetPath}" src="${dataUrl}" style="max-width:100%;width:600px">`;
-        insertAtCursor(rootEditor, `\n${tag}\n`);
-      }
-      if (rootEditor) {
-        rootEditor.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      if (typeof syncImageStrip === 'function') syncImageStrip();
-      toast(t('common.imagePastedResizeHint'));
-    };
-    reader.readAsDataURL(file);
+    const files = imageItems.map(i => i.getAsFile()).filter((file): file is File => !!file);
+    const onlyOne = items.some(i => i.type === 'text/html');
+    void addImages(onlyOne ? files.slice(0, 1) : files, rootEditor, rangeInEditor(rootEditor));
     return;
   }
 
@@ -331,21 +196,38 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
     const textItem = items.find(i => i.type === 'text/plain');
 
     const selLive = window.getSelection();
-    let currentLi: HTMLLIElement | null = null;
-    if (selLive && selLive.rangeCount > 0) {
-      const node = selLive.getRangeAt(0).startContainer;
-      currentLi = resolveLiFromBoundary(node, selLive.getRangeAt(0).startOffset);
+    const codeBlock = selLive?.anchorNode ? (selLive.anchorNode.nodeType === Node.TEXT_NODE ? selLive.anchorNode.parentElement : selLive.anchorNode as Element)?.closest<HTMLElement>('pre') : null;
+    if (codeBlock && rootEditor.contains(codeBlock) && textItem) {
+      textItem.getAsString((text: string) => {
+        insertTextInCode(codeBlock, text.replace(/\r\n?/g, '\n'));
+        rootEditor.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      return;
     }
+    // The summary has no tables, so the cells are kept apart by lines
+    const pasteRows = (table: HTMLTableElement): void => {
+      if (rootEditor.id !== 'edit-summary') {
+        pasteTable(rootEditor, table);
+        return;
+      }
+      const lines = Array.from(table.rows).map(row => Array.from(row.cells).map(cell => (cell.textContent || '').trim()).join(' | '));
+      document.execCommand('insertHTML', false, lines.map(escH).join('<br>'));
+      rootEditor.dispatchEvent(new Event('input', { bubbles: true }));
+    };
 
     if (htmlItem) {
       htmlItem.getAsString((html: string) => {
-        const cleanHTML = sanitizePastedHTML(html);
-        if (currentLi && rootEditor.contains(currentLi)) {
-          insertHTMLIntoListItem(currentLi, cleanHTML, rootEditor);
-        } else {
-          document.execCommand('insertHTML', false, cleanHTML);
+        const cleanHTML = renewCopiedTasks(sanitizePastedHTML(html), rootEditor);
+        const table = onlyTableIn(cleanHTML);
+        if (table && !closestMarker(selLive?.anchorNode || null)) {
+          pasteRows(table);
+          return;
         }
+        pasteHtml(rootEditor, cleanHTML);
+        // The browser leaves the parts of the line around pasted paragraphs, also if they are empty
+        rootEditor.querySelectorAll('p:empty').forEach(p => p.remove());
         normalizeListStructure(rootEditor);
+        if (/note-math/.test(cleanHTML) && typeof window.renderLatexInElement === 'function') window.renderLatexInElement(rootEditor);
         if (rootEditor) {
           rootEditor.dispatchEvent(new Event('input', { bubbles: true }));
         }
@@ -356,6 +238,11 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
     } else if (textItem) {
       textItem.getAsString((text: string) => {
         if (!text) return;
+        const rows = rowsFromText(text);
+        if (rows && !closestMarker(selLive?.anchorNode || null)) {
+          pasteRows(tableFromRows(rows));
+          return;
+        }
         const trimmed = text.trim();
         const mdLink = trimmed.match(/^\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+|www\.[^\s)]+)\)$/i);
         const isUrl = !/\s/.test(trimmed) && (/^(?:https?:\/\/|mailto:)[^\s/$.?#].[^\s]*$/i.test(trimmed) || /^www\.[a-z0-9-]+\.[a-z0-9-.]+[^\s]*$/i.test(trimmed));
@@ -364,11 +251,7 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
           let url = mdLink[2];
           if (/^www\./i.test(url)) url = 'https://' + url;
           const anchorHtml = `<a href="${escA(url)}" target="_blank" rel="noopener noreferrer">${escH(mdLink[1])}</a>`;
-          if (currentLi && rootEditor.contains(currentLi)) {
-            insertHTMLIntoListItem(currentLi, anchorHtml, rootEditor);
-          } else {
-            document.execCommand('insertHTML', false, anchorHtml);
-          }
+          document.execCommand('insertHTML', false, anchorHtml);
         } else if (isUrl) {
           let url = trimmed;
           if (/^www\./i.test(url)) url = 'https://' + url;
@@ -380,18 +263,10 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
             document.execCommand('insertHTML', false, anchorHtml);
           } else {
             const anchorHtml = `<a href="${escA(url)}" target="_blank" rel="noopener noreferrer">${escH(url)}</a>`;
-            if (currentLi && rootEditor.contains(currentLi)) {
-              insertHTMLIntoListItem(currentLi, anchorHtml, rootEditor);
-            } else {
-              document.execCommand('insertHTML', false, anchorHtml);
-            }
+            document.execCommand('insertHTML', false, anchorHtml);
           }
         } else {
-          if (currentLi && rootEditor.contains(currentLi)) {
-            insertTextIntoListItem(currentLi, text, rootEditor);
-          } else {
-            document.execCommand('insertText', false, text);
-          }
+          pasteText(rootEditor, text);
         }
         normalizeListStructure(rootEditor);
         if (rootEditor) {
@@ -419,330 +294,7 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
 }
 
 function handleImageDrop(e: DragEvent): void {
-  const dt = e.dataTransfer;
-  if (!dt) return;
-  const files = [...(dt.files || [])];
-  const imgFile = files.find(f => f.type.startsWith('image/'));
-  if (imgFile) {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const rootEditor = _resolveActiveNoteEditor(e);
-    const isRich = rootEditor ? (
-      (rootEditor.isContentEditable || rootEditor.getAttribute?.('contenteditable') === 'true' || rootEditor.id === 'edit-textarea' || rootEditor.id === 'edit-summary')
-      && rootEditor.tagName !== 'TEXTAREA'
-    ) : false;
-
-    const reader = new FileReader();
-    reader.onload = async () => {
-      if (typeof reader.result !== 'string') return;
-      let ext = (imgFile.type.split('/')[1] || 'png').replace('+xml', '');
-      const id  = 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
-      let dataUrl = reader.result;
-      const optimizer = omWin().ImageOptimizer;
-      if (typeof window !== 'undefined' && optimizer?.compressImage) {
-        try {
-          const optimized = await optimizer.compressImage(dataUrl, 'standard');
-          if (optimized && typeof optimized === 'string' && optimized.startsWith('data:image/') && !optimized.startsWith('data:,') && optimized.length > 15) {
-            dataUrl = optimized;
-            const mimeSub = (dataUrl.match(/^data:image\/([a-zA-Z0-9+]+)/)?.[1] || ext).replace('+xml', '');
-            ext = mimeSub === 'jpeg' ? 'jpg' : mimeSub;
-          }
-        } catch (compErr) {
-          console.warn('ImageOptimizer drop compression fallback:', compErr);
-        }
-      }
-      let assetPath = `notes/_assets/${id}.${ext}`;
-
-      // Check if identical image asset already exists to avoid duplicate upload
-      const existingAssetPath = _findExistingAssetForDataUrl(rootEditor, dataUrl);
-      const alreadyUploaded = !!existingAssetPath || (assetPath && typeof _savedAssetPaths !== 'undefined' && _savedAssetPaths.has(assetPath) && typeof _savedAssetDataUrls !== 'undefined' && _savedAssetDataUrls.get(assetPath) === dataUrl);
-      if (existingAssetPath) {
-        assetPath = existingAssetPath;
-      }
-
-      if (typeof _assetDataUrlCache !== 'undefined') {
-        _assetDataUrlCache.set(assetPath, dataUrl);
-        _assetDataUrlCache.set(`${id}.${ext}`, dataUrl);
-        _assetDataUrlCache.set(assetPath.replace(/^notes\//, ''), dataUrl);
-      }
-
-      if (!alreadyUploaded) {
-        try {
-          if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.writeAsset === 'function') {
-            await StorageAPI.writeAsset(assetPath, dataUrl);
-          } else {
-            if (typeof window !== 'undefined' && omWin().FirebaseSyncService?.saveAsset && omWin().StorageAPI?.getStorageEngine?.() === 'firebase') {
-              await omWin().FirebaseSyncService?.saveAsset?.(assetPath, dataUrl);
-            }
-            if (typeof writeFile === 'function') {
-              await writeFile(assetPath, dataUrl);
-            }
-          }
-          if (typeof _savedAssetPaths !== 'undefined') {
-            _savedAssetPaths.add(assetPath);
-          }
-          if (typeof _savedAssetDataUrls !== 'undefined') {
-            _savedAssetDataUrls.set(assetPath, dataUrl);
-          }
-        } catch (err) {
-          console.warn('Failed to write dropped image asset:', err);
-        }
-      }
-
-      if (isRich && rootEditor) {
-        const img = document.createElement('img');
-        img.dataset.id = id;
-        img.dataset.assetPath = assetPath;
-        img.src = dataUrl;
-        img.title = (typeof t === 'function' ? t('editor.imageDblClickFullscreen') : null) || 'Double-click to view fullscreen';
-        img.style.maxWidth = '100%';
-        img.style.width = '600px';
-        img.style.display = 'block';
-        img.style.margin = '0.6rem 0';
-
-        let inserted = false;
-        const docAny = document as Document & {
-          caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
-        };
-        if (document.caretRangeFromPoint) {
-          const range = document.caretRangeFromPoint(e.clientX, e.clientY);
-          if (range && rootEditor.contains(range.startContainer)) {
-            range.insertNode(img);
-            const space = document.createTextNode(' ');
-            if (img.parentNode) {
-              img.parentNode.insertBefore(space, img.nextSibling);
-            }
-            inserted = true;
-          }
-        } else if (docAny.caretPositionFromPoint) {
-          const pos = docAny.caretPositionFromPoint(e.clientX, e.clientY);
-          if (pos && rootEditor.contains(pos.offsetNode)) {
-            const range = document.createRange();
-            range.setStart(pos.offsetNode, pos.offset);
-            range.collapse(true);
-            range.insertNode(img);
-            const space = document.createTextNode(' ');
-            if (img.parentNode) {
-              img.parentNode.insertBefore(space, img.nextSibling);
-            }
-            inserted = true;
-          }
-        }
-        if (!inserted) {
-          rootEditor.appendChild(img);
-          const space = document.createTextNode(' ');
-          rootEditor.appendChild(space);
-        }
-        try {
-          img.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          if (typeof selectEditorImage === 'function') {
-            selectEditorImage(img, rootEditor);
-          }
-        } catch {}
-      } else if (rootEditor && rootEditor instanceof HTMLTextAreaElement) {
-        const tag = `<img data-id="${id}" data-asset-path="${assetPath}" src="${dataUrl}" style="max-width:100%;width:600px">`;
-        insertAtCursor(rootEditor, `\n${tag}\n`);
-      }
-      if (rootEditor) {
-        rootEditor.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      if (typeof syncImageStrip === 'function') syncImageStrip();
-      toast(t('common.imagePastedResizeHint'));
-    };
-    reader.readAsDataURL(imgFile);
-  }
-}
-
-
-function hideTableToolbar(): void {
-  const overlaysBridge = noteEditorOverlaysStoreBridge;
-  overlaysBridge?.hideTableToolbar?.();
-}
-
-function showTableContextToolbar(cell: HTMLTableCellElement, table: HTMLTableElement): void {
-  // If the toolbar is already present, recreate it to ensure fresh references
-  hideTableToolbar();
-
-  const overlaysBridge = noteEditorOverlaysStoreBridge;
-  if (overlaysBridge && typeof overlaysBridge.showTableToolbar === 'function') {
-    const rect = table && typeof table.getBoundingClientRect === 'function'
-      ? table.getBoundingClientRect()
-      : { top: 80, left: 40 };
-    overlaysBridge.showTableToolbar({
-      top: Math.max(8, Math.round(rect.top - 42)),
-      left: Math.max(8, Math.round(rect.left)),
-      onAddRowAbove: () => tableAddRow(cell, 'above'),
-      onAddRowBelow: () => tableAddRow(cell, 'below'),
-      onDeleteRow: () => tableDeleteRow(cell),
-      onAddColLeft: () => tableAddColumn(cell, 'left'),
-      onAddColRight: () => tableAddColumn(cell, 'right'),
-      onDeleteCol: () => tableDeleteColumn(cell),
-      onDeleteTable: async () => {
-        const promptText = (typeof t === 'function' ? t('editor.confirmDeleteTable') : '') || 'Are you sure you want to delete this table?';
-        if (await showConfirmDialog(promptText, { isDanger: true })) {
-          tableDeleteTable(table);
-        }
-      },
-    });
-  }
-}
-
-function tableAddRow(cell: HTMLTableCellElement, position: 'above' | 'below'): void {
-  const row = cell.closest('tr');
-  if (!row) return;
-  const table = row.closest('table');
-  const numCells = row.cells.length;
-  const newRow = document.createElement('tr');
-
-  const isHeaderRow = row.parentElement && row.parentElement.tagName.toLowerCase() === 'thead';
-  for (let i = 0; i < numCells; i++) {
-    const isHeaderCell = row.cells[i].tagName.toLowerCase() === 'th';
-    const cellTagName = (position === 'above' && isHeaderCell) ? 'th' : 'td';
-    const newCell = document.createElement(cellTagName);
-    newCell.style.cssText = 'border: 1px solid var(--card-border); padding: 8px;';
-    newCell.innerHTML = '<br>';
-    newRow.appendChild(newCell);
-  }
-
-  if (position === 'above') {
-    row.parentNode?.insertBefore(newRow, row);
-  } else {
-    if (isHeaderRow && table) {
-      let tbody = table.querySelector('tbody');
-      if (!tbody) {
-        tbody = document.createElement('tbody');
-        table.appendChild(tbody);
-      }
-      tbody.insertBefore(newRow, tbody.firstChild);
-    } else {
-      row.parentNode?.insertBefore(newRow, row.nextSibling);
-    }
-  }
-
-  // Focus the first new cell
-  if (newRow.cells.length > 0) {
-    const range = document.createRange();
-    const sel = window.getSelection();
-    range.selectNodeContents(newRow.cells[0]);
-    range.collapse(true);
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-    newRow.cells[0].focus();
-  }
-
-  const ta = getMainEditorElement();
-  if (ta) {
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-}
-
-function tableDeleteRow(cell: HTMLTableCellElement): void {
-  const row = cell.closest('tr');
-  if (!row) return;
-  const table = row.closest('table');
-
-  hideTableToolbar();
-  row.remove();
-
-  if (table && table.rows.length === 0) {
-    table.remove();
-  }
-
-  const ta = getMainEditorElement();
-  if (ta) {
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-}
-
-function tableAddColumn(cell: HTMLTableCellElement, position: 'left' | 'right'): void {
-  const row = cell.closest('tr');
-  if (!row) return;
-  const colIndex = cell.cellIndex;
-  const table = cell.closest('table');
-  if (!table) return;
-
-  Array.from(table.rows).forEach(r => {
-    const sampleCell = r.cells[colIndex] || r.cells[r.cells.length - 1];
-    const cellTagName = sampleCell ? sampleCell.tagName.toLowerCase() : 'td';
-
-    const newCell = document.createElement(cellTagName);
-    newCell.style.cssText = 'border: 1px solid var(--card-border); padding: 8px;';
-    newCell.innerHTML = '<br>';
-
-    const targetCell = r.cells[colIndex];
-    if (targetCell) {
-      if (position === 'left') {
-        r.insertBefore(newCell, targetCell);
-      } else {
-        r.insertBefore(newCell, targetCell.nextSibling);
-      }
-    } else {
-      r.appendChild(newCell);
-    }
-  });
-
-  const ta = getMainEditorElement();
-  if (ta) {
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-}
-
-function tableDeleteColumn(cell: HTMLTableCellElement): void {
-  const colIndex = cell.cellIndex;
-  const table = cell.closest('table');
-  if (!table) return;
-
-  hideTableToolbar();
-
-  Array.from(table.rows).forEach(r => {
-    if (r.cells[colIndex]) {
-      r.cells[colIndex].remove();
-    }
-  });
-
-  let isEmpty = true;
-  for (let i = 0; i < table.rows.length; i++) {
-    if (table.rows[i].cells.length > 0) {
-      isEmpty = false;
-      break;
-    }
-  }
-  if (isEmpty) {
-    table.remove();
-  }
-
-  const ta = getMainEditorElement();
-  if (ta) {
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-}
-
-function tableDeleteTable(table: HTMLTableElement): void {
-  hideTableToolbar();
-  table.remove();
-  const ta = getMainEditorElement();
-  if (ta) {
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-}
-
-function handleTableContext(e: Event): void {
-  if (!editMode) return;
-  const target = e.target as Element | null;
-  if (!target || target.closest('.table-context-toolbar')) return;
-
-  const cell = target.closest<HTMLTableCellElement>('td, th');
-  if (!cell) {
-    hideTableToolbar();
-    return;
-  }
-  const table = cell.closest<HTMLTableElement>('table');
-  if (!table) {
-    hideTableToolbar();
-    return;
-  }
-  showTableContextToolbar(cell, table);
+  if (e.dataTransfer) dropImages(e, _resolveActiveNoteEditor(e));
 }
 
 let _activeEditorImage: HTMLImageElement | null = null;
@@ -761,10 +313,9 @@ function hideImageActiveOverlay(): void {
     _activeImageResizeObserver.disconnect();
     _activeImageResizeObserver = null;
   }
-  if (_activeEditorImage) {
-    _activeEditorImage.classList.remove('editor-img-selected');
-    _activeEditorImage = null;
-  }
+  // Notes saved by earlier versions can still hold the class
+  document.querySelectorAll('.editor-img-selected').forEach(img => img.classList.remove('editor-img-selected'));
+  _activeEditorImage = null;
 }
 omWin().hideImageActiveOverlay = hideImageActiveOverlay;
 
@@ -848,6 +399,7 @@ function selectEditorImage(imgEl: HTMLImageElement | null, editorEl?: NoteEditor
         widthPx: coords.widthPx,
         quality: imgEl.dataset.quality || 'standard',
         hasCaption: getHasCaption(),
+        isInline: isImageInline(imgEl),
       });
     };
 
@@ -866,6 +418,8 @@ function selectEditorImage(imgEl: HTMLImageElement | null, editorEl?: NoteEditor
         targetEditor.dispatchEvent(new Event('input', { bubbles: true }));
       }
     };
+
+    let widthOnOwnLine = 600;
 
     const handleDeleteImage = () => {
       hideImageActiveOverlay();
@@ -894,11 +448,19 @@ function selectEditorImage(imgEl: HTMLImageElement | null, editorEl?: NoteEditor
       widthPx: initial.widthPx,
       quality: imgEl.dataset.quality || 'standard',
       hasCaption: getHasCaption(),
+      isInline: isImageInline(imgEl),
       onApplyWidth: applyWidthReact,
       onPresetPercent: (pct: number) => {
         const parentW = targetEditor ? targetEditor.getBoundingClientRect().width : 700;
         const targetW = Math.round((parentW - 20) * (pct / 100));
         applyWidthReact(targetW);
+      },
+      onToggleInline: () => {
+        const inline = !isImageInline(imgEl);
+        setImageInline(imgEl, inline);
+        // At its full width the picture would leave no room for text beside it
+        if (inline) widthOnOwnLine = imgEl.getBoundingClientRect().width || 600;
+        applyWidthReact(inline ? Math.min(widthOnOwnLine, 160) : widthOnOwnLine);
       },
       onToggleCaption: () => {
         toggleOrFocusImageCaption(imgEl, targetEditor);
@@ -1021,9 +583,14 @@ function _attachCaptionKeydownHandler(
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       const figure = caption.closest('.note-image-figure') || caption;
-      const p = document.createElement('p');
+      const li = figure.closest('li');
+      const p = document.createElement(li ? 'li' : 'p');
       p.innerHTML = '<br>';
-      if (figure.parentNode) {
+      if (li) {
+        // In a list the next line is the next item. Sub-items stay below the caret.
+        p.append(...Array.from(li.children).filter(child => /^(UL|OL)$/.test(child.tagName)));
+        li.after(p);
+      } else if (figure.parentNode) {
         if (figure.nextSibling) {
           figure.parentNode.insertBefore(p, figure.nextSibling);
         } else {
@@ -1061,6 +628,7 @@ function toggleOrFocusImageCaption(imgEl: HTMLImageElement | null, targetEditor?
   if (!figure) {
     figure = document.createElement('figure');
     figure.className = 'note-image-figure';
+    setImageInline(imgEl, false);
     if (imgEl.style.width) {
       figure.style.width = imgEl.style.width;
       figure.style.maxWidth = '100%';
@@ -1172,6 +740,8 @@ function handleImageClickForResize(e: Event): void {
   e.preventDefault();
   const editorEl = img.closest<HTMLElement>('#edit-textarea, #edit-summary, [contenteditable="true"]') || getMainEditorElement();
   selectEditorImage(img, editorEl);
+
+  placeCaretAfterImage(img, editorEl);
 }
 omWin().handleImageClickForResize = handleImageClickForResize;
 

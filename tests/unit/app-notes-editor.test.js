@@ -1475,19 +1475,20 @@ describe('Note Editor Engine Functions (app-notes.js & app-overlay.js)', () => {
           return window.getSelection().getRangeAt(0);
         };
 
-        // Empty line: the sample text is selected, the checkbox is not
+        // Empty line: the caret is behind the checkbox
         const caret = await insertAt('<p>Before</p><p><br></p>', () => editor.lastChild, 0);
         const li = editor.querySelector('li');
-        expect(caret.toString()).toBe('Task');
+        expect(caret.collapsed).toBe(true);
+        expect(caret.startOffset).toBe(1);
         expect(caret.startContainer).toBe(li.lastChild);
         expect(caret.endContainer).toBe(li.lastChild);
         expect(li.firstChild.type).toBe('checkbox');
         expect([...editor.children].map(el => el.tagName)).toEqual(['P', 'UL']);
 
-        // In the middle of a line: no text is lost, and the list is not inside the paragraph
+        // In the middle of a line: the whole line gets the checkbox, and the list is not inside a paragraph
         await insertAt('<p>One two</p>', () => editor.querySelector('p').firstChild, 4);
         expect([...editor.children].map(el => [el.tagName, el.textContent.trim()]))
-          .toEqual([['P', 'One'], ['UL', 'Task'], ['P', 'two']]);
+          .toEqual([['UL', 'One two']]);
       });
 
       it('handles Enter key on checklist items by continuing the checklist or exiting on empty item', () => {

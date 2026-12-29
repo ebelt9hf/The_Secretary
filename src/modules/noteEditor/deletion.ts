@@ -4,7 +4,7 @@ import { changePlannerEvent } from '../../store/domain/plannerDataStore';
 import { changeTodo } from '../../store/domain/todosStore';
 import { noteEditorOverlaysStoreBridge } from '../../store/noteEditorOverlaysStore';
 import { setCurrentNote } from '../../store/selectionStore';
-import { clearAutoSave } from './autosave';
+import { autoSaveNote, clearAutoSave } from './autosave';
 import { _tryCloseCurrentWindow } from './close';
 import { _hideNoteEditOverlay, appBridge, overlayGlobal, setNoteEditorUI } from './shared';
 import type {
@@ -119,7 +119,11 @@ export async function deleteCurrentNote(): Promise<void> {
   if (!currentNote?.path) return;
   const name = currentNote.title || currentNote.path;
   const confirmed = await showConfirmDialog(t('confirm.deleteNote', { name }), { isDanger: true, confirmLabel: t('common.delete') || 'Delete' });
-  if (!confirmed) return;
+  if (!confirmed || !currentNote?.path) return;
+
+  // The trash should hold what was typed last too
+  await autoSaveNote({ silent: true });
+  if (!currentNote?.path) return;
 
   _isDeleting = true;
   if (typeof window !== 'undefined') window._isDeleting = true;

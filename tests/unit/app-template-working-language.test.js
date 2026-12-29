@@ -227,18 +227,20 @@ describe('Note Templates Working Language & Header Preview Engine', () => {
       expect(globalThis.StorageAPI.saveSnapshot).not.toHaveBeenCalled();
     });
 
-    it('appends template below existing content when merge is enabled', () => {
+    it('appends template below existing content when merge is enabled', async () => {
       const ta = document.getElementById('edit-textarea');
       ta.innerHTML = '<p>Initial notes taken before meeting starts.</p>';
 
       applyTemplateToCurrentNote('meeting_1on1', 'en', { merge: true });
       expect(ta.innerHTML).toContain('<p>Initial notes taken before meeting starts.</p>');
       expect(ta.innerHTML).toContain('<h1>Personal Context &amp; Checkin</h1>');
-      expect(globalThis.StorageAPI.saveSnapshot).toHaveBeenCalledWith(
-        'notes/test-note-1.html',
-        '<p>Initial notes taken before meeting starts.</p>',
-        'pre-template'
-      );
+      // The kept version is the whole note, without the template
+      await vi.waitFor(() => expect(globalThis.StorageAPI.saveSnapshot).toHaveBeenCalledTimes(1));
+      const [path, version, reason] = globalThis.StorageAPI.saveSnapshot.mock.calls[0];
+      expect([path, reason]).toEqual(['notes/test-note-1.html', 'pre-template']);
+      expect(version).toContain('<p>Initial notes taken before meeting starts.</p>');
+      expect(version).toContain('<title>');
+      expect(version).not.toContain('Personal Context');
     });
 
     it('works with plain textarea when not in contentEditable mode', () => {

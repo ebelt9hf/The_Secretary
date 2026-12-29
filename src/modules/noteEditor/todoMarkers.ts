@@ -3,6 +3,8 @@ import { changeNote } from '../../store/domain/notesStore';
 import { addTodos, changeTodo } from '../../store/domain/todosStore';
 import { getContainerElement, getMainEditorElement } from '../../store/noteEditorHostStore';
 import { renderInspectorPanel } from './inspector';
+import { markSelection } from './noteMarkers';
+import { focusEditor } from './selectedText';
 import { _uiRepo, setNoteEditorUI } from './shared';
 import { addTagPill, readTagEditor } from './tagEditor';
 import type { OverlayNoteRecord, OverlaySnapshotItem, OverlayTodoRecord } from './types';
@@ -73,13 +75,15 @@ export async function toggleTodoPriority(level: string): Promise<void> {
 
   // If there's an active selection in the editor, wrap it as an inline todo marker
   const ta = getMainEditorElement();
-  if (ta) ta.focus();
+  if (ta?.isContentEditable) focusEditor(ta);
+  else if (ta) ta.focus();
   try {
     const isRich = ta && ta.contentEditable === 'true';
     const sel = window.getSelection();
     const taInput = ta as unknown as HTMLTextAreaElement | null;
+    // In the text, a task can also start empty at the caret
     const hasSelection = isRich
-      ? !!(sel && sel.rangeCount && sel.toString().trim() !== '')
+      ? !!sel?.rangeCount
       : !!(taInput && taInput.selectionStart !== taInput.selectionEnd);
     if (hasSelection) {
       if (await wrapSelectionWithTodo(level)) { toast(t('common.selectionMarkedTodo', { level: level === 'WIP' ? t('todo.wip') : t(`todo.${level.toLowerCase()}`) })); return; }
@@ -104,24 +108,38 @@ export function updateTodoButtonsState(): void {
   setNoteEditorUI('hasTodoTag', existing.some(tg => tg.startsWith('TODO ')));
 }
 
+/** The task as it stands in the text: its label and its text. */
+export function createTodoMarker(id: string, priority: string, status = ''): { marker: HTMLElement; textEl: HTMLElement } {
+  const marker = document.createElement('span');
+  marker.className = 'note-todo';
+  marker.dataset.todoId = id;
+  marker.dataset.todoPriority = priority;
+  marker.dataset.importance = priority;
+  if (status) marker.dataset.todoStatus = status;
+  marker.setAttribute('contenteditable', 'false');
+
+  const badge = document.createElement('span');
+  badge.className = `note-todo-badge imp-${priority.toLowerCase()}`;
+  badge.setAttribute('contenteditable', 'false');
+  badge.title = t('editor.importanceTitle', { level: priority });
+  badge.textContent = `⚡ ${status === 'WIP' ? 'WIP' : priority.toUpperCase()}`;
+
+  const textEl = document.createElement('span');
+  textEl.className = 'note-todo-text';
+  textEl.setAttribute('contenteditable', 'true');
+  marker.append(badge, ' ', textEl);
+  return { marker, textEl };
+}
+
 export async function wrapSelectionWithTodo(level: string): Promise<boolean> {
   const ta = getMainEditorElement();
   if (!ta) return false;
   const isRich = ta.contentEditable === 'true';
-  const id = generateTodoId();
-
-  let range: Range | null = null;
-  let selectedText = 'New Todo';
+  const ids: string[] = [];
   let start: number | null = null;
   let end: number | null = null;
 
-  if (isRich) {
-    const selection = window.getSelection();
-    if (selection && selection.rangeCount) {
-      range = selection.getRangeAt(0).cloneRange();
-      selectedText = range.toString().trim() || 'New Todo';
-    }
-  } else {
+  if (!isRich) {
     const taInput = ta as unknown as HTMLTextAreaElement;
     start = taInput.selectionStart;
     end = taInput.selectionEnd;
@@ -129,85 +147,50 @@ export async function wrapSelectionWithTodo(level: string): Promise<boolean> {
 
   const statusAttr = level === 'WIP' ? 'WIP' : '';
   const priorityAttr = level === 'WIP' ? 'Medium' : (level || 'Medium');
-  const imp = level === 'WIP' ? 'Medium' : priorityAttr;
-  const impClass = imp.toLowerCase();
   const quadrant = priorityAttr === 'High' ? 'Q1' : priorityAttr === 'Low' ? 'Q3' : 'Q2';
 
   const date = formatLocalDateValue(new Date());
   const noteWs = (typeof currentNote !== 'undefined' && currentNote)
     ? ((typeof getNoteWorkstreamName === 'function' ? getNoteWorkstreamName(currentNote) : '') || currentNote.workstream || (Array.isArray(currentNote.workstreams) ? currentNote.workstreams[0] : '') || '')
     : '';
-  const todo: OverlayTodoRecord = {
-    id: id,
-    title: selectedText,
-    priority: priorityAttr,
-    status: statusAttr || undefined,
-    eisenhowerQuadrant: quadrant,
-    owner: 'me',
-    noteId: (typeof currentNote !== 'undefined' && currentNote) ? currentNote.id || '' : '',
-    noteTodoMarkerId: id,
-    workstream: noteWs || '',
-    major_topic_tags: noteWs ? [noteWs] : [],
-    context: '',
-    created: date,
-    modified: date,
+  const addTodo = async (title: string): Promise<string> => {
+    const id = generateTodoId();
+    ids.push(id);
+    if (typeof todosManifest === 'undefined' || !Array.isArray(todosManifest)) return id;
+    addTodos({
+      id,
+      title,
+      priority: priorityAttr,
+      status: statusAttr || undefined,
+      eisenhowerQuadrant: quadrant,
+      owner: 'me',
+      noteId: (typeof currentNote !== 'undefined' && currentNote) ? currentNote.id || '' : '',
+      noteTodoMarkerId: id,
+      workstream: noteWs || '',
+      major_topic_tags: noteWs ? [noteWs] : [],
+      context: '',
+      created: date,
+      modified: date,
+    });
+    if (typeof saveTodosManifest === 'function') await saveTodosManifest();
+    return id;
   };
-  if (typeof todosManifest !== 'undefined' && Array.isArray(todosManifest)) {
-    if (!todosManifest.some(td => td.id === id)) {
-      addTodos(todo);
-      if (typeof saveTodosManifest === 'function') {
-        await saveTodosManifest();
-      }
-    }
-  }
 
   if (isRich) {
-    if (!range) return false;
-    const selection = window.getSelection();
-    if (selection) {
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
-
-    const span = document.createElement('span');
-    span.className = 'note-todo';
-    span.dataset.todoId = id;
-    span.dataset.todoPriority = priorityAttr;
-    span.dataset.importance = imp;
-    span.dataset.todoQuadrant = quadrant;
-    if (statusAttr) span.dataset.todoStatus = statusAttr;
-    span.setAttribute('contenteditable', 'false');
-
-    const badge = document.createElement('span');
-    badge.className = `note-todo-badge imp-${impClass}`;
-    badge.setAttribute('contenteditable', 'false');
-    badge.title = t('editor.importanceTitle', { level: imp });
-    badge.textContent = `⚡ ${statusAttr === 'WIP' ? 'WIP' : imp.toUpperCase()}`;
-    span.appendChild(badge);
-
-    span.appendChild(document.createTextNode(' '));
-
-    const textSpan = document.createElement('span');
-    textSpan.className = 'note-todo-text';
-    textSpan.setAttribute('contenteditable', 'true');
-    textSpan.textContent = selectedText;
-
-    span.appendChild(textSpan);
-
-    range.deleteContents();
-    range.insertNode(span);
-
-    if (typeof window.focusAndSelectElementContents === 'function') {
-      window.focusAndSelectElementContents(textSpan);
-    } else {
-      textSpan.focus();
-    }
+    const texts = await markSelection(ta, t('todo.newTodo'), async text => {
+      const { marker, textEl } = createTodoMarker(await addTodo(text), priorityAttr, statusAttr);
+      marker.dataset.todoQuadrant = quadrant;
+      return { marker, textEl };
+    });
+    if (!texts.length) return false;
+    window.focusAndSelectElementContents?.(texts[texts.length - 1]);
 
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   } else {
     const taInput = ta as unknown as HTMLTextAreaElement;
     if (typeof start !== 'number' || typeof end !== 'number' || start === end) return false;
     const sel = taInput.value.slice(start, end);
+    const id = await addTodo(sel);
     const todoSyntax = `{todo:${priorityAttr}:${id}${statusAttr ? `:${statusAttr}` : ''}|${sel}}`;
     const newVal = taInput.value.slice(0, start) + todoSyntax + taInput.value.slice(end);
     taInput.value = newVal;
@@ -228,9 +211,9 @@ export async function wrapSelectionWithTodo(level: string): Promise<boolean> {
   if (typeof syncPreview === 'function') syncPreview();
 
   // Directly open the interactive todo overlay modal instead of old prompt dialog
-  if (typeof openTodoOverlay === 'function') {
+  if (ids.length === 1 && typeof openTodoOverlay === 'function') {
     setTimeout(() => {
-      openTodoOverlay(id);
+      openTodoOverlay(ids[0]);
     }, 50);
   }
 
@@ -485,6 +468,13 @@ export function getTodoMarkerTitleText(marker: Element | null): string {
 }
 window.getTodoMarkerTitleText = getTodoMarkerTitleText;
 
+/** Changes the text only if it differs, because the text in the note may have formats, links and mentions. */
+function setTaskText(textEl: Element, title: string): void {
+  const normalize = (text: string): string => text.replace(/\s+/g, ' ').trim();
+  const shown = typeof cleanTaskTitleText === 'function' ? cleanTaskTitleText(textEl.textContent || '') : textEl.textContent || '';
+  if (normalize(shown) !== normalize(title)) textEl.textContent = title;
+}
+
 // Update a note-todo span's text + priority inside a full note HTML string (disk)
 export function updateNoteTodoMarkerInHTML(html: string, todoId: string, newText: string, newPriority?: string, originalPriority = '', status = ''): string {
   if (!todoId) return html;
@@ -494,7 +484,7 @@ export function updateNoteTodoMarkerInHTML(html: string, todoId: string, newText
   if (newText) {
     const cleanText = (typeof cleanTaskTitleText === 'function') ? cleanTaskTitleText(newText) : newText;
     const textSpan = marker.querySelector('.note-todo-text');
-    if (textSpan) textSpan.textContent = cleanText;
+    if (textSpan) setTaskText(textSpan, cleanText);
     else marker.textContent = cleanText;
   }
   if (newPriority) applyTodoPriorityToMarker(marker, newPriority, originalPriority, status);
@@ -525,7 +515,7 @@ export async function syncTodoMarkersFromDOM(container: HTMLElement | null): Pro
     
     const cleanTitle = (typeof getCleanTaskTitle === 'function') ? getCleanTaskTitle(todo) : (todo.title || todoId);
     const textSpan = m.querySelector('.note-todo-text');
-    if (textSpan) textSpan.textContent = cleanTitle;
+    if (textSpan) setTaskText(textSpan, cleanTitle);
     else m.textContent = cleanTitle;
     
     m.title = t('common.clickToOpenTodo');

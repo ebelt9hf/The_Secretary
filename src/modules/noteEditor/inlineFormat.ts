@@ -1,5 +1,4 @@
 // Bold, italic and other formats within a line.
-import { wrapSelectionInTag } from './richText';
 
 export function getSelectionTagNode(tagName: string): Element | null {
   const selection = window.getSelection();
@@ -92,65 +91,6 @@ export function _getClosestTag(node: Node | null, root: HTMLElement | null, sele
   return found && root.contains(found) ? found : null;
 }
 
-export function _removeInlineTagFromSelection(editorEl: HTMLElement | null, selector: string, range: Range | null): void {
-  if (!editorEl || !range) return;
-  const scope = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-    ? (range.commonAncestorContainer as Element)
-    : range.commonAncestorContainer.parentElement;
-  if (!scope) return;
-
-  const nodes: Element[] = [];
-  if (scope.matches && scope.matches(selector) && editorEl.contains(scope)) {
-    nodes.push(scope);
-  }
-
-  const walker = document.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT);
-  while (walker.nextNode()) {
-    const node = walker.currentNode as Element;
-    if (!editorEl.contains(node) || !node.matches || !node.matches(selector)) continue;
-    try {
-      if (range.intersectsNode(node)) nodes.push(node);
-    } catch (_) {
-      // Ignore detached/intersection errors and continue.
-    }
-  }
-
-  const containerParent = range.commonAncestorContainer.nodeType === Node.TEXT_NODE
-    ? range.commonAncestorContainer.parentElement
-    : (range.commonAncestorContainer as Element);
-  const containerMatch = containerParent && containerParent.closest ? containerParent.closest(selector) : null;
-  if (containerMatch && editorEl.contains(containerMatch)) {
-    nodes.push(containerMatch);
-  }
-
-  [...new Set(nodes)].forEach(_unwrapNodePreserveChildren);
-}
-
-export function _selectionHasInlineFormat(editorEl: HTMLElement | null, selector: string, range: Range | null): boolean {
-  if (!editorEl || !range || !_isRangeInsideEditor(editorEl, range)) return false;
-
-  const walkNode = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-    ? (range.commonAncestorContainer as Element)
-    : range.commonAncestorContainer.parentElement;
-  if (!walkNode) return false;
-
-  if (walkNode.matches && walkNode.matches(selector) && editorEl.contains(walkNode)) {
-    return true;
-  }
-
-  const walker = document.createTreeWalker(walkNode, NodeFilter.SHOW_ELEMENT);
-  while (walker.nextNode()) {
-    const node = walker.currentNode as Element;
-    if (!editorEl.contains(node) || !node.matches || !node.matches(selector)) continue;
-    try {
-      if (range.intersectsNode(node)) return true;
-    } catch (_) {
-      // Ignore transient range errors.
-    }
-  }
-  return false;
-}
-
 export function _clearPendingInlineFormatting(cmd: string): void {
   if (cmd === 'bold' && document.queryCommandState('bold')) {
     document.execCommand('bold', false);
@@ -160,28 +100,5 @@ export function _clearPendingInlineFormatting(cmd: string): void {
     document.execCommand('underline', false);
   } else if (cmd === 'strike' && document.queryCommandState('strikeThrough')) {
     document.execCommand('strikeThrough', false);
-  }
-}
-
-export function toggleInlineTagSelection(tagName: string): void {
-  const selection = window.getSelection();
-  if (!selection || !selection.rangeCount) return;
-  const range = selection.getRangeAt(0);
-  
-  const ancestor = range.commonAncestorContainer;
-  const parent = ancestor.nodeType === Node.TEXT_NODE ? ancestor.parentElement : (ancestor as Element | null);
-  
-  const existingTag = parent?.closest?.(tagName);
-  if (existingTag && existingTag.parentNode) {
-    const parentNode = existingTag.parentNode;
-    const textNode = document.createTextNode(existingTag.textContent || '');
-    parentNode.replaceChild(textNode, existingTag);
-    
-    selection.removeAllRanges();
-    const newRange = document.createRange();
-    newRange.selectNodeContents(textNode);
-    selection.addRange(newRange);
-  } else {
-    wrapSelectionInTag(tagName);
   }
 }

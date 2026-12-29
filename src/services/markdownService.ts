@@ -20,6 +20,7 @@ export function initMarkdownService(): TurndownServiceInstance | null {
   }
 
   const service = new window.TurndownService({
+    headingStyle: 'atx',
     codeBlockStyle: 'fenced',
     bulletListMarker: '-',
   });
@@ -58,8 +59,28 @@ export function initMarkdownService(): TurndownServiceInstance | null {
         return `\n\n$$\n${latex}\n$$\n\n`;
       },
     });
+    // Without these rules, the cells of a table would run into each other
+    service.addRule('table', {
+      filter: (node: HTMLElement) => node.nodeName === 'TABLE',
+      replacement: (_content: string, node: HTMLElement) => {
+        const rows = Array.from((node as HTMLTableElement).rows).map(row => Array.from(row.cells).map(cell =>
+          service.turndown(cell).trim().replace(/\|/g, '\\|').replace(/\s*\n+\s*/g, '<br>')));
+        const width = Math.max(0, ...rows.map(row => row.length));
+        if (!width) return '';
+        const line = (cells: string[]): string => `| ${Array.from({ length: width }, (_, i) => cells[i] || '').join(' | ')} |`;
+        return `\n\n${[line(rows[0]), line(Array(width).fill('---')), ...rows.slice(1).map(line)].join('\n')}\n\n`;
+      },
+    });
+    service.addRule('checkbox', {
+      filter: (node: HTMLElement) => node.nodeName === 'INPUT' && node.getAttribute('type') === 'checkbox',
+      replacement: (_content: string, node: HTMLElement) => ((node as HTMLInputElement).checked || node.hasAttribute('checked') ? '[x] ' : '[ ] '),
+    });
+    service.addRule('strikethrough', {
+      filter: (node: HTMLElement) => /^(S|STRIKE|DEL)$/.test(node.nodeName),
+      replacement: (content: string) => (content.trim() ? `~~${content}~~` : content),
+    });
   } catch (err) {
-    console.warn('Could not add turndown math rules', err);
+    console.warn('Could not add turndown rules', err);
   }
 
   window.turndownService = service;

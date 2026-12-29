@@ -1,6 +1,8 @@
 // The dialog for formulas.
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 import { editorState } from './state';
+import { insertBlockHtml, splitLineAround } from './textBlocks';
+import { saveUndoState } from './undo';
 
 declare function t(key: string, params?: Record<string, unknown> | string): string;
 declare function escH(s: string | null | undefined): string;
@@ -145,11 +147,20 @@ export function openMathFormulaEditor(targetNode: Element | null = null, editorE
     }
   });
 
-  function closeMathFormulaEditor(): void {
+  function closeMathFormulaEditor(range: Range | null = _editingMathNode ? null : _mathSavedRange): void {
     if (_activeMathPopover) {
       if (window.PopoverManager) window.PopoverManager.unregister('math-formula-editor');
       _activeMathPopover.remove();
       _activeMathPopover = null;
+    }
+    // Back to where the caret was
+    if (_mathTargetEditor?.isConnected) {
+      _mathTargetEditor.focus({ preventScroll: true });
+      const selection = window.getSelection();
+      if (range && selection && _mathTargetEditor.contains(range.commonAncestorContainer)) {
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
     }
   }
 
@@ -168,72 +179,54 @@ export function openMathFormulaEditor(targetNode: Element | null = null, editorE
     const isBlockMode = currentMode === 'block';
     const rawRendered = typeof renderLatexToString === 'function' ? renderLatexToString(rawLatex, isBlockMode) : escH(rawLatex);
     const rendered = (typeof sanitizeHTML === 'function') ? sanitizeHTML(rawRendered) : rawRendered;
-    const safeLatex = typeof escA === 'function' ? escA(rawLatex) : rawLatex.replace(/"/g, '&quot;');
 
+    const node = document.createElement(isBlockMode ? 'div' : 'span');
+    node.className = isBlockMode ? 'note-math-block' : 'note-math';
+    if (isBlockMode) node.setAttribute('data-math-mode', 'block');
+    node.setAttribute('data-latex', rawLatex);
+    node.setAttribute('contenteditable', 'false');
+    node.setAttribute('title', `LaTeX: ${rawLatex} (${isBlockMode ? 'Block' : 'Inline'})`);
+    node.innerHTML = rendered;
+
+    saveUndoState(_mathTargetEditor);
+    const selection = window.getSelection();
+    const after = document.createRange();
     if (_editingMathNode) {
-      if (isBlockMode && _editingMathNode.tagName.toLowerCase() !== 'div') {
-        const replacement = document.createElement('div');
-        replacement.className = 'note-math-block';
-        replacement.setAttribute('data-math-mode', 'block');
-        replacement.setAttribute('data-latex', rawLatex);
-        replacement.setAttribute('contenteditable', 'false');
-        replacement.setAttribute('title', `LaTeX: ${safeLatex} (Block)`);
-        replacement.innerHTML = rendered;
-        _editingMathNode.parentNode?.replaceChild(replacement, _editingMathNode);
-        _editingMathNode = replacement;
-      } else if (!isBlockMode && _editingMathNode.tagName.toLowerCase() !== 'span') {
-        const replacement = document.createElement('span');
-        replacement.className = 'note-math';
-        replacement.removeAttribute('data-math-mode');
-        replacement.setAttribute('data-latex', rawLatex);
-        replacement.setAttribute('contenteditable', 'false');
-        replacement.setAttribute('title', `LaTeX: ${safeLatex} (Inline)`);
-        replacement.innerHTML = rendered;
-        _editingMathNode.parentNode?.replaceChild(replacement, _editingMathNode);
-        _editingMathNode = replacement;
-      } else {
-        _editingMathNode.className = isBlockMode ? 'note-math-block' : 'note-math';
-        if (isBlockMode) _editingMathNode.setAttribute('data-math-mode', 'block');
-        else _editingMathNode.removeAttribute('data-math-mode');
-        _editingMathNode.setAttribute('data-latex', rawLatex);
-        _editingMathNode.setAttribute('contenteditable', 'false');
-        _editingMathNode.setAttribute('title', `LaTeX: ${safeLatex} (${isBlockMode ? 'Block' : 'Inline'})`);
-        _editingMathNode.innerHTML = rendered;
+      _editingMathNode.replaceWith(node);
+      if (isBlockMode) {
+        splitLineAround(node);
+      } else if (node.parentElement === _mathTargetEditor) {
+        // Text of its own needs a paragraph
+        const p = document.createElement('p');
+        node.before(p);
+        p.append(node);
       }
+      after.setStartAfter(node);
     } else {
       _mathTargetEditor.focus();
-      const node = document.createElement(isBlockMode ? 'div' : 'span');
-      node.className = isBlockMode ? 'note-math-block' : 'note-math';
-      if (isBlockMode) node.setAttribute('data-math-mode', 'block');
-      node.setAttribute('data-latex', rawLatex);
-      node.setAttribute('contenteditable', 'false');
-      node.setAttribute('title', `LaTeX: ${safeLatex} (${isBlockMode ? 'Block' : 'Inline'})`);
-      node.innerHTML = rendered;
-
-      const sel = window.getSelection();
-      if (_mathSavedRange && sel) {
-        sel.removeAllRanges();
-        sel.addRange(_mathSavedRange);
+      if (selection && _mathSavedRange && _mathTargetEditor.contains(_mathSavedRange.commonAncestorContainer)) {
+        selection.removeAllRanges();
+        selection.addRange(_mathSavedRange);
       }
-      if (sel && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0);
-        range.deleteContents();
-        range.insertNode(node);
-        range.setStartAfter(node);
-        range.setEndAfter(node);
-        sel.removeAllRanges();
-        sel.addRange(range);
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+      range?.deleteContents();
+      if (isBlockMode && range) {
+        insertBlockHtml(_mathTargetEditor, node.outerHTML);
+        after.setStart(selection?.anchorNode || _mathTargetEditor, selection?.anchorOffset || 0);
       } else {
-        _mathTargetEditor.appendChild(node);
+        if (range) range.insertNode(node);
+        else _mathTargetEditor.append(node);
+        after.setStartAfter(node);
       }
     }
+    after.collapse(true);
 
     _mathTargetEditor.dispatchEvent(new Event('input', { bubbles: true }));
-    closeMathFormulaEditor();
+    closeMathFormulaEditor(after);
   }
 
-  popover.querySelector('.math-close-btn')?.addEventListener('click', closeMathFormulaEditor);
-  popover.querySelector('.math-btn-cancel')?.addEventListener('click', closeMathFormulaEditor);
+  popover.querySelector('.math-close-btn')?.addEventListener('click', () => closeMathFormulaEditor());
+  popover.querySelector('.math-btn-cancel')?.addEventListener('click', () => closeMathFormulaEditor());
   popover.querySelector('.math-btn-apply')?.addEventListener('click', applyFormula);
 
   let targetRect: DOMRect | null = null;

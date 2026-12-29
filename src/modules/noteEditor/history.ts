@@ -1,17 +1,18 @@
 // Earlier versions of a note, and reading it again when the file changed.
+import { resetUndo } from './undo';
 import { closeAppModal, openAppModal } from '../../store/modalStore';
-import { getMainEditorElement, getSummaryEditorElement } from '../../store/noteEditorHostStore';
+import { getDateInputElement, getMainEditorElement, getSummaryEditorElement, getTitleInputElement } from '../../store/noteEditorHostStore';
 import { noteEditorModalsStoreBridge } from '../../store/noteEditorModalsStore';
 import { setCurrentNote } from '../../store/selectionStore';
-import { scheduleAutoSave } from './autosave';
+import { autoSaveNote, clearAutoSave, scheduleAutoSave } from './autosave';
 import { _updateMetaTitlePreview } from './fields';
-import { resolveNoteImages } from './images';
+import { processAndExternalizeImages, resolveNoteImages } from './images';
 import { syncImageStrip } from './imageStrip';
 import { renderInspectorPanel } from './inspector';
 import { updateNoteWindowTitle } from './noteWindow';
 import { _renderPlannerBlocksForNote } from './plannerBlocks';
 import { _setUI, overlayWin, setNoteEditorUI } from './shared';
-import { populateTagEditor } from './tagEditor';
+import { populateTagEditor, readTagEditor } from './tagEditor';
 import type { OverlayNoteRecord, OverlaySnapshotItem } from './types';
 import { syncPreview } from './viewMode';
 import { populateWorkstreamEditor } from './workstreams';
@@ -34,6 +35,7 @@ declare const StorageAPI: {
 declare function t(key: string, params?: Record<string, unknown> | string): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function renderLatexInElement(el: Element): void;
+declare function applyNoteEdits(originalHTML: string | null | undefined, changes: Partial<OverlayNoteRecord>): string;
 declare function parseNoteHTML(html: string): OverlayNoteRecord;
 declare function showConfirmDialog(msg: string, opts?: Record<string, unknown>): Promise<boolean>;
 
@@ -79,14 +81,54 @@ export async function renderNoteHistoryList(): Promise<void> {
 }
 window.renderNoteHistoryList = renderNoteHistoryList;
 
+/** Keeps the note as it is in the editor now: with its title, date, tags and summary, not only the text. */
+export async function saveSnapshotOfEditor(reason: string): Promise<void> {
+  const note = currentNote;
+  const ta = getMainEditorElement();
+  if (!note?.path || !ta) return;
+  const summaryEl = getSummaryEditorElement();
+  for (const el of [ta, summaryEl]) {
+    el?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(box => box.toggleAttribute('checked', box.checked));
+  }
+  const text = typeof window.cleanHtmlBeforeSave === 'function' ? window.cleanHtmlBeforeSave(ta.innerHTML) : ta.innerHTML;
+  const summary = summaryEl ? summaryEl.innerHTML : note.summary || '';
+  const changes = {
+    ...note,
+    title: getTitleInputElement()?.value.trim() || note.title || '',
+    date: getDateInputElement()?.value.trim() || note.date || '',
+    group_tags: readTagEditor('editor-group'),
+    major_topic_tags: readTagEditor('editor-major'),
+    topic_tags: readTagEditor('editor-topic'),
+    extra_tags: readTagEditor('editor-extra'),
+  };
+  const html = applyNoteEdits(note.originalHTML, {
+    ...changes,
+    mainHTML: await processAndExternalizeImages(text),
+    summary: await processAndExternalizeImages(summary),
+  });
+  await StorageAPI.saveSnapshot?.(note.path, html, reason);
+}
+
+/** Some versions only have the text of the note. The rest is then taken from the note as it is. */
+function completeVersion(html: string, note: OverlayNoteRecord): string {
+  if (/<(html|main|head)[\s>]/i.test(html)) return html;
+  return applyNoteEdits(note.originalHTML, { ...note, mainHTML: html });
+}
+
 export async function restoreSnapshotFromUI(snapshotId: string): Promise<void> {
   if (!currentNote || !currentNote.path) return;
   const confirmed = await showConfirmDialog(t('confirm.rollbackNote') || 'Roll back note to this revision? An automatic snapshot of your current content will be preserved.', { confirmLabel: t('history.restore') || 'Restore' });
   if (!confirmed) return;
 
   try {
-    const restoredContent = await StorageAPI.restoreSnapshot(currentNote.path, snapshotId);
-    await showNoteHTMLInEditor(restoredContent);
+    // What was typed last belongs to the version that is kept
+    clearAutoSave();
+    await autoSaveNote({ silent: true });
+    const note = currentNote;
+    const saved = await StorageAPI.restoreSnapshot(note.path || '', snapshotId);
+    const restored = completeVersion(saved, note);
+    if (restored !== saved) await StorageAPI.writeNoteContent(note.path || '', restored);
+    await showNoteHTMLInEditor(restored);
     if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
 
     await renderNoteHistoryList();
@@ -100,12 +142,8 @@ window.restoreSnapshotFromUI = restoreSnapshotFromUI;
 
 export async function createManualSnapshotFromUI(): Promise<void> {
   if (!currentNote || !currentNote.path) return;
-  const ta = getMainEditorElement();
-  const taInput = ta as unknown as { value?: string } | null;
-  const content = (ta && ta.contentEditable === 'true') ? ta.innerHTML : (currentNote?.mainHTML || taInput?.value || '');
-
   try {
-    await StorageAPI.saveSnapshot?.(currentNote.path, content, 'manual');
+    await saveSnapshotOfEditor('manual');
     await renderNoteHistoryList();
     toast(t('history.snapshotCreated') || 'Snapshot saved successfully!');
   } catch (err: unknown) {
@@ -125,6 +163,7 @@ async function showNoteHTMLInEditor(html: string): Promise<void> {
   if (summaryEl) {
     summaryEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
     if (typeof renderLatexInElement === 'function') renderLatexInElement(summaryEl);
+    resetUndo(summaryEl);
   }
   
   const ta = getMainEditorElement();
@@ -138,6 +177,7 @@ async function showNoteHTMLInEditor(html: string): Promise<void> {
     }
     ta.innerHTML = cleanHTML;
     if (typeof renderLatexInElement === 'function') renderLatexInElement(ta);
+    resetUndo(ta);
   }
   if (typeof populateTagEditor === 'function') {
     populateTagEditor('editor-group', currentNote.group_tags, 'group');

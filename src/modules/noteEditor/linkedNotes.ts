@@ -6,6 +6,7 @@ import { renderInspectorPanel } from './inspector';
 import { _renderPlannerBlocksForNote } from './plannerBlocks';
 import { isNoteEditorViewMode, overlayGlobal, overlayWin } from './shared';
 import type { OverlayNoteRecord, OverlayPlannerEvent } from './types';
+import { saveUndoState } from './undo';
 import { enterOverlayEditMode } from './viewMode';
 
 declare const currentNote: OverlayNoteRecord | null | undefined;
@@ -104,6 +105,14 @@ export function openLinkNotePicker(anchorBtn: HTMLElement | null, options: Recor
   }
 }
 
+/** Where the caret was in the text, because the search field of the picker takes it away. */
+let _lastTextRange: Range | null = null;
+document.addEventListener('selectionchange', () => {
+  const selection = window.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  if (range && getMainEditorElement()?.contains(range.commonAncestorContainer)) _lastTextRange = range.cloneRange();
+});
+
 export function insertLinkedNoteWikiLink(note: RetroNoteEntry | OverlayNoteRecord): void {
   const ta = getMainEditorElement();
   if (!ta) return;
@@ -113,25 +122,29 @@ export function insertLinkedNoteWikiLink(note: RetroNoteEntry | OverlayNoteRecor
     enterOverlayEditMode();
   }
 
+  const isInText = (range: Range | null): range is Range => !!range && ta.contains(range.commonAncestorContainer);
+  const selectionNow = window.getSelection();
+  const now = selectionNow?.rangeCount ? selectionNow.getRangeAt(0).cloneRange() : null;
+  const place = isInText(now) ? now : _lastTextRange;
   ta.focus();
 
   const linkHtml = `<a href="#" class="note-link wiki-link" data-note-id="${escA(note.id || '')}" data-note-path="${escA(note.path || '')}" title="${escA(typeof t === 'function' ? t('editor.openNoteLinkTooltip') || 'Open note' : 'Open note')}: ${escA(note.title || '')}">📝 ${escH(note.title || 'Untitled')}</a>&nbsp;`;
   const isRich = ta.contentEditable === 'true';
   if (isRich) {
-    const selection = window.getSelection();
-    let inserted = false;
-    if (selection && selection.rangeCount > 0) {
-      const range = selection.getRangeAt(0);
-      if (ta.contains(range.commonAncestorContainer)) {
-        document.execCommand('insertHTML', false, linkHtml);
-        inserted = true;
-      }
-    }
-    if (!inserted) {
+    saveUndoState(ta);
+    const template = document.createElement('template');
+    template.innerHTML = linkHtml;
+    const space = template.content.lastChild as Text;
+    if (isInText(place)) {
+      // The link follows the selected text instead of taking its place
+      place.collapse(false);
+      place.insertNode(template.content);
+    } else {
       const p = document.createElement('p');
-      p.innerHTML = linkHtml;
+      p.append(template.content);
       ta.appendChild(p);
     }
+    window.getSelection()?.collapse(space, space.length);
   } else {
     const textArea = ta as unknown as HTMLTextAreaElement;
     const linkText = `[[${note.title || ''}]] `;

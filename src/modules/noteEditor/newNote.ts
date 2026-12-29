@@ -47,8 +47,9 @@ declare function extractPlannerCollaborators(ev: OverlayPlannerEvent): string[];
 export function showMdTab(_tab?: string): void {}
 
 export async function showNewNote(): Promise<void> {
-  await openNoteOverlay(null);
+  // Changing the tab closes the open note, so it comes first
   if (activeTab !== 'notes') await switchTab('notes');
+  await openNoteOverlay(null);
 }
 
 export async function createNewNote(): Promise<void> {

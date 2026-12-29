@@ -915,6 +915,26 @@
   border: 1px solid var(--card-border);
   padding: 8px;
 }
+#edit-textarea td,
+#edit-textarea th,
+#edit-preview-content td,
+#edit-preview-content th {
+  min-width: 6.5rem;
+  overflow-wrap: anywhere;
+}
+/* A table with many columns scrolls by itself instead of leaving the page */
+#edit-textarea table:has(tr > :nth-child(8)),
+#edit-preview-content table:has(tr > :nth-child(8)) {
+  display: block;
+  overflow-x: auto;
+}
+@media (max-width: 760px) {
+  #edit-textarea table,
+  #edit-preview-content table {
+    display: block;
+    overflow-x: auto;
+  }
+}
 #edit-textarea thead tr,
 #edit-preview-content thead tr {
   background: var(--card-bg-alt);
@@ -2077,6 +2097,14 @@ body[data-theme='dark'] .insert-items-popover .popover-action-title,
   transition: border-color 0.15s ease;
 }
 
+.editor-drop-marker {
+  position: fixed;
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 1500;
+}
+
 .editor-img-handle {
   position: absolute;
   width: 12px;
@@ -2224,6 +2252,7 @@ body[data-theme='dark'] .insert-items-popover .popover-action-title,
   font-size: var(--font-size-caption);
   font-weight: 500;
 }
+.img-resize-toolbar .img-inline-btn.active,
 .img-resize-toolbar .img-caption-btn.active {
   background: var(--accent);
   color: var(--bg, #ffffff);
@@ -4937,6 +4966,7 @@ body[data-theme='dark'] .metadata-summary-proposal-box {
 
 /* Floating/Inline Table Context Toolbar */
 .table-context-toolbar {
+  max-width: calc(100vw - 16px);
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -5580,7 +5610,6 @@ body[data-theme='dark'] .editor-page {
   border: 1px solid var(--card-border);
   margin: calc(1.1rem * var(--editor-zoom, 1)) 0;
   border-radius: var(--radius-md);
-  overflow: hidden;
 }
 #edit-textarea th,
 #edit-textarea td {
@@ -6148,6 +6177,13 @@ body[data-theme='dark'] .note-editor-ai-progress-thinking .chat-thinking-accordi
 }
 
 /* ── Sync Conflict Banner & Modal ── */
+.note-banner-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
 .note-conflict-banner {
   display: flex;
   align-items: center;

@@ -2,6 +2,8 @@
 import { changeNote } from '../../store/domain/notesStore';
 import { getContainerElement, getMainEditorElement, getSummaryEditorElement } from '../../store/noteEditorHostStore';
 import { scheduleAutoSave } from './autosave';
+import { markSelection } from './noteMarkers';
+import { focusEditor } from './selectedText';
 import { readTagEditor } from './tagEditor';
 import type { OverlayDecisionRecord, OverlayNoteRecord, OverlaySaveChanges, OverlaySnapshotItem } from './types';
 
@@ -42,7 +44,8 @@ declare function openEditDecisionModal(dec: OverlayDecisionRecord, opts?: Record
 
 export async function toggleDecision(): Promise<void> {
   const ta = getMainEditorElement();
-  if (ta) ta.focus();
+  if (ta?.isContentEditable) focusEditor(ta);
+  else if (ta) ta.focus();
   try {
     const isRich = ta && ta.contentEditable === 'true';
     const sel = window.getSelection();
@@ -68,18 +71,11 @@ export async function wrapSelectionWithDecision(): Promise<boolean> {
   if (!ta) return false;
   const isRich = ta.contentEditable === 'true';
 
-  let range: Range | null = null;
-  let selectedText = 'New Decision';
+  const selectedText = t('editor.newDecision');
   let start: number | null = null;
   let end: number | null = null;
 
-  if (isRich) {
-    const selection = window.getSelection();
-    if (selection && selection.rangeCount) {
-      range = selection.getRangeAt(0).cloneRange();
-      selectedText = range.toString().trim() || 'New Decision';
-    }
-  } else {
+  if (!isRich) {
     const taInput = ta as unknown as HTMLTextAreaElement;
     start = taInput.selectionStart;
     end = taInput.selectionEnd;
@@ -89,52 +85,26 @@ export async function wrapSelectionWithDecision(): Promise<boolean> {
   const badgeText = `!decision:${status}`;
 
   if (isRich) {
-    if (!range) return false;
-    const containerNode = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
-      ? (range.commonAncestorContainer as Element)
-      : range.commonAncestorContainer.parentElement;
-    const existingDecWrapper = containerNode?.closest?.('.note-decision-wrapper');
-    if (existingDecWrapper) {
-      const textSpan = existingDecWrapper.querySelector<HTMLElement>('.note-decision-text');
-      if (textSpan) {
-        textSpan.focus();
-        return true;
-      }
-    }
-    const selection = window.getSelection();
-    if (selection) {
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
+    const texts = await markSelection(ta, selectedText, () => {
+      const marker = document.createElement('span');
+      marker.className = 'note-decision-wrapper note-decision-draft';
+      marker.dataset.decisionStatus = status;
+      marker.dataset.decisionText = '';
+      marker.setAttribute('contenteditable', 'false');
 
-    const span = document.createElement('span');
-    span.className = 'note-decision-wrapper note-decision-draft';
-    span.dataset.decisionStatus = status;
-    span.dataset.decisionText = '';
-    span.setAttribute('contenteditable', 'false');
+      const badge = document.createElement('strong');
+      badge.className = `pill-decision pill-decision-${status}`;
+      badge.setAttribute('contenteditable', 'false');
+      badge.textContent = badgeText;
 
-    const badge = document.createElement('strong');
-    badge.className = `pill-decision pill-decision-${status}`;
-    badge.setAttribute('contenteditable', 'false');
-    badge.textContent = badgeText;
-
-    const textSpan = document.createElement('span');
-    textSpan.className = 'note-decision-text';
-    textSpan.setAttribute('contenteditable', 'true');
-    textSpan.textContent = selectedText;
-
-    span.appendChild(badge);
-    span.appendChild(document.createTextNode(' '));
-    span.appendChild(textSpan);
-
-    range.deleteContents();
-    range.insertNode(span);
-
-    if (typeof window.focusAndSelectElementContents === 'function') {
-      window.focusAndSelectElementContents(textSpan);
-    } else {
-      textSpan.focus();
-    }
+      const textEl = document.createElement('span');
+      textEl.className = 'note-decision-text';
+      textEl.setAttribute('contenteditable', 'true');
+      marker.append(badge, ' ', textEl);
+      return { marker, textEl };
+    });
+    if (!texts.length) return false;
+    window.focusAndSelectElementContents?.(texts[texts.length - 1]);
 
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   } else {
@@ -301,7 +271,8 @@ window.handleDecisionClick = function(element: Element | null, event?: Event): v
 
   const status = element.getAttribute('data-decision-status') || 'active';
   const textSpan = element.querySelector('.note-decision-text');
-  let text = element.getAttribute('data-decision-text') || (textSpan ? (textSpan.textContent || '').trim() : (element.textContent || '').trim());
+  // The text may have been changed in the note since the dialog wrote it into the attribute
+  let text = textSpan ? (textSpan.textContent || '').trim() : element.getAttribute('data-decision-text') || (element.textContent || '').trim();
   text = String(text || '').replace(/^!decision:\w+\s*/i, '').trim();
 
   // Major topics: use the decision's own if set, else default to the note's major topics.
@@ -353,7 +324,8 @@ window.saveDecisionModalToNote = function(element: HTMLElement | null, v: Record
   else element.removeAttribute('data-decision-context');
 
   const textSpan = element.querySelector('.note-decision-text');
-  if (textSpan) textSpan.textContent = String(v.text || '');
+  // Formats and mentions in the text stay if only other fields were changed
+  if (textSpan && (textSpan.textContent || '').trim() !== String(v.text || '').trim()) textSpan.textContent = String(v.text || '');
 
   const badge = element.querySelector('.pill-decision');
   if (badge) {
