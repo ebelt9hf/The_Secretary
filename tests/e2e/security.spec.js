@@ -66,6 +66,8 @@ test.describe('Security', () => {
       setNotesViewMode('map');
     });
     const card = page.locator(`.sl-card[data-path="${path}"]`, { hasText: 'Agenda' }); // replaces the summary once loaded
+    // The text is loaded once the card is on screen; where the card is depends on the day of the week.
+    await page.locator(`.sl-card[data-path="${path}"]`).first().scrollIntoViewIfNeeded();
     await expect(card.first()).toBeVisible();
 
     await page.evaluate(() => setNotesViewMode('reader'));
