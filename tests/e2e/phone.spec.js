@@ -1,0 +1,131 @@
+import { test, expect, devices } from '@playwright/test';
+
+const { defaultBrowserType, ...iPhone } = devices['iPhone 13'];
+test.use(iPhone);
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/app.html');
+  await page.locator('#btn-landing-welcome-demo').tap();
+  const wizard = page.locator('#setup-wizard-overlay.active');
+  if (await wizard.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
+    await wizard.locator('.setup-wizard-close').tap();
+  }
+});
+
+/** Buttons and fields that lie outside of the screen and cannot be reached by scrolling. */
+const cutOff = (page) => page.evaluate(() => {
+  const canScroll = (el) => {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth + 1) return true;
+    }
+    return false;
+  };
+  return [...document.querySelectorAll('button, a, input, select, textarea, [role=button]')]
+    .filter((el) => {
+      const { left, right, width } = el.getBoundingClientRect();
+      return width && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        && (right > innerWidth + 2 || left < -2) && !canScroll(el);
+    })
+    .map((el) => el.id || el.className);
+});
+
+test('every tab fits on the screen', async ({ page }) => {
+  for (const tab of ['planner', 'todos-mode', 'retro', 'notes', 'decisions', 'team']) {
+    await page.locator(`#tab-${tab}`).tap();
+    await expect(page.locator(`#tab-${tab}`)).toHaveClass(/active/);
+    await expect.poll(() => cutOff(page), { message: tab }).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), tab).toBeLessThanOrEqual(390);
+  }
+});
+
+test('a tap on a task of the matrix opens it and changes nothing', async ({ page }) => {
+  await page.locator('#tab-todos-mode').tap();
+  const statuses = () => page.evaluate(() => todosManifest.map((todo) => [todo.id, todo.status, todo.priority]));
+  const before = await statuses();
+  await page.locator('.eisenhower-task-text[data-todo-id]').first().tap();
+  const popover = page.locator('.eisenhower-quick-popover');
+  await expect(popover).toBeVisible();
+  await expect(popover).toHaveCSS('pointer-events', 'auto');
+  expect(await statuses()).toEqual(before);
+
+  await popover.locator('#eq-status-wip').tap();
+  await expect.poll(statuses).not.toEqual(before);
+});
+
+test('planner: a tap opens an event, tasks can be planned without dragging', async ({ page }) => {
+  await page.locator('#tab-planner').tap();
+  await expect(page.locator('.planner-event-card').first()).toBeVisible();
+  expect(await page.evaluate(() => getPlannerDaysToDisplay().length)).toBe(1);
+  await page.locator('.planner-event-card').first().tap();
+  await expect(page.locator('#pe-title')).toHaveValue(/.+/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#planner-dynamic-modal')).toBeHidden();
+
+  await page.locator('.planner-pane-open-btn').tap();
+  await page.locator('#planner-tab-btn-notdone').tap();
+  const count = await page.evaluate(() => plannerEvents.length);
+  await page.locator('.planner-todo-card:visible').first().getByRole('button', { name: /work/i }).tap();
+  await page.locator('#planner-dynamic-modal').getByRole('button', { name: 'Save', exact: false }).last().tap();
+  await expect.poll(() => page.evaluate(() => plannerEvents.length)).toBeGreaterThan(count);
+});
+
+test('a long press opens the menu of an event', async ({ page }) => {
+  await page.locator('#tab-planner').tap();
+  const card = page.locator('.planner-event-card').first();
+  await expect(card).toBeVisible();
+  // iPhones send no "contextmenu" event
+  await card.evaluate((el) => {
+    const { x, y } = el.getBoundingClientRect();
+    const touch = new Touch({ identifier: 1, target: el, clientX: x + 20, clientY: y + 10 });
+    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch] }));
+  });
+  await expect(page.getByText('Modify Block')).toBeVisible();
+
+  // A tap beside it closes it, and does not plan something new there
+  const menu = await page.locator('[data-context-menu]').boundingBox();
+  await page.touchscreen.tap(menu.x > 100 ? menu.x - 20 : menu.x + menu.width + 20, 560);
+  await expect(page.locator('[data-context-menu]')).toHaveCount(0);
+  await expect(page.locator('#planner-dynamic-modal')).toBeHidden();
+});
+
+test('notes and chat use the whole width', async ({ page }) => {
+  await page.locator('#tab-notes').tap();
+  await page.locator('[data-path]').first().tap();
+  const text = page.locator('#edit-textarea');
+  await expect(text).toBeVisible();
+  expect((await text.boundingBox()).width).toBeGreaterThan(300);
+  await expect(page.locator('#overlay-right-panel')).toHaveClass(/collapsed/);
+  await page.locator('.overlay-related-notes-header').tap();
+  await expect(page.locator('#overlay-right-panel')).not.toHaveClass(/collapsed/);
+  await text.tap();
+  await page.keyboard.type('Written on a phone');
+  await expect(text).toContainText('Written on a phone');
+
+  // The bar has room for the title, the other actions are in a menu
+  expect((await page.locator('#edit-meta-title-preview').boundingBox()).width).toBeGreaterThan(110);
+  await page.locator('#overlay-more-btn').tap();
+  await expect(page.locator('[data-context-menu] [role=menuitem]')).toHaveCount(4);
+  await page.getByRole('menuitem', { name: /revision history/ }).tap();
+  await expect(page.locator('[data-context-menu]')).toHaveCount(0);
+  await expect(page.locator('#note-history-empty-hint, #note-history-list').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.locator('#overlay-close-note-btn').tap();
+  await expect(text).toBeHidden();
+
+  await page.locator('#btn-topbar-ai').tap();
+  await expect.poll(() => page.locator('.floating-chat-window').boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 664 });
+});
+
+test('a note can be created without a keyboard shortcut', async ({ page }) => {
+  await page.locator('#topbar-main-row .topbar-title').tap();
+  await page.locator('.omnibar-section:visible').first().tap();
+  await page.locator('.omnibar-combo-item').filter({ hasText: 'Create Note' }).tap();
+  await page.locator('.omnibar-preview-card').tap();
+  await expect(page.locator('#omnibar-segmented-input')).toBeFocused();
+  await page.keyboard.type('Phone note');
+  await page.locator('.omnibar-preview-card').tap();
+  await expect(page.locator('#note-edit-overlay')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => manifest.some((note) => note.title === 'Phone note'))).toBe(true);
+  await expect.poll(() => cutOff(page)).toEqual([]);
+});

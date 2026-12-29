@@ -15,6 +15,7 @@ import {
   usePlannerShellState,
   usePlannerUnassignedTodos,
 } from '../store/plannerStore';
+import { BulletListIcon } from './ui/Icons';
 import { PlannerSideTodoList } from './planner/PlannerSideTodoList';
 import { PlannerInspector } from './planner/PlannerInspector';
 import { PlannerCalendarGrid } from './planner/PlannerCalendarGrid';
@@ -39,6 +40,9 @@ export function PlannerPanel(): React.ReactElement {
   const mainContentRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sidePaneRef = useRef<HTMLDivElement | null>(null);
+  // Narrow screens have no room for the side pane: it opens over the calendar
+  const [isPaneOverlayOpen, setIsPaneOverlayOpen] = useState(false);
+  const isPaneCollapsed = shell.rightSidebarCollapsed && !isPaneOverlayOpen;
   const [isResizingPane, setIsResizingPane] = useState(false);
   const resizeDraggingRef = useRef(false);
   const resizePanelRectRef = useRef<DOMRect | null>(null);
@@ -339,6 +343,17 @@ export function PlannerPanel(): React.ReactElement {
               </button>
 
               <button
+                type="button"
+                className="planner-nav-btn planner-pane-open-btn"
+                onClick={() => setIsPaneOverlayOpen((isOpen) => !isOpen)}
+                aria-expanded={isPaneOverlayOpen}
+                aria-label={shell.sidebarTitleText}
+                title={shell.sidebarTitleText}
+              >
+                <BulletListIcon size={15} />
+              </button>
+
+              <button
                 ref={registerPlannerMoreButtonElement}
                 type="button"
                 className="planner-nav-btn planner-more-btn"
@@ -420,20 +435,20 @@ export function PlannerPanel(): React.ReactElement {
         <div
           ref={sidePaneRef}
           className={`planner-sidebar-right planner-sidebar-combined collapsible-sidebar${
-            shell.rightSidebarCollapsed ? ' collapsed' : ''
-          }`}
-          style={shell.rightSidebarCollapsed ? undefined : { width: `${shell.paneWidth}px` }}
+            isPaneCollapsed ? ' collapsed' : ''
+          }${isPaneOverlayOpen ? ' overlay-open' : ''}`}
+          style={isPaneCollapsed ? undefined : { width: `${shell.paneWidth}px` }}
           onClick={
-            shell.rightSidebarCollapsed ? () => window.togglePlannerRightSidebar?.() : undefined
+            isPaneCollapsed ? () => window.togglePlannerRightSidebar?.() : undefined
           }
           title={
-            shell.rightSidebarCollapsed
+            isPaneCollapsed
               ? t('common.expandSidebar', 'Click to expand sidebar')
               : undefined
           }
         >
           <div className="planner-sidebar-header">
-            {shell.rightSidebarCollapsed ? (
+            {isPaneCollapsed ? (
               <>
                 <button
                   type="button"
@@ -466,7 +481,8 @@ export function PlannerPanel(): React.ReactElement {
                 className="planner-sidebar-contract-btn"
                 onClick={(e) => {
                   e.stopPropagation();
-                  window.togglePlannerRightSidebar?.();
+                  if (isPaneOverlayOpen) setIsPaneOverlayOpen(false);
+                  else window.togglePlannerRightSidebar?.();
                 }}
                 title={t('common.collapseSidebar', 'Click to collapse sidebar')}
               >

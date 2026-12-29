@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { SearchIcon } from './ui/Icons';
 import { useI18n } from '../bridge/useI18n';
 import { navigateTab } from '../hooks/useAppUI';
 import { RetroHoverCard } from './RetroHoverCard';
@@ -73,6 +74,7 @@ export function TopbarNav(): React.ReactElement {
           title={t('omnibar.inputPlaceholder', 'What do you want to do?')}
         >
           <img className="topbar-logo" src="icon.svg" alt="" />
+          <SearchIcon size={20} className="topbar-title-search" />
           Secretary
         </span>
         <button
@@ -87,146 +89,148 @@ export function TopbarNav(): React.ReactElement {
         </button>
       </div>
 
-      <button
-        ref={getTutorialTargetRefRegistrar('#tab-planner')}
-        type="button"
-        className={`tab-btn${activeTab === 'planner' ? ' active' : ''}`}
-        id="tab-planner"
-        onClick={() => navigateTab('planner')}
-        title={t('topbar.plannerTooltip', 'Switch to the weekly planner view to schedule calls, tasks, and meetings')}
-      >
-        <span className="tab-btn-icon">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-            <line x1="16" y1="2" x2="16" y2="6" />
-            <line x1="8" y1="2" x2="8" y2="6" />
-            <line x1="3" y1="10" x2="21" y2="10" />
-          </svg>
-        </span>
-        <span className="tab-btn-label">{t('topbar.planner', 'Planner')}</span>
-      </button>
-
-      <button
-        ref={getTutorialTargetRefRegistrar('#tab-todos-mode')}
-        type="button"
-        className={`tab-btn${activeTab === 'todos' ? ' active' : ''}`}
-        id="tab-todos-mode"
-        onClick={() => navigateTab('todos')}
-        title={t('topbar.todosTooltip', 'Switch to the tasks board to organize your actions by priority')}
-      >
-        <span className="tab-btn-icon">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M9 11l3 3L22 4" />
-            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-          </svg>
-        </span>
-        <span className="tab-btn-label">{t('topbar.todos', 'Todos')}</span>
-      </button>
-
-      <div
-        className="retro-tab-wrapper"
-        id="tab-retro-wrapper"
-        onMouseEnter={() => window.showRetroHoverCard?.()}
-        onMouseLeave={() => window.hideRetroHoverCard?.()}
-      >
+      <div className="topbar-tabs">
         <button
-          ref={(el) => {
-            registerRetroTabButton(el);
-            registerTutorialTargetElement('#tab-retro', el);
-          }}
+          ref={getTutorialTargetRefRegistrar('#tab-planner')}
           type="button"
-          className={`tab-btn${activeTab === 'retro' ? ' active' : ''}${retroFlashActive ? ' retro-flash-active' : ''}`}
-          id="tab-retro"
-          onClick={() => navigateTab('retro')}
-          title={t(
-            'topbar.retroTooltip',
-            'Switch to the retrospective module to scan weekly highlights, task velocity, and technical debt',
-          )}
+          className={`tab-btn${activeTab === 'planner' ? ' active' : ''}`}
+          id="tab-planner"
+          onClick={() => navigateTab('planner')}
+          title={t('topbar.plannerTooltip', 'Switch to the weekly planner view to schedule calls, tasks, and meetings')}
         >
           <span className="tab-btn-icon">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <line x1="18" y1="20" x2="18" y2="10" />
-              <line x1="12" y1="20" x2="12" y2="4" />
-              <line x1="6" y1="20" x2="6" y2="14" />
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
           </span>
-          <span className="tab-btn-label">{t('topbar.retro', 'Retrospective')}</span>
+          <span className="tab-btn-label">{t('topbar.planner', 'Planner')}</span>
         </button>
-        <RetroHoverCard />
+
+        <button
+          ref={getTutorialTargetRefRegistrar('#tab-todos-mode')}
+          type="button"
+          className={`tab-btn${activeTab === 'todos' ? ' active' : ''}`}
+          id="tab-todos-mode"
+          onClick={() => navigateTab('todos')}
+          title={t('topbar.todosTooltip', 'Switch to the tasks board to organize your actions by priority')}
+        >
+          <span className="tab-btn-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M9 11l3 3L22 4" />
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+          </span>
+          <span className="tab-btn-label">{t('topbar.todos', 'Todos')}</span>
+        </button>
+
+        <div
+          className="retro-tab-wrapper"
+          id="tab-retro-wrapper"
+          onMouseEnter={() => window.showRetroHoverCard?.()}
+          onMouseLeave={() => window.hideRetroHoverCard?.()}
+        >
+          <button
+            ref={(el) => {
+              registerRetroTabButton(el);
+              registerTutorialTargetElement('#tab-retro', el);
+            }}
+            type="button"
+            className={`tab-btn${activeTab === 'retro' ? ' active' : ''}${retroFlashActive ? ' retro-flash-active' : ''}`}
+            id="tab-retro"
+            onClick={() => navigateTab('retro')}
+            title={t(
+              'topbar.retroTooltip',
+              'Switch to the retrospective module to scan weekly highlights, task velocity, and technical debt',
+            )}
+          >
+            <span className="tab-btn-icon">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+            </span>
+            <span className="tab-btn-label">{t('topbar.retro', 'Retrospective')}</span>
+          </button>
+          <RetroHoverCard />
+        </div>
+
+        <button
+          ref={getTutorialTargetRefRegistrar('#tab-notes')}
+          type="button"
+          className={`tab-btn${activeTab === 'notes' ? ' active' : ''}`}
+          id="tab-notes"
+          onClick={() => navigateTab('notes')}
+          title={t('topbar.notesTooltip', 'Switch to the notes board to browse and edit your Markdown files')}
+        >
+          <span className="tab-btn-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="16" y1="13" x2="8" y2="13" />
+              <line x1="16" y1="17" x2="8" y2="17" />
+            </svg>
+          </span>
+          <span className="tab-btn-label">{t('topbar.notes', 'Notes')}</span>
+        </button>
+
+        <button
+          ref={getTutorialTargetRefRegistrar('#tab-decisions')}
+          type="button"
+          className={`tab-btn${activeTab === 'decisions' ? ' active' : ''}`}
+          id="tab-decisions"
+          onClick={() => navigateTab('decisions')}
+          title={t('topbar.workstreamsTooltip', 'View and manage workstreams, topics, and strategic decisions')}
+        >
+          <span className="tab-btn-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="18" cy="18" r="3" />
+              <circle cx="6" cy="6" r="3" />
+              <path d="M6 9v12" />
+              <path d="M18 9a9 9 0 0 0-9 9" />
+            </svg>
+          </span>
+          <span className="tab-btn-label">{t('topbar.workstreams', 'Workstreams')}</span>
+        </button>
+
+        <button
+          ref={getTutorialTargetRefRegistrar('#tab-team')}
+          type="button"
+          className={`tab-btn${activeTab === 'team' ? ' active' : ''}`}
+          id="tab-team"
+          onClick={() => navigateTab('team')}
+          title={t('topbar.teamTooltip', 'Switch to the teams dashboard to view active collaborators')}
+        >
+          <span className="tab-btn-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </span>
+          <span className="tab-btn-label">{t('topbar.team', 'Team')}</span>
+        </button>
+
+        <button
+          style={{ display: 'none' }}
+          type="button"
+          className={`tab-btn${activeTab === 'daily-review' ? ' active' : ''}`}
+          id="tab-daily-review-btn"
+          onClick={() => window.startDailyReview?.()}
+          title={t('retro.startDailyReviewBtnTooltip', 'Launch the end-of-day Daily Review wizard for today')}
+        >
+          <span className="tab-btn-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </span>
+          <span className="tab-btn-label">{t('topbar.dailyReview', 'Daily Review')}</span>
+        </button>
       </div>
-
-      <button
-        ref={getTutorialTargetRefRegistrar('#tab-notes')}
-        type="button"
-        className={`tab-btn${activeTab === 'notes' ? ' active' : ''}`}
-        id="tab-notes"
-        onClick={() => navigateTab('notes')}
-        title={t('topbar.notesTooltip', 'Switch to the notes board to browse and edit your Markdown files')}
-      >
-        <span className="tab-btn-icon">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-            <polyline points="14 2 14 8 20 8" />
-            <line x1="16" y1="13" x2="8" y2="13" />
-            <line x1="16" y1="17" x2="8" y2="17" />
-          </svg>
-        </span>
-        <span className="tab-btn-label">{t('topbar.notes', 'Notes')}</span>
-      </button>
-
-      <button
-        ref={getTutorialTargetRefRegistrar('#tab-decisions')}
-        type="button"
-        className={`tab-btn${activeTab === 'decisions' ? ' active' : ''}`}
-        id="tab-decisions"
-        onClick={() => navigateTab('decisions')}
-        title={t('topbar.workstreamsTooltip', 'View and manage workstreams, topics, and strategic decisions')}
-      >
-        <span className="tab-btn-icon">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <circle cx="18" cy="18" r="3" />
-            <circle cx="6" cy="6" r="3" />
-            <path d="M6 9v12" />
-            <path d="M18 9a9 9 0 0 0-9 9" />
-          </svg>
-        </span>
-        <span className="tab-btn-label">{t('topbar.workstreams', 'Workstreams')}</span>
-      </button>
-
-      <button
-        ref={getTutorialTargetRefRegistrar('#tab-team')}
-        type="button"
-        className={`tab-btn${activeTab === 'team' ? ' active' : ''}`}
-        id="tab-team"
-        onClick={() => navigateTab('team')}
-        title={t('topbar.teamTooltip', 'Switch to the teams dashboard to view active collaborators')}
-      >
-        <span className="tab-btn-icon">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-            <circle cx="9" cy="7" r="4" />
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-          </svg>
-        </span>
-        <span className="tab-btn-label">{t('topbar.team', 'Team')}</span>
-      </button>
-
-      <button
-        style={{ display: 'none' }}
-        type="button"
-        className={`tab-btn${activeTab === 'daily-review' ? ' active' : ''}`}
-        id="tab-daily-review-btn"
-        onClick={() => window.startDailyReview?.()}
-        title={t('retro.startDailyReviewBtnTooltip', 'Launch the end-of-day Daily Review wizard for today')}
-      >
-        <span className="tab-btn-icon">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-          </svg>
-        </span>
-        <span className="tab-btn-label">{t('topbar.dailyReview', 'Daily Review')}</span>
-      </button>
 
       <span className="spacer" />
 

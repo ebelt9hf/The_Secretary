@@ -1,3 +1,4 @@
+import { isPhone } from '../../services/touch';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import {
@@ -889,7 +890,7 @@ export function NoteInspectorPanel(): React.ReactElement {
               : { minWidth: '', maxWidth: '' }
         }
         onMouseDown={
-          isPanelShown && state.collapsed
+          isPanelShown && state.collapsed && !isPhone()
             ? (event) => window.expandNoteInspectorFromDrag?.(event.nativeEvent)
             : undefined
         }
@@ -904,7 +905,7 @@ export function NoteInspectorPanel(): React.ReactElement {
                   : t('editor.collapseInspectorTooltip', 'Collapse inspector pane')
               }
               onClick={
-                !state.collapsed
+                !state.collapsed || isPhone()
                   ? (event) => {
                       event.stopPropagation();
                       window.toggleNoteInspectorCollapsed?.();

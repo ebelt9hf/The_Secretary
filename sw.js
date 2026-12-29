@@ -22,6 +22,7 @@ const PRECACHE_ASSETS = [
   './css/app-dailyreview.css',
   './css/app-tutorial.css',
   './css/app-chat.css',
+  './css/app-phone.css',
   './js/translations.js',
   './js/prepaint-boot.js',
   './js/app-utils.js',

@@ -1,0 +1,255 @@
+/* Phones: loaded last, so it adapts the other styles. A phone held sideways is wide, but not high. */
+
+/* The tabs are part of the top row, except on a phone */
+.topbar-tabs { display: contents; }
+
+@media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+  :root {
+    --phone-tabs-h: 56px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* iOS zooms in on fields with smaller text and does not zoom out again */
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  button, a, [role='button'], label, summary { touch-action: manipulation; }
+
+  /* ── Tabs at the bottom, within reach of the thumb ── */
+  #screen-main.active { padding-bottom: calc(var(--phone-tabs-h) + var(--safe-bottom)); }
+  .topbar-main-row { padding: calc(var(--space-1) + var(--safe-top)) .6rem var(--space-1); gap: 6px; }
+  .topbar-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 900;
+    display: flex;
+    height: calc(var(--phone-tabs-h) + var(--safe-bottom));
+    padding: 4px 4px var(--safe-bottom);
+    background: var(--topbar-bg);
+    border-top: 1px solid rgba(255, 255, 255, .14);
+  }
+  .topbar-tabs > .tab-btn,
+  .topbar-tabs > .retro-tab-wrapper { flex: 1 1 0; min-width: 0; }
+  .topbar-tabs .tab-btn {
+    width: 100%;
+    min-width: 0;
+    padding: 4px 2px;
+    flex-direction: column;
+    gap: 3px;
+    border-color: transparent;
+  }
+  .topbar-tabs .tab-btn-icon svg { width: 20px; height: 20px; display: block; }
+  .topbar-tabs .tab-btn-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 10px;
+    letter-spacing: -.01em;
+  }
+
+  /* The app name makes room for the buttons; it opens the search, so it looks like it */
+  .topbar-title { font-size: 0; margin: 0; padding: 9px 6px; }
+  .topbar-main-row .topbar-title .topbar-logo { display: none; }
+  .topbar-title .topbar-title-search { display: block; }
+  .topbar-main-row .topbar-icon-btn,
+  .topbar-main-row .topbar-ai-btn { min-width: 40px; height: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+  /* Rows of tabs scroll sideways instead of squeezing their labels */
+  .prefs-tabs, .workstream-subtabs-strip, .workstream-tabs-strip { overflow-x: auto; scrollbar-width: none; }
+  .prefs-tab-btn, .workstream-subtab-btn, .workstream-tab { flex: 0 0 auto; white-space: nowrap; }
+
+  /* Messages above the tabs */
+  .toast, #toast { left: 12px; right: 12px; bottom: calc(var(--phone-tabs-h) + var(--safe-bottom) + 10px); max-width: none; }
+
+  /* ── Chat: fills the screen ── */
+  .floating-chat-window { min-width: 0; min-height: 0; padding-bottom: var(--safe-bottom); }
+  .chat-resize-handle { display: none; }
+
+  /* ── Notes board ── */
+  .topbar-sub-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .topbar-sub-row > * { flex-shrink: 0; }
+  .topbar-sub-row .topbar-search { width: 150px; }
+  .notes-workstream-bar-inner { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+  .notes-workstream-bar-inner > * { flex-shrink: 0; }
+  .notes-scroll-hud { display: none !important; } /* covers the filters; the week is in the heading */
+  .notes-reader-container { flex-direction: column; gap: .75rem !important; }
+  .notes-reader-container > * { width: 100%; min-width: 0; }
+  .reader-toc-sidebar { position: static; width: 100%; max-height: 30vh; box-sizing: border-box; }
+
+  /* ── Note editor: the inspector lies below the text ── */
+  #note-edit-overlay .overlay-main-layout { flex-direction: column; }
+  .inspector-resize-handle { display: none; }
+  .overlay-right-panel { border-left: 0; border-top: 1px solid var(--card-border); max-height: 55%; }
+  .overlay-right-panel.collapsed .overlay-related-notes-header {
+    writing-mode: horizontal-tb;
+    transform: none;
+    height: auto;
+    justify-content: space-between;
+    padding: .65rem .9rem calc(.65rem + var(--safe-bottom));
+    border-left: 0;
+  }
+  .overlay-right-panel.collapsed .overlay-related-notes-label,
+  .overlay-right-panel.collapsed .overlay-related-notes-chevron { margin: 0; }
+  .overlay-right-panel.collapsed .overlay-related-notes-chevron { transform: rotate(180deg); }
+  .edit-toolbar { max-height: none; }
+  .edit-toolbar-wrapper .edit-toolbar { flex: 1 1 0; min-width: 0; } /* or it is too wide to scroll */
+  .overlay-header .topbar-title-wrap > :first-child { display: none; } /* the logo */
+  #btn-overlay-toggle-meta { flex-shrink: 0; }
+  .edit-fields :is(.field-row, .field-col) { flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
+  .edit-fields .field-input { max-width: 100% !important; }
+  .format-aa-popover { left: 8px !important; right: 8px; width: auto; max-width: none; }
+
+  /* ── Todos ── */
+  .eisenhower-toolbar-actions { width: 100%; }
+  .eisenhower-search-box { flex: 1 1 100%; }
+  .eisenhower-search-input { width: 100%; }
+  .eisenhower-workstream-filter-bar { overflow-x: auto; scrollbar-width: none; }
+  .eisenhower-workstream-filter-bar > * { flex-shrink: 0; }
+  .eisenhower-task-text { touch-action: none; }
+  .eisenhower-cluster-titles-stacked { min-width: 0; max-width: 100%; }
+  .eisenhower-quick-popover {
+    inset: auto 0 0 !important;
+    width: auto;
+    max-width: none;
+    padding-bottom: calc(1rem + var(--safe-bottom));
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  /* The list of delegated tasks scrolls sideways to its timeline */
+  .delegated-timeline-canvas-card { overflow-x: auto; }
+  .delegated-timeline-canvas-card > * { min-width: 820px; }
+  .delegated-timeline-canvas-header, .delegated-task-row { grid-template-columns: 310px 120px 1fr; }
+
+  .landing-lang-wrapper { margin-bottom: 14px; }
+  /* Safari gives these a width of its own, so that they cover each other */
+  input[type='date'], input[type='time'], input[type='datetime-local'] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; box-sizing: border-box; }
+
+  /* ── Quick entry ── */
+  .omnibar-section-combo { min-width: 230px; }
+  .omnibar-footer { display: none; }
+
+  /* ── Knowledge graph ── */
+  #modal-knowledge-graph .modal > div:first-child > div { flex-direction: column; align-items: flex-start !important; min-width: 0; }
+  #knowledge-graph-ws-pills { flex-wrap: nowrap !important; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  #knowledge-graph-ws-pills > * { flex-shrink: 0; }
+  #modal-knowledge-graph canvas { touch-action: none; }
+
+  /* ── Daily review ── */
+  .dr-footer { padding: 8px 10px; }
+  .dr-footer .btn { flex-shrink: 0; white-space: nowrap; }
+  .dr-steps-tracker { display: none; } /* "Step 3 of 5" stays */
+  .dr-split-container { position: relative; padding-top: 44px; }
+  .dr-step3-toggle-btn { width: 36px; height: 36px; top: 4px; left: 4px; }
+
+  /* ── Planner ── */
+  .eisenhower-quadrant-bg-title { max-width: 44vw; }
+  .eisenhower-quadrant-bg-title .q-title-action { font-size: var(--font-size-small); }
+  .planner-side-pills { overflow-x: auto; scrollbar-width: none; }
+  .planner-side-pill { flex: 0 0 auto; }
+  .retro-start-day-review-btn { white-space: normal; height: auto; }
+  .eisenhower-axis-pill-top, .eisenhower-axis-pill-bottom { display: none; } /* cover the names of the quadrants */
+  .planner-header { flex-wrap: wrap; }
+  .planner-header-left { flex: 1 1 100%; justify-content: space-between; }
+  .planner-nav-group { flex: 1 1 100%; justify-content: space-between; }
+
+  /* ── Workstreams and team ── */
+  .workstream-dossier-header-bar,
+  .workstream-dossier-header-bar > div:first-child { flex-wrap: wrap !important; }
+  .workstream-dossier-header-bar > div:first-child { flex-basis: 100% !important; }
+  .workstream-overview-tab > div[style*='grid'] { grid-template-columns: minmax(0, 1fr) !important; }
+  .workstream-overview-tab > div[style*='grid'] > * { min-width: 0; }
+  .decision-view-switcher { flex-wrap: wrap; }
+  .org-topbar { padding: 8px 10px !important; gap: 8px !important; }
+  .org-topbar > div { flex: 1 1 100% !important; max-width: none !important; overflow-x: auto; scrollbar-width: none; }
+  .org-topbar .btn { flex-shrink: 0; white-space: nowrap; }
+  .org-node-expand-btn { min-width: 26px !important; min-height: 26px !important; width: 26px; height: 26px; }
+}
+
+/* These beat "!important" in the other styles, where the first layer wins */
+@layer reset {
+  @media (max-width: 640px), (max-height: 480px) and (pointer: coarse) {
+    .floating-chat-window {
+      inset: 0 !important;
+      height: auto !important;
+      max-height: none !important;
+      border-radius: 0 !important;
+    }
+    .dr-note-review-editor-container .topbar-title-wrap { flex-shrink: 0 !important; min-width: max-content !important; }
+    /* The menu behind the three dots has them */
+    #btn-overlay-ai, #overlay-delete-note-btn, #overlay-share-btn, #overlay-history-btn, #overlay-newwindow-btn { display: none !important; }
+    #overlay-more-btn { display: inline-flex !important; }
+    .retro-hover-card { display: none !important; } /* the tab itself has the same button */
+    #eisenhower-map-canvas { touch-action: pan-y !important; }
+    .eisenhower-task-text { max-width: 36vw !important; }
+    #edit-pane-left { padding: 0 !important; }
+    .editor-page { width: 100% !important; box-sizing: border-box; padding: 16px 14px !important; border-inline: 0 !important; }
+    .note-summary-block { margin: 0 0 16px !important; padding: 12px 14px !important; }
+    .overlay-right-panel,
+    .overlay-right-panel.collapsed { width: 100% !important; min-width: 0 !important; max-width: none !important; }
+    #note-edit-overlay .overlay-panel { height: 100% !important; max-height: 100% !important; }
+  }
+}
+
+/* A phone held sideways: the height is what is missing */
+@media (max-height: 480px) and (pointer: coarse) {
+  .planner-header { flex-wrap: nowrap; }
+  .planner-header-left, .planner-nav-group { flex: 0 1 auto; }
+  .eisenhower-help-banner { display: none; }
+}
+
+.topbar-title-search, #overlay-more-btn { display: none; }
+
+/* ── The side pane of the planner, where it does not fit beside the calendar ── */
+.planner-pane-open-btn { display: none; }
+@media (max-width: 1180px) {
+  .planner-pane-open-btn { display: inline-flex; align-items: center; justify-content: center; }
+}
+@layer reset {
+  @media (max-width: 1180px) {
+    .planner-sidebar-right.planner-sidebar-combined.overlay-open {
+      display: flex !important;
+      position: fixed;
+      inset: auto 0 calc(var(--phone-tabs-h, 0px) + var(--safe-bottom, 0px));
+      z-index: 890;
+      width: auto !important;
+      max-width: none !important;
+      height: 65%;
+      background: var(--card-bg);
+      border-top: 1px solid var(--card-border);
+      box-shadow: var(--shadow-lg);
+    }
+  }
+  @media (max-height: 480px) and (pointer: coarse) {
+    .planner-sidebar-right.planner-sidebar-combined.overlay-open { top: 0; height: auto !important; }
+    .overlay-open .planner-side-pills, .overlay-open .planner-side-footer { display: none !important; }
+  }
+}
+
+/* ── Without a mouse there is no hovering: always show what appears then ── */
+@media (hover: none) {
+  .chat-history-item-actions,
+  .chat-header-title-edit-btn,
+  .decision-card-actions,
+  .ws-point-remove-btn,
+  .delegated-task-actions,
+  .planner-header-cell.reviewable .planner-header-reviewed,
+  .retro-day-cell.reviewable .planner-header-reviewed { opacity: 1; }
+  .inline-correction-hover-actions { opacity: 1; transform: none; pointer-events: auto; }
+  .eq-status-strip { display: grid; grid-template-columns: 1fr 1fr; }
+  .eq-status-done-wrap, .eq-status-done-submenu { display: contents; }
+  .eq-status-done-submenu .eq-status-btn.status-wontdo { box-shadow: none; }
+
+  /* A tap on a small event would press one of these. All of them are in its dialog. */
+  .planner-event-card .planner-event-quick-actions,
+  .planner-event-card .planner-event-resize-handle { display: none; }
+
+  .planner-event-card, .eisenhower-task-text, .sl-card, .planner-todo-card, .tab-btn {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

@@ -3377,6 +3377,7 @@ declare global {
       handleInputKeyDown?: (e: KeyboardEvent) => void;
       updateParamIndicator?: () => void;
       onSectionClick?: (index: number) => void;
+      submitSegmented?: () => unknown;
       onSectionKeyDown?: (e: KeyboardEvent, sectionIndex: number) => void;
       onFreeTextInput?: (value: string) => void;
       selectComboOption?: (sectionIndex: number, value: string) => void;

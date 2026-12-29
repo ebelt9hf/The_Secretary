@@ -29,6 +29,7 @@ import type {
   OmnibarSegmentedBarState,
 } from '../types/secretary';
 import {
+  getOmnibarSegmentedInputElement,
   registerOmnibarInputElement,
   registerOmnibarSegmentedInputElement,
   setOmnibarSegmentedTextStore,
@@ -359,7 +360,17 @@ function OmnibarSegmentedSection({
 
 function OmnibarPreviewCardView({ card }: { card: OmnibarPreviewCard }): React.ReactElement {
   return (
-    <div className="omnibar-preview-card" data-react-omnibar-preview="true">
+    <div
+      className="omnibar-preview-card"
+      data-react-omnibar-preview="true"
+      role="button"
+      style={{ cursor: 'pointer' }}
+      onClick={() => {
+        const input = getOmnibarSegmentedInputElement();
+        if (input && !input.value.trim()) input.focus(); // nothing to create yet
+        else window.OmnibarController?.submitSegmented?.();
+      }}
+    >
       <div className="omnibar-preview-header">
         <span className="omnibar-preview-type">
           <span aria-hidden="true">{renderEntryIcon(card.typeIcon, 14)}</span> {card.typeLabel}

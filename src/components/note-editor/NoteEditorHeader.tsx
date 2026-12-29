@@ -3,6 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { registerOverlayAiButton, useIsFloatingChatOpen } from '../../store/appChromeStore';
 import { toggleWindowMaximizeIfElectron } from '../../services/platformGateway';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
+import { ContextMenu } from '../ui/ContextMenu';
 import { ChevronDownIcon } from '../ui/Icons';
 
 interface HeaderIconButtonProps {
@@ -17,6 +18,52 @@ interface HeaderIconButtonProps {
   extraClassName?: string;
   extraStyle?: React.CSSProperties;
   children: React.ReactNode;
+}
+
+/** On a phone, the actions that have no room in the bar (see css/app-phone.css). */
+function MoreActionsMenu({ isDeleteVisible }: { isDeleteVisible: boolean }): React.ReactElement {
+  const { t } = useI18n();
+  const [anchor, setAnchor] = React.useState<{ x: number; y: number } | null>(null);
+  const close = React.useCallback(() => setAnchor(null), []);
+  const label = t('planner.moreOptions', 'More options');
+  return (
+    <>
+      <button
+        type="button"
+        id="overlay-more-btn"
+        className="topbar-icon-btn overlay-icon-btn"
+        title={label}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={anchor !== null}
+        onClick={(e) => {
+          const { right, bottom } = e.currentTarget.getBoundingClientRect();
+          setAnchor(anchor ? null : { x: right, y: bottom + 6 });
+        }}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="19" cy="12" r="2" />
+        </svg>
+      </button>
+      <ContextMenu
+        isOpen={anchor !== null}
+        onClose={close}
+        anchorX={anchor?.x ?? 0}
+        anchorY={anchor?.y ?? 0}
+        zIndex={100000}
+        items={[
+          { id: 'ai', label: t('editor.aiFloatingBtnTooltip', 'Open Secretary AI floating assistant'), closeBeforeSelect: true, onSelect: () => window.toggleFloatingChat?.() },
+          { id: 'share', label: t('share.openShareTooltip', 'Share note (Slack, Teams, Email)'), closeBeforeSelect: true, onSelect: () => window.openNoteShareModal?.() },
+          { id: 'history', label: t('history.openHistoryTooltip', 'View revision history'), closeBeforeSelect: true, onSelect: () => window.openNoteHistoryModal?.() },
+          ...(isDeleteVisible
+            ? [{ id: 'delete', label: t('editor.deleteNoteTooltip', 'Delete note'), variant: 'danger' as const, closeBeforeSelect: true, onSelect: () => void window.deleteCurrentNote?.() }]
+            : []),
+        ]}
+      />
+    </>
+  );
 }
 
 /** Same markup as OverlayIconButton, with its visibility and extra classes rendered from state. */
@@ -404,6 +451,8 @@ export function NoteEditorHeader(): React.ReactElement {
               <line x1="10" y1="14" x2="21" y2="3" />
             </svg>
           </HeaderIconButton>
+
+          <MoreActionsMenu isDeleteVisible={isDeleteVisible} />
 
           <HeaderIconButton
             visible={isCloseVisible}

@@ -1,3 +1,4 @@
+import { isPhone } from '../../services/touch';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import {
@@ -204,7 +205,8 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
             title={ooo.title || t('planner.oooFullDayBanner', 'Out of Office')}
             onClick={(e) => {
               e.stopPropagation();
-              window.selectPlannerEvent?.(ooo.id);
+              if (isPhone()) window.openPlanEventModalById?.(ooo.id);
+              else window.selectPlannerEvent?.(ooo.id);
             }}
             onDoubleClick={(e) => {
               e.stopPropagation();
@@ -437,7 +439,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
           left: item.leftVal,
           width: item.widthVal,
         }}
-        draggable={resizingHoverKey !== item.key}
+        draggable={resizingHoverKey !== item.key && !isPhone()}
         data-event-id={item.id}
         onDragStart={(e) => window.handlePlannerEventDragStart?.(e, item.id)}
         onMouseDown={(e) => e.stopPropagation()}
@@ -450,7 +452,8 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
             void window.TutorialController?.openIntroBlock?.();
             return;
           }
-          window.selectPlannerEvent?.(item.id);
+          if (isPhone()) window.openPlanEventModalById?.(item.id);
+          else window.selectPlannerEvent?.(item.id);
         }}
         onDoubleClick={(e) => {
           e.stopPropagation();
