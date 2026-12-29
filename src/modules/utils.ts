@@ -3,7 +3,7 @@
  * Replaces legacy `js/app-utils.js`.
  */
 import { showToast, showToastAction } from "../store/toastStore";
-import { toLocalDateStr } from "../services/dateTime";
+import { appLocale, formatDayLabel, toLocalDateStr } from "../services/dateTime";
 import { sanitizeAiHtml, sanitizeUntrustedHtml } from "../services/htmlSanitizer";
 import {
   openAlertDialog,
@@ -510,8 +510,9 @@ export function getTodoPlannerAssociations(todoId: string): { workSessions: Util
 
 export function getTodoDueDateInfo(todo: UtilsTodoRecord | null | undefined): {
   date: string;
+  dayLabel: string;
   daysUntil: number;
-  bracket: string;
+  relative: string;
   urgencyClass: string;
   sortValue: number;
 } | null {
@@ -525,10 +526,10 @@ export function getTodoDueDateInfo(todo: UtilsTodoRecord | null | undefined): {
   const dayMs = 24 * 60 * 60 * 1000;
   const daysUntil = Math.round((due.getTime() - today.getTime()) / dayMs);
   const absDays = Math.abs(daysUntil);
-  const useWeeks = absDays > 14;
-  const qty = useWeeks ? Math.ceil(absDays / 7) : absDays;
-  const unit = useWeeks ? 'w' : 'd';
-  const bracket = daysUntil < 0 ? `[-${qty}${unit}]` : `[${qty}${unit}]`;
+  const relativeFormat = new Intl.RelativeTimeFormat(appLocale(), { numeric: 'auto', style: 'short' });
+  const relative = absDays > 14
+    ? relativeFormat.format(Math.sign(daysUntil) * Math.ceil(absDays / 7), 'week')
+    : relativeFormat.format(daysUntil, 'day');
 
   let urgencyClass = 'due-normal';
   if (daysUntil < 0) urgencyClass = 'due-overdue';
@@ -537,8 +538,9 @@ export function getTodoDueDateInfo(todo: UtilsTodoRecord | null | undefined): {
 
   return {
     date: dueDate,
+    dayLabel: formatDayLabel(due),
     daysUntil,
-    bracket,
+    relative,
     urgencyClass,
     sortValue: due.getTime(),
   };

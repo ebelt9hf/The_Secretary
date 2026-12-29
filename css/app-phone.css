@@ -236,6 +236,8 @@
   .eisenhower-map-container { border: 0; border-radius: 16px; }
   .eisenhower-search-box { flex: 1 0 48%; }
   .eisenhower-add-btn { order: 1; height: 38px; min-height: 0; padding: 0 16px; border-radius: 11px; }
+  .planner-side-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .planner-side-pills > * { flex-shrink: 0; }
   .eisenhower-search-input { height: 38px; min-height: 0; border: 0; border-radius: 11px; }
   .eisenhower-toolbar-actions > :is(.eisenhower-toggle-done-btn, .eisenhower-clear-done-btn) { order: 2; }
   .eisenhower-task-text { touch-action: none; }
@@ -391,7 +393,7 @@
     .planner-header-capacity { font-size: 9px; right: 3px; }
     .planner-event-card { padding: 3px 3px 2px 5px; }
     .planner-event-time-col { display: none; }
-    .planner-event-title { font-size: 10.5px; font-weight: 600; line-height: 1.2; white-space: normal; overflow-wrap: break-word; hyphens: auto; }
+    .planner-event-title { display: block; font-size: 10.5px; font-weight: 600; line-height: 1.2; white-space: normal; overflow-wrap: break-word; hyphens: auto; }
   }
 
   /* ── Dialogs come up from below and use the whole width ── */

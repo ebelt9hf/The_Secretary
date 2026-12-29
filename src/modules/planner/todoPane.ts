@@ -22,7 +22,7 @@ declare function escA(s: string): string;
 declare function formatLocalDateValue(date: Date): string;
 declare function isUserTask(todo: PlannerTodoItem): boolean;
 declare function getTodoQuadrant(todo: PlannerTodoItem): string;
-declare function getTodoDueDateInfo(todo: PlannerTodoItem): { label?: string; text?: string; urgent?: boolean; overdue?: boolean; urgencyClass?: string; date?: string; bracket?: string; [key: string]: unknown } | null;
+declare function getTodoDueDateInfo(todo: PlannerTodoItem): { label?: string; text?: string; urgent?: boolean; overdue?: boolean; urgencyClass?: string; dayLabel?: string; relative?: string; [key: string]: unknown } | null;
 declare function getCleanTaskTitle(todo: PlannerTodoItem): string;
 declare function cleanTaskTitleText(title: string): string;
 declare function compareTodosByDueDate(a: PlannerTodoItem, b: PlannerTodoItem): number;
@@ -132,7 +132,7 @@ export function _plannerTodoCardHTML(todo: PlannerTodoItem, { scheduledTodoIds =
       title="${escA(t('todo.clickToOpen'))}">
       <div class="planner-todo-card-title">${isHighStar ? '<span class="planner-star-icon" title="Priority"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span> ' : ''}${escH(displayTitle)}</div>
       ${isManagerTask ? `<div style="font-size:var(--font-size-micro); color:#92400e; font-weight:700; margin-top:2px;">${escH(t('todo.fromManager') || 'Manager Requested')}</div>` : ''}
-      ${dueInfo ? `<div class="planner-todo-card-due ${escA(dueInfo.urgencyClass || '')}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> ${escH(dueInfo.date || '')} ${escH(dueInfo.bracket || '')}</div>` : ''}
+      ${dueInfo ? `<div class="planner-todo-card-due ${escA(dueInfo.urgencyClass || '')}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> ${escH(`${dueInfo.dayLabel} · ${dueInfo.relative}`)}</div>` : ''}
       <div class="planner-todo-card-footer" style="margin-top:4px;">
         <span class="planner-todo-card-badge ${badgeCls}" style="font-weight:700;">${qIcon ? `<span class="planner-side-pill-icon">${qIcon}</span> ` : ''}${escH(qLabel)}</span>
         <div style="display:flex; gap:3px;">${actionHtml}</div>
@@ -228,8 +228,8 @@ export function _buildPlannerSideTodoItem(todo: PlannerTodoItem, scheduledTodoId
     isManagerTask: typeof isAskedByManagerChain === 'function' && isAskedByManagerChain(todo),
     hasCommitmentRing: plannerAssoc.workSessions.length > 0 || plannerAssoc.meetings.length > 0,
     isScheduled: scheduledTodoIds ? scheduledTodoIds.has(todo.id) : false,
-    dueDate: dueInfo ? dueInfo.date : undefined,
-    dueBracket: dueInfo ? dueInfo.bracket : undefined,
+    dueDate: dueInfo ? dueInfo.dayLabel : undefined,
+    dueRelative: dueInfo ? dueInfo.relative : undefined,
     dueUrgencyClass: dueInfo ? dueInfo.urgencyClass : undefined
   };
 }

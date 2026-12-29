@@ -607,7 +607,7 @@ export function OmnibarModal(): React.ReactPortal | null {
             </div>
           </div>
           <span className="omnibar-esc-tip" aria-hidden="true">
-            ⎋
+            Esc
           </span>
         </div>
 
@@ -705,7 +705,7 @@ export function OmnibarModal(): React.ReactPortal | null {
             onClick={() => window.OmnibarController?.close()}
             title={t('omnibar.closeTooltip', 'Close command palette (Esc)')}
           >
-            <kbd>⎋</kbd>{' '}
+            <kbd>Esc</kbd>{' '}
             <span id="omnibar-lbl-close">{t('omnibar.footerClose', 'Close')}</span>
           </button>
         </div>

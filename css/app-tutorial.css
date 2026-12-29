@@ -466,13 +466,12 @@
 .setup-wizard-step-name {
   font-size: var(--font-size-small);
   color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  text-align: center;
 }
 
 .setup-wizard-step-line {
-  flex: 1;
+  flex: 1 1 8px;
   height: 2px;
   background: var(--card-border);
   border-radius: 1px;
@@ -1265,4 +1264,6 @@
 .setup-wizard-guide-steps li {
   margin-bottom: 0.35rem;
 }
-
+@media (min-width: 641px) {
+  .setup-wizard-title { white-space: nowrap; }
+}

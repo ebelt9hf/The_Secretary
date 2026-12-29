@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { OverlayPanel } from '../ui/OverlayPrimitives';
 import { useI18n } from '../../bridge/useI18n';
+import { formatDayLabel } from '../../services/dateTime';
 import {
   CalendarIcon,
   CheckIcon,
@@ -352,7 +353,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
                 className={s.dueDate ? 'todo-due-text' : 'todo-due-text is-empty'}
               >
                 {s.dueDate
-                  ? `${t('todo.dueDate', 'Due')}: ${s.dueDate}`
+                  ? formatDayLabel(s.dueDate)
                   : t('todo.notSet', 'Not set')}
               </span>
               <input

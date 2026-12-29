@@ -183,7 +183,8 @@ interface BoardPlannerEvent {
 
 interface TodoDueDateInfo {
   date: string;
-  bracket: string;
+  dayLabel: string;
+  relative: string;
   urgencyClass?: string;
   isOverdue?: boolean;
   [key: string]: unknown;
@@ -602,7 +603,7 @@ function buildTodoCardData(todo: BoardTodoRecord, rank: number | null): TodoCard
   if (ownerLabel) metaParts.push(ownerLabel);
   const askedByLabel = typeof getTodoAskedByLabel === 'function' ? getTodoAskedByLabel(todo) : '';
   if (askedByLabel) metaParts.push(`${t('todo.askedByLabel') || 'Asked by'}: ${askedByLabel}`);
-  if (dueInfo) metaParts.push(`${dueInfo.date} ${dueInfo.bracket}`);
+  if (dueInfo) metaParts.push(`${dueInfo.dayLabel} · ${dueInfo.relative}`);
   if (linkedNote?.title) metaParts.push(`↗ ${linkedNote.title}`);
   else if (todo.noteId) metaParts.push(`↗ ${todo.noteId}`);
 
@@ -5295,7 +5296,7 @@ function showEisenhowerQuickActionPopover(
       <div class="eq-popover-meta">
         ${wsName ? `<span class="todo-badge-workstream" title="${escA((t('todo.workstreamLabel') || 'Workstream') + ': ' + wsName)}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M18 9a9 9 0 0 0-9 9"/></svg> <span>${escH(wsName)}</span></span>` : ''}
         ${ownerLabel ? `<span>${iconHtml('user', 12)} ${escH(ownerLabel)}</span>` : ''}
-        ${dueInfo ? `<span>${iconHtml('calendar', 12)} ${escH(dueInfo.date)}</span>` : ''}
+        ${dueInfo ? `<span>${iconHtml('calendar', 12)} ${escH(dueInfo.dayLabel)}</span>` : ''}
       </div>
     ` : ''}
     ${blockers.length > 0 ? `

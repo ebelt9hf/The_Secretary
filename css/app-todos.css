@@ -227,6 +227,7 @@ body[data-theme='dark'] .todo-overlay-panel {
   width: 100% !important;
   min-width: 0 !important;
   outline: none !important;
+  text-overflow: ellipsis;
   padding: 4px 8px !important;
   border-radius: var(--radius-xs) !important;
   transition: border-color 0.15s ease, background 0.15s ease;
@@ -1355,6 +1356,7 @@ body[data-theme='dark'] .todo-delegate-select {
   font-weight: 500;
   padding: 0 10px 0 28px;
   width: 190px;
+  text-overflow: ellipsis;
   border-radius: var(--radius-sm);
   border: 1px solid var(--card-border);
   background: var(--card-bg-alt, rgba(0, 0, 0, 0.05));
@@ -1377,6 +1379,15 @@ body[data-theme='dark'] .todo-delegate-select {
   background: var(--card-bg);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
   color: var(--text);
+}
+
+@media (min-width: 641px) {
+  .eisenhower-toolbar-actions { flex: 1 1 auto; justify-content: flex-end; }
+  .eisenhower-toolbar-actions .eisenhower-search-box { flex: 1 1 130px; max-width: 240px; }
+  .eisenhower-toolbar-actions .eisenhower-search-input { width: 100%; }
+}
+@media (min-width: 641px) and (max-width: 1000px) {
+  .eisenhower-toolbar-actions button .ui-icon-wrap { display: none; }
 }
 
 .eisenhower-search-input::-webkit-search-cancel-button {
@@ -1957,12 +1968,12 @@ body[data-theme='dark'] .todo-delegate-select {
   user-select: none;
   cursor: pointer;
   z-index: 2;
-  opacity: 0.72;
+  opacity: 0.9;
   transition: opacity 0.2s ease, transform 0.2s ease;
   padding: 8px 14px;
   border-radius: var(--radius-md);
   pointer-events: auto;
-  max-width: 280px;
+  max-width: min(360px, 42%);
 }
 
 .eisenhower-quadrant-bg-title:hover {

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { DownloadIcon, HelpCircleIcon, LogOutIcon, SearchIcon, SettingsIcon } from './ui/Icons';
 import { MoreMenu } from './ui/MoreMenu';
 import { useI18n } from '../bridge/useI18n';
@@ -21,6 +21,7 @@ import {
 } from '../store/tutorialStore';
 import { toggleWindowMaximizeIfElectron } from '../services/platformGateway';
 import { buildCloudSyncVisual } from './cloudSyncDisplay';
+import { isPhone } from '../services/touch';
 
 /**
  * React Primary Topbar Navigation Shell portaled into #topbar-main-row.
@@ -46,6 +47,29 @@ export function TopbarNav(): React.ReactElement {
     window.updateRetroFlashAndHoverState?.();
   }, [activeTab, lang]);
 
+  // The row gets tighter until everything fits: first without icons and app name, then only the open tab keeps its name
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const setRow = useCallback((el: HTMLDivElement | null) => {
+    rowRef.current = el;
+    registerTopbarMainRowElement(el);
+  }, []);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row || typeof ResizeObserver !== 'function') return undefined;
+    const fit = () => {
+      delete row.dataset.fit;
+      if (isPhone()) return;
+      for (const step of ['tight', 'icons']) {
+        if (row.scrollWidth <= row.clientWidth) return;
+        row.dataset.fit = step;
+      }
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(row);
+    fit();
+    return () => observer.disconnect();
+  }, [activeTab, lang, pwaInstallable]);
+
   const handleRowDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
     if (
@@ -70,7 +94,7 @@ export function TopbarNav(): React.ReactElement {
 
   return (
     <div
-      ref={registerTopbarMainRowElement}
+      ref={setRow}
       className="topbar-row topbar-main-row"
       id="topbar-main-row"
       onDoubleClick={handleRowDoubleClick}
@@ -89,7 +113,7 @@ export function TopbarNav(): React.ReactElement {
         >
           <img className="topbar-logo" src="icon.svg" alt="" />
           <SearchIcon size={20} className="topbar-title-search" />
-          Secretary
+          <span className="topbar-title-text">Secretary</span>
         </span>
         <button
           ref={registerTopbarAiButton}

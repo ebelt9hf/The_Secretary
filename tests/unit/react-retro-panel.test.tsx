@@ -102,7 +102,7 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
 
     expect(document.getElementById('badge-debt')?.textContent).toBe('1');
     expect(document.getElementById('badge-velocity')?.textContent).toBe('1');
-    expect(document.getElementById('retro-stack-legend')?.textContent).toContain('2.0h');
+    expect(document.getElementById('retro-stack-legend')?.textContent).toContain('Deep Work: 2h');
 
     await screen.findByText('Pending Refactor');
     await screen.findByText('Shipped Feature');
@@ -171,7 +171,7 @@ describe('React Retrospective Panel (src/components/RetroPanel.tsx)', () => {
 
     await waitFor(() => expect(screen.queryByText('Pending Refactor')).toBeNull());
     expect(screen.getByText('Renamed Feature')).toBeTruthy();
-    expect(document.getElementById('retro-stack-legend')?.textContent).toContain('3.0h');
+    expect(document.getElementById('retro-stack-legend')?.textContent).toContain('Deep Work: 3h');
     expect(window.scanWeekHighlights).toHaveBeenCalledTimes(before + 1);
     delete window.scanWeekHighlights;
   });

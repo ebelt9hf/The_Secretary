@@ -246,11 +246,11 @@ export function PlannerSideTodoList({
 
               {item.dueDate ? (
                 <div className={`planner-todo-card-due ${item.dueUrgencyClass || ''}`}>
-                  <CalendarIcon size={11} /> {item.dueDate} {item.dueBracket || ''}
+                  <CalendarIcon size={11} /> {[item.dueDate, item.dueRelative].filter(Boolean).join(' · ')}
                 </div>
               ) : null}
 
-              <div className="planner-todo-card-footer" style={{ marginTop: '4px' }}>
+              <div className="planner-todo-card-footer">
                 <span
                   className={`planner-todo-card-badge ${badgeCls}`}
                   style={{ fontWeight: 700 }}
@@ -260,7 +260,7 @@ export function PlannerSideTodoList({
                   </span>{' '}
                   {qLabel}
                 </span>
-                <div style={{ display: 'flex', gap: '3px' }}>
+                <div className="planner-todo-card-actions">
                   {hideWhenScheduled && item.isScheduled ? (
                     <span className="planner-todo-pill scheduled">
                       {t('planner.assigned', 'Assigned')}

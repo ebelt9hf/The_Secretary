@@ -59,3 +59,20 @@ export function calcDurationMinutes(
   if (s === null || e === null || e <= s) return fallback;
   return e - s;
 }
+
+export function appLocale(): string {
+  return (typeof window !== 'undefined' && window.getAppLocale?.()) || 'en-US';
+}
+
+/** 2.5 -> "2.5", in French "2,5" */
+export function formatHours(hours: number): string {
+  return new Intl.NumberFormat(appLocale(), { maximumFractionDigits: 1 }).format(hours);
+}
+
+/** "Dec 30", with the year if it is not the current one */
+export function formatDayLabel(value: Date | string): string {
+  const d = value instanceof Date ? value : new Date(`${value}T00:00:00`);
+  if (isNaN(d.getTime())) return '';
+  const year = d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+  return new Intl.DateTimeFormat(appLocale(), { month: 'short', day: 'numeric', year }).format(d);
+}

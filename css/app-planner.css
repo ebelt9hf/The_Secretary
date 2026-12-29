@@ -317,8 +317,17 @@ body.planner-pane-resizing * {
 
 .planner-todo-card-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.planner-todo-card-actions {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
 }
 
 .planner-todo-card-badge {
@@ -327,6 +336,7 @@ body.planner-pane-resizing * {
   padding: 1px 5px;
   border-radius: var(--radius-xs);
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .planner-todo-card-btn {
@@ -1121,8 +1131,12 @@ body[data-theme='dark'] .planner-day-col.planner-day-gap {
   font-size: var(--font-size-small);
   line-height: 1.2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* As many lines as the block has room for */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--title-lines, 1);
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .planner-event-main-col {
@@ -3270,15 +3284,9 @@ body.planner-cloning * {
 .planner-side-pills {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.25rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
   padding: 2px 1px;
-}
-
-.planner-side-pills::-webkit-scrollbar {
-  display: none;
 }
 
 .planner-side-pill {
