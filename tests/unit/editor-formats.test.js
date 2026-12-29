@@ -152,7 +152,7 @@ describe('keys', () => {
 
   it('Enter in a task goes on in a new line or item, never within the same one', () => {
     const task = '<span class="note-todo" contenteditable="false"><span class="note-todo-text" contenteditable="true">T[</span></span>';
-    const after = task.replace('[', '');
+    const after = task.replaceAll('[', '');
     for (const [start, end] of [
       [`<p>a ${task}b</p>`, `<p>a ${after}</p><p>b</p>`],
       [`<ul><li>${task}</li><li>z</li></ul>`, `<ul><li>${after}</li><li><br></li><li>z</li></ul>`],
