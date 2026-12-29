@@ -1,3 +1,4 @@
+import { isPhone } from '../services/touch';
 import {
   getAppModeStore,
   isReactMountPendingStore,
@@ -139,7 +140,7 @@ export function installAppStateModule(): void {
   if (notesViewMode === 'tree') notesViewMode = 'map';
   g.notesViewMode = notesViewMode;
 
-  let plannerViewMode = safeLocalGet('secretaryPlannerViewMode') || '3days';
+  let plannerViewMode = safeLocalGet('secretaryPlannerViewMode') || (isPhone() ? 'today' : '3days');
   g.plannerViewMode = plannerViewMode;
 
   let laneAxis = safeLocalGet('secretaryLaneAxis') || 'group';
@@ -237,7 +238,7 @@ export function installAppStateModule(): void {
     workEndTime: safeLocalGet('secretaryWorkEnd') || '18:30',
     defaultPlannerDuration: parseInt(safeLocalGet('secretaryDefaultDuration') || '30', 10) || 30,
     metadataCollapsed: (safeLocalGet('secretaryMetaCollapsed') || '0') === '1',
-    relatedNotesOpen: (safeLocalGet('secretaryRelatedNotesOpen') || '1') === '1',
+    relatedNotesOpen: (safeLocalGet('secretaryRelatedNotesOpen') || (isPhone() ? '0' : '1')) === '1',
     plannerWorkingDays,
     plannerShowPast: safeLocalGet('secretaryPlannerShowPast') === '1',
     plannerLeftSidebarCollapsed: safeLocalGet('secretaryPlannerLeftCollapsed') === '1',

@@ -448,10 +448,17 @@ export const FirebaseBridge = {
     }
   },
 
-  /** Shows the server the invite code, which its rules ask for before a new vault. Refused if the account did so before. */
+  /**
+   * Shows the server the invite code, which its rules ask for before a new vault. Refused if the account did so before.
+   * Resolves to false if another account has used the code.
+   */
   async joinWithInvite(userId, code) {
-    if (!this.db || !userId || !code) return;
+    if (!this.db || !userId || !code) return true;
+    const use = ref(this.db, `invite_uses/${code}`);
+    await set(use, userId).catch(() => {});
     await set(ref(this.db, `members/${userId}`), code).catch(() => {});
+    const owner = await get(use).then((snapshot) => snapshot.val(), () => null);
+    return owner === null || owner === userId;
   },
 
   async getAllNotes(userId, timeoutMs = 25000) {

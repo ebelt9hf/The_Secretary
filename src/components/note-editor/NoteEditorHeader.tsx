@@ -3,7 +3,10 @@ import { useI18n } from '../../bridge/useI18n';
 import { registerOverlayAiButton, useIsFloatingChatOpen } from '../../store/appChromeStore';
 import { toggleWindowMaximizeIfElectron } from '../../services/platformGateway';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
-import { ChevronDownIcon } from '../ui/Icons';
+import type { ContextMenuItem } from '../ui/ContextMenu';
+import { CheckSquareIcon, ChevronDownIcon, ClockIcon, LinkIcon, ScaleIcon, ShareIcon, SparklesIcon, TrashIcon } from '../ui/Icons';
+import { MoreMenu } from '../ui/MoreMenu';
+import { isPhone } from '../../services/touch';
 
 interface HeaderIconButtonProps {
   id: string;
@@ -17,6 +20,30 @@ interface HeaderIconButtonProps {
   extraClassName?: string;
   extraStyle?: React.CSSProperties;
   children: React.ReactNode;
+}
+
+/** On a phone, the actions that have no room in the bar. */
+function NoteMoreMenu({ isDeleteVisible }: { isDeleteVisible: boolean }): React.ReactElement {
+  const { t } = useI18n();
+  const item = (id: string, label: string, icon: React.ReactNode, onSelect: () => void): ContextMenuItem =>
+    ({ id, label, icon, closeBeforeSelect: true, onSelect });
+  const openPanel = (tab: string) => (): void => {
+    window.switchInspectorTab?.(tab);
+    if (document.getElementById('overlay-right-panel')?.classList.contains('collapsed')) window.toggleNoteInspectorCollapsed?.();
+  };
+  const items: ContextMenuItem[] = [
+    item('links', t('editor.inspectorTabA', 'Linked Notes'), <LinkIcon size={18} />, openPanel('A')),
+    item('decisions', t('editor.inspectorTabB', 'Decisions'), <ScaleIcon size={18} />, openPanel('B')),
+    item('tasks', t('editor.inspectorTabC', 'Tasks').replace(/<br\s*\/?>/i, ' '), <CheckSquareIcon size={18} />, openPanel('C')),
+    { kind: 'separator', id: 'sep' },
+    item('ai', t('prefs.tabAi', 'AI Assistant'), <SparklesIcon size={18} />, () => window.toggleFloatingChat?.()),
+    item('share', t('share.modalTitle', 'Share & Export Note'), <ShareIcon size={18} />, () => window.openNoteShareModal?.()),
+    item('history', t('history.modalTitle', 'Revision History'), <ClockIcon size={18} />, () => window.openNoteHistoryModal?.()),
+  ];
+  if (isDeleteVisible) {
+    items.push({ ...item('delete', t('editor.deleteNote', 'Delete note'), <TrashIcon size={18} />, () => void window.deleteCurrentNote?.()), variant: 'danger' } as ContextMenuItem);
+  }
+  return <MoreMenu id="overlay-more-btn" items={items} />;
 }
 
 /** Same markup as OverlayIconButton, with its visibility and extra classes rendered from state. */
@@ -240,7 +267,9 @@ export function NoteEditorHeader(): React.ReactElement {
             </button>
           </div>
 
-          <span className="edit-meta-title-preview" id="edit-meta-title-preview" style={{ flex: 1 }}>
+          <span className="edit-meta-title-preview" id="edit-meta-title-preview" style={{ flex: 1 }}
+            onClick={isPhone() ? () => window.toggleMetadataCollapse?.() : undefined}
+          >
             {metaTitlePreview}
           </span>
           <span id="edit-meta-proposal-indicator" className="meta-proposal-indicator" style={{ display: 'none' }} />
@@ -405,6 +434,8 @@ export function NoteEditorHeader(): React.ReactElement {
             </svg>
           </HeaderIconButton>
 
+          <NoteMoreMenu isDeleteVisible={isDeleteVisible} />
+
           <HeaderIconButton
             visible={isCloseVisible}
             id="overlay-close-note-btn"
@@ -412,6 +443,7 @@ export function NoteEditorHeader(): React.ReactElement {
             onClick={() => window.closeNoteOverlay?.(true)}
             title={t('editor.closeTooltip', 'Close (ESC)')}
           >
+            <ChevronDownIcon size={24} className="overlay-close-chevron" />
             <svg
               width="16"
               height="16"

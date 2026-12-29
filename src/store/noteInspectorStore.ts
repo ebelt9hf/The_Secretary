@@ -1,10 +1,11 @@
+import { isPhone } from '../services/touch';
 import { createExternalStore } from './createExternalStore';
 import type { NoteInspectorBridgeApi, NoteInspectorState } from '../types/secretary';
 
 const DEFAULT_INSPECTOR_STATE: NoteInspectorState = {
   synced: false,
   visible: false,
-  collapsed: false,
+  collapsed: isPhone(),
   tabsVisible: true,
   currentNoteId: '',
   activeTab: 'A',

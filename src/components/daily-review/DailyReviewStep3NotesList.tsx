@@ -2,6 +2,7 @@ import React from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { useDrStep3NotesList } from '../../store/dailyReviewStore';
 import { DocIcon, LinkIcon, MonitorIcon, SparklesIcon, TargetIcon } from '../ui/Icons';
+import { isPhone } from '../../services/touch.js';
 
 /**
  * Renders `#dr-notes-to-review-list` (today's reviewable notes + unassociated planner blocks)
@@ -42,7 +43,11 @@ export function DailyReviewStep3NotesList(): React.ReactElement | null {
               data-note-path={note.path}
               className={`dr-note-item-btn${note.active ? ' active' : ''}${note.reviewed ? ' reviewed' : ''}${note.finalizing ? ' finalizing' : ''}${note.isOpenInWindow ? ' has-open-window' : ''}`}
               title={`${openNoteBtnTooltipPrefix}: ${note.displayTitle}`}
-              onClick={() => void window.DailyReviewController?.selectNoteForReview?.(note.path)}
+              onClick={() => {
+                void window.DailyReviewController?.selectNoteForReview?.(note.path);
+                // On a phone the list covers the note
+                if (isPhone()) window.DailyReviewController?.toggleStep3EditorPane?.(false);
+              }}
             >
               <span
                 style={{

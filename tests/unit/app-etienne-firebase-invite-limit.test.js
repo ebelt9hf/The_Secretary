@@ -173,6 +173,22 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
       expect(calls).toEqual([['join', 'anna', 'GOOD-CODE-1'], ['create', 'anna']]);
     });
 
+    it('asks for another code when someone else has used it', async () => {
+      window.FirebaseBridge.joinWithInvite = async () => false;
+      window.FirebaseBridge.createVaultMeta = async () => { throw new Error('PERMISSION_DENIED'); };
+      window.FirebaseSyncService.setInviteCode('good-code-1');
+      await expect(window.FirebaseSyncService._createCloudVaultMeta('anna', { salt: 's' })).rejects.toMatchObject({ code: 'invite-used', message: 'sync.inviteCodeUsed' });
+      expect(window.FirebaseSyncService.hasValidInviteCode()).toBe(false);
+    });
+
+    it('keeps the code when saving fails for another reason', async () => {
+      window.FirebaseBridge.joinWithInvite = async () => true;
+      window.FirebaseBridge.createVaultMeta = async () => { throw new Error('offline'); };
+      window.FirebaseSyncService.setInviteCode('good-code-1');
+      await expect(window.FirebaseSyncService._createCloudVaultMeta('anna', { salt: 's' })).rejects.toMatchObject({ code: 'vault-not-saved' });
+      expect(window.FirebaseSyncService.hasValidInviteCode()).toBe(true);
+    });
+
     it('submitCloudSyncSetup prevents authentication and redirects to invite step if code missing on Etienne Firebase', async () => {
       const toastMock = vi.fn();
       globalThis.showToast = toastMock;

@@ -22,7 +22,12 @@ This guide explains how your Firebase project (`secretary-98cdd`) operates, how 
 ### Add an invite code
 1. Open the [Realtime Database](https://console.firebase.google.com/project/secretary-98cdd/database), tab **Data**.
 2. Under `invite_codes`, add a key with the value `true`. Use a long random code of capital letters, digits and hyphens, for example from `openssl rand -hex 8 | tr a-f A-F`.
-3. To stop a code, delete it or set it to `false`. Accounts that already joined with it stay.
+3. Every code works for one account, on all its devices. `invite_uses` shows which account took it.
+4. To stop a code, delete it or set it to `false`. Accounts that already joined with it stay.
+
+### Block an account
+In the tab **Data**, add `blocked` / `<USER_UID>` with the value `true`. The account can still read and delete its vault, but saves nothing more. Remove the entry to allow it again.
+The rules cannot add up the size of a vault. The tab **Usage** shows how much the database holds.
 
 ### Publish the rules
 Open the [rules](https://console.firebase.google.com/project/secretary-98cdd/database/rules), replace everything with the content of `database.rules.json`, and click **Publish**.

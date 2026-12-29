@@ -51,6 +51,7 @@ import { installStorageMigration } from './modules/storageMigration';
 import { installUtilsModule } from './modules/utils';
 import { installStorageApi } from './modules/storageApi';
 import { installFirebaseSync } from './modules/firebaseSync';
+import { installKeyboardSpace, installLongPress, installTapToOpen } from './services/touch';
 import { installGlobalEventBus } from './services/eventBus';
 import { initEventBusSubscriptions } from './services/eventBusSubscriptions';
 
@@ -78,6 +79,9 @@ export function mountSecretaryReactApp(): void {
   setAppModeStore(appMode);
   setReactMountPendingStore(true);
   installGlobalEventBus();
+  installLongPress();
+  installKeyboardSpace();
+  installTapToOpen();
   initEventBusSubscriptions();
   initMarkdownService();
   installAppStateModule();

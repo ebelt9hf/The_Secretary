@@ -1,4 +1,5 @@
 /* ── Secretary: Eisenhower Matrix & Todos Board ── */
+import { ignoreCurrentTap } from '../services/touch';
 import { EVENT, STOP, onAction } from '../services/inlineActions';
 import { shortMonthName } from '../services/dateNames';
 import type React from 'react';
@@ -3390,6 +3391,7 @@ function showGanttHoverCard(event: MouseEvent, todoId: string, immediate = false
     `;
 
     document.body.appendChild(card);
+    ignoreCurrentTap(card);
     _ganttHoverCardEl = card;
 
     if (targetEl && typeof targetEl.getBoundingClientRect === 'function') {
@@ -3474,6 +3476,7 @@ function showGanttMilestoneHoverCard(event: MouseEvent, todoId: string, updateId
     `;
 
     document.body.appendChild(card);
+    ignoreCurrentTap(card);
     _ganttHoverCardEl = card;
 
     if (targetEl && typeof targetEl.getBoundingClientRect === 'function') {
@@ -4407,6 +4410,15 @@ function initScatterplotDragAndDrop(): void {
     isDragging = false;
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerCancel);
+  }
+
+  /** The browser scrolls the page with this finger instead. */
+  function onPointerCancel(): void {
+    const isNewTodo = activeIsDraftDot;
+    cancelDragState();
+    if (isNewTodo) removeEisenhowerDraftDot();
+    else renderTodosBoard();
   }
 
   function onPointerDown(e: PointerEvent): void {
@@ -4447,6 +4459,7 @@ function initScatterplotDragAndDrop(): void {
 
       window.addEventListener('pointermove', onPointerMove);
       window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerCancel);
       return;
     }
 
@@ -4477,6 +4490,7 @@ function initScatterplotDragAndDrop(): void {
 
       window.addEventListener('pointermove', onPointerMove);
       window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerCancel);
       return;
     }
 
@@ -4504,6 +4518,7 @@ function initScatterplotDragAndDrop(): void {
 
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
   }
 
   function onPointerMove(e: PointerEvent): void {
@@ -4649,6 +4664,7 @@ function initScatterplotDragAndDrop(): void {
   async function onPointerUp(e: PointerEvent): Promise<void> {
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerCancel);
 
     if (!activeDot) return;
 
@@ -5256,6 +5272,7 @@ function showEisenhowerQuickActionPopover(
 
   const popover = document.createElement('div');
   popover.className = 'eisenhower-quick-popover';
+  ignoreCurrentTap(popover);
   popover.setAttribute('data-todo-id', todoId);
 
   // Prevent popover clicks and presses from closing the popover

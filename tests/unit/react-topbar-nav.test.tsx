@@ -95,7 +95,8 @@ describe('React Topbar Navigation Shell (src/components/TopbarNav.tsx)', () => {
       window.StateBus?.emit('i18n:change', { lang: 'fr' });
     });
 
-    expect(screen.getByText('Planneur')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Planneur' })).toBeDefined();
+    expect(document.querySelector('#tab-planner')?.textContent).toBe('Planneur');
   });
 
   it('preserves externally toggled display style on #btn-install-app across React re-renders', () => {

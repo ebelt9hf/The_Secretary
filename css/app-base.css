@@ -1868,7 +1868,7 @@ mark > ul > li::marker, mark > ol > li::marker, mark > li::marker,
 }
 
 /* ── App Shell ── */
-#screen-main{display:none;grid-template-rows:auto 1fr;height:var(--app-vh);overflow:hidden}
+#screen-main{display:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;height:var(--app-vh);overflow:hidden}
 #screen-main.active{
   display:grid;
   animation: mainScreenReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;

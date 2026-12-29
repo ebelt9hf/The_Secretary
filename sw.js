@@ -1,7 +1,7 @@
 // ── Secretary: Progressive Web App Service Worker ──
 // Provides installability criteria, background caching of shell assets, and transparent network bypass for E2EE cloud sync & AI APIs.
 
-const CACHE_NAME = 'secretary-pwa-v5.0.16';
+const CACHE_NAME = 'secretary-pwa-v5.1.0';
 
 const PRECACHE_ASSETS = [
   './',
@@ -22,6 +22,7 @@ const PRECACHE_ASSETS = [
   './css/app-dailyreview.css',
   './css/app-tutorial.css',
   './css/app-chat.css',
+  './css/app-phone.css',
   './js/translations.js',
   './js/prepaint-boot.js',
   './js/app-utils.js',

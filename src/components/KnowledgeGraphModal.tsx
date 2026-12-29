@@ -338,12 +338,10 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       sim.panY = (sim.viewHeight - worldHeight * sim.zoom) / 2;
     }
 
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
+    const zoomAt = (clientX: number, clientY: number, factor: number) => {
       const cRect = canvas.getBoundingClientRect();
-      const sx = e.clientX - cRect.left;
-      const sy = e.clientY - cRect.top;
-      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      const sx = clientX - cRect.left;
+      const sy = clientY - cRect.top;
       const nextZoom = Math.min(4, Math.max(0.2, sim.zoom * factor));
       if (nextZoom === sim.zoom) return;
       const wx = (sx - sim.panX) / sim.zoom;
@@ -354,25 +352,70 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       drawGraphCanvas(canvas, sim);
     };
 
-    const onMouseDown = (e: MouseEvent) => {
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.12 : 0.89);
+    };
+
+    // One finger moves the graph, two fingers zoom
+    let pinchDistance = 0;
+    const onTouchStart = (e: TouchEvent) => {
+      pinchDistance = 0;
+      const { clientX, clientY } = e.touches[0];
+      const isFirstFinger = e.touches.length === 1;
+      const wasMoved = sim.dragMoved;
+      startDrag(clientX, clientY);
+      if (!isFirstFinger) sim.dragMoved = wasMoved;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      e.preventDefault();
+      const [a, b] = [e.touches[0], e.touches[1]];
+      if (!b) {
+        moveDrag(a.clientX, a.clientY);
+        return;
+      }
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinchDistance) zoomAt((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2, distance / pinchDistance);
+      pinchDistance = distance;
+      sim.dragMoved = true;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length) {
+        onTouchStart(e); // the other finger goes on
+        return;
+      }
+      sim.isDragging = false;
+      if (sim.dragMoved) {
+        sim.dragMoved = false;
+        e.preventDefault(); // no click on what is under the finger now
+      }
+    };
+
+    const startDrag = (clientX: number, clientY: number) => {
       sim.isDragging = true;
       sim.dragMoved = false;
-      sim.dragStartX = e.clientX;
-      sim.dragStartY = e.clientY;
+      sim.dragStartX = clientX;
+      sim.dragStartY = clientY;
       sim.panStartX = sim.panX;
       sim.panStartY = sim.panY;
     };
 
+    const onMouseDown = (e: MouseEvent) => startDrag(e.clientX, e.clientY);
+
+    const moveDrag = (clientX: number, clientY: number) => {
+      const dx = clientX - sim.dragStartX;
+      const dy = clientY - sim.dragStartY;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+        sim.dragMoved = true;
+        sim.panX = sim.panStartX + dx;
+        sim.panY = sim.panStartY + dy;
+        drawGraphCanvas(canvas, sim);
+      }
+    };
+
     const onMouseMove = (e: MouseEvent) => {
       if (sim.isDragging) {
-        const dx = e.clientX - sim.dragStartX;
-        const dy = e.clientY - sim.dragStartY;
-        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
-          sim.dragMoved = true;
-          sim.panX = sim.panStartX + dx;
-          sim.panY = sim.panStartY + dy;
-          drawGraphCanvas(canvas, sim);
-        }
+        moveDrag(e.clientX, e.clientY);
         return;
       }
 
@@ -415,6 +458,9 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
     };
 
     canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('touchstart', onTouchStart, { passive: true });
+    canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+    canvas.addEventListener('touchend', onTouchEnd, { passive: false });
     canvas.addEventListener('mousedown', onMouseDown);
     canvas.addEventListener('mousemove', onMouseMove);
     canvas.addEventListener('mouseup', onMouseUp);
@@ -436,6 +482,9 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       stopAnimation();
       if (observer) observer.disconnect();
       canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('touchstart', onTouchStart);
+      canvas.removeEventListener('touchmove', onTouchMove);
+      canvas.removeEventListener('touchend', onTouchEnd);
       canvas.removeEventListener('mousedown', onMouseDown);
       canvas.removeEventListener('mousemove', onMouseMove);
       canvas.removeEventListener('mouseup', onMouseUp);

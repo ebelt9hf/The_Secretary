@@ -3377,6 +3377,7 @@ declare global {
       handleInputKeyDown?: (e: KeyboardEvent) => void;
       updateParamIndicator?: () => void;
       onSectionClick?: (index: number) => void;
+      submitSegmented?: () => unknown;
       onSectionKeyDown?: (e: KeyboardEvent, sectionIndex: number) => void;
       onFreeTextInput?: (value: string) => void;
       selectComboOption?: (sectionIndex: number, value: string) => void;
@@ -3439,7 +3440,7 @@ declare global {
       forgetRoutedStash?: (modalId: string) => void;
       startBatchPerfectNotes?: () => Promise<void> | void;
       cancelBatchPerfectNotes?: () => void;
-      toggleStep3EditorPane?: () => void;
+      toggleStep3EditorPane?: (forceVisible?: boolean | null) => void;
       switchIntegratedTab?: (tab: 'A' | 'B' | 'C' | 'original' | 'scratchpad' | string) => void;
       switchToRawEditor?: () => void;
       formatProposal?: (cmd: string) => void;
@@ -3589,7 +3590,7 @@ declare global {
       forgetRoutedStash?: (modalId: string) => void;
       startBatchPerfectNotes?: () => Promise<void> | void;
       cancelBatchPerfectNotes?: () => void;
-      toggleStep3EditorPane?: () => void;
+      toggleStep3EditorPane?: (forceVisible?: boolean | null) => void;
       switchIntegratedTab?: (tab: 'A' | 'B' | 'C' | 'original' | 'scratchpad' | string) => void;
       switchToRawEditor?: () => void;
       formatProposal?: (cmd: string) => void;

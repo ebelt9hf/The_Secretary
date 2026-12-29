@@ -985,7 +985,7 @@ body[data-theme='dark'] .planner-day-col.planner-day-gap {
 }
 
 .planner-empty-slot::before {
-  content: '+ Plan Block';
+  content: '+';
   font-size: var(--font-size-caption);
   font-weight: 700;
   color: var(--accent-text);

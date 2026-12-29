@@ -1,3 +1,4 @@
+import { isTouchOnly } from '../services/touch';
 import { appChromeStoreBridge } from '../store/appChromeStore';
 import { overlaysRepository } from '../store/ui/overlaysRepository';
 /**
@@ -672,7 +673,7 @@ export function handleRetroItemActivation(e: Event, isDblClick = false): void {
     const href = linkEl.getAttribute('href');
     const mouseEvent = e as MouseEvent;
     if (href && href !== '#' && !/^(?:javascript|data|vbscript):/i.test(href.trim())) {
-      if (isDblClick || mouseEvent.metaKey || mouseEvent.ctrlKey || linkEl.classList.contains('retro-open-link')) {
+      if (isDblClick || isTouchOnly() || mouseEvent.metaKey || mouseEvent.ctrlKey || linkEl.classList.contains('retro-open-link')) {
         e.preventDefault();
         e.stopPropagation();
         if (/^https?:\/\//i.test(href)) {

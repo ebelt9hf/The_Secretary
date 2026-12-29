@@ -52,9 +52,9 @@ function cleanDistAssets() {
     name: 'clean-dist-assets',
     apply: 'build',
     buildStart() {
-      const assetsDir = resolve(__dirname, 'dist/assets');
-      if (fs.existsSync(assetsDir)) {
-        fs.rmSync(assetsDir, { recursive: true, force: true });
+      // Files that were removed from the project must not stay in the next release
+      for (const folder of ['assets', 'js', 'css']) {
+        fs.rmSync(resolve(__dirname, 'dist', folder), { recursive: true, force: true });
       }
     }
   };

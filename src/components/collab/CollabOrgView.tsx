@@ -763,6 +763,7 @@ export function CollabOrgView({ state }: CollabOrgViewProps): React.ReactElement
           state.onScrollChange(vp.scrollLeft, vp.scrollTop);
         }}
         onPointerDown={(e) => {
+          if (e.pointerType === 'touch') return; // scrolls by itself
           const target = e.target as HTMLElement | null;
           if (target?.closest('.org-node') || target?.closest('button') || target?.closest('input')) {
             return;

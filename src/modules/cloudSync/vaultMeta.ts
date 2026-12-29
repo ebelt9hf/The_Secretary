@@ -158,13 +158,18 @@ export const vaultMetaPart = definePart({
   /** Saves the key data only if the cloud has none, so that another device's vault is never replaced. */
   async _createCloudVaultMeta(userId: string, vaultMeta: FirebaseVaultMeta): Promise<void> {
     let isCreated = false;
+    let isCodeFree: boolean | undefined = true;
     try {
       const bridge = this._getBridge();
       if (!bridge) throw new Error('Firebase is not connected');
       const inviteCode = this.isEtienneFirebase() ? this.getInviteCode() : null;
-      if (inviteCode) await bridge.joinWithInvite?.(userId, inviteCode);
+      if (inviteCode) isCodeFree = await bridge.joinWithInvite?.(userId, inviteCode);
       isCreated = await bridge.createVaultMeta(userId, vaultMeta);
     } catch (e) {
+      if (isCodeFree === false) {
+        this.clearInviteCode(); // the setup asks for another one
+        throw this._vaultError('invite-used', 'sync.inviteCodeUsed', e);
+      }
       throw this._vaultError('vault-not-saved', 'sync.vaultCheckFailed', e);
     }
     // After a lost answer Firebase tries again and then finds this device's own key data

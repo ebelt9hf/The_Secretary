@@ -12,12 +12,25 @@
         ".write": false
       }
     },
+    "invite_uses": {
+      // Which account took an invite code. Every code is for one account, and only while it is active.
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.val() === auth.uid) && newData.val() === auth.uid",
+        ".validate": "root.child('invite_codes').child($code).val() === true || root.child('invite_codes').child($code).val() === 'active' || (root.child('invite_codes').child($code).hasChildren() && root.child('invite_codes').child($code).child('active').val() !== false)"
+      }
+    },
+    "blocked": {
+      // Accounts that may no longer save anything, added in the Firebase console only: <uid>: true
+      ".read": false,
+      ".write": false
+    },
     "members": {
-      // The invite code each account joined with. Saved only if the code exists and is active.
+      // The invite code each account joined with. It must have taken the code in invite_uses before.
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && (!data.exists() || !newData.exists())",
-        ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9-]{4,64}$/) && (root.child('invite_codes').child(newData.val()).val() === true || root.child('invite_codes').child(newData.val()).val() === 'active' || (root.child('invite_codes').child(newData.val()).hasChildren() && root.child('invite_codes').child(newData.val()).child('active').val() !== false))"
+        ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9-]{4,64}$/) && root.child('invite_uses').child(newData.val()).val() === auth.uid"
       }
     },
     "pairing_codes": {
@@ -46,9 +59,9 @@
       "$uid": {
         // MODE 1: Invited users (default):
         // Everyone can read their own encrypted vault. A new vault needs an accepted invite code (see members),
-        // vaults that already exist stay writable.
+        // vaults that already exist stay writable. A blocked account can only read and delete its vault.
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid && (data.exists() || root.child('members').child($uid).exists())"
+        ".write": "auth != null && auth.uid === $uid && (data.exists() || root.child('members').child($uid).exists()) && (root.child('blocked').child($uid).val() !== true || !newData.exists())"
 
         // MODE 2: Paid / Gated Subscription Mode (Uncomment when you want to enforce paywall):
         // ".read": "auth != null && auth.uid === $uid && (root.child('subscribers').child($uid).child('status').val() === 'active' || root.child('config').child('isFreeBeta').val() === true)",

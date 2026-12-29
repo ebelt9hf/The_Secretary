@@ -177,7 +177,7 @@ describe('Cloud data deleted on another device', () => {
     sync.state.pendingQueue.clear();
     await sync.unlockVault(PASS);
     await vi.waitFor(() => expect(Object.keys(cloud.vault('anna').notes)).toContain('plan'), { timeout: 3000 });
-    await vi.waitFor(async () => expect(await VaultIDBStorage.getMeta('cloud_restore_user')).toBeNull());
+    await vi.waitFor(async () => expect(await VaultIDBStorage.getMeta('cloud_restore_user')).toBeNull(), { timeout: 3000 });
   });
 
   it('moves to the folder with the notes that were not in memory, and is not uploaded any more', async () => {

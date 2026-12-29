@@ -383,4 +383,39 @@ describe('Colleague Map Hierarchy, Dedup, Top Boss, and Team Combobox', () => {
       expect(globalThis.getColleagueSecondManagerId('col-dev-frank')).toBe('col-vp-sarah');
     });
   });
+
+  /**
+   * 1. Protected behavior: what a newer version saved about people and teams survives loading and clean-up.
+   * 2. Regression target: an older device deleting newer details, or an old manager overriding the team's.
+   */
+  describe('Colleague details of a newer version', () => {
+    it('keeps details it does not know, everywhere', async () => {
+      const stored = JSON.parse(JSON.stringify(globalThis.colleaguesDb));
+      Object.assign(stored, { version: 3, later: { a: 1 } });
+      stored.me.pronoun = 'x';
+      Object.assign(stored.colleagues[0], { role: 'Lead', phone: '123' });
+      stored.teams[0].color = 'red';
+      globalThis.colleaguesDb = globalThis.ensureColleaguesDbShape(stored);
+      globalThis.reindexColleaguesDb();
+      await globalThis.dedupeColleaguesWorkspaceData({ persist: false });
+
+      const db = globalThis.colleaguesDb;
+      expect(db).toMatchObject({ version: 3, later: { a: 1 }, me: { pronoun: 'x' } });
+      expect(db.colleagues.find(c => c.id === stored.colleagues[0].id)).toMatchObject({ role: 'Lead', phone: '123' });
+      expect(db.teams.find(team => team.id === stored.teams[0].id).color).toBe('red');
+    });
+
+    it('fills missing details from a duplicate and takes the manager from the team', async () => {
+      const db = globalThis.colleaguesDb;
+      db.colleagues.push({ id: 'col-eve-2', label: 'eve dev', role: 'Tester' });
+      Object.assign(db.colleagues.find(c => c.id === 'col-dev-eve'), { managerId: 'col-vp-bob', reportsTo: 'Bob VP', role: '' });
+      globalThis.colleaguesDb = globalThis.ensureColleaguesDbShape(db);
+      globalThis.reindexColleaguesDb();
+      await globalThis.dedupeColleaguesWorkspaceData({ persist: false });
+      const eves = globalThis.colleaguesDb.colleagues.filter(c => c.label.toLowerCase() === 'eve dev');
+      expect(eves).toHaveLength(1);
+      expect(eves[0].role).toBe('Tester');
+      expect(globalThis.getColleagueManagerId(eves[0].id)).toBe('col-lead-charlie');
+    });
+  });
 });
