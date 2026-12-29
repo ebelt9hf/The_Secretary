@@ -291,4 +291,96 @@ describe('Colleague Map Hierarchy, Dedup, Top Boss, and Team Combobox', () => {
       expect(eve.teamId).toBe(newTeam.id);
     });
   });
+
+  /**
+   * 1. Protected behavior: a second manager is saved, shown on both people and on the org card, and
+   *    never changes the main reporting line.
+   * 2. Regression target: losing it on reload or on clean-up, or pointing at someone deleted or merged.
+   * 3. Overlap: none, no other suite covers the second manager.
+   * 4. Production footprint: no test-only code.
+   */
+  describe('Second manager', () => {
+    const person = (id) => globalThis.colleaguesDb.colleagues.find(c => c.id === id);
+    const reload = () => {
+      globalThis.colleaguesDb = globalThis.ensureColleaguesDbShape(JSON.parse(JSON.stringify(globalThis.colleaguesDb)));
+      globalThis.reindexColleaguesDb();
+    };
+
+    it('is chosen in the person details and shown on both people', async () => {
+      act(() => globalThis.showCollaboratorModal('Eve Dev'));
+      const select = document.getElementById('collab-details-second-manager');
+      const names = Array.from(select.options).map(o => o.value);
+      expect(names).toContain('col-lead-david');
+      // Neither the person nor the manager they already have.
+      expect(names).not.toContain('col-dev-eve');
+      expect(names).not.toContain('col-lead-charlie');
+
+      await act(async () => {
+        select.value = 'col-lead-david';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(person('col-dev-eve').secondManagerId).toBe('col-lead-david');
+      expect(document.getElementById('collab-details-second-manager').value).toBe('col-lead-david');
+      expect(document.querySelector('[data-second-manager-people]').textContent).toContain('David Lead');
+
+      act(() => globalThis.showCollaboratorModal('David Lead'));
+      expect(document.querySelector('[data-second-manager-people]').textContent).toContain('Eve Dev');
+    });
+
+    it('leaves the main reporting line alone and shows one card per person', async () => {
+      await globalThis.setColleagueSecondManager('col-dev-eve', 'col-lead-david');
+      expect(globalThis.getColleagueManagerId('col-dev-eve')).toBe('col-lead-charlie');
+      expect(globalThis.getColleagueDirects('col-lead-david').map(c => c.id)).toEqual(['col-dev-frank']);
+
+      document.getElementById('team-panel').style.display = 'flex';
+      const host = document.getElementById('collab-team-layout-host');
+      act(() => globalThis.renderOrgView(host));
+      const cards = host.querySelectorAll('[data-colleague-id="col-dev-eve"]');
+      expect(cards.length).toBe(1);
+      expect(cards[0].querySelector('.org-node-second-manager').textContent).toContain('David Lead');
+      expect(host.querySelectorAll('.org-node-second-manager').length).toBe(1);
+    });
+
+    it('survives a reload and the clean-up of duplicates, also for me', async () => {
+      await globalThis.setColleagueSecondManager('col-dev-eve', 'me');
+      await globalThis.setColleagueSecondManager('me', 'col-vp-sarah');
+      reload();
+      await globalThis.dedupeColleaguesWorkspaceData({ persist: false });
+      expect(globalThis.getColleagueSecondManagerId('col-dev-eve')).toBe('me');
+      expect(globalThis.getColleagueSecondManagerId('me')).toBe('col-vp-sarah');
+      expect(globalThis.getSecondManagerReports('me').map(c => c.id)).toEqual(['col-dev-eve']);
+    });
+
+    it('can be removed, and is never the person themself or their main manager', async () => {
+      await globalThis.setColleagueSecondManager('col-dev-eve', 'col-dev-eve');
+      expect(globalThis.getColleagueSecondManagerId('col-dev-eve')).toBe('');
+
+      await globalThis.setColleagueSecondManager('col-dev-eve', 'col-lead-david');
+      person('col-dev-eve').teamId = 'team-frontend';
+      expect(globalThis.getColleagueSecondManagerId('col-dev-eve')).toBe('');
+
+      person('col-dev-eve').teamId = 'team-core';
+      await globalThis.setColleagueSecondManager('col-dev-eve', '');
+      expect(globalThis.getColleagueSecondManagerId('col-dev-eve')).toBe('');
+    });
+
+    it('is forgotten when the second manager is deleted', async () => {
+      await globalThis.setColleagueSecondManager('col-dev-eve', 'col-lead-david');
+      globalThis.colleaguesDb.colleagues = globalThis.colleaguesDb.colleagues.filter(c => c.id !== 'col-lead-david');
+      globalThis.reindexColleaguesDb();
+      expect(person('col-dev-eve').secondManagerId).toBe('');
+    });
+
+    it('follows a merge to the remaining colleague', async () => {
+      const before = globalThis.showConfirmDialog;
+      globalThis.showConfirmDialog = vi.fn().mockResolvedValue(true);
+      globalThis.updateCollaboratorInAllNotes = vi.fn();
+      await globalThis.setColleagueSecondManager('col-dev-eve', 'col-lead-david');
+      await globalThis.setColleagueSecondManager('col-lead-david', 'col-vp-sarah');
+      await globalThis._executeCollabMerge('col-dev-frank', 'Frank Dev', [{ id: 'col-lead-david', label: 'David Lead' }]);
+      globalThis.showConfirmDialog = before;
+      expect(globalThis.getColleagueSecondManagerId('col-dev-eve')).toBe('col-dev-frank');
+      expect(globalThis.getColleagueSecondManagerId('col-dev-frank')).toBe('col-vp-sarah');
+    });
+  });
 });

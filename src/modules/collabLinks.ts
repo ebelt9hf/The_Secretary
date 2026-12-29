@@ -1,3 +1,4 @@
+import type { CollabSecondManagerState } from '../types/secretary';
 import { collabOverlaysStoreBridge, isEditorAutocompleteOpen } from '../store/collabOverlaysStore';
 import { closeAppModal, openAppModal } from '../store/modalStore';
 import { newNoteDraftRepository } from '../store/ui/newNoteDraftRepository';
@@ -164,6 +165,7 @@ declare function colorForGroup(name: string): { bg: string; text: string };
 declare function ensureColleaguesDbShape(db: unknown): ColleaguesDbShape;
 declare function getColleagueManagerId(id: string): string;
 declare function getColleagueManagerChain(id: string): string[];
+declare function buildSecondManagerState(id: string, onSaved?: () => void): CollabSecondManagerState;
 declare function getColleaguePeers(id: string): ColleagueRecord[];
 declare function getColleagueDirects(id: string): ColleagueRecord[];
 declare function getUpcomingCollaboratorPlannerEvents(name: string, opts?: { syncOnly?: boolean }): PlannerEventRecord[];
@@ -1308,6 +1310,7 @@ function showCollaboratorModal(name: string): void {
     manager: managerRef,
     peers: peerRefs,
     directs: directRefs,
+    secondManager: targetId ? buildSecondManagerState(targetId, () => showCollaboratorModal(name)) : undefined,
     delegations: delegationItems,
     pendingDelegationsCount: pendingDelegations.length,
     syncGroups,
@@ -1743,6 +1746,14 @@ async function _executeCollabMerge(
 
     // 2. Update collaborator mentions in all notes
     await updateCollaboratorInAllNotes(sourceName, primaryName);
+
+    // The merged person's second manager and reports move to the remaining colleague.
+    const people = [colleaguesDb.me, ...colleaguesDb.colleagues];
+    const source = people.find(rec => rec.id === sourceId);
+    people.forEach(rec => {
+      if (rec.id === primaryId && !rec.secondManagerId) rec.secondManagerId = source?.secondManagerId;
+      if (rec.secondManagerId === sourceId) rec.secondManagerId = primaryId;
+    });
 
     // 3. Update database: remove source colleague record
     colleaguesDb.colleagues = colleaguesDb.colleagues.filter(c => c.id !== sourceId);

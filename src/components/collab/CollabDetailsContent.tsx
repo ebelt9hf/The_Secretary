@@ -3,6 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { useCollabOverlaysState } from '../../store/collabOverlaysStore';
 import { DocIcon, UserIcon } from '../ui/Icons';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+import { SecondManagerField, SecondManagerPeople } from './SecondManager';
 
 /**
  * Collaborator profile details view rendered inside #collab-details-modal-content
@@ -328,6 +329,9 @@ export function CollabDetailsContent(): React.ReactElement | null {
             <span>{t('team.managerLabel', 'Manager')}</span>
           </label>
         </div>
+        {collabDetails.secondManager && (
+          <SecondManagerField id="collab-details-second-manager" state={collabDetails.secondManager} />
+        )}
       </div>
 
       {/* Tags Editor */}
@@ -435,6 +439,13 @@ export function CollabDetailsContent(): React.ReactElement | null {
               </span>
             )}
           </div>
+          {collabDetails.secondManager?.manager && (
+            <SecondManagerPeople
+              title={t('team.secondManagerLabel', 'Second manager')}
+              people={[collabDetails.secondManager.manager]}
+              onOpen={collabDetails.onOpenColleague}
+            />
+          )}
         </div>
 
         <div>
@@ -535,6 +546,11 @@ export function CollabDetailsContent(): React.ReactElement | null {
               </span>
             )}
           </div>
+          <SecondManagerPeople
+            title={t('team.secondManagerOfLabel', 'Second manager of')}
+            people={collabDetails.secondManager?.reports ?? []}
+            onOpen={collabDetails.onOpenColleague}
+          />
         </div>
       </div>
 

@@ -32,6 +32,7 @@ import type {
   CollabOrgBadgeKind,
   CollabOrgNodeCardData,
   CollabOrgTreeNode,
+  CollabSecondManagerState,
   CollabOrgViewState,
   CollabRegisterDecisionItem,
   CollabRegisterDecisionViewMode,
@@ -231,6 +232,8 @@ interface CollabColleagueRecord {
   normLabel?: string;
   teamId?: string;
   managerId?: string;
+  /** Someone the person also reports to, besides the manager of their team. */
+  secondManagerId?: string;
   reportsTo?: string;
   role?: string;
   isManager?: boolean;
@@ -739,6 +742,7 @@ function ensureColleaguesDbShape(raw: unknown): ColleaguesDbState {
       id: 'me',
       label: normalizeColleagueLabel(rawMe.label ? rawMe.label : meLabel) || meLabel,
       teamId: rawMe.teamId ? String(rawMe.teamId).trim() : 'team-my-own-team',
+      secondManagerId: String(rawMe.secondManagerId || '').trim(),
     },
     colleagues: [],
     teams: Array.isArray(base.teams) ? base.teams.map((tItem: Record<string, unknown>) => ({
@@ -762,7 +766,8 @@ function ensureColleaguesDbShape(raw: unknown): ColleaguesDbState {
     next.colleagues.push({
       id,
       label,
-      teamId: item.teamId ? String(item.teamId).trim() : 'team-other-bucket'
+      teamId: item.teamId ? String(item.teamId).trim() : 'team-other-bucket',
+      secondManagerId: String(item.secondManagerId || '').trim()
     });
   });
 
@@ -849,6 +854,7 @@ function reindexColleaguesDb(): void {
     label: normalizeColleagueLabel(colleaguesDb.me && colleaguesDb.me.label ? colleaguesDb.me.label : getDefaultMeLabel()) || getDefaultMeLabel(),
     teamId: colleaguesDb.me && colleaguesDb.me.teamId ? String(colleaguesDb.me.teamId).trim() : 'team-my-own-team',
     role: colleaguesDb.me && colleaguesDb.me.role ? String(colleaguesDb.me.role).trim() : '',
+    secondManagerId: String(colleaguesDb.me?.secondManagerId || '').trim(),
     managerId: colleaguesDb.me && colleaguesDb.me.managerId ? String(colleaguesDb.me.managerId).trim() : '',
     reportsTo: colleaguesDb.me && colleaguesDb.me.reportsTo ? String(colleaguesDb.me.reportsTo).trim() : '',
     isManager: colleaguesDb.me && colleaguesDb.me.isManager !== undefined ? !!colleaguesDb.me.isManager : false
@@ -871,6 +877,7 @@ function reindexColleaguesDb(): void {
       label,
       teamId: item.teamId ? String(item.teamId).trim() : 'team-other-bucket',
       role: item.role ? String(item.role).trim() : '',
+      secondManagerId: String(item.secondManagerId || '').trim(),
       managerId: item.managerId ? String(item.managerId).trim() : '',
       reportsTo: item.reportsTo ? String(item.reportsTo).trim() : '',
       isManager: item.isManager !== undefined ? !!item.isManager : false
@@ -881,6 +888,11 @@ function reindexColleaguesDb(): void {
   });
   clean.sort((a, b) => a.label.localeCompare(b.label));
   colleaguesDb.colleagues = clean;
+
+  // A second manager who was deleted is no manager any more.
+  [meRecord, ...clean].forEach(rec => {
+    if (rec.secondManagerId === rec.id || !colleaguesById.has(rec.secondManagerId || '')) rec.secondManagerId = '';
+  });
 }
 
 // ── Hierarchy Helper Functions ──
@@ -907,6 +919,50 @@ function getColleagueManagerId(colleagueId?: string): string {
     return 'virtual-manager-' + team.id;
   }
   return '';
+}
+
+/** The second manager, or '' when there is none or when it is already the main manager. */
+function getColleagueSecondManagerId(colleagueId: string): string {
+  const secondId = colleaguesById.get(colleagueId)?.secondManagerId || '';
+  return secondId && secondId !== getColleagueManagerId(colleagueId) ? secondId : '';
+}
+
+/** The people who have this person as their second manager. */
+function getSecondManagerReports(managerId: string): CollabColleagueRecord[] {
+  if (!colleaguesDb || !managerId) return [];
+  return [colleaguesDb.me, ...colleaguesDb.colleagues].filter(rec => getColleagueSecondManagerId(rec.id) === managerId);
+}
+
+async function setColleagueSecondManager(colleagueId: string, managerId: string): Promise<void> {
+  const rec = colleaguesById.get(colleagueId);
+  if (!rec || managerId === colleagueId) return;
+  rec.secondManagerId = managerId;
+  await saveColleaguesDb();
+  reindexColleaguesDb();
+  renderTeamPanel();
+}
+
+/** What the person details and the "Me" view show about the second manager. */
+function buildSecondManagerState(colleagueId: string, onSaved?: () => void): CollabSecondManagerState {
+  const toPerson = (rec: CollabColleagueRecord): CollabMePersonRef => ({
+    id: rec.id,
+    label: rec.label,
+    modalName: rec.id === 'me' ? 'me' : rec.label,
+    isMe: rec.id === 'me',
+  });
+  const mainId = getColleagueManagerId(colleagueId);
+  const secondId = getColleagueSecondManagerId(colleagueId);
+  const second = colleaguesById.get(secondId);
+  return {
+    managerId: secondId,
+    manager: second ? toPerson(second) : null,
+    reports: getSecondManagerReports(colleagueId).map(toPerson),
+    options: _getTeamSettingsLeaderOptions().filter(option => option.value !== colleagueId && (!option.value || option.value !== mainId)),
+    onChange: async (managerId) => {
+      await setColleagueSecondManager(colleagueId, managerId);
+      onSaved?.();
+    },
+  };
 }
 
 function getColleagueManagerChain(colleagueId?: string): string[] {
@@ -1081,6 +1137,9 @@ function pruneUnusedAutoCreatedColleagues(): boolean {
       if (team.managerId) usedIds.add(String(team.managerId).trim());
     });
   }
+  [colleaguesDb.me, ...colleaguesDb.colleagues].forEach(rec => {
+    if (rec?.secondManagerId) usedIds.add(rec.secondManagerId);
+  });
 
   let modified = false;
   colleaguesDb.colleagues = colleaguesDb.colleagues.filter(col => {
@@ -1092,6 +1151,7 @@ function pruneUnusedAutoCreatedColleagues(): boolean {
       (col.email && String(col.email).trim()) ||
       (col.bio && String(col.bio).trim()) ||
       (col.managerId && String(col.managerId).trim()) ||
+      col.secondManagerId ||
       (col.avatar && String(col.avatar).trim())
     );
     if (hasCustomMetadata) return true;
@@ -1198,7 +1258,8 @@ function buildCanonicalColleagueSet(): { canonical: CollabColleagueRecord[]; idR
       const rec: CollabColleagueRecord = { 
         id, 
         label, 
-        teamId: item.teamId ? String(item.teamId).trim() : 'team-other-bucket' 
+        teamId: item.teamId ? String(item.teamId).trim() : 'team-other-bucket',
+        secondManagerId: item.secondManagerId || ''
       };
       canonicalByKey.set(key, rec);
       canonical.push(rec);
@@ -1210,9 +1271,13 @@ function buildCanonicalColleagueSet(): { canonical: CollabColleagueRecord[]; idR
     if (item.teamId && item.teamId !== 'team-other-bucket') {
       existing.teamId = String(item.teamId).trim();
     }
+    if (!existing.secondManagerId) existing.secondManagerId = item.secondManagerId || '';
     idRemap.set(id, existing.id);
   });
 
+  [colleaguesDb?.me, ...canonical].forEach(rec => {
+    if (rec?.secondManagerId) rec.secondManagerId = idRemap.get(rec.secondManagerId) || rec.secondManagerId;
+  });
   canonical.sort((a, b) => a.label.localeCompare(b.label));
   return { canonical, idRemap };
 }
@@ -3273,6 +3338,7 @@ function _buildOrgNodeCardData(nodeId: string): CollabOrgNodeCardData {
     badgeKind,
     directorLevel,
     displayTeamName,
+    secondManagerLabel: getColleagueLabelById(getColleagueSecondManagerId(nodeId)),
   };
 }
 
@@ -3561,6 +3627,7 @@ function _buildMeViewState(container: HTMLElement): CollabMeViewState {
     manager,
     peers,
     directs,
+    secondManager: buildSecondManagerState('me'),
     mountTeamCombobox: (mountEl: HTMLElement) => {
       const teamCombo = createTeamCombobox({
         currentTeamId,
@@ -7113,6 +7180,10 @@ export function installCollabModule(): void {
     getTeamDisplayName,
     reindexColleaguesDb,
     getColleagueManagerId,
+    getColleagueSecondManagerId,
+    getSecondManagerReports,
+    setColleagueSecondManager,
+    buildSecondManagerState,
     getColleagueManagerChain,
     getColleaguePeers,
     getColleagueDirects,

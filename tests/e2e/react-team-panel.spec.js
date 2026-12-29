@@ -68,6 +68,20 @@ test.describe('React Team & Workstreams Panel E2E', () => {
     await expect(shell).toHaveAttribute('data-collab-view', 'org');
     await expect(page.locator('#collab-team-layout-host')).not.toBeEmpty();
 
+    // A second manager chosen in the person details appears on the org card.
+    for (const name of ['Paula Test', 'Quinn Test']) {
+      await page.locator('#collab-team-layout-host .btn-primary').first().click();
+      await page.locator('#system-dialog-input').fill(name);
+      await page.keyboard.press('Enter');
+      await expect(page.locator(`[data-colleague-label="${name}"]`)).toBeVisible();
+    }
+    const card = page.locator('[data-colleague-label="Paula Test"]');
+    await card.click();
+    await page.locator('#collab-details-second-manager').selectOption({ label: 'Quinn Test' });
+    await expect(page.locator('#modal-collab-details [data-second-manager-people]')).toContainText('Quinn Test');
+    await page.keyboard.press('Escape');
+    await expect(card.locator('.org-node-second-manager')).toContainText('Quinn Test');
+
     await page.locator('#tab-decisions').click();
     await expect(shell).toHaveAttribute('data-collab-view', 'registry');
 

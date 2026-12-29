@@ -1082,6 +1082,15 @@ export interface CollabMePersonRef {
   isMe: boolean;
 }
 
+/** The second manager of one person, and the people this person is second manager of. */
+export interface CollabSecondManagerState {
+  managerId: string;
+  manager: CollabMePersonRef | null;
+  reports: CollabMePersonRef[];
+  options: TeamSettingsLeaderOption[];
+  onChange: (managerId: string) => Promise<void> | void;
+}
+
 export interface CollabMeViewState {
   cleanName: string;
   avatarBg: string;
@@ -1093,6 +1102,7 @@ export interface CollabMeViewState {
   manager: CollabMePersonRef | null;
   peers: CollabMePersonRef[];
   directs: CollabMePersonRef[];
+  secondManager?: CollabSecondManagerState;
   mountTeamCombobox: (mountEl: HTMLElement) => void;
   onToggleManager: (checked: boolean) => Promise<void> | void;
   onTagsChange: (rawValue: string) => Promise<void> | void;
@@ -1114,6 +1124,7 @@ export interface CollabOrgNodeCardData {
   badgeKind: CollabOrgBadgeKind;
   directorLevel?: number;
   displayTeamName: string;
+  secondManagerLabel?: string;
 }
 
 export interface CollabOrgTreeNode {
@@ -1513,6 +1524,7 @@ export interface CollabDetailsState {
   manager: CollabDetailsPersonRef | null;
   peers: CollabDetailsPersonRef[];
   directs: CollabDetailsPersonRef[];
+  secondManager?: CollabSecondManagerState;
   delegations: CollabDetailsDelegationItem[];
   pendingDelegationsCount: number;
   syncGroups: CollabDetailsSyncGroup[];

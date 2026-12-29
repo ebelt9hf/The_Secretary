@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import type { CollabMePersonRef, CollabMeViewState } from '../../types/secretary';
 import { UserIcon } from '../ui/Icons';
+import { SecondManagerField, SecondManagerPeople } from './SecondManager';
 
 export interface CollabMeViewProps {
   state: CollabMeViewState;
@@ -236,6 +237,9 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
               <span>{t('team.managerLabel', 'Manager')}</span>
             </label>
           </div>
+          {state.secondManager && (
+            <SecondManagerField id="me-second-manager" state={state.secondManager} />
+          )}
         </div>
 
         {/* Tags Editor */}
@@ -320,6 +324,13 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
                 getTitle={openTooltip}
               />
             </div>
+            {state.secondManager?.manager && (
+              <SecondManagerPeople
+                title={t('team.secondManagerLabel', 'Second manager')}
+                people={[state.secondManager.manager]}
+                onOpen={state.onOpenCollaborator}
+              />
+            )}
           </div>
 
           <div>
@@ -390,6 +401,11 @@ export function CollabMeView({ state }: CollabMeViewProps): React.ReactElement {
                 getTitle={openTooltip}
               />
             </div>
+            <SecondManagerPeople
+              title={t('team.secondManagerOfLabel', 'Second manager of')}
+              people={state.secondManager?.reports ?? []}
+              onOpen={state.onOpenCollaborator}
+            />
           </div>
         </div>
       </div>
