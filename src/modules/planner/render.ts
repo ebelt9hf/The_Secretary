@@ -348,6 +348,26 @@ if (typeof window !== 'undefined') {
   plWin()._onPlannerWheelSwipe = _onPlannerWheelSwipe;
 }
 
+/** Shows the next (1) or previous (-1) days: a week, or one working day further. */
+export function turnPlannerPage(direction: number): void {
+  let step = direction;
+  if (plannerViewMode === 'week') {
+    step = direction * 7;
+  } else if (plannerViewMode === '3days' || plannerViewMode === '5days') {
+    const activeWorkingDays = (typeof plannerWorkingDays !== 'undefined' && Array.isArray(plannerWorkingDays) && plannerWorkingDays.length > 0) ? plannerWorkingDays : [1, 2, 3, 4, 5];
+    const activeStart = (typeof currentPlannerWeekStart !== 'undefined' && currentPlannerWeekStart) ? currentPlannerWeekStart : new Date();
+    if (direction < 0) {
+      const prevWork = getPreviousWorkingDay(activeStart, activeWorkingDays);
+      step = Math.round((prevWork.getTime() - activeStart.getTime()) / (1000 * 60 * 60 * 24));
+    } else {
+      const nextWork = getNextWorkingDay(activeStart, activeWorkingDays);
+      step = Math.round((nextWork.getTime() - activeStart.getTime()) / (1000 * 60 * 60 * 24));
+    }
+  }
+  _plannerPendingSwipeAnim = direction;
+  navigatePlannerWeek(step);
+}
+
 export function _onPlannerWheelSwipe(e: WheelEvent, scrollMetrics: { scrollLeft?: number; scrollWidth?: number; clientWidth?: number } | null = null) {
   if (typeof plannerDisplayDateOverride !== 'undefined' && Array.isArray(plannerDisplayDateOverride) && plannerDisplayDateOverride.length > 0) return;
   const res = computePlannerWheelSwipe(_plannerSwipeState, {
@@ -363,21 +383,6 @@ export function _onPlannerWheelSwipe(e: WheelEvent, scrollMetrics: { scrollLeft?
   if (!res.handled) return;
   e.preventDefault();
   if (res.direction !== 0) {
-    let step = res.direction;
-    if (plannerViewMode === 'week') {
-      step = res.direction * 7;
-    } else if (plannerViewMode === '3days' || plannerViewMode === '5days') {
-      const activeWorkingDays = (typeof plannerWorkingDays !== 'undefined' && Array.isArray(plannerWorkingDays) && plannerWorkingDays.length > 0) ? plannerWorkingDays : [1, 2, 3, 4, 5];
-      const activeStart = (typeof currentPlannerWeekStart !== 'undefined' && currentPlannerWeekStart) ? currentPlannerWeekStart : new Date();
-      if (res.direction < 0) {
-        const prevWork = getPreviousWorkingDay(activeStart, activeWorkingDays);
-        step = Math.round((prevWork.getTime() - activeStart.getTime()) / (1000 * 60 * 60 * 24));
-      } else {
-        const nextWork = getNextWorkingDay(activeStart, activeWorkingDays);
-        step = Math.round((nextWork.getTime() - activeStart.getTime()) / (1000 * 60 * 60 * 24));
-      }
-    }
-    _plannerPendingSwipeAnim = res.direction;
-    navigatePlannerWeek(step);
+    turnPlannerPage(res.direction);
   }
 }

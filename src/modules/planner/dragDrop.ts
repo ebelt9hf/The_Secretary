@@ -200,6 +200,51 @@ export function shiftPlannerPrepDate(prepDate: string, fromDate: string, toDate:
   return formatLocalDateValue(prep);
 }
 
+/** Moves an event, and the preparation that belongs to it, to another day or time. */
+export function movePlannerEventTo(eventId: string | undefined, dateStr: string, startMin: number): boolean {
+  const evt = plannerEvents.find(e => e.id === eventId);
+  if (!evt) return false;
+  const start = timeToMinutes(evt.startTime);
+  const end = timeToMinutes(evt.endTime);
+  const oldDuration = (!isNaN(start) && !isNaN(end) && end > start) ? (end - start) : (parseInt(String(evt.duration || ''), 10) || 30);
+  const newEndMin = startMin + oldDuration;
+  const newEndTimeStr = minutesToTime(newEndMin);
+
+  // Save previous date and start time for shifting preps
+  const prevDate = evt.date;
+  const prevStartMin = timeToMinutes(evt.startTime);
+
+  pushPlannerUndoState('Reschedule event');
+
+  changePlannerEvent(evt, { date: dateStr, startTime: minutesToTime(startMin), endTime: newEndTimeStr });
+
+  if (prevDate !== dateStr) {
+    recordPlannerSeriesMoveException(evt, prevDate, dateStr);
+  }
+
+  // Shift prep block linked by prepForEventId
+  const prepEvents = (plannerEvents || []).filter(pe => pe && pe.prepForEventId === evt.id);
+  prepEvents.forEach(pe => {
+    const callDiffMin = startMin - prevStartMin;
+    const peStartMin = timeToMinutes(pe.startTime) + callDiffMin;
+    const peEndMin = timeToMinutes(pe.endTime) + callDiffMin;
+    const prevPrepDate = pe.date;
+    changePlannerEvent(pe, {
+      date: shiftPlannerPrepDate(pe.date, prevDate, dateStr),
+      startTime: minutesToTime(peStartMin),
+      endTime: minutesToTime(peEndMin),
+    });
+    if (prevPrepDate !== pe.date) {
+      recordPlannerSeriesMoveException(pe, prevPrepDate, pe.date);
+    }
+  });
+
+  savePlanner();
+  renderPlanner();
+  toast(t('planner.eventRescheduled'));
+  return true;
+}
+
 export async function handlePlannerDayColDrop(e: DragEvent, dateStr: string): Promise<void> {
   // Guard: avoid processing duplicate drop events for same drag operation
   const lastDrop = plWin()._lastPlannerDropTs;
@@ -277,47 +322,7 @@ export async function handlePlannerDayColDrop(e: DragEvent, dateStr: string): Pr
     } else if (dragData.type === 'event-item') {
       // Reschedule existing event
       const eventId = dragData.eventId;
-      const eventIdx = plannerEvents.findIndex(evt => evt.id === eventId);
-      if (eventIdx >= 0) {
-        const evt = plannerEvents[eventIdx];
-        const start = timeToMinutes(evt.startTime);
-        const end = timeToMinutes(evt.endTime);
-        const oldDuration = (!isNaN(start) && !isNaN(end) && end > start) ? (end - start) : (parseInt(String(evt.duration || ''), 10) || 30);
-        const newEndMin = startMin + oldDuration;
-        const newEndTimeStr = minutesToTime(newEndMin);
-
-        // Save previous date and start time for shifting preps
-        const prevDate = evt.date;
-        const prevStartMin = timeToMinutes(evt.startTime);
-
-        pushPlannerUndoState('Reschedule event');
-
-        changePlannerEvent(evt, { date: dateStr, startTime: startTimeStr, endTime: newEndTimeStr });
-
-        if (prevDate !== dateStr) {
-          recordPlannerSeriesMoveException(evt, prevDate, dateStr);
-        }
-
-        // Shift prep block linked by prepForEventId
-        const prepEvents = (plannerEvents || []).filter(pe => pe && pe.prepForEventId === evt.id);
-        prepEvents.forEach(pe => {
-          const callDiffMin = startMin - prevStartMin;
-          const peStartMin = timeToMinutes(pe.startTime) + callDiffMin;
-          const peEndMin = timeToMinutes(pe.endTime) + callDiffMin;
-          const prevPrepDate = pe.date;
-          changePlannerEvent(pe, {
-            date: shiftPlannerPrepDate(pe.date, prevDate, dateStr),
-            startTime: minutesToTime(peStartMin),
-            endTime: minutesToTime(peEndMin),
-          });
-          if (prevPrepDate !== pe.date) {
-            recordPlannerSeriesMoveException(pe, prevPrepDate, pe.date);
-          }
-        });
-
-        savePlanner();
-        renderPlanner();
-        toast(t('planner.eventRescheduled'));
+      if (movePlannerEventTo(eventId, dateStr, startMin)) {
         // Clear drag state to avoid duplicate drops
         plWin()._draggedEventState = null;
       }

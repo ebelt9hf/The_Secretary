@@ -1,3 +1,4 @@
+import { installPlannerTouchMove } from '../../modules/planner/touchMove';
 import { isPhone } from '../../services/touch';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
@@ -81,6 +82,9 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
   const dayColRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const eventCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const tutorialTargetSlotRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => (gridRef.current ? installPlannerTouchMove(gridRef.current) : undefined), []);
 
   const days = grid.days || [];
   const tutorialTargetDayStr =
@@ -443,6 +447,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
         }}
         draggable={resizingHoverKey !== item.key && !isPhone()}
         data-event-id={item.id}
+        data-movable={item.isContinuationFromYesterday || item.isAllDayOoo ? undefined : ''}
         onDragStart={(e) => window.handlePlannerEventDragStart?.(e, item.id)}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => {
@@ -607,7 +612,10 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
 
   return (
     <div
-      ref={getTutorialTargetRefRegistrar('#planner-grid-body')}
+      ref={(el) => {
+        gridRef.current = el;
+        getTutorialTargetRefRegistrar('#planner-grid-body')(el);
+      }}
       className={`planner-calendar-grid${swipeAnimCls}`}
       id="planner-grid-body"
       onAnimationEnd={() => {
