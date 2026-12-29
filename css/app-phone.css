@@ -631,3 +631,58 @@
     user-select: none;
   }
 }
+
+/* ── An event of the planner that is moved with the finger ── */
+.planner-event-card.is-being-moved { opacity: .35; }
+.planner-event-card.planner-move-ghost {
+  position: fixed;
+  z-index: 100001;
+  margin: 0;
+  opacity: .95;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  transition: opacity .15s;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+}
+.planner-event-card.planner-move-ghost.is-over-box { opacity: .2; }
+.planner-move-ghost .planner-event-time-col { display: none; }
+.planner-move-time {
+  position: fixed;
+  z-index: 100002;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--surface-raised);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.planner-move-time:empty { display: none; }
+.planner-move-boxes {
+  position: fixed;
+  z-index: 100000;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface-raised);
+  border-top: 1px solid var(--card-border);
+}
+.planner-move-box {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  border: 2px dashed var(--text-muted);
+  border-radius: 14px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 650;
+}
+.planner-move-box.is-delete { border-color: #dc2626; color: #dc2626; }
+.planner-move-box.is-over { border-style: solid; background: var(--text); color: var(--surface-raised); }
+.planner-move-box.is-delete.is-over { background: #dc2626; border-color: #dc2626; color: #fff; }
+body.planner-moving { -webkit-user-select: none; user-select: none; }

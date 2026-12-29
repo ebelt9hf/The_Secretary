@@ -55,6 +55,7 @@ export function installLongPress(target: Document = document): () => void {
     hasMoved = false;
     const element = event.target as Element | null;
     if (event.touches.length !== 1 || !element || element.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (isPhone() && element.closest('.planner-event-card[data-movable]')) return; // is moved instead, see planner/touchMove.ts
     const { clientX, clientY } = event.touches[0];
     timer = setTimeout(() => {
       const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY, button: 2 });

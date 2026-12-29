@@ -69,16 +69,102 @@ test('planner: a tap opens an event, tasks can be planned without dragging', asy
   await expect.poll(() => page.evaluate(() => plannerEvents.length)).toBeGreaterThan(count);
 });
 
+/** Holds a finger on an element until it can be dragged. */
+async function hold(page, element) {
+  await element.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const { x, y, width } = await element.boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  let at = { x: x + width / 2, y: y + 12 };
+  await send('touchStart', [at]);
+  await expect(page.locator('.planner-move-boxes')).toBeVisible();
+  return {
+    at,
+    up: () => send('touchEnd', []),
+    to: async (toX, toY) => {
+      const from = at;
+      for (let i = 1; i <= 5; i++) {
+        at = { x: from.x + ((toX - from.x) * i) / 5, y: from.y + ((toY - from.y) * i) / 5 };
+        await send('touchMove', [at]);
+      }
+    },
+  };
+}
+
+const middleOf = async (locator) => {
+  const { x, y, width, height } = await locator.boundingBox();
+  return [x + width / 2, y + height / 2];
+};
+
+test.describe('an event is moved with the finger', () => {
+  let card;
+  let id;
+  const eventNow = (page) => page.evaluate((i) => {
+    const event = plannerEvents.find((e) => e.id === i);
+    return event && { date: event.date, start: event.startTime, end: event.endTime };
+  }, id);
+
+  test.beforeEach(async ({ page }) => {
+    await page.locator('#tab-planner').tap();
+    card = page.locator('.planner-event-card[data-movable]').first();
+    id = await card.getAttribute('data-event-id');
+  });
+
+  test('to another time', async ({ page }) => {
+    const before = await eventNow(page);
+    const finger = await hold(page, card);
+    await finger.to(finger.at.x, finger.at.y + 80);
+    await finger.up();
+    const hour = String(Number(before.start.slice(0, 2)) + 1).padStart(2, '0');
+    await expect.poll(async () => (await eventNow(page)).start).toBe(hour + before.start.slice(2));
+    expect((await eventNow(page)).date).toBe(before.date);
+    await expect(page.locator('.planner-move-boxes, .planner-move-ghost, .planner-move-time')).toHaveCount(0);
+    await expect(page.locator('#planner-dynamic-modal')).toBeHidden();
+  });
+
+  test('to another day at the edge of the screen', async ({ page }) => {
+    const before = await eventNow(page);
+    const day = await page.locator('.planner-day-col').first().getAttribute('data-date');
+    const finger = await hold(page, card);
+    await finger.to(382, finger.at.y);
+    await expect(page.locator('.planner-day-col').first()).not.toHaveAttribute('data-date', day);
+    await finger.to(220, finger.at.y);
+    await finger.up();
+    await expect.poll(async () => (await eventNow(page)).date > before.date).toBe(true);
+    const { start, end } = await eventNow(page);
+    expect({ start, end }).toEqual({ start: before.start, end: before.end });
+  });
+
+  test('and stays where it was in the box to cancel', async ({ page }) => {
+    const before = await eventNow(page);
+    const day = await page.locator('.planner-day-col').first().getAttribute('data-date');
+    const finger = await hold(page, card);
+    await finger.to(382, finger.at.y);
+    await expect(page.locator('.planner-day-col').first()).not.toHaveAttribute('data-date', day);
+    await finger.to(...await middleOf(page.locator('.planner-move-box.is-cancel')));
+    await finger.up();
+    await expect(page.locator('.planner-day-col').first()).toHaveAttribute('data-date', day);
+    expect(await eventNow(page)).toEqual(before);
+  });
+
+  test('and is deleted in the other box, after a question', async ({ page }) => {
+    const finger = await hold(page, card);
+    await finger.to(...await middleOf(page.locator('.planner-move-box.is-delete')));
+    await finger.up();
+    const isSeries = await page.evaluate((i) => Boolean(plannerEvents.find((e) => e.id === i).recurrenceId), id);
+    expect(isSeries).toBe(false);
+    await page.getByRole('button', { name: /^(Delete|Confirm|Yes)/ }).last().tap();
+    await expect.poll(() => eventNow(page)).toBeFalsy();
+  });
+});
+
 test('a long press opens the menu of an event', async ({ page }) => {
   await page.locator('#tab-planner').tap();
   const card = page.locator('.planner-event-card').first();
   await expect(card).toBeVisible();
-  // iPhones send no "contextmenu" event
-  await card.evaluate((el) => {
-    const { x, y } = el.getBoundingClientRect();
-    const touch = new Touch({ identifier: 1, target: el, clientX: x + 20, clientY: y + 10 });
-    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch] }));
-  });
+  const finger = await hold(page, card);
+  await finger.up();
   await expect(page.getByText('Modify Block')).toBeVisible();
 
   // A tap beside it closes it, and does not plan something new there
