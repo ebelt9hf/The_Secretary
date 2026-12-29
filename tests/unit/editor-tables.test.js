@@ -28,7 +28,7 @@ function set(html) {
     const at = walker.currentNode.data.indexOf('[');
     if (at < 0) continue;
     const node = walker.currentNode;
-    node.data = node.data.replace('[', '');
+    node.deleteData(at, 1);
     getSelection().collapse(node, at);
     return;
   }

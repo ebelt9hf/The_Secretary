@@ -1,5 +1,6 @@
 import { bindLiveGlobals } from './liveGlobals';
 import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
+import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import { keepRemoteImages } from '../services/remoteImages';
 import {
   addImages, dropImages, isImageInline, isRichEditor, placeCaretAfterImage, rangeInEditor, setImageInline,
@@ -179,8 +180,7 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
   // Priority 1: pictures. A picture copied from a web page comes with its HTML and is only one.
   // Excel and other programs add a picture of the copied cells or text, which is not meant.
   const imageItems = items.filter(i => i.type.startsWith('image/'));
-  const pastedText = imageItems.length ? new DOMParser().parseFromString(e.clipboardData?.getData?.('text/html') || '', 'text/html').body : null;
-  pastedText?.querySelectorAll('style, script').forEach(el => el.remove());
+  const pastedText = imageItems.length ? new DOMParser().parseFromString(sanitizeUntrustedHtml(e.clipboardData?.getData?.('text/html')), 'text/html').body : null;
   if (imageItems.length && !(isRich && (pastedText?.textContent || '').trim())) {
     e.preventDefault();
     const files = imageItems.map(i => i.getAsFile()).filter((file): file is File => !!file);

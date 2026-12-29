@@ -54,6 +54,19 @@ describe('markdownService', () => {
     expect(getTurndownService()).toBe(service);
   });
 
+  it('keeps the cells of a table apart, whatever signs they hold', () => {
+    const service = getTurndownService()!;
+    for (const cell of ['a|b', 'a\\|b', 'a\\\\|b', '<code>a|b</code>', '<code>a\\|b</code>', '<code>a\\\\|b</code>', 'end\\']) {
+      const markdown = service.turndown(`<table><tbody><tr><th>x</th><th>y</th></tr><tr><td>${cell}</td><td>last</td></tr></tbody></table>`);
+      const holder = document.createElement('div');
+      holder.innerHTML = window.marked!.parse(markdown) as string;
+      const cells = Array.from(holder.querySelectorAll('td'), (td) => td.textContent);
+      expect(cells, cell).toHaveLength(2);
+      expect(cells[1], cell).toBe('last');
+      if (!cell.includes('<code>')) expect(cells[0]).toBe(cell);
+    }
+  });
+
   it('preserves <mark> tags and converts GFM tables, mathInline, and mathBlock nodes accurately', () => {
     const service = getTurndownService()!;
     expect(service).not.toBeNull();

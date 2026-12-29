@@ -63,8 +63,9 @@ export function initMarkdownService(): TurndownServiceInstance | null {
     service.addRule('table', {
       filter: (node: HTMLElement) => node.nodeName === 'TABLE',
       replacement: (_content: string, node: HTMLElement) => {
+        // An even number of backslashes before a | would end the cell, which happens in code
         const rows = Array.from((node as HTMLTableElement).rows).map(row => Array.from(row.cells).map(cell =>
-          service.turndown(cell).trim().replace(/\|/g, '\\|').replace(/\s*\n+\s*/g, '<br>')));
+          service.turndown(cell).trim().replace(/(\\*)\|/g, (_, slashes: string) => `${slashes}${slashes.length % 2 ? '\\\\' : '\\'}|`).replace(/\s*\n+\s*/g, '<br>')));
         const width = Math.max(0, ...rows.map(row => row.length));
         if (!width) return '';
         const line = (cells: string[]): string => `| ${Array.from({ length: width }, (_, i) => cells[i] || '').join(' | ')} |`;

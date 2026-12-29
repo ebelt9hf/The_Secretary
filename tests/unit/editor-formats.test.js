@@ -28,7 +28,7 @@ function set(html) {
       const at = walker.currentNode.data.indexOf(sign);
       if (at < 0) continue;
       const node = walker.currentNode;
-      node.data = node.data.replace(sign, '');
+      node.deleteData(at, sign.length);
       return [node, at];
     }
     return null;
