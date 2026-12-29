@@ -139,3 +139,43 @@ export function installKeyboardSpace(): () => void {
     viewport.removeEventListener('scroll', update);
   };
 }
+
+let listCount = 0;
+
+/** Presses Enter in a field: it takes what is written there. */
+const pressEnter = (input: HTMLInputElement): void => {
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+};
+
+/**
+ * iPhone and iPad: offers words of the app in the line above the letters of the keyboard, as soon as the
+ * first letter is typed. Other systems would open a second list for this, so they are left out.
+ */
+export function offerInKeyboard(
+  input: HTMLInputElement,
+  getWords: () => readonly string[],
+  onPick: (word: string) => void = () => pressEnter(input),
+): void {
+  if (typeof CSS === 'undefined' || !CSS.supports?.('-webkit-touch-callout', 'none')) return;
+  const list = document.createElement('datalist');
+  list.id = `keyboard-words-${++listCount}`;
+  const fill = (): void => list.replaceChildren(...getWords().map((word) => {
+    const option = document.createElement('option');
+    option.value = word;
+    return option;
+  }));
+  input.setAttribute('list', list.id);
+  input.autocomplete = 'off';
+  // Never while the field is in use: a list that changes then opens as a window over the page
+  void Promise.resolve().then(() => { // by then the field is on the page
+    fill();
+    input.after(list);
+  });
+  input.addEventListener('blur', fill);
+  input.addEventListener('input', (event) => {
+    // A typed letter names its kind, a chosen word does not
+    if ((event as InputEvent).inputType) return;
+    if (getWords().includes(input.value)) onPick(input.value);
+    else if ([...list.options].some((option) => option.value === input.value)) input.value = ''; // taken before
+  });
+}

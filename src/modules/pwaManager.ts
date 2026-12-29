@@ -1,3 +1,4 @@
+import { showToast } from '../store/toastStore';
 import { appChromeStoreBridge, setDocumentMetaContent } from '../store/appChromeStore';
 /**
  * Progressive Web App (PWA) Manager (ES module migrated from `js/app-pwa.js`).
@@ -217,12 +218,7 @@ export function createPwaManager() {
         typeof window.t === 'function'
           ? window.t('pwa.iosInstructions')
           : "To install Secretary on iOS, tap the Share button in Safari and select 'Add to Home Screen'.";
-      const win = window as unknown as { showToast?: (m: string, d?: number) => void };
-      if (typeof win.showToast === 'function') {
-        win.showToast(msg, 6000);
-      } else {
-        alert(msg);
-      }
+      showToast(msg, false, 9000); // long enough to read the steps
     },
 
     updateUI(): void {

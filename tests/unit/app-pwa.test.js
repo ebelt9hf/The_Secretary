@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { render, cleanup } from '@testing-library/react';
+import { act, render, renderHook, cleanup } from '@testing-library/react';
+import { resetToastStore, useToastState } from '../../src/store/toastStore';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { appChromeStoreBridge } from '../../src/store/appChromeStore';
 import { ConnectScreen } from '../../src/components/ConnectScreen';
@@ -33,6 +34,17 @@ describe('Progressive Web App (PWA) Implementation (tests/unit/app-pwa.test.js)'
     // Reset PwaManager state
     window.AppBridge.isElectron = false;
     window.PwaManager.setDeferredPrompt(null);
+  });
+
+  it('explains the installation on an iPhone as information, long enough to read', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useToastState((state) => state));
+    act(() => window.PwaManager.showIOSInstallInstructions());
+    expect(result.current).toMatchObject({ visible: true, isError: false });
+    act(() => vi.advanceTimersByTime(8000));
+    expect(result.current.visible).toBe(true);
+    act(() => resetToastStore());
+    vi.useRealTimers();
   });
 
   it('validates manifest.webmanifest syntax, structure, and required PWA fields', () => {

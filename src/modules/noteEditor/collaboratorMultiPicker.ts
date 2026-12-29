@@ -2,6 +2,7 @@
 import { getContainerElement } from '../../store/noteEditorHostStore';
 import type { CollabPickerDropdownItem } from './collaboratorPicker';
 import { getKnownCollaboratorRecords, resolveCollaboratorPickerEntry } from './collaborators';
+import { offerInKeyboard } from '../../services/touch';
 
 declare function t(key: string, params?: Record<string, unknown> | string): string;
 
@@ -358,6 +359,16 @@ export function populateCollaboratorMultiPicker(
     updateGhostText(input.value);
     renderDropdown(input.value);
   });
+  offerInKeyboard(
+    input,
+    () => getSortedMatches('').filter(item => !selectedKeys.has(item.id || item.label.toLowerCase())).map(item => item.label),
+    (name) => {
+      addSelection(name);
+      input.value = '';
+      updateGhostText('');
+      renderDropdown('');
+    },
+  );
   input.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       closeDropdown();

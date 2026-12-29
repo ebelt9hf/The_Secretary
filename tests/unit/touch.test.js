@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ignoreCurrentTap, installLongPress, installTapToOpen } from '../../src/services/touch';
+import { ignoreCurrentTap, installLongPress, installTapToOpen, offerInKeyboard } from '../../src/services/touch';
 
 let uninstall = () => {};
 const touch = (type, element, count = 1) => {
@@ -86,4 +86,40 @@ it('something that has just opened does not get the tap that opened it', () => {
   expect(card.style.pointerEvents).toBe('none');
   vi.advanceTimersByTime(500);
   expect(card.style.pointerEvents).toBe('');
+});
+
+describe('words of the app in the keyboard of an iPhone', () => {
+  const pick = (field, value, inputType) => {
+    field.value = value;
+    field.dispatchEvent(Object.assign(new Event('input'), { inputType }));
+  };
+
+  it('has them ready before the field is used, and takes a chosen one but not a typed one', async () => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    const field = document.querySelector('#field');
+    const taken = vi.fn();
+    field.addEventListener('keydown', (event) => { if (event.key === 'Enter') taken(field.value); });
+    let words = ['bugs', 'quality'];
+    offerInKeyboard(field, () => words);
+    await Promise.resolve();
+    const list = document.getElementById(field.getAttribute('list'));
+    expect([...list.querySelectorAll('option')].map((option) => option.value)).toEqual(['bugs', 'quality']);
+
+    pick(field, 'bugs', 'insertText');
+    expect(taken).not.toHaveBeenCalled();
+    pick(field, 'quality', undefined);
+    expect(taken).toHaveBeenCalledExactlyOnceWith('quality');
+
+    words = ['bugs'];
+    pick(field, 'quality', undefined);
+    expect(taken).toHaveBeenCalledTimes(1);
+    expect(field.value).toBe('');
+  });
+
+  it('leaves other systems alone', () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    const field = document.querySelector('#field');
+    offerInKeyboard(field, () => ['bugs']);
+    expect(field.hasAttribute('list')).toBe(false);
+  });
 });

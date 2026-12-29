@@ -69,6 +69,7 @@ import type {
   WorkstreamTagType,
 } from '../types/secretary';
 import { iconHtml } from '../services/iconHtml';
+import { offerInKeyboard } from '../services/touch';
 import { addTodos, changeTodo } from '../store/domain/todosStore';
 
 // ─── File-Local Types & Legacy Global Declarations ──────────────────────────
@@ -5063,6 +5064,7 @@ function setupWorkstreamSelectionTagEditor(
 
   input.addEventListener('focus', () => renderDropdown(input.value.trim()));
   input.addEventListener('input', () => renderDropdown(input.value.trim()));
+  offerInKeyboard(input, () => getKnownWorkstreamTags(type));
 
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
