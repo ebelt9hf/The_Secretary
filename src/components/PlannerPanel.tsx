@@ -15,7 +15,7 @@ import {
   usePlannerShellState,
   usePlannerUnassignedTodos,
 } from '../store/plannerStore';
-import { BulletListIcon } from './ui/Icons';
+import { BulletListIcon, ChevronDownIcon } from './ui/Icons';
 import { PlannerSideTodoList } from './planner/PlannerSideTodoList';
 import { PlannerInspector } from './planner/PlannerInspector';
 import { PlannerCalendarGrid } from './planner/PlannerCalendarGrid';
@@ -159,9 +159,9 @@ export function PlannerPanel(): React.ReactElement {
   }> = [
     {
       mode: 'today',
-      labelKey: 'planner.viewToday',
-      defaultLabel: 'Today',
-      tooltipKey: 'planner.viewTodayTooltip',
+      labelKey: 'planner.view1Day',
+      defaultLabel: '1 Day',
+      tooltipKey: 'planner.view1DayTooltip',
       defaultTooltip: 'Show single day view',
     },
     {
@@ -213,62 +213,52 @@ export function PlannerPanel(): React.ReactElement {
       >
           <div className="planner-header">
             <div className="planner-header-left">
-              <div className="planner-week-title" id="planner-week-range-title">
-                {grid.weekTitle.mode === 'single' ? (
-                  <span>{grid.weekTitle.text}</span>
-                ) : grid.weekTitle.mode === 'range' ? (
-                  <>
-                    <span>{grid.weekTitle.text}</span>{' '}
-                    <span
-                      className="badge badge-subtle"
-                      style={{
-                        fontSize: 'var(--font-size-caption)',
-                        padding: '2px 7px',
-                        borderRadius: 'var(--radius-md)',
-                        fontWeight: 600,
-                        background: 'color-mix(in srgb, var(--accent) 12%, var(--card-bg))',
-                        color: 'var(--accent-text)',
-                        marginLeft: '6px',
-                      }}
-                      title={t('planner.weekNumberTooltip', `Week ${grid.weekTitle.weekNum ?? ''}`, {
-                        week: String(grid.weekTitle.weekNum ?? ''),
-                      })}
-                    >
-                      W{grid.weekTitle.weekNum}
-                    </span>
-                  </>
-                ) : null}
-              </div>
+              {/* The list lies invisibly over the date: the date itself is the button */}
+              <div className="planner-date-picker">
+                <div className="planner-week-title" id="planner-week-range-title">
+                  {grid.weekTitle.mode === 'single' ? (
+                    <span>{grid.weekTitle.text}</span>
+                  ) : grid.weekTitle.mode === 'range' ? (
+                    <>
+                      <span>{grid.weekTitle.text}</span>{' '}
+                      <span
+                        className="badge badge-subtle"
+                        style={{
+                          fontSize: 'var(--font-size-caption)',
+                          padding: '2px 7px',
+                          borderRadius: 'var(--radius-md)',
+                          fontWeight: 600,
+                          background: 'color-mix(in srgb, var(--accent) 12%, var(--card-bg))',
+                          color: 'var(--accent-text)',
+                          marginLeft: '6px',
+                        }}
+                        title={t('planner.weekNumberTooltip', `Week ${grid.weekTitle.weekNum ?? ''}`, {
+                          week: String(grid.weekTitle.weekNum ?? ''),
+                        })}
+                      >
+                        W{grid.weekTitle.weekNum}
+                      </span>
+                    </>
+                  ) : null}
+                </div>
 
-              <div className="planner-view-switcher">
-                {viewButtons.map((btn) => (
-                  <button
-                    key={btn.mode}
-                    type="button"
-                    className={`planner-view-btn${shell.viewMode === btn.mode ? ' active' : ''}`}
-                    onClick={() => window.setPlannerViewMode?.(btn.mode)}
-                    title={t(btn.tooltipKey, btn.defaultTooltip)}
-                  >
-                    {t(btn.labelKey, btn.defaultLabel)}
-                  </button>
-                ))}
+                <select
+                  id="planner-view-select"
+                  name="planner-view-select"
+                  className="planner-view-select"
+                  value={shell.viewMode}
+                  onChange={(e) => window.setPlannerViewMode?.(e.target.value)}
+                  title={t('planner.viewSelectTooltip', 'Choose how many days are shown')}
+                  aria-label={t('planner.viewSelectTooltip', 'Choose how many days are shown')}
+                >
+                  {viewButtons.map((btn) => (
+                    <option key={btn.mode} value={btn.mode} title={t(btn.tooltipKey, btn.defaultTooltip)}>
+                      {t(btn.labelKey, btn.defaultLabel)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDownIcon size={13} className="planner-date-chevron" />
               </div>
-
-              <select
-                id="planner-view-select"
-                name="planner-view-select"
-                className="planner-view-select"
-                value={shell.viewMode}
-                onChange={(e) => window.setPlannerViewMode?.(e.target.value)}
-                title={t('planner.viewWeekTooltip', 'Select calendar view range')}
-                aria-label={t('planner.viewWeekTooltip', 'Select calendar view range')}
-              >
-                {viewButtons.map((btn) => (
-                  <option key={btn.mode} value={btn.mode}>
-                    {t(btn.labelKey, btn.defaultLabel)}
-                  </option>
-                ))}
-              </select>
             </div>
 
             <div className="planner-nav-group">

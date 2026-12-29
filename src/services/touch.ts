@@ -91,25 +91,91 @@ export function installLongPress(target: Document = document): () => void {
 }
 
 /**
- * The keyboard of an iPhone covers the page instead of making it smaller.
+ * The keyboard of an iPhone covers the page, or makes it smaller: that depends on the version of Safari.
  * The note editor uses these values to keep its tools above it (see css/app-phone.css).
  */
 export function installKeyboardSpace(): () => void {
   const viewport = window.visualViewport;
   if (!viewport) return () => {};
   const root = document.documentElement;
+  // The field that is typed in must not stay under the keyboard. The keyboard comes in several steps.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let shown = '';
+  const showField = (): void => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const field = document.activeElement;
+      if (root.classList.contains('keyboard-open') && field?.matches('.modal-overlay input, .modal-overlay textarea')) {
+        field.scrollIntoView?.({ block: 'center' });
+      }
+    }, 120);
+  };
+  // The height without keyboard, for the present width (it changes when the phone is turned)
+  let fullHeight = 0;
+  let width = 0;
   const update = (): void => {
     if (viewport.scale > 1.01) return; // zoomed in with two fingers
-    const isOpen = window.innerHeight - viewport.height > 120;
+    if (width !== window.innerWidth) fullHeight = 0;
+    width = window.innerWidth;
+    fullHeight = Math.max(fullHeight, window.innerHeight, viewport.height);
+    const isTyping = window.matchMedia('(pointer: coarse)').matches
+      && Boolean(document.activeElement?.matches('input, textarea, [contenteditable="true"]'));
+    const isOpen = window.innerHeight - viewport.height > 120 || (isTyping && fullHeight - viewport.height > 120);
     root.classList.toggle('keyboard-open', isOpen);
     root.style.setProperty('--visible-top', isOpen ? `${Math.round(viewport.offsetTop)}px` : '0px');
     root.style.setProperty('--visible-height', isOpen ? `${Math.round(viewport.height)}px` : '100dvh');
+    const height = root.style.getPropertyValue('--visible-height');
+    if (isOpen && height !== shown) showField();
+    shown = height;
   };
   viewport.addEventListener('resize', update);
+  document.addEventListener('focusin', showField);
   viewport.addEventListener('scroll', update);
   update();
   return () => {
     viewport.removeEventListener('resize', update);
+    clearTimeout(timer);
+    document.removeEventListener('focusin', showField);
     viewport.removeEventListener('scroll', update);
   };
+}
+
+let listCount = 0;
+
+/** Presses Enter in a field: it takes what is written there. */
+const pressEnter = (input: HTMLInputElement): void => {
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+};
+
+/**
+ * iPhone and iPad: offers words of the app in the line above the letters of the keyboard, as soon as the
+ * first letter is typed. Other systems would open a second list for this, so they are left out.
+ */
+export function offerInKeyboard(
+  input: HTMLInputElement,
+  getWords: () => readonly string[],
+  onPick: (word: string) => void = () => pressEnter(input),
+): void {
+  if (typeof CSS === 'undefined' || !CSS.supports?.('-webkit-touch-callout', 'none')) return;
+  const list = document.createElement('datalist');
+  list.id = `keyboard-words-${++listCount}`;
+  const fill = (): void => list.replaceChildren(...getWords().map((word) => {
+    const option = document.createElement('option');
+    option.value = word;
+    return option;
+  }));
+  input.setAttribute('list', list.id);
+  input.autocomplete = 'off';
+  // Never while the field is in use: a list that changes then opens as a window over the page
+  void Promise.resolve().then(() => { // by then the field is on the page
+    fill();
+    input.after(list);
+  });
+  input.addEventListener('blur', fill);
+  input.addEventListener('input', (event) => {
+    // A typed letter names its kind, a chosen word does not
+    if ((event as InputEvent).inputType) return;
+    if (getWords().includes(input.value)) onPick(input.value);
+    else if ([...list.options].some((option) => option.value === input.value)) input.value = ''; // taken before
+  });
 }

@@ -260,3 +260,60 @@ test('the daily review shows the list of notes, then one note', async ({ page })
   await page.locator('#btn-dr-step3-note-toggle').tap();
   await expect(note).toBeVisible();
 });
+
+test('the cross of an event lies clear of its types', async ({ page }) => {
+  await page.locator('#tab-planner').tap();
+  await page.locator('.planner-event-card').first().tap();
+  const cross = await page.locator('#planner-dynamic-modal .planner-modal-close-btn').boundingBox();
+  const types = await page.locator('#planner-dynamic-modal .pe-type-segmented-control').boundingBox();
+  expect(cross.y + cross.height).toBeLessThanOrEqual(types.y);
+});
+
+// An older iPhone lays the keyboard over the page, a newer one makes the page smaller
+for (const kind of ['covers the page', 'makes the page smaller']) {
+  test(`a tag field and its suggestions stay visible when the keyboard ${kind}`, async ({ page }) => {
+    await page.locator('#tab-planner').tap();
+    await page.locator('.planner-event-card').first().tap();
+    const field = page.locator('#pe-topic-tags');
+    await field.locator('input').tap();
+    if (kind === 'covers the page') {
+      await page.evaluate(() => {
+        Object.defineProperty(window.visualViewport, 'height', { configurable: true, get: () => 340 });
+        window.visualViewport.dispatchEvent(new Event('resize'));
+      });
+    } else {
+      await page.setViewportSize({ width: 390, height: 340 });
+    }
+    const strip = page.locator('.tag-suggest-dropdown');
+    const bottom = async (locator) => { const box = await locator.boundingBox(); return Math.round(box.y + box.height); };
+    await expect.poll(() => bottom(strip)).toBe(340);
+    await expect.poll(async () => await bottom(field) <= (await strip.boundingBox()).y).toBe(true);
+    expect((await field.boundingBox()).y).toBeGreaterThanOrEqual(0);
+
+    const chip = strip.locator('.tag-suggest-chip.suggestion').first();
+    const tag = await chip.textContent();
+    await chip.tap();
+    await expect(field.locator('.tag-pill')).toHaveAttribute('data-tag', tag);
+  });
+}
+
+test('the date is the button for the days shown', async ({ page }) => {
+  await page.locator('#tab-planner').tap();
+  const title = page.locator('#planner-week-range-title');
+  const view = page.locator('#planner-view-select');
+  const days = page.locator('#planner-panel .planner-header-cell');
+  const day = await title.textContent();
+  await expect(view.locator('option:checked')).toHaveText('1 Day');
+  const [date, list] = [await title.boundingBox(), await view.boundingBox()];
+  expect(list.x).toBeLessThanOrEqual(date.x);
+  expect(list.x + list.width).toBeGreaterThanOrEqual(date.x + date.width);
+
+  await page.locator('#planner-panel .planner-nav-next-btn').tap();
+  await expect(title).not.toHaveText(day);
+  const next = await title.textContent();
+  await expect(view.locator('option:checked')).toHaveText('1 Day');
+  await view.selectOption('3days');
+  await expect(days).toHaveCount(3);
+  await view.selectOption('today');
+  await expect(title).toHaveText(next);
+});

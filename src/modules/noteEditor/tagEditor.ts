@@ -3,6 +3,7 @@ import { getContainerElement, getTitleInputElement } from '../../store/noteEdito
 import { updateTodoButtonsState } from './todoMarkers';
 import type { OverlayNoteRecord, OverlayTodoRecord } from './types';
 import { isTagFromWorkstream } from './workstreams';
+import { offerInKeyboard } from '../../services/touch';
 
 declare const currentNote: OverlayNoteRecord | null | undefined;
 declare const manifest: OverlayNoteRecord[];
@@ -305,7 +306,7 @@ export function populateTagEditor(
         updateTodoButtonsState();
         renderDropdown('');
       };
-      chip.addEventListener('pointerdown', handleTrigger);
+      chip.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') handleTrigger(e); });
       chip.addEventListener('mousedown', handleTrigger);
       return chip;
     }
@@ -356,6 +357,10 @@ export function populateTagEditor(
   // ── input event listeners ───────────────────────────────────────────────
   input.addEventListener('focus',  () => renderDropdown(input.value.trim()));
   input.addEventListener('input',  () => renderDropdown(input.value.trim()));
+  offerInKeyboard(input, () => {
+    const assigned = readTagEditor(containerId);
+    return knownTagsForType(type).filter(tag => !assigned.includes(tag));
+  });
   input.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();

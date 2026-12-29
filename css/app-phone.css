@@ -362,16 +362,18 @@
   .retro-summaries-section { padding: 0; border: 0; background: none; box-shadow: none; }
   .retro-start-day-review-btn { white-space: normal; height: auto; }
   .eisenhower-axis-pill-top, .eisenhower-axis-pill-bottom { display: none; } /* cover the names of the quadrants */
-  /* First row: date and the arrows. Second row: days shown, tasks and menu. */
+  /* First row: date (a tap chooses the days shown) and the arrows. Second row: today, tasks and menu. */
   .planner-header { flex-wrap: wrap; gap: 2px 0; background: var(--surface-raised); backdrop-filter: none; }
   .planner-header-left, .planner-nav-group { display: contents; }
-  .planner-week-title { order: 1; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+  .planner-date-picker { order: 1; flex: 0 1 auto; margin-right: auto; min-height: 40px; padding: 0; border: 0; background: none; box-shadow: none; }
+  .planner-date-picker:focus-within { outline: none; }
+  .planner-date-chevron { width: 15px; height: 15px; color: var(--accent-text); }
+  .planner-week-title { font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
   .planner-week-title .badge { display: none; }
   .planner-nav-prev-btn { order: 2; }
-  .planner-nav-btn.today-btn { order: 3; }
   .planner-nav-next-btn { order: 4; }
   .planner-header::after { content: ''; order: 5; flex: 0 0 100%; }
-  .planner-view-select { order: 6; }
+  .planner-nav-btn.today-btn { order: 6; margin-left: -8px; }
   .planner-proposals-toggle-btn { order: 7; }
   .planner-pane-open-btn { order: 8; margin-left: auto; gap: 6px; }
   .planner-pane-open-btn::after { content: attr(aria-label); font-size: 15px; font-weight: 600; }
@@ -400,6 +402,39 @@
   .pe-type-segment-btn.active { background: var(--accent-dim); color: var(--accent-text); box-shadow: none; }
   .pe-type-segment-btn.active { order: -1; } /* visible without scrolling */
   .pe-modal-headline { font-size: 20px; }
+  .pe-modal-header-top { min-height: 36px; align-items: center; margin-bottom: 14px; padding-right: 48px; }
+
+  /* Suggestions for a tag: one line above the keyboard, where a phone shows suggestions */
+  .tag-suggest-dropdown:not(.lm-label-picker-dropdown) {
+    top: calc(var(--visible-top, 0px) + var(--visible-height, 100dvh)) !important;
+    left: 0 !important;
+    right: 0;
+    width: auto !important;
+    max-width: none;
+    max-height: none;
+    transform: translateY(-100%);
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+    border-width: 1px 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  html:not(.keyboard-open) .tag-suggest-dropdown:not(.lm-label-picker-dropdown) { padding-bottom: calc(8px + var(--safe-bottom)); }
+  /* The arrow of a field with words for the keyboard */
+  .tag-add::-webkit-list-button { width: 0; min-width: 0; margin: 0; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+  .tag-suggest-section, .tag-suggest-empty { flex-shrink: 0; white-space: nowrap; }
+  .tag-suggest-chips { flex-wrap: nowrap; flex-shrink: 0; gap: 8px; }
+  .tag-suggest-chip { flex-shrink: 0; min-height: 38px; padding: 0 14px; border-radius: 19px; font-size: 15px; white-space: nowrap; }
+  .tag-suggest-chip.suggestion { opacity: 1; }
+
+  /* The keyboard covers the page: a dialog keeps to the part that is left */
+  .keyboard-open .modal-overlay { top: var(--visible-top); bottom: auto; height: var(--visible-height); }
+  .keyboard-open .modal-overlay .modal-actions { display: none; } /* room for the field; back when the keyboard is gone */
+  .keyboard-open:has(.tag-suggest-dropdown) .modal-overlay { height: calc(var(--visible-height) - 55px); }
   .pe-modal-grid { gap: 0; }
   .pe-modal-card-group { background: none; border: 0; border-top: 1px solid var(--card-border); border-radius: 0; box-shadow: none; padding: 14px 0 6px; margin: 0; }
   .pe-modal-card-group-header { border: 0; padding: 0; margin-bottom: 8px; font-size: 15px; color: var(--text); }
@@ -509,8 +544,6 @@
       border-radius: 16px !important;
     }
     .planner-header { padding: 4px 6px 6px 16px !important; }
-    .planner-view-select { height: 36px !important; margin-left: -4px; border: 0 !important; border-radius: 10px !important; background-color: var(--card-bg-alt) !important; font-size: 15px !important; font-weight: 600 !important; }
-    .planner-week-title { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
     .modal-overlay .modal, #planner-dynamic-modal .modal {
       width: 100% !important;
       max-width: none !important;
@@ -519,6 +552,8 @@
       border: 0 !important;
       border-radius: 20px 20px 0 0 !important;
     }
+    .keyboard-open .modal-overlay .modal, .keyboard-open #planner-dynamic-modal .modal { max-height: 100% !important; border-radius: 0 !important; }
+    .keyboard-open #planner-dynamic-modal .modal-actions { display: none !important; }
     .modal-overlay, #planner-dynamic-modal { align-items: flex-end !important; padding: 0 !important; }
     #btn-install-app { display: none !important; }
     .topbar-main-row .topbar-ai-btn { background: none !important; border: 0 !important; color: var(--accent-text) !important; box-shadow: none !important; }
