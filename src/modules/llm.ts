@@ -392,7 +392,7 @@ declare function readAssetAsDataUrl(path: string): Promise<string | null>;
 declare function parseNoteHTML(html: string): { mainHTML?: string; summary?: string; [key: string]: unknown };
 declare function getNoteById(id: string): LLMNoteRecord | null | undefined;
 declare function getAllMetadataDecisionEntries(): LLMDecisionRecord[];
-declare function getBacklinksForNote(note: LLMNoteRecord): Promise<Array<{ title?: string; path: string }>>;
+declare function getBacklinksForNote(note: LLMNoteRecord, options?: { isWaiting?: boolean }): Promise<Array<{ title?: string; path: string }>>;
 declare function getDefaultMeLabel(): string;
 declare function getKnownWorkstreamsList(notes: LLMNoteRecord[]): string[];
 declare function getNoteWorkstreams(note: LLMNoteRecord): string[];
@@ -2529,7 +2529,7 @@ Réponds UNIQUEMENT avec un tableau JSON de chemins (ex: ["notes/note1.html"]). 
     let backlinks: Array<{ title?: string; path: string }> = [];
     if (typeof getBacklinksForNote === 'function') {
       try {
-        backlinks = await getBacklinksForNote(note);
+        backlinks = await getBacklinksForNote(note, { isWaiting: true });
       } catch (err) {
         console.warn('Mini-RAG: Could not retrieve backlinks', err);
       }

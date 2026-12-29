@@ -2388,7 +2388,10 @@ export type NotesBoardViewState =
       kind: 'reader';
       targetTitle: string;
       hasFilterTarget: boolean;
+      /** The first ones; more are added while scrolling. */
       notes: NotesBoardReaderNoteItem[];
+      totalCount?: number;
+      onShowMore?: () => void;
       onScrollToNote: (idx: number) => void;
       onEditNote: (path: string) => void;
       onClearFilter: () => void;

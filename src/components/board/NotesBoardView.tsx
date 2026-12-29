@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import {
   registerMapScrollSentinelElement,
@@ -12,6 +12,7 @@ import type {
   NotesBoardLanesCallbacks,
   NotesBoardMapCallbacks,
   NotesBoardMapMilestoneData,
+  NotesBoardReaderNoteItem,
   NotesBoardViewState,
 } from '../../types/secretary';
 import {
@@ -470,9 +471,142 @@ function MapMilestoneSection({
   );
 }
 
-/**
- * React Notes Board renderer: renders Empty, Lanes, Chronological Map, Visual Tree, and Integrated Reader views.
- */
+/** Only drawn again when its own text arrives, not with each of the notes around it. */
+const ReaderNoteCard = memo(function ReaderNoteCard({
+  note: n,
+  idx,
+  loadedHtml,
+  onEditNote,
+}: {
+  note: NotesBoardReaderNoteItem;
+  idx: number;
+  loadedHtml: string | undefined;
+  onEditNote: (path: string) => void;
+}): React.ReactElement {
+  const { t } = useI18n();
+  return (
+    <div
+      id={`reader-note-${idx}`}
+      ref={(el) => registerReaderNoteElement(idx, el)}
+      data-reader-idx={idx}
+      className={`reader-note-card${n.isDaily ? ' reader-note-daily-summary' : ''}`}
+      style={{
+        background: 'var(--card-bg)',
+        border: '1px solid var(--card-border)',
+        borderRadius: 'var(--radius-md)',
+        boxShadow: 'var(--shadow-sm)',
+        marginBottom: '1.5rem',
+        position: 'relative',
+      }}
+    >
+      <div className="reader-note-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
+          <span
+            style={{
+              fontSize: 'var(--font-size-caption)',
+              fontWeight: 800,
+              background: 'var(--accent)',
+              color: '#ffffff',
+              padding: '2px 8px',
+              borderRadius: 'var(--radius-lg)',
+              flexShrink: 0,
+            }}
+          >
+            {String(idx + 1).padStart(2, '0')}
+          </span>
+          {n.isDaily ? (
+            <span className="reader-daily-summary-pill">
+              <MoonIcon size={11} />{' '}
+              <span>{t('notes.dailySummary', 'Daily Summary')}</span>
+            </span>
+          ) : null}
+          <span
+            style={{
+              fontWeight: 800,
+              fontSize: 'var(--font-size-lg)',
+              color: 'var(--text)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {n.title || t('common.untitledNote', 'Untitled')}
+          </span>
+          {n.date ? (
+            <span
+              style={{
+                fontSize: 'var(--font-size-caption)',
+                color: 'var(--text-muted)',
+                background: 'var(--card-bg-alt)',
+                padding: '2px 8px',
+                borderRadius: 'var(--radius-md)',
+                fontWeight: 600,
+                flexShrink: 0,
+              }}
+            >
+              {n.date.slice(0, 10)}
+            </span>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          className="notes-action-btn"
+          title={t('notes.editNoteTooltip', 'Edit note')}
+          onClick={() => onEditNote(n.path)}
+        >
+          <EditIcon size={13} /> <span>{t('editor.editNote', 'Edit')}</span>
+        </button>
+      </div>
+      {loadedHtml !== undefined ? (
+        <div
+          id={`reader-content-${idx}`}
+          className="reader-note-body"
+          data-loaded="true"
+          style={{
+            padding: '1.4rem',
+            fontSize: 'var(--font-size-ui)',
+            lineHeight: 1.65,
+            color: 'var(--text)',
+          }}
+          dangerouslySetInnerHTML={{ __html: loadedHtml }}
+        />
+      ) : (
+        <div
+          id={`reader-content-${idx}`}
+          className="reader-note-body"
+          style={{
+            padding: '1.4rem',
+            fontSize: 'var(--font-size-ui)',
+            lineHeight: 1.65,
+            color: 'var(--text)',
+          }}
+        >
+          <em style={{ color: 'var(--text-muted)' }}>{t('common.loading', 'Loading...')}</em>
+        </div>
+      )}
+    </div>
+  );
+});
+
+/** Asks for more as soon as it comes close to the screen. */
+function ShowMoreNotes({ remainingCount, onShowMore }: { remainingCount: number; onShowMore: () => void }): React.ReactElement {
+  const { t } = useI18n();
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!buttonRef.current || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) onShowMore();
+    }, { rootMargin: '1200px 0px' });
+    observer.observe(buttonRef.current);
+    return () => observer.disconnect();
+  }, [remainingCount, onShowMore]);
+  return (
+    <button ref={buttonRef} type="button" className="notes-action-btn" title={t('board.loadMore', 'Load more')} onClick={onShowMore}>
+      <DownloadIcon size={13} /> <span>{`${t('board.loadMore', 'Load more')} (${remainingCount} ${t('board.remaining', 'remaining')})`}</span>
+    </button>
+  );
+}
+
 function ReaderBoardView({
   state,
 }: {
@@ -496,6 +630,12 @@ function ReaderBoardView({
       sidebar.scrollTop = itemBottom - sidebar.clientHeight + 10;
     }
   }, [activeReaderIdx, state.notes.length]);
+
+  const totalCount = state.totalCount ?? state.notes.length;
+  const remainingCount = totalCount - state.notes.length;
+  const showMore = remainingCount > 0 && state.onShowMore
+    ? <ShowMoreNotes remainingCount={remainingCount} onShowMore={state.onShowMore} />
+    : null;
 
   if (state.notes.length === 0) {
     return (
@@ -547,7 +687,7 @@ function ReaderBoardView({
             {t('notes.readerToc', 'Contents')}
           </span>
           <span style={{ fontSize: 'var(--font-size-caption)', color: 'var(--text-muted)', fontWeight: 600 }}>
-            {`(${state.notes.length})`}
+            {`(${totalCount})`}
           </span>
         </div>
         <div className="reader-toc-list">
@@ -576,6 +716,7 @@ function ReaderBoardView({
               </button>
             );
           })}
+          {showMore}
         </div>
         {state.hasFilterTarget ? (
           <button
@@ -608,112 +749,10 @@ function ReaderBoardView({
             {state.targetTitle}
           </h3>
         </div>
-        {state.notes.map((n, idx) => {
-          const loadedHtml = readerContentByIdx[idx];
-          return (
-            <div
-              key={`${n.path}-${idx}`}
-              id={`reader-note-${idx}`}
-              ref={(el) => registerReaderNoteElement(idx, el)}
-              data-reader-idx={idx}
-              className={`reader-note-card${n.isDaily ? ' reader-note-daily-summary' : ''}`}
-              style={{
-                background: 'var(--card-bg)',
-                border: '1px solid var(--card-border)',
-                borderRadius: 'var(--radius-md)',
-                boxShadow: 'var(--shadow-sm)',
-                marginBottom: '1.5rem',
-                position: 'relative',
-              }}
-            >
-              <div className="reader-note-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
-                  <span
-                    style={{
-                      fontSize: 'var(--font-size-caption)',
-                      fontWeight: 800,
-                      background: 'var(--accent)',
-                      color: '#ffffff',
-                      padding: '2px 8px',
-                      borderRadius: 'var(--radius-lg)',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {String(idx + 1).padStart(2, '0')}
-                  </span>
-                  {n.isDaily ? (
-                    <span className="reader-daily-summary-pill">
-                      <MoonIcon size={11} />{' '}
-                      <span>{t('notes.dailySummary', 'Daily Summary')}</span>
-                    </span>
-                  ) : null}
-                  <span
-                    style={{
-                      fontWeight: 800,
-                      fontSize: 'var(--font-size-lg)',
-                      color: 'var(--text)',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {n.title || t('common.untitledNote', 'Untitled')}
-                  </span>
-                  {n.date ? (
-                    <span
-                      style={{
-                        fontSize: 'var(--font-size-caption)',
-                        color: 'var(--text-muted)',
-                        background: 'var(--card-bg-alt)',
-                        padding: '2px 8px',
-                        borderRadius: 'var(--radius-md)',
-                        fontWeight: 600,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {n.date.slice(0, 10)}
-                    </span>
-                  ) : null}
-                </div>
-                <button
-                  type="button"
-                  className="notes-action-btn"
-                  title={t('notes.editNoteTooltip', 'Edit note')}
-                  onClick={() => state.onEditNote(n.path)}
-                >
-                  <EditIcon size={13} /> <span>{t('editor.editNote', 'Edit')}</span>
-                </button>
-              </div>
-              {loadedHtml !== undefined ? (
-                <div
-                  id={`reader-content-${idx}`}
-                  className="reader-note-body"
-                  data-loaded="true"
-                  style={{
-                    padding: '1.4rem',
-                    fontSize: 'var(--font-size-ui)',
-                    lineHeight: 1.65,
-                    color: 'var(--text)',
-                  }}
-                  dangerouslySetInnerHTML={{ __html: loadedHtml }}
-                />
-              ) : (
-                <div
-                  id={`reader-content-${idx}`}
-                  className="reader-note-body"
-                  style={{
-                    padding: '1.4rem',
-                    fontSize: 'var(--font-size-ui)',
-                    lineHeight: 1.65,
-                    color: 'var(--text)',
-                  }}
-                >
-                  <em style={{ color: 'var(--text-muted)' }}>{t('common.loading', 'Loading...')}</em>
-                </div>
-              )}
-            </div>
-          );
-        })}
+        {state.notes.map((n, idx) => (
+          <ReaderNoteCard key={`${n.path}-${idx}`} note={n} idx={idx} loadedHtml={readerContentByIdx[idx]} onEditNote={state.onEditNote} />
+        ))}
+        {showMore}
       </div>
     </div>
   );

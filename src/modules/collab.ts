@@ -1,3 +1,4 @@
+import { isAssociatedNote } from '../services/associatedNotes';
 import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import type React from 'react';
 import {
@@ -5609,13 +5610,7 @@ function doesItemMatchWorkstream(item: unknown, topicName: string, memory?: Topi
   }) : null;
 
   // 1. Check if explicitly in memory.associatedNotes (for notes)
-  const assocList = Array.isArray(memory?.associatedNotes) ? memory.associatedNotes : [];
-  const isManuallyAssoc = assocList.some(an => {
-    if (!an) return false;
-    const p = typeof an === 'string' ? an : (an.path || an.id);
-    return Boolean(p && (p === itemObj?.path || p === itemObj?.id || (itemObj?.title && (typeof an === 'object' && an.title === itemObj.title || p === itemObj.title))));
-  });
-  if (isManuallyAssoc) return true;
+  if (isAssociatedNote(memory?.associatedNotes, itemObj)) return true;
 
   const mapped = memory?.mappedTags || {};
   const tagGroups = Array.isArray(mapped.tagGroups) ? mapped.tagGroups : [];

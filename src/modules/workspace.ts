@@ -719,8 +719,6 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
       if (typeof indexCollaborativeData === 'function') {
         await indexCollaborativeData({ maxAgeDays: 28 });
       }
-      if (isOutdated()) return;
-      await migrateFavicons();
     } catch (e) {
       console.warn('Background hydration failed', e);
     } finally {
@@ -737,6 +735,8 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
         perfTelemetry.startup.hydrationDurationMs = Math.round(performance.now() - (perfTelemetry.startup.hydrationStartedAt || performance.now()));
       }
       setStartupState('BOOT_READY');
+      // Can take long with many notes, and nothing waits for it
+      migrateFavicons().catch((e) => console.warn('Favicon migration failed', e));
 
       if (typeof CalendarSyncService !== 'undefined' && typeof CalendarSyncService.init === 'function') {
         try { CalendarSyncService.init(); } catch (calErr) { console.warn('Failed to init CalendarSyncService:', calErr); }

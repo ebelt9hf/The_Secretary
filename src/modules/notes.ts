@@ -15,7 +15,7 @@ import {
   isAppModalActive,
   openAppModal,
 } from '../store/modalStore';
-import { changeNote, setNotes, touchNotes } from '../store/domain/notesStore';
+import { changeNote, notesRepository, setNotes, touchNotes } from '../store/domain/notesStore';
 import type { Draft } from '../types/draft';
 import { addTodos, changeTodo, setTodos, touchTodos } from '../store/domain/todosStore';
 import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
@@ -254,6 +254,7 @@ declare const StorageAPI: {
   isListSaveBlocked?: (listName: string) => boolean;
   isListUnloaded: (listName: string) => boolean;
   startLoad?: () => unknown;
+  isWorkspaceLeft?: (load: unknown) => boolean;
   isLoadOutdated?: (load: unknown) => boolean;
   allowListSaves?: (listName: string, load: unknown, data: unknown) => void;
   hasMetadataShardsIndex: () => Promise<boolean>;
@@ -821,6 +822,10 @@ function mergeManifestEntries(a: NotesRecord, b: NotesRecord): NotesRecord {
     ? b.decisions
     : (Array.isArray(a.decisions) ? a.decisions : []);
   const preferredDecisionReady = b.decisionsReady === true || a.decisionsReady === true;
+  // An empty workstream was removed on purpose, a missing one is only not known in this copy
+  const withWorkstream = [preferred, b, a].find(entry => typeof entry.workstream === 'string' || Array.isArray(entry.workstreams));
+  const workstream = withWorkstream?.workstream || withWorkstream?.workstreams?.join(', ') || '';
+  const workstreams = withWorkstream?.workstreams || workstream.split(',').map(s => s.trim()).filter(Boolean);
   return {
     id: preferred.id || a.id || b.id || '',
     title: preferred.title || a.title || b.title || '',
@@ -829,6 +834,8 @@ function mergeManifestEntries(a: NotesRecord, b: NotesRecord): NotesRecord {
     major_topic_tags: [...new Set([...(a.major_topic_tags || []), ...(b.major_topic_tags || [])])],
     topic_tags: [...new Set([...(a.topic_tags || []), ...(b.topic_tags || [])])],
     extra_tags: [...new Set([...(a.extra_tags || []), ...(b.extra_tags || [])])],
+    workstream,
+    workstreams,
     date: preferred.date || a.date || b.date || '',
     modified: preferred.modified || a.modified || b.modified || '',
     preview: preferred.preview || a.preview || b.preview || '',
@@ -1588,8 +1595,8 @@ function _syncManifestAndMetadataInMemory(): void {
   syncMetadataIndexes();
 }
 
-async function _flushManifestFilesOnce(): Promise<void> {
-  _syncManifestAndMetadataInMemory();
+async function _flushManifestFilesOnce({ isSynced = false }: { isSynced?: boolean } = {}): Promise<void> {
+  if (!isSynced) _syncManifestAndMetadataInMemory();
   const manifestSnapshot = manifest.map(item => ({ ...item }));
 
   const writeManifestPromise = (async () => {
@@ -1599,6 +1606,7 @@ async function _flushManifestFilesOnce(): Promise<void> {
   })();
 
   const writeManifestJSPromise = (async () => {
+    if (StorageAPI.getStorageEngine?.() === 'firebase') return; // only for a folder
     try {
       const jsContent = `window.MANIFEST_DATA = ${safeJSON(manifestSnapshot)};`;
       broadcastSync({ type: 'WILL_WRITE', file: 'notes/manifest.js' });
@@ -1640,7 +1648,7 @@ async function _doSaveManifestDirect(): Promise<void> {
   let initialError: unknown = null;
   try {
     try {
-      await _flushManifestFilesOnce();
+      await _flushManifestFilesOnce({ isSynced: true });
     } catch (firstErr) {
       initialError = firstErr;
     }
@@ -3592,17 +3600,15 @@ async function migrateFavicons(): Promise<void> {
   }
 
   let updatedCount = 0;
-  const total = manifest.length;
-  for (let i = 0; i < total; i++) {
-    const entry = manifest[i];
+  const load = StorageAPI.startLoad?.();
+  const entries = manifest.slice();
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
     if (!entry || !entry.path) continue;
 
-    // Update progress text on loading screen
-    if (i % 5 === 0 || i === total - 1) {
-      if (typeof setLandingBusy === 'function') {
-        setLandingBusy(true, t('common.migratingFaviconsProgress', { current: i + 1, total }));
-      }
-    }
+    // Runs while the app is in use, so it lets go of the page now and then
+    if (i % 20 === 19) await new Promise(resolve => setTimeout(resolve, 0));
+    if (StorageAPI.isWorkspaceLeft?.(load)) return;
 
     try {
       const html = await StorageAPI.readNoteContent(entry.path);
@@ -3664,6 +3670,8 @@ interface NoteLinkRefs {
   readonly version: string;
   readonly links: ReadonlyArray<{ id?: string; path?: string; title?: string }>;
 }
+/** The version of the note list that the index was made from */
+let indexedNotesVersion = -1;
 const noteLinkRefsCache = new Map<string, NoteLinkRefs>();
 
 /** Links to other notes: `<a data-note-id data-note-path>` of the editor and `[[Title]]` in plain text. */
@@ -3691,6 +3699,7 @@ function extractNoteLinkRefs(content: string): NoteLinkRefs['links'] {
 async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Promise<NoteGraphIndexState | undefined> {
   if (typeof manifest === 'undefined' || !Array.isArray(manifest)) return;
 
+  const notesVersion = notesRepository.getVersion();
   const forwardLinks = new Map<string, Set<string>>(); // path -> Set<path>
   const backlinks = new Map<string, Set<string>>();    // path -> Set<path>
   const titleToPathMap = new Map<string, string>();
@@ -3720,6 +3729,7 @@ async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Pro
   };
 
   const missingNotes: NotesRecord[] = [];
+  let isComplete = true;
   for (const note of manifest) {
     if (!note || !note.path) continue;
     const path = note.path;
@@ -3739,12 +3749,19 @@ async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Pro
 
     if (content) readLinks(note, content);
     else if (options?.fetchDisk) missingNotes.push(note);
-    else forwardLinks.set(path, new Set());
+    else {
+      isComplete = false;
+      forwardLinks.set(path, new Set());
+    }
   }
 
   if (missingNotes.length > 0) {
+    const load = StorageAPI.startLoad?.();
     const CONCURRENCY = 16;
     for (let i = 0; i < missingNotes.length; i += CONCURRENCY) {
+      // Leaves room for clicks and typing in between
+      if (i > 0) await new Promise(resolve => setTimeout(resolve, 0));
+      if (StorageAPI.isWorkspaceLeft?.(load)) return;
       const chunk = missingNotes.slice(i, i + CONCURRENCY);
       await Promise.all(chunk.map(async (note) => {
         try {
@@ -3767,12 +3784,13 @@ async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Pro
     });
   });
 
+  indexedNotesVersion = notesVersion;
   noteGraphIndex = {
     forwardLinks,
     backlinks,
     titleToPathMap,
     isHydrated: true,
-    includesDiskScan: Boolean(options?.fetchDisk)
+    includesDiskScan: isComplete
   };
 
   if (typeof StateBus !== 'undefined') {
@@ -3784,16 +3802,32 @@ if (typeof window !== 'undefined') {
   notesWin().rebuildNoteGraphIndex = rebuildNoteGraphIndex;
 }
 
-async function getBacklinksForNote(note: NotesRecord | null | undefined): Promise<NotesRecord[]> {
+let runningLinkScan: Promise<unknown> | null = null;
+
+/** Reads the links of all notes, once at a time however many ask for it. */
+function scanNoteLinks(): Promise<unknown> {
+  runningLinkScan ||= rebuildNoteGraphIndex({ fetchDisk: true }).finally(() => { runningLinkScan = null; });
+  return runningLinkScan;
+}
+
+/**
+ * The notes that link to this one. As long as not every note has been read, these can be too few:
+ * then `onComplete` is called as soon as all are known, or `isWaiting` waits for that.
+ */
+async function getBacklinksForNote(
+  note: NotesRecord | null | undefined,
+  { isWaiting = false, onComplete }: { isWaiting?: boolean; onComplete?: () => void } = {}
+): Promise<NotesRecord[]> {
   if (!note || !note.path) return [];
-  if (!noteGraphIndex.isHydrated) {
-    await rebuildNoteGraphIndex();
+  if (!noteGraphIndex.isHydrated || indexedNotesVersion !== notesRepository.getVersion()) await rebuildNoteGraphIndex();
+  if (!noteGraphIndex.includesDiskScan) {
+    const scan = scanNoteLinks();
+    if (isWaiting) await scan;
+    else if (onComplete) scan.then(onComplete, (e) => console.warn('Could not read the links of all notes', e));
   }
   const sourcePaths = noteGraphIndex.backlinks.get(note.path);
   if (!sourcePaths || sourcePaths.size === 0) return [];
-  return Array.from(sourcePaths)
-    .map(p => manifest.find(n => n.path === p))
-    .filter((n): n is NotesRecord => Boolean(n));
+  return manifest.filter(n => n && sourcePaths.has(n.path));
 }
 if (typeof window !== 'undefined') {
   notesWin().getBacklinksForNote = getBacklinksForNote;

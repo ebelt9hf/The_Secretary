@@ -1,4 +1,5 @@
 // The notes and tasks that belong to an event.
+import { eventsOfNote } from '../../store/domain/plannerLinkIndex';
 import { changePlannerEvent } from '../../store/domain/plannerDataStore';
 import { renderPlanner } from './render';
 import { plWin } from './shared';
@@ -357,11 +358,7 @@ plWin().syncPlannerEventTagsToLinkedNote = syncPlannerEventTagsToLinkedNote;
 // Find all planner events linked to a note by noteId
 export function getPlannerEventsForNote(noteId: string): PlannerEventItem[] {
   if (!noteId || !plannerEvents) return [];
-  const events = plannerEvents.filter(e => {
-    if (!e) return false;
-    if (e.noteId === noteId) return true;
-    return getPlannerEventLinkedNoteIds(e).includes(noteId);
-  });
+  const events = eventsOfNote(plannerEvents, noteId);
   if (events.length === 0) return [];
 
   const note = getNoteById(noteId);

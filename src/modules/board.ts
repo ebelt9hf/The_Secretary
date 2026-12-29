@@ -6,6 +6,7 @@ import type React from 'react';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import {
   getMapScrollSentinelElement,
+  addReaderNotesWithFlush,
   getReaderNoteElement,
   getSwimlaneBoardElement,
   setReaderActiveIdxStore,
@@ -2894,8 +2895,12 @@ async function renderChronologicalMapView(board: HTMLElement, items: BoardNoteRe
   const milestoneMap = new Map<string, { label: string; notes: BoardNoteRecord[] }>();
   const olderNotes: BoardNoteRecord[] = [];
 
+  const milestoneOfDate = new Map<string, { key: string; label: string }>();
   for (const n of allItems) {
-    const { key, label } = getMapMilestoneInfo(n.date, mapZoomLevel);
+    const date = n.date || '';
+    let milestone = milestoneOfDate.get(date);
+    if (!milestone) milestoneOfDate.set(date, milestone = getMapMilestoneInfo(date, mapZoomLevel));
+    const { key, label } = milestone;
     if (key === '__older__') {
       olderNotes.push(n);
     } else {
@@ -3365,8 +3370,11 @@ if (typeof window !== 'undefined') {
   boardWin().showBreadcrumbDropdown = showBreadcrumbDropdown;
 }
 
+let _readerScrollObserver: IntersectionObserver | null = null;
+
 function initReaderScrollObserver(totalNotes: number): void {
   if (typeof IntersectionObserver === 'undefined') return;
+  _readerScrollObserver?.disconnect();
 
   const appMain = getAppMainElement();
   const observer = new IntersectionObserver(entries => {
@@ -3390,9 +3398,14 @@ function initReaderScrollObserver(totalNotes: number): void {
     const card = getReaderNoteElement(idx);
     if (card) observer.observe(card);
   }
+  _readerScrollObserver = observer;
 }
 
 // ── Integrated Reader & Review Mode Renderer ────────────────────────────────
+// All notes at once would be a page with thousands of texts, which phones cannot hold.
+const READER_NOTES_AT_ONCE = 40;
+let _readerContentObserver: IntersectionObserver | null = null;
+
 async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRecord[]): Promise<void> {
   let targetItems = items.slice();
 
@@ -3454,16 +3467,30 @@ async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRe
     ? `${targetTypeLabel}: ${notesReaderTarget.value}`
     : t('notes.readerHeader');
 
+  const readerItems = (from: number, to: number) => sortedNotes.slice(from, to).map(n => ({
+    path: n.path,
+    title: n.title || t('common.untitledNote'),
+    date: n.date || '',
+    isDaily: isDailySummaryNote(n),
+  }));
+  let shownCount = Math.min(sortedNotes.length, READER_NOTES_AT_ONCE);
+  _readerContentObserver?.disconnect();
+  _readerContentObserver = null;
+
   _syncNotesBoardIfReact(board, {
     kind: 'reader',
     targetTitle,
     hasFilterTarget: Boolean(notesReaderTarget),
-    notes: sortedNotes.map(n => ({
-      path: n.path,
-      title: n.title || t('common.untitledNote'),
-      date: n.date || '',
-      isDaily: isDailySummaryNote(n),
-    })),
+    notes: readerItems(0, shownCount),
+    totalCount: sortedNotes.length,
+    onShowMore: () => {
+      const from = shownCount;
+      shownCount = Math.min(sortedNotes.length, from + READER_NOTES_AT_ONCE);
+      if (shownCount === from) return;
+      addReaderNotesWithFlush(readerItems(from, shownCount));
+      loadWhenVisible(from);
+      initReaderScrollObserver(shownCount);
+    },
     onScrollToNote: (idx) => scrollToReaderNote(idx),
     onEditNote: (path) => openNoteOverlayInEditMode(path),
     onClearFilter: () => clearNotesReaderTarget(),
@@ -3499,38 +3526,38 @@ async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRe
     }
   };
 
+  const readerObserver = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries, observer) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        const idx = parseInt(entry.target.getAttribute('data-reader-idx') || '', 10);
+        if (!isNaN(idx)) {
+          loadContentForIdx(idx);
+          observer.unobserve(entry.target);
+        }
+      }
+    }
+  }, { rootMargin: '400px 0px 400px 0px' });
+  _readerContentObserver = readerObserver;
+
+  function loadWhenVisible(from: number): void {
+    for (let idx = from; idx < shownCount; idx++) {
+      const cardEl = getReaderNoteElement(idx);
+      if (cardEl) readerObserver?.observe(cardEl);
+    }
+  }
+
   const initialBatch = Math.min(sortedNotes.length, 12);
   for (let idx = 0; idx < initialBatch; idx++) {
     await loadContentForIdx(idx);
   }
-
-  if (sortedNotes.length > initialBatch && typeof IntersectionObserver !== 'undefined') {
-    const readerObserver = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          const idx = parseInt(entry.target.getAttribute('data-reader-idx') || '', 10);
-          if (!isNaN(idx)) {
-            loadContentForIdx(idx);
-            readerObserver.unobserve(entry.target);
-          }
-        }
-      }
-    }, { rootMargin: '400px 0px 400px 0px' });
-
-    for (let idx = initialBatch; idx < sortedNotes.length; idx++) {
-      const cardEl = getReaderNoteElement(idx);
-      if (cardEl) {
-        cardEl.setAttribute('data-reader-idx', String(idx));
-        readerObserver.observe(cardEl);
-      }
-    }
-  }
+  if (_readerContentObserver !== readerObserver) return; // shown anew in the meantime
+  loadWhenVisible(initialBatch);
 
   setupBoardInteractions();
   if (typeof renderFilterBarChips === 'function') renderFilterBarChips();
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
   renderNotesBreadcrumbBar();
-  initReaderScrollObserver(sortedNotes.length);
+  initReaderScrollObserver(shownCount);
 }
 
 // ── Notes Scrollbar Timeline HUD & Today Indicator ──────────────────────────

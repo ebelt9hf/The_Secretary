@@ -234,11 +234,10 @@ describe('Note Window in Browser Environment', () => {
     };
 
     const targetNote = { id: 'target-note', path: 'notes/target.html', title: 'Target' };
-    const backlinks = await globalThis.getBacklinksForNote(targetNote);
+    const backlinks = await globalThis.getBacklinksForNote(targetNote, { isWaiting: true });
+    expect(globalThis.StorageAPI.readNoteContent).toHaveBeenCalledWith('notes/missing.html');
     expect(Array.isArray(backlinks)).toBe(true);
     expect(backlinks.length).toBe(0);
-    expect(globalThis.noteContentCache['notes/missing.html']).toBeDefined();
-    expect(globalThis.noteContentCache['notes/missing.html'].notFound).toBe(true);
   });
 
   it('closeNoteOverlay does not call renderInspectorPanel during final close save and always removes the Fermeture de la note progress dialog', async () => {

@@ -289,8 +289,20 @@ function isTopicLoadOutdated(load: unknown): boolean {
   return Boolean(load) && StorageAPI.isLoadOutdated(load);
 }
 
+const topicMemoryKeys = new Map<string, string>();
+
+/** Remembers the keys, because the boards need them for every note and workstream. */
 function sanitizeTopicMemoryKey(majorTopic: string | null | undefined): string {
   if (!majorTopic || typeof majorTopic !== 'string') return '';
+  const known = topicMemoryKeys.get(majorTopic);
+  if (known !== undefined) return known;
+  if (topicMemoryKeys.size > 5000) topicMemoryKeys.clear();
+  const key = makeTopicMemoryKey(majorTopic);
+  topicMemoryKeys.set(majorTopic, key);
+  return key;
+}
+
+function makeTopicMemoryKey(majorTopic: string): string {
   const clean = majorTopic.trim();
   if (!clean) return '';
   const normalized = clean
