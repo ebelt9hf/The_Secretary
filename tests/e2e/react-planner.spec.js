@@ -62,13 +62,12 @@ test.describe('React Planner Panel E2E', () => {
     await expect(page.locator('#planner-panel [data-react-planner-panel="true"]')).toBeVisible();
     await expect(page.locator('#planner-grid-body')).not.toBeEmpty();
 
-    const weekBtn = page.locator('#planner-panel .planner-view-switcher button').nth(3);
-    await weekBtn.click();
-    await expect(weekBtn).toHaveClass(/active/);
-
-    const threeDayBtn = page.locator('#planner-panel .planner-view-switcher button').nth(1);
-    await threeDayBtn.click();
-    await expect(threeDayBtn).toHaveClass(/active/);
+    const viewSelect = page.locator('#planner-view-select');
+    const days = page.locator('#planner-panel .planner-header-cell');
+    await viewSelect.selectOption('week');
+    await expect(days).toHaveCount(5);
+    await viewSelect.selectOption('3days');
+    await expect(days).toHaveCount(3);
 
     await page.locator('#planner-panel .planner-nav-next-btn').click();
     await page.locator('#planner-panel .today-btn').click();

@@ -143,6 +143,7 @@ export function getNextWorkingDay(date: Date | string, activeWorkingDays: number
 plWin().getNextWorkingDay = getNextWorkingDay;
 
 export function setPlannerViewMode(mode: PlannerShellState['viewMode']) {
+  const shownDays = getPlannerDaysToDisplay();
   plannerViewMode = mode;
   try { localStorage.setItem('secretaryPlannerViewMode', mode); } catch (e) { }
 
@@ -150,7 +151,9 @@ export function setPlannerViewMode(mode: PlannerShellState['viewMode']) {
   today.setHours(0, 0, 0, 0);
 
   if (mode === 'today') {
-    currentPlannerWeekStart = today;
+    // One of the days that were shown, and today if it was among them
+    const isTodayShown = !shownDays.length || shownDays.some(d => d.toDateString() === today.toDateString());
+    currentPlannerWeekStart = isTodayShown ? today : new Date(shownDays[0]);
   } else if (mode !== 'week') {
     // If the active week start matches the current week's Monday, default to today
     const currentWeekMon = new Date();

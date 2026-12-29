@@ -31,9 +31,9 @@ describe('Planner Header and Side Panel UI Elements', () => {
     }
   });
 
-  it('ensures planner-week-title does not have an excessive box-shadow in CSS', () => {
+  it('ensures planner-date-picker does not have an excessive box-shadow in CSS', () => {
     const cssContent = fs.readFileSync(path.resolve(__dirname, '../../css/app-planner.css'), 'utf8');
-    const weekTitleMatch = cssContent.match(/\.planner-week-title\s*\{([^}]+)\}/);
+    const weekTitleMatch = cssContent.match(/\.planner-date-picker\s*\{([^}]+)\}/);
     expect(weekTitleMatch).not.toBeNull();
     const rules = weekTitleMatch[1];
     expect(rules).not.toContain('0 12px 30px');
@@ -128,14 +128,12 @@ describe('Planner Header and Side Panel UI Elements', () => {
     // Verify redundant stats bar is no longer rendered in planner
     expect(document.querySelector('.planner-stats-bar')).toBeNull();
 
-    // Verify header layout: Date title, View switcher & compact View select on left, Nav group & More button on right
+    // Verify header layout: Date title with the View select over it on left, Nav group & More button on right
     const headerLeft = document.querySelector('.planner-header .planner-header-left');
     expect(headerLeft).not.toBeNull();
     const titleInLeft = headerLeft.querySelector('#planner-week-range-title');
-    const viewSwitcherInLeft = headerLeft.querySelector('.planner-view-switcher');
     const viewSelectInLeft = headerLeft.querySelector('.planner-view-select');
     expect(titleInLeft).not.toBeNull();
-    expect(viewSwitcherInLeft).not.toBeNull();
     expect(viewSelectInLeft).not.toBeNull();
 
     const navGroup = document.querySelector('.planner-header .planner-nav-group');

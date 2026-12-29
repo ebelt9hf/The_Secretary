@@ -59,7 +59,7 @@ test.describe('React Daily Review Footer E2E', () => {
     }
 
     await page.locator('#tab-planner').click();
-    await page.locator('#planner-panel .planner-view-btn', { hasText: 'Week' }).click();
+    await page.locator('#planner-view-select').selectOption('week');
     const reviewBtn = page.locator('#planner-panel button.planner-header-reviewed:not(.ooo-reviewed)').first();
     await expect(reviewBtn).toBeVisible();
     await reviewBtn.click();

@@ -357,8 +357,7 @@
   margin-bottom: 2px !important;
 }
 
-.dr-planner-qa-content .planner-nav-btn,
-.dr-planner-qa-content .planner-view-btn {
+.dr-planner-qa-content .planner-nav-btn {
   padding: 2px 6px !important;
   font-size: var(--font-size-caption) !important;
 }

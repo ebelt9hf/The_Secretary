@@ -305,7 +305,7 @@ export function populateTagEditor(
         updateTodoButtonsState();
         renderDropdown('');
       };
-      chip.addEventListener('pointerdown', handleTrigger);
+      chip.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') handleTrigger(e); });
       chip.addEventListener('mousedown', handleTrigger);
       return chip;
     }

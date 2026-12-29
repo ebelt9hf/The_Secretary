@@ -19,14 +19,14 @@ describe('Retrospective Header & Week Navigation Styling Parity', () => {
     'cs', 'de', 'en', 'es', 'fr', 'hu', 'it', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'tr', 'uk'
   ];
 
-  it('retro-week-title styling matches planner-week-title and removes misplaced drop-shadow', () => {
+  it('retro-week-title styling matches planner-date-picker and removes misplaced drop-shadow', () => {
     // Extract retro-week-title rule
     const retroMatch = collabCss.match(/\.retro-week-title\s*\{([^}]+)\}/);
     expect(retroMatch).toBeTruthy();
     const retroRule = retroMatch[1];
 
-    // Extract planner-week-title rule
-    const plannerMatch = plannerCss.match(/\.planner-week-title\s*\{([^}]+)\}/);
+    // Extract the rule for the frame around the planner's date
+    const plannerMatch = plannerCss.match(/\.planner-date-picker\s*\{([^}]+)\}/);
     expect(plannerMatch).toBeTruthy();
     const plannerRule = plannerMatch[1];
 

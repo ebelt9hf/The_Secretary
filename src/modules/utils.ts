@@ -3078,7 +3078,8 @@ export function makeTagChip(tag: string, options: MakeTagChipOptions = {}): HTML
     }
   };
 
-  chip.addEventListener('pointerdown', handleTrigger);
+  // A finger may only want to scroll the list. After a tap, "mousedown" follows.
+  chip.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') handleTrigger(e); });
   chip.addEventListener('mousedown', handleTrigger);
 
   return chip;

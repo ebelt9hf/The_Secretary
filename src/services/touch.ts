@@ -91,25 +91,51 @@ export function installLongPress(target: Document = document): () => void {
 }
 
 /**
- * The keyboard of an iPhone covers the page instead of making it smaller.
+ * The keyboard of an iPhone covers the page, or makes it smaller: that depends on the version of Safari.
  * The note editor uses these values to keep its tools above it (see css/app-phone.css).
  */
 export function installKeyboardSpace(): () => void {
   const viewport = window.visualViewport;
   if (!viewport) return () => {};
   const root = document.documentElement;
+  // The field that is typed in must not stay under the keyboard. The keyboard comes in several steps.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let shown = '';
+  const showField = (): void => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const field = document.activeElement;
+      if (root.classList.contains('keyboard-open') && field?.matches('.modal-overlay input, .modal-overlay textarea')) {
+        field.scrollIntoView?.({ block: 'center' });
+      }
+    }, 120);
+  };
+  // The height without keyboard, for the present width (it changes when the phone is turned)
+  let fullHeight = 0;
+  let width = 0;
   const update = (): void => {
     if (viewport.scale > 1.01) return; // zoomed in with two fingers
-    const isOpen = window.innerHeight - viewport.height > 120;
+    if (width !== window.innerWidth) fullHeight = 0;
+    width = window.innerWidth;
+    fullHeight = Math.max(fullHeight, window.innerHeight, viewport.height);
+    const isTyping = window.matchMedia('(pointer: coarse)').matches
+      && Boolean(document.activeElement?.matches('input, textarea, [contenteditable="true"]'));
+    const isOpen = window.innerHeight - viewport.height > 120 || (isTyping && fullHeight - viewport.height > 120);
     root.classList.toggle('keyboard-open', isOpen);
     root.style.setProperty('--visible-top', isOpen ? `${Math.round(viewport.offsetTop)}px` : '0px');
     root.style.setProperty('--visible-height', isOpen ? `${Math.round(viewport.height)}px` : '100dvh');
+    const height = root.style.getPropertyValue('--visible-height');
+    if (isOpen && height !== shown) showField();
+    shown = height;
   };
   viewport.addEventListener('resize', update);
+  document.addEventListener('focusin', showField);
   viewport.addEventListener('scroll', update);
   update();
   return () => {
     viewport.removeEventListener('resize', update);
+    clearTimeout(timer);
+    document.removeEventListener('focusin', showField);
     viewport.removeEventListener('scroll', update);
   };
 }
