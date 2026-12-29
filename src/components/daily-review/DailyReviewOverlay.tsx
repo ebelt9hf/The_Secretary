@@ -530,6 +530,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                   }
                 >
                   {view.step3NotePaneVisible ? <ChevronLeftIcon size={14} /> : <ChevronRightIcon size={14} />}
+                  <span className="dr-step3-toggle-label">{t('topbar.notes', 'Notes')}</span>
                 </button>
                 <div
                   ref={registerStep3NotesPaneRef}

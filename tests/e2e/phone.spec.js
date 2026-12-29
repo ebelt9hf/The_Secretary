@@ -145,3 +145,32 @@ test('the top bar names the screen and has the rest in a menu', async ({ page })
   await expect(page.locator('.phone-screen-title')).toHaveText('Preferences');
   await expect.poll(() => cutOff(page)).toEqual([]);
 });
+
+test('delegated tasks are cards that fit on the screen', async ({ page }) => {
+  await page.evaluate(() => { Object.assign(todosManifest[0], { owner: 'Anna Kurz', delegatedTo: 'Anna Kurz', delegatedDate: '2026-12-20' }); });
+  await page.locator('#tab-todos-mode').tap();
+  const card = page.locator('.delegated-task-row').first();
+  await expect(card).toBeVisible();
+  const bar = await card.locator('.delegated-timeline-col').boundingBox();
+  expect(bar.x + bar.width).toBeLessThanOrEqual(390);
+  await expect.poll(() => cutOff(page)).toEqual([]);
+  await card.locator('.btn-delegated-action').last().tap();
+  await expect(page.locator('.btn-save:visible').first()).toBeVisible();
+});
+
+test('the daily review shows the list of notes, then one note', async ({ page }) => {
+  await page.evaluate(() => startDailyReview());
+  const closeGuide = () => page.locator('.dr-tour-close').tap({ timeout: 1500 }).catch(() => {});
+  await closeGuide();
+  await page.locator('#btn-dr-start').tap();
+  await page.locator('#btn-dr-next').tap();
+  await closeGuide();
+  const note = page.locator('.dr-note-item-btn').first();
+  await expect(page.locator('#dr-step3-note-pane')).toBeHidden();
+  await note.tap();
+  await expect(page.locator('#dr-step3-note-pane')).toBeVisible();
+  await expect(note).toBeHidden();
+  await expect.poll(() => cutOff(page)).toEqual([]);
+  await page.locator('#btn-dr-step3-note-toggle').tap();
+  await expect(note).toBeVisible();
+});

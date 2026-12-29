@@ -3440,7 +3440,7 @@ declare global {
       forgetRoutedStash?: (modalId: string) => void;
       startBatchPerfectNotes?: () => Promise<void> | void;
       cancelBatchPerfectNotes?: () => void;
-      toggleStep3EditorPane?: () => void;
+      toggleStep3EditorPane?: (forceVisible?: boolean | null) => void;
       switchIntegratedTab?: (tab: 'A' | 'B' | 'C' | 'original' | 'scratchpad' | string) => void;
       switchToRawEditor?: () => void;
       formatProposal?: (cmd: string) => void;
@@ -3590,7 +3590,7 @@ declare global {
       forgetRoutedStash?: (modalId: string) => void;
       startBatchPerfectNotes?: () => Promise<void> | void;
       cancelBatchPerfectNotes?: () => void;
-      toggleStep3EditorPane?: () => void;
+      toggleStep3EditorPane?: (forceVisible?: boolean | null) => void;
       switchIntegratedTab?: (tab: 'A' | 'B' | 'C' | 'original' | 'scratchpad' | string) => void;
       switchToRawEditor?: () => void;
       formatProposal?: (cmd: string) => void;
