@@ -45857,6 +45857,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Bulut Kasası Kurulumu",
       "uk": "Налаштування хмарного сховища"
     },
+    "sync.inviteCodeUsed": {
+      "cs": "Tento kód pozvánky již použil někdo jiný. Požádejte o nový.",
+      "de": "Dieser Einladungscode wurde bereits von jemand anderem verwendet. Bitte fragen Sie nach einem neuen.",
+      "en": "Someone else has already used this invite code. Please ask for a new one.",
+      "es": "Otra persona ya ha usado este código de invitación. Solicite uno nuevo.",
+      "fr": "Ce code d'invitation a déjà été utilisé par quelqu'un d'autre. Demandez-en un nouveau.",
+      "hu": "Ezt a meghívókódot már valaki más felhasználta. Kérjen egy újat.",
+      "it": "Questo codice di invito è già stato usato da un'altra persona. Chiedine uno nuovo.",
+      "nl": "Deze uitnodigingscode is al door iemand anders gebruikt. Vraag een nieuwe aan.",
+      "pl": "Ktoś inny użył już tego kodu zaproszenia. Poproś o nowy.",
+      "pt": "Este código de convite já foi usado por outra pessoa. Peça um novo.",
+      "ro": "Acest cod de invitație a fost deja folosit de altcineva. Cereți unul nou.",
+      "ru": "Этот код приглашения уже использовал кто-то другой. Попросите новый.",
+      "sv": "Någon annan har redan använt den här inbjudningskoden. Be om en ny.",
+      "tr": "Bu davet kodunu başka biri zaten kullandı. Lütfen yeni bir kod isteyin.",
+      "uk": "Цей код запрошення вже використав хтось інший. Попросіть новий."
+    },
     "sync.invalidInviteCode": {
       "cs": "Neplatný kód pozvánky. Zkontrolujte prosím kód nebo připojte svůj vlastní bezplatný projekt Firebase.",
       "de": "Ungültiger Einladungscode. Bitte überprüfen Sie Ihren Code oder verbinden Sie Ihr eigenes kostenloses Firebase-Projekt.",

@@ -257,7 +257,7 @@ export interface FirebaseBridgeApi {
   signOut: () => Promise<void>;
   sendPasswordReset?: (email: string) => Promise<void>;
   checkInviteCode?: (code: string) => Promise<{ valid?: boolean; reason?: string } | null>;
-  joinWithInvite?: (userId: string, code: string) => Promise<void>;
+  joinWithInvite?: (userId: string, code: string) => Promise<boolean>;
   listenVaultIndex?: (
     userId: string,
     onData: (data: Record<string, FirebaseNoteRecord> | null) => void,

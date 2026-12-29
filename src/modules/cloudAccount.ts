@@ -1187,7 +1187,9 @@ export async function submitCloudSyncSetup({
     console.error('[CloudSync] Setup failed:', err);
     const code = getErrorCode(err);
     const msg = getErrorMessage(err) || code || String(err || '');
-    if (code === 'vault-unreadable' || code === 'vault-not-saved') {
+    if (code === 'invite-used') {
+      setCloudSyncStep('invite', { subMode: 'connect' }); // the account exists by now
+    } else if (code === 'vault-unreadable' || code === 'vault-not-saved') {
       showCloudSyncDiagnosticError('network', msg);
     } else if (msg.includes('passphrase') || msg.includes('decrypt') || msg.includes('Incorrect') || msg.includes('MAC') || msg.includes('cipher')) {
       showCloudSyncDiagnosticError('passphrase', msg);
