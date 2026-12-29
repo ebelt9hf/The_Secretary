@@ -64,4 +64,9 @@ describe('Database rules for invited accounts', () => {
     expect(rules.invite_codes['.read']).toBeUndefined();
     expect(rules.members['.read']).toBeUndefined();
   });
+
+  it('leaves no other place where an account without an invite can store data', () => {
+    const open = Object.entries(rules).filter(([, node]) => [node, ...Object.values(node)].some((part) => part?.['.write']));
+    expect(open.map(([name]) => name).sort()).toEqual(['members', 'users']);
+  });
 });
