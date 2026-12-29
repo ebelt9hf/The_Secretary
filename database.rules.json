@@ -12,6 +12,14 @@
         ".write": false
       }
     },
+    "members": {
+      // The invite code each account joined with. Saved only if the code exists and is active.
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && (!data.exists() || !newData.exists())",
+        ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9-]{4,64}$/) && (root.child('invite_codes').child(newData.val()).val() === true || root.child('invite_codes').child(newData.val()).val() === 'active' || (root.child('invite_codes').child(newData.val()).hasChildren() && root.child('invite_codes').child(newData.val()).child('active').val() !== false))"
+      }
+    },
     "pairing_codes": {
       "$code": {
         // Pairing codes are short-lived tokens used to connect devices.
@@ -38,10 +46,11 @@
     },
     "users": {
       "$uid": {
-        // MODE 1: Free Beta / Open Access Mode (Default):
-        // Each authenticated user has full access to their own zero-knowledge encrypted vault:
+        // MODE 1: Invited users (default):
+        // Everyone can read their own encrypted vault. A new vault needs an accepted invite code (see members),
+        // vaults that already exist stay writable.
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && auth.uid === $uid && (data.exists() || root.child('members').child($uid).exists())"
 
         // MODE 2: Paid / Gated Subscription Mode (Uncomment when you want to enforce paywall):
         // ".read": "auth != null && auth.uid === $uid && (root.child('subscribers').child($uid).child('status').val() === 'active' || root.child('config').child('isFreeBeta').val() === true)",

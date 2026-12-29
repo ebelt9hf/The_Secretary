@@ -170,6 +170,7 @@ export const FirebaseBridge = {
   async deleteUserData(userId) {
     if (!this.db || !userId) return false;
     await remove(ref(this.db, `users/${userId}`));
+    await remove(ref(this.db, `members/${userId}`)).catch(() => {});
     return true;
   },
 
@@ -420,6 +421,7 @@ export const FirebaseBridge = {
     if (!normalized) {
       return { valid: false, reason: 'empty' };
     }
+    if (/[.#$[\]/]/.test(normalized)) return { valid: false, reason: 'not_found' }; // no such key in Firebase
     if (!this.db) {
       return { valid: false, reason: 'no_db' };
     }
@@ -444,6 +446,12 @@ export const FirebaseBridge = {
       console.warn('FirebaseBridge.checkInviteCode failed:', err);
       return { valid: false, error: err };
     }
+  },
+
+  /** Shows the server the invite code, which its rules ask for before a new vault. Refused if the account did so before. */
+  async joinWithInvite(userId, code) {
+    if (!this.db || !userId || !code) return;
+    await set(ref(this.db, `members/${userId}`), code).catch(() => {});
   },
 
   async getAllNotes(userId, timeoutMs = 25000) {

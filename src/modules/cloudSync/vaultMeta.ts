@@ -161,6 +161,8 @@ export const vaultMetaPart = definePart({
     try {
       const bridge = this._getBridge();
       if (!bridge) throw new Error('Firebase is not connected');
+      const inviteCode = this.isEtienneFirebase() ? this.getInviteCode() : null;
+      if (inviteCode) await bridge.joinWithInvite?.(userId, inviteCode);
       isCreated = await bridge.createVaultMeta(userId, vaultMeta);
     } catch (e) {
       throw this._vaultError('vault-not-saved', 'sync.vaultCheckFailed', e);

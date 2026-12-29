@@ -257,6 +257,7 @@ export interface FirebaseBridgeApi {
   signOut: () => Promise<void>;
   sendPasswordReset?: (email: string) => Promise<void>;
   checkInviteCode?: (code: string) => Promise<{ valid?: boolean; reason?: string } | null>;
+  joinWithInvite?: (userId: string, code: string) => Promise<void>;
   listenVaultIndex?: (
     userId: string,
     onData: (data: Record<string, FirebaseNoteRecord> | null) => void,
@@ -318,7 +319,6 @@ export interface FirebaseGlobalScope {
   __secretaryEventBus?: { emit?: (eventName: string, payload?: unknown) => void };
   __SECRETARY_APP_VERSION__?: string;
   DEFAULT_FIREBASE_CONFIG?: FirebaseConfigShape | null;
-  ETIENNE_VALID_INVITE_CODES?: string[];
   FirebaseBridge?: FirebaseBridgeApi | null;
   BroadcastChannel?: typeof BroadcastChannel;
   scheduleVaultListsReload?: () => void;
