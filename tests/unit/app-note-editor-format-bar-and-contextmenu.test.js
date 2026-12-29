@@ -36,8 +36,8 @@ describe('Note Editor Format Bar & Context Menu Resolution', () => {
   });
 
   it('ensures edit-textarea does not intercept contextmenu so native Copy/Paste is available', () => {
-    const jsPath = path.resolve(__dirname, '../../src/modules/overlay.ts');
-    const jsContent = fs.readFileSync(jsPath, 'utf8');
+    const editorDir = path.resolve(__dirname, '../../src/modules/noteEditor');
+    const jsContent = fs.readdirSync(editorDir).map((file) => fs.readFileSync(path.join(editorDir, file), 'utf8')).join('\n');
 
     // edit-textarea should not have a contextmenu listener that calls showEditorContextMenu
     const hasEditTaContextMenu = /document\.getElementById\(['"]edit-textarea['"]\)\?\.addEventListener\(['"]contextmenu['"]/.test(jsContent);
@@ -45,7 +45,7 @@ describe('Note Editor Format Bar & Context Menu Resolution', () => {
   });
 
   it('ensures selection floating toolbar includes all formats (checklist, blockquote, etc.) with localized tooltips', async () => {
-    const jsPath = path.resolve(__dirname, '../../src/modules/overlay.ts');
+    const jsPath = path.resolve(__dirname, '../../src/modules/noteEditor/floatingToolbar.ts');
     const jsContent = fs.readFileSync(jsPath, 'utf8');
 
     // Check that showFloatingFormatToolbarForSelection includes checklist and blockquote
