@@ -2868,33 +2868,25 @@ const AIChatController = {
             }
 
             const proposedManagerName = props.reportsTo || props.reports_to || props.manager;
-            if (proposedManagerName !== undefined) {
-              if (!proposedManagerName) {
-                colRecord.reportsTo = '';
-                colRecord.managerId = '';
-              } else {
-                const managerId = (typeof resolveColleagueId === 'function')
-                  ? resolveColleagueId(proposedManagerName, { allowCreate: true, allowMe: true })
-                  : '';
-                if (managerId) {
-                  colRecord.reportsTo = proposedManagerName;
-                  colRecord.managerId = managerId;
-                  
-                  let teamRecord = colleaguesDb.teams.find(t => t.managerId === managerId);
-                  if (!teamRecord) {
-                    const managerLabel = (typeof getColleagueLabelById === 'function')
-                      ? getColleagueLabelById(managerId, proposedManagerName)
-                      : proposedManagerName;
-                    const newTeamId = 'team-' + managerId.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                    teamRecord = {
-                      id: newTeamId,
-                      name: `Team ${managerLabel}`,
-                      managerId: managerId
-                    };
-                    colleaguesDb.teams.push(teamRecord);
-                  }
-                  colRecord.teamId = teamRecord.id;
+            if (proposedManagerName) {
+              const managerId = (typeof resolveColleagueId === 'function')
+                ? resolveColleagueId(proposedManagerName, { allowCreate: true, allowMe: true })
+                : '';
+              if (managerId) {
+                let teamRecord = colleaguesDb.teams.find(t => t.managerId === managerId);
+                if (!teamRecord) {
+                  const managerLabel = (typeof getColleagueLabelById === 'function')
+                    ? getColleagueLabelById(managerId, proposedManagerName)
+                    : proposedManagerName;
+                  const newTeamId = 'team-' + managerId.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                  teamRecord = {
+                    id: newTeamId,
+                    name: `Team ${managerLabel}`,
+                    managerId: managerId
+                  };
+                  colleaguesDb.teams.push(teamRecord);
                 }
+                colRecord.teamId = teamRecord.id;
               }
             }
 

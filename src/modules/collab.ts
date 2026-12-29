@@ -736,9 +736,13 @@ function ensureColleaguesDbShape(raw: unknown): ColleaguesDbState {
   const meLabel = getDefaultMeLabel();
   const base = (raw && typeof raw === 'object') ? (raw as Record<string, unknown>) : {};
   const rawMe = (base.me && typeof base.me === 'object') ? (base.me as Record<string, unknown>) : {};
+  // What a newer version of the app added is kept. Managers come from the team, so an old copy of them is left out.
+  const known = ({ managerId, reportsTo, ...rest }: Record<string, unknown>) => rest;
   const next: ColleaguesDbState = {
-    version: 1,
+    ...base,
+    version: Number(base.version) || 1,
     me: {
+      ...known(rawMe),
       id: 'me',
       label: normalizeColleagueLabel(rawMe.label ? rawMe.label : meLabel) || meLabel,
       teamId: rawMe.teamId ? String(rawMe.teamId).trim() : 'team-my-own-team',
@@ -746,6 +750,7 @@ function ensureColleaguesDbShape(raw: unknown): ColleaguesDbState {
     },
     colleagues: [],
     teams: Array.isArray(base.teams) ? base.teams.map((tItem: Record<string, unknown>) => ({
+      ...tItem,
       id: String(tItem.id).trim(),
       name: String(tItem.name).trim(),
       managerId: String(tItem.managerId || '').trim()
@@ -764,6 +769,7 @@ function ensureColleaguesDbShape(raw: unknown): ColleaguesDbState {
     if (seen.has(id)) return;
     seen.add(id);
     next.colleagues.push({
+      ...known(item),
       id,
       label,
       teamId: item.teamId ? String(item.teamId).trim() : 'team-other-bucket',
@@ -850,6 +856,7 @@ function reindexColleaguesDb(): void {
   });
 
   const meRecord: CollabColleagueRecord = {
+    ...colleaguesDb.me,
     id: 'me',
     label: normalizeColleagueLabel(colleaguesDb.me && colleaguesDb.me.label ? colleaguesDb.me.label : getDefaultMeLabel()) || getDefaultMeLabel(),
     teamId: colleaguesDb.me && colleaguesDb.me.teamId ? String(colleaguesDb.me.teamId).trim() : 'team-my-own-team',
@@ -873,6 +880,7 @@ function reindexColleaguesDb(): void {
     if (!id || !label || seen.has(id)) return;
     seen.add(id);
     const rec: CollabColleagueRecord = {
+      ...item,
       id,
       label,
       teamId: item.teamId ? String(item.teamId).trim() : 'team-other-bucket',
@@ -1255,9 +1263,10 @@ function buildCanonicalColleagueSet(): { canonical: CollabColleagueRecord[]; idR
 
     const existing = canonicalByKey.get(key);
     if (!existing) {
-      const rec: CollabColleagueRecord = { 
-        id, 
-        label, 
+      const rec: CollabColleagueRecord = {
+        ...item,
+        id,
+        label,
         teamId: item.teamId ? String(item.teamId).trim() : 'team-other-bucket',
         secondManagerId: item.secondManagerId || ''
       };
@@ -1271,7 +1280,9 @@ function buildCanonicalColleagueSet(): { canonical: CollabColleagueRecord[]; idR
     if (item.teamId && item.teamId !== 'team-other-bucket') {
       existing.teamId = String(item.teamId).trim();
     }
-    if (!existing.secondManagerId) existing.secondManagerId = item.secondManagerId || '';
+    for (const [field, value] of Object.entries(item)) {
+      if (!existing[field]) existing[field] = value;
+    }
     idRemap.set(id, existing.id);
   });
 
