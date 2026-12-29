@@ -717,7 +717,7 @@ function selectAutocompleteItem(idx: number): void {
     } else if (item.value.startsWith('{todo:')) {
       const priority = escA(item.value.split(':')[1].split('|')[0] || 'Medium');
       todoId = typeof generateTodoId === 'function' ? generateTodoId() : 'todo-' + Math.random().toString(36).slice(2, 9);
-      htmlToInsert = `<span class="note-todo note-todo-draft" data-todo-id="${todoId}" data-todo-priority="${priority}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${priority}</span><span class="todo-urgency-options"><span class="todo-urgency-opt">High</span><span class="todo-urgency-opt">Medium</span><span class="todo-urgency-opt">Low</span></span></span></span><span class="note-todo-text" contenteditable="true">Todo Title</span></span>`;
+      htmlToInsert = `<span class="note-todo note-todo-draft" data-todo-id="${todoId}" data-todo-priority="${priority}" contenteditable="false"><span class="todo-urgency-label" contenteditable="false">todo urgency: <span class="todo-urgency-value-wrapper"><span class="todo-urgency-value">${priority}</span><span class="todo-urgency-options"><span class="todo-urgency-opt">High</span><span class="todo-urgency-opt">Medium</span><span class="todo-urgency-opt">Low</span></span></span></span><span class="note-todo-text" contenteditable="true">${escH(t('todo.newTodo'))}</span></span>`;
     } else if (item.value.startsWith('!decision')) {
       let status = 'active';
       if (item.value.includes(':')) {
@@ -726,7 +726,7 @@ function selectAutocompleteItem(idx: number): void {
       status = status.replace(/[^a-zA-Z]/g, '');
       const badgeText = `!decision:${status}`;
       const badgeHTML = `<strong class="pill-decision pill-decision-${status}" contenteditable="false">${badgeText}</strong>`;
-      htmlToInsert = `<span class="note-decision-wrapper note-decision-draft" data-decision-status="${status}" data-decision-text="" contenteditable="false">${badgeHTML} <span class="note-decision-text" contenteditable="true">Decision Title</span></span>`;
+      htmlToInsert = `<span class="note-decision-wrapper note-decision-draft" data-decision-status="${status}" data-decision-text="" contenteditable="false">${badgeHTML} <span class="note-decision-text" contenteditable="true">${escH(t('editor.newDecision'))}</span></span>`;
       isDecision = true;
     } else if (item.value.trim().startsWith('@') || item.value.trim().startsWith('@"')) {
       const cleanName = item.value.trim().replace(/^@"?|"?$/g, '');
@@ -808,7 +808,10 @@ function selectAutocompleteItem(idx: number): void {
           }, 50);
         }
       } else {
-        const textNode = document.createTextNode(item.value);
+        // The browser would drop a normal space at the end of the line
+        const before = range.startContainer.nodeType === Node.TEXT_NODE ? (range.startContainer.textContent || '').slice(0, range.startOffset) : '';
+        const space = autocompleteType === 'done-start' && /!done$/i.test(before) ? ' ' : '';
+        const textNode = document.createTextNode(space + item.value.replace(/ $/, '\u00A0'));
         range.insertNode(textNode);
         
         sel.removeAllRanges();

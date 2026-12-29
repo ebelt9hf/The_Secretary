@@ -1,5 +1,8 @@
 // The keyboard shortcuts of the editor.
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
+import { breakLineAfterMarker } from './noteMarkers';
+import { hasContent } from './selectedText';
+import { breakLineInCode } from './textBlocks';
 import { updateToolbarActiveStates } from './toolbar';
 import { handleRichTextInputShortcuts } from './typingShortcuts';
 import { zoomEditor } from './zoom';
@@ -52,22 +55,11 @@ export function handleEditorKeydown(e: KeyboardEvent): void {
         
         // 0. Enter inside code block (<pre>)
         const codePre = node?.closest?.('pre');
-        if (codePre && codePre.parentNode) {
-          const text = codePre.textContent || '';
-          if (text.endsWith('\n\n') || text.trim() === '') {
-            e.preventDefault();
-            const p = document.createElement('p');
-            p.innerHTML = '<br>';
-            codePre.parentNode.insertBefore(p, codePre.nextSibling);
-            const newRange = document.createRange();
-            newRange.selectNodeContents(p);
-            newRange.collapse(true);
-            selection.removeAllRanges();
-            selection.addRange(newRange);
-            p.focus();
-            ta.dispatchEvent(new Event('input', { bubbles: true }));
-            return;
-          }
+        if (codePre && ta.contains(codePre)) {
+          e.preventDefault();
+          breakLineInCode(codePre as HTMLElement);
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+          return;
         }
 
         // 1. Enter inside colleague text (.pill-mention) -> close element (put cursor after it)
@@ -92,7 +84,7 @@ export function handleEditorKeydown(e: KeyboardEvent): void {
 
         // 2. Enter inside marked text (<mark>, <code>, etc.) -> close / end the format (type clean text next)
         const markOrInlineFmt = node?.closest?.('mark, code, strong, em, strike, u, a');
-        if (markOrInlineFmt) {
+        if (markOrInlineFmt && !node?.closest('h1, h2, h3, h4, h5, h6, td, th')) {
           e.preventDefault();
           
           let p = markOrInlineFmt.closest('p, li, h1, h2, h3, div');
@@ -121,7 +113,7 @@ export function handleEditorKeydown(e: KeyboardEvent): void {
             }
           });
           
-          if (nextBlock.innerHTML.trim() === '') {
+          if (!hasContent(nextBlock)) {
             nextBlock.innerHTML = '<br>';
           }
           
@@ -179,13 +171,13 @@ export function handleEditorKeydown(e: KeyboardEvent): void {
           const nextBlock = document.createElement('p');
           nextBlock.appendChild(fragment);
           
-          if (nextBlock.innerHTML.trim() === '') {
+          if (!hasContent(nextBlock)) {
             nextBlock.innerHTML = '<br>';
           }
           
           header.parentNode?.insertBefore(nextBlock, header.nextSibling);
           
-          if (header.innerHTML.trim() === '') {
+          if (!hasContent(header)) {
             header.innerHTML = '<br>';
           }
           
@@ -280,19 +272,8 @@ export function handleRichEditorKeydown(e: KeyboardEvent): void {
     const wrapper = target.closest('.note-todo, .note-decision-wrapper');
     if (!wrapper) return;
 
-    const p = document.createElement('p');
-    p.innerHTML = '<br>';
-    wrapper.insertAdjacentElement('afterend', p);
-
-    const range = document.createRange();
-    const selection = window.getSelection();
-    range.setStart(p, 0);
-    range.setEnd(p, 0);
-    if (selection) {
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
-    p.focus();
+    const editorEl = wrapper.parentElement?.closest<HTMLElement>('[contenteditable="true"]');
+    if (editorEl) breakLineAfterMarker(wrapper as HTMLElement, editorEl);
 
     const ta = getMainEditorElement();
     if (ta) ta.dispatchEvent(new Event('input', { bubbles: true }));

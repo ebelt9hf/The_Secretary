@@ -14,6 +14,8 @@ export const noteEditorRepository = createStateRepository<UiValues['noteEditor']
     summaryProposal: null,
     isReloadBannerVisible: false,
     isConflictBannerVisible: false,
+    linkedImageCount: 0,
+    isCodeBlocked: false,
     isValidateVisible: false,
     isViewMode: false,
     isExternalLocked: false,

@@ -4,10 +4,12 @@ import { getContainerElement, getMainEditorElement, getTodoLinkButtonElement } f
 import { noteEditorOverlaysStoreBridge } from '../../store/noteEditorOverlaysStore';
 import type { TodoLinkPickerItem } from '../../types/secretary';
 import { renderInspectorPanel } from './inspector';
+import { markSelection } from './noteMarkers';
 import { _renderPlannerBlocksForNote } from './plannerBlocks';
 import { addTagPill, readTagEditor } from './tagEditor';
-import { todoTagText, updateTodoButtonsState } from './todoMarkers';
+import { applyTodoPriorityToMarker, createTodoMarker, todoTagText, updateTodoButtonsState } from './todoMarkers';
 import type { OverlayNoteRecord, OverlayTodoRecord } from './types';
+import { saveUndoState } from './undo';
 
 declare const currentNote: OverlayNoteRecord | null | undefined;
 declare const todosManifest: OverlayTodoRecord[];
@@ -20,7 +22,6 @@ declare function syncPlannerAssociationsFromNote(noteId: string, linkedIdsOrOpts
 declare function insertAtCursor(textOrEditor: HTMLElement | string | Node, text?: string): void;
 
 let _savedTodoRange: Range | null = null;
-let _savedTodoText = '';
 
 export function showLinkTodoPicker(event?: Event): void {
   const overlaysBridge = noteEditorOverlaysStoreBridge;
@@ -32,10 +33,8 @@ export function showLinkTodoPicker(event?: Event): void {
   const selection = window.getSelection();
   if (selection && selection.rangeCount > 0) {
     _savedTodoRange = selection.getRangeAt(0).cloneRange();
-    _savedTodoText = _savedTodoRange.toString().trim();
   } else {
     _savedTodoRange = null;
-    _savedTodoText = '';
   }
 
   const evtTarget = event ? ((event.currentTarget as HTMLElement | null) || (event.target as HTMLElement | null)) : null;
@@ -85,52 +84,32 @@ export async function insertLinkedTodo(todo: OverlayTodoRecord): Promise<void> {
   const isRich = ta.contentEditable === 'true';
 
   if (isRich) {
-    let range = _savedTodoRange;
     const selection = window.getSelection();
-    if (!range && selection && selection.rangeCount > 0) {
-      const activeRange = selection.getRangeAt(0);
-      if (ta.contains(activeRange.commonAncestorContainer)) {
-        range = activeRange;
-      }
+    const range = _savedTodoRange && ta.contains(_savedTodoRange.commonAncestorContainer) ? _savedTodoRange : document.createRange();
+    if (range !== _savedTodoRange) range.selectNodeContents(ta);
+    // The task keeps its own title, so it follows the selected text
+    range.collapse(false);
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    _savedTodoRange = null;
+
+    saveUndoState(ta);
+    const [textEl] = await markSelection(ta, todo.title || t('llm.todo'), () => {
+      const created = createTodoMarker(todo.id, priority, status);
+      applyTodoPriorityToMarker(created.marker, priority, '', status);
+      return created;
+    });
+    const marker = textEl?.closest('.note-todo');
+    if (marker) {
+      const space = document.createTextNode('\u00A0');
+      marker.after(space);
+      selection?.collapse(space, 1);
     }
-    if (!range) {
-      range = document.createRange();
-      range.selectNodeContents(ta);
-      range.collapse(false);
-    }
-    if (range) {
-      if (selection) {
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-
-      const span = document.createElement('span');
-      span.className = 'note-todo';
-      span.dataset.todoId = todo.id;
-      span.dataset.todoPriority = priority;
-      if (status) span.dataset.todoStatus = status;
-      span.setAttribute('contenteditable', 'false');
-
-      const textSpan = document.createElement('span');
-      textSpan.className = 'note-todo-text';
-      textSpan.setAttribute('contenteditable', 'true');
-      textSpan.textContent = _savedTodoText || todo.title || t('llm.todo');
-
-      span.appendChild(textSpan);
-
-      range.deleteContents();
-      range.insertNode(span);
-      
-      _savedTodoRange = null;
-      _savedTodoText = '';
-      
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-    }
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
   } else {
-    const todoSyntax = `{todo:${priority}:${todo.id}${status ? `:${status}` : ''}|${_savedTodoText || todo.title || 'Todo'}}`;
+    const todoSyntax = `{todo:${priority}:${todo.id}${status ? `:${status}` : ''}|${todo.title || 'Todo'}}`;
     insertAtCursor(ta, todoSyntax);
     _savedTodoRange = null;
-    _savedTodoText = '';
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
 

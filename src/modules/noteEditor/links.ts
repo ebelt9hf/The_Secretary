@@ -16,6 +16,11 @@ let _linkHoverHideTimer: ReturnType<typeof setTimeout> | null = null;
 let _linkHoverShowTimer: ReturnType<typeof setTimeout> | null = null;
 let _activeHoverLink: HTMLElement | null = null;
 
+/** "example.com" alone would be an address within the app. */
+export function completeUrl(url: string): string {
+  return /^[\w-]+(\.[\w-]+)+([/?#:]|$)/.test(url) ? `https://${url}` : url;
+}
+
 export function openExternalLink(url: string): void {
   if (!url) return;
   try {
@@ -72,8 +77,7 @@ export async function editLinkElement(linkEl: Element | null, editorEl: HTMLElem
   hideEditorLinkHoverMenu();
   const newUrl = await showPromptDialog(typeof t === 'function' ? t('editor.editLink') || 'Edit Link:' : 'Edit Link:', currentUrl);
   if (newUrl && newUrl.trim()) {
-    let finalUrl = newUrl.trim();
-    if (/^www\./i.test(finalUrl)) finalUrl = 'https://' + finalUrl;
+    const finalUrl = completeUrl(newUrl.trim());
     linkEl.setAttribute('href', finalUrl);
     if (linkEl.textContent === currentUrl) {
       linkEl.textContent = finalUrl;

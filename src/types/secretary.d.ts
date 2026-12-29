@@ -355,6 +355,8 @@ export interface UiValues {
     summaryProposal: { index: number; body: string } | null;
     isReloadBannerVisible: boolean;
     isConflictBannerVisible: boolean;
+    linkedImageCount: number;
+    isCodeBlocked: boolean;
     isValidateVisible: boolean;
     // Agent D's own keys.
     isViewMode: boolean;
@@ -4171,9 +4173,11 @@ export interface EditorImageOverlayState {
   widthPx: number;
   quality: string;
   hasCaption: boolean;
+  isInline: boolean;
   onApplyWidth: (width: number) => void;
   onPresetPercent: (pct: number) => void;
   onToggleCaption: () => void;
+  onToggleInline: () => void;
   onChangeQuality: (quality: string) => void | Promise<void>;
   onDelete: () => void;
   onCornerMouseDown: (corner: 'nw' | 'ne' | 'sw' | 'se', clientX: number, clientY: number) => void;
@@ -4294,7 +4298,7 @@ export interface TurndownServiceInstance {
 }
 
 export interface TurndownServiceConstructor {
-  new (options?: { codeBlockStyle?: string; bulletListMarker?: string }): TurndownServiceInstance;
+  new (options?: { headingStyle?: string; codeBlockStyle?: string; bulletListMarker?: string }): TurndownServiceInstance;
 }
 
 export interface TurndownPluginGfmApi {

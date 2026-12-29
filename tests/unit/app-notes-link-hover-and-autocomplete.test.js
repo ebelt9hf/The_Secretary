@@ -713,27 +713,17 @@ describe('Notes Editor Link Hover Menu & Note Linking Autocomplete', () => {
       document.body.appendChild(editor);
       editor.focus();
 
-      formatRichTextInEditor(editor, 'h1');
-      expect(document.execCommand).toHaveBeenCalledWith('formatBlock', false, '<h1>');
-
-      formatRichTextInEditor(editor, 'h2');
-      expect(document.execCommand).toHaveBeenCalledWith('formatBlock', false, '<h2>');
-
-      formatRichTextInEditor(editor, 'blockquote');
-      expect(document.execCommand).toHaveBeenCalledWith('formatBlock', false, '<blockquote>');
-
-      formatRichTextInEditor(editor, 'ul');
-      expect(document.execCommand).toHaveBeenCalledWith('insertUnorderedList', false);
-
-      formatRichTextInEditor(editor, 'ol');
-      expect(document.execCommand).toHaveBeenCalledWith('insertOrderedList', false);
-
-      formatRichTextInEditor(editor, 'h3');
-      expect(document.execCommand).toHaveBeenCalledWith('formatBlock', false, '<h3>');
-
-      formatRichTextInEditor(editor, 'clear');
-      expect(document.execCommand).toHaveBeenCalledWith('removeFormat', false);
-      expect(document.execCommand).toHaveBeenCalledWith('formatBlock', false, '<p>');
+      const text = editor.querySelector('p').firstChild;
+      window.getSelection().collapse(text, 3);
+      for (const [cmd, html] of [
+        ['h1', '<h1>Sample Text</h1>'], ['h2', '<h2>Sample Text</h2>'], ['blockquote', '<blockquote>Sample Text</blockquote>'],
+        ['ul', '<blockquote><ul><li>Sample Text</li></ul></blockquote>'], ['h3', '<blockquote><h3>Sample Text</h3></blockquote>'],
+        ['p', '<p>Sample Text</p>'], ['ol', '<ol><li>Sample Text</li></ol>'], ['h3', '<h3>Sample Text</h3>'], ['clear', '<p>Sample Text</p>'],
+      ]) {
+        formatRichTextInEditor(editor, cmd);
+        expect([cmd, editor.innerHTML]).toEqual([cmd, html]);
+        expect(window.getSelection().anchorNode).toBe(text);
+      }
 
       editor.remove();
     });

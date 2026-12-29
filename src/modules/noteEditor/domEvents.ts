@@ -1,4 +1,5 @@
 // Connects the elements of the editor with their actions.
+import { bindImageDragging } from './insertImages';
 import {
   getContainerElement, getDateInputElement, getMainEditorElement, getNoteEditOverlayElement, getSummaryEditorElement,
   getTitleInputElement,
@@ -65,12 +66,7 @@ export function bindNoteEditorDomEvents(): void {
   if (nnContent && nnContent.dataset.noteEditorBound !== '1') {
     nnContent.dataset.noteEditorBound = '1';
     nnContent.addEventListener('paste', (e: ClipboardEvent) => { if (typeof handleImagePaste === 'function') handleImagePaste(e); });
-    nnContent.addEventListener('dragover', (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes('Files')) {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'copy';
-      }
-    });
+    bindImageDragging(nnContent);
     nnContent.addEventListener('drop', (e: DragEvent) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
     nnContent.addEventListener('keyup', (e: KeyboardEvent) => {
       if (typeof handleEditorAutocomplete === 'function') handleEditorAutocomplete(e);
@@ -90,12 +86,7 @@ export function bindNoteEditorDomEvents(): void {
     summaryEl.dataset.noteEditorBound = '1';
     summaryEl.addEventListener('click', (e: MouseEvent) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
     summaryEl.addEventListener('input', () => { scheduleEditorInputRefresh(); scheduleAutoSave(); });
-    summaryEl.addEventListener('dragover', (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes('Files')) {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'copy';
-      }
-    });
+    bindImageDragging(summaryEl);
     summaryEl.addEventListener('drop', (e: DragEvent) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
     summaryEl.addEventListener('click', (e: MouseEvent) => {
       const target = e.target as Element | null;
@@ -144,12 +135,7 @@ export function bindNoteEditorDomEvents(): void {
     ta.dataset.noteEditorBound = '1';
     ta.addEventListener('click', (e: MouseEvent) => { if (typeof handleImageClickForResize === 'function') handleImageClickForResize(e); });
     ta.addEventListener('input', () => { scheduleEditorInputRefresh(); scheduleAutoSave(); });
-    ta.addEventListener('dragover', (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes('Files')) {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'copy';
-      }
-    });
+    bindImageDragging(ta);
     ta.addEventListener('drop', (e: DragEvent) => { if (typeof handleImageDrop === 'function') handleImageDrop(e); });
     ta.addEventListener('keydown', (e: KeyboardEvent) => { if (typeof handleEditorKeydown === 'function') handleEditorKeydown(e); });
     ta.addEventListener('keydown', (e: KeyboardEvent) => { if (typeof handleRichEditorKeydown === 'function') handleRichEditorKeydown(e); });

@@ -15,6 +15,12 @@ export function cleanHtmlBeforeSave(html: string): string {
       chk.toggleAttribute('checked', chk.checked);
     });
 
+    // Which picture is selected belongs to the screen, not to the note
+    container.querySelectorAll('.editor-img-selected').forEach(img => {
+      img.classList.remove('editor-img-selected');
+      if (!img.className) img.removeAttribute('class');
+    });
+
     // Clean corrections
     const corrections = container.querySelectorAll('.inline-correction-wrapper');
     corrections.forEach(wrapper => {

@@ -3,25 +3,13 @@ import { closeAppModal, openAppModal } from '../../store/modalStore';
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 import { noteEditorModalsStoreBridge } from '../../store/noteEditorModalsStore';
 import { scheduleAutoSave } from './autosave';
+import { saveSnapshotOfEditor } from './history';
 import { _setUI, _uiRepo, overlayWin } from './shared';
-import type { OverlayNoteRecord, OverlaySnapshotItem } from './types';
+import type { OverlayNoteRecord } from './types';
+import { saveUndoState } from './undo';
 import { syncPreview } from './viewMode';
 
 declare const currentNote: OverlayNoteRecord | null | undefined;
-declare const StorageAPI: {
-  _deleteNoteTier1?: (id: string, path: string) => Promise<void>;
-  moveToTrash: (path: string, meta?: Record<string, unknown>) => Promise<void>;
-  readNoteContent: (path: string) => Promise<string>;
-  writeNoteContent: (path: string, html: string) => Promise<void>;
-  deleteNoteContent: (path: string) => Promise<void>;
-  writeAsset?: (relPath: string, dataUrl: string) => Promise<void>;
-  readAsset?: (relPath: string) => Promise<string | null>;
-  on?: (event: string, cb: (e: any) => void) => void;
-  saveSnapshot?: (path: string, html: string, reason?: string) => Promise<void>;
-  listSnapshots: (path: string) => Promise<OverlaySnapshotItem[]>;
-  restoreSnapshot: (path: string, snapshotId: string) => Promise<string>;
-  getNoteFromCache: (path: string) => string | null | undefined;
-};
 declare const NoteTemplateManager: {
   getTemplates: (lang: string) => Array<{ id: string; name: string; description: string; headers?: string[] }>;
   getTemplateHTML: (id: string, lang: string) => string;
@@ -119,13 +107,8 @@ export function applyTemplateToCurrentNote(templateId: string, lang?: string, op
   const shouldMerge = Boolean(options.merge && cleanExisting.length > 0);
 
   // Auto-save pre-template snapshot
-  if (currentNote && currentNote.path && typeof StorageAPI !== 'undefined' && StorageAPI.saveSnapshot) {
-    try {
-      if (currentContent && currentContent.trim()) {
-        StorageAPI.saveSnapshot(currentNote.path, currentContent, 'pre-template');
-      }
-    } catch (e) {}
-  }
+  if (cleanExisting) saveSnapshotOfEditor('pre-template').catch(err => console.warn('Could not keep the version before the template', err));
+  if (ta.isContentEditable) saveUndoState(ta);
 
   if (ta.contentEditable === 'true') {
     const rawApplied = shouldMerge ? currentContent.trim() + '<p><br></p>' + tplHTML : tplHTML;
@@ -138,6 +121,7 @@ export function applyTemplateToCurrentNote(templateId: string, lang?: string, op
     }
   }
 
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
   if (typeof syncPreview === 'function') syncPreview();
   if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
   toast(t('templates.templateApplied', { lang: targetLang }) || 'Template applied!');

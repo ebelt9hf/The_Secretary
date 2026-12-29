@@ -10,8 +10,8 @@ With **Secretary v4.0.0**, you get the best of both worlds: complete **local dis
 
 | Platform | Architecture | Download |
 |---|---|---|
-| 🍎 **macOS** | Apple Silicon (M1/M2/M3/M4) | [**Secretary-5.0.9-arm64.dmg**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.9/Secretary-5.0.9-arm64.dmg) · [.zip](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.9/Secretary-5.0.9-arm64-mac.zip) |
-| 🪟 **Windows** | Portable Package (x64 / ARM64) | [**Secretary-5.0.9-win.zip**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.9/Secretary-5.0.9-win.zip) |
+| 🍎 **macOS** | Apple Silicon (M1/M2/M3/M4) | [**Secretary-5.0.13-arm64.dmg**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.13/Secretary-5.0.13-arm64.dmg) · [.zip](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.13/Secretary-5.0.13-arm64-mac.zip) |
+| 🪟 **Windows** | Portable Package (x64 / ARM64) | [**Secretary-5.0.13-win.zip**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.0.13/Secretary-5.0.13-win.zip) |
 
 > **macOS**: Open the `.dmg`, drag **Secretary.app** to Applications. The app is not notarized by Apple, so macOS blocks the first launch. Allow it under **System Settings → Privacy & Security → Open Anyway**.  
 > **Windows**: Extract the `.zip` and run `Secretary.exe`. No installation needed.  

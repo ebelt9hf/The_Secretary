@@ -758,6 +758,21 @@ function ImageActiveOverlayPopup({
             {`${pct}%`}
           </button>
         ))}
+        {imageOverlay.hasCaption ? null : (
+          <button
+            type="button"
+            className={`img-inline-btn${imageOverlay.isInline ? ' active' : ''}`}
+            aria-pressed={imageOverlay.isInline}
+            title={t('editor.imageInlineTooltip', 'Place the image within the text instead of on its own line')}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              imageOverlay.onToggleInline();
+            }}
+          >
+            {t('editor.imageInline', 'In text')}
+          </button>
+        )}
         <button
           type="button"
           className={`img-caption-btn${imageOverlay.hasCaption ? ' active' : ''}`}

@@ -8,6 +8,7 @@ import {
   registerLinkNoteButtonElement,
   registerTodoLinkButtonElement,
 } from '../../store/noteEditorHostStore';
+import { pickImages } from '../../modules/noteEditor/insertImages';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import type { NoteEditorFormatKey } from '../../types/secretary';
 import {
@@ -18,6 +19,7 @@ import {
   ClearFormattingIcon,
   CodeIcon,
   HighlightIcon,
+  ImageIcon,
   ItalicIcon,
   LinkIcon,
   MinusIcon,
@@ -201,6 +203,18 @@ export function NoteEditorToolbar(): React.ReactElement {
             onClick={() => window.insertMd?.('table')}
           >
             <TableIcon />
+          </button>
+          <button
+            type="button"
+            className="fmt-btn"
+            {...restricted}
+            id="fmt-btn-image"
+            title={t('editor.insertImage', 'Insert image')}
+            aria-label={t('editor.insertImage', 'Insert image')}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={pickImages}
+          >
+            <ImageIcon />
           </button>
           <button
             type="button"

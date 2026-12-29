@@ -83,6 +83,24 @@ export function sanitizeUntrustedHtml(html: unknown, { blockRemoteMedia = false,
   }
 }
 
+// Earlier versions of the app wrote these into notes. They are blocked like all others, but no reason to warn.
+const OWN_OLD_HANDLER =
+  /^\s*(?:event\.(?:stopPropagation|preventDefault)\(\);?\s*)*(?:window\.)?(?:openNestedNote|(?:accept|reject)Inline\w+)\([^()]*\);?\s*(?:return false;?)?\s*$/;
+
+/** Whether HTML, such as a note file, holds anything that could run code. Only tells: the filter above removes it. */
+export function containsCode(html: unknown): boolean {
+  if (typeof html !== 'string' || !/<(?:script|iframe|object|embed)|\son\w+\s*=|script\s*:|srcdoc|&#|&(?:colon|tab|newline);/i.test(html)) return false;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  if (doc.querySelector('script:not([type="application/json"], [type="application/ld+json"]), iframe, object, embed')) return true;
+  return Array.from(doc.querySelectorAll('*')).some((element) =>
+    Array.from(element.attributes).some(({ name, value }) => {
+      if (/^on/i.test(name)) return !OWN_OLD_HANDLER.test(value);
+      // eslint-disable-next-line no-control-regex
+      return /^(?:javascript|vbscript|data:text\/html)/i.test(value.replace(/[\u0000-\u0020]/g, '')) && /^(?:xlink:)?(?:href|src|action|formaction|to|values)$/i.test(name);
+    }),
+  );
+}
+
 /** For text that comes from an AI, before it is shown or put into a note. */
 export function sanitizeAiHtml(html: unknown, originalHtml = ''): string {
   return sanitizeUntrustedHtml(html, { blockRemoteMedia: true, originalHtml });

@@ -2,6 +2,7 @@
  * Tab switching, responsive layout, and draggable windows.
  * Replaces legacy `js/app-shell.js`.
  */
+import { resetUndo } from './noteEditor/undo';
 import { getConnectScreenElement } from '../store/appChromeStore';
 import { getDrElement } from '../store/dailyReviewStore';
 import { hasActiveDialog } from '../store/dialogStore';
@@ -369,6 +370,7 @@ export async function refreshOpenNoteIfChanged(reason = 'focus'): Promise<void> 
           cleanHTML = await resolveNoteImages(cleanHTML);
         }
         ta.innerHTML = cleanHTML;
+        resetUndo(ta);
       }
       syncPreview();
       dismissReloadBanner();

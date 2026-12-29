@@ -1,19 +1,19 @@
 // The formats that the toolbar and the menus apply to the text.
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 import { scheduleAutoSave } from './autosave';
-import { insertChecklistItemRichText, isSelectionInChecklist, removeChecklistItemRichText } from './checklist';
-import {
-  _getEditorSelectionRange, _isRangeWithText, _removeInlineTagFromSelection, _selectionHasInlineFormat,
-  cleanHeaderFormatting, getSelectionTagNode, isSelectionInTag,
-} from './inlineFormat';
+import { _getEditorSelectionRange, _isRangeWithText, cleanHeaderFormatting, getSelectionTagNode } from './inlineFormat';
+import { toggleChecklist, toggleList } from './lists';
+import { completeUrl } from './links';
 import { openMathFormulaEditor } from './mathEditor';
+import { addFormat, focusEditor, isFormatted, leaveFormat, removeFormat } from './selectedText';
 import { editorState } from './state';
+import { insertBlockHtml, preparePlainLines, setBlockTag, toggleCodeBlock } from './textBlocks';
 import { updateToolbarActiveStates } from './toolbar';
+import { saveUndoState } from './undo';
 import { syncPreview } from './viewMode';
 
 declare function t(key: string, params?: Record<string, unknown> | string): string;
 declare function escH(s: string | null | undefined): string;
-declare function escA(s: string | null | undefined): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function showPromptDialog(msg: string, def?: string, opts?: Record<string, unknown>): Promise<string | null>;
 
@@ -45,52 +45,103 @@ export async function formatRichText(cmd: string): Promise<void> {
   return formatRichTextInEditor(ta, cmd);
 }
 
-export function wrapSelectionInTag(tagName: string): void {
-  const selection = window.getSelection();
-  if (!selection || !selection.rangeCount) return;
-  const range = selection.getRangeAt(0);
-  const selectedText = range.toString();
+const INLINE_FORMATS: Record<string, { selector: string; tag: string; command?: string }> = {
+  bold: { selector: 'strong, b', tag: 'b', command: 'bold' },
+  italic: { selector: 'em, i', tag: 'i', command: 'italic' },
+  underline: { selector: 'u', tag: 'u', command: 'underline' },
+  strike: { selector: 'strike, s, del', tag: 's', command: 'strikeThrough' },
+  mark: { selector: 'mark', tag: 'mark' },
+  code: { selector: 'code', tag: 'code' },
+};
 
-  const el = document.createElement(tagName);
-  if (selectedText) {
-    const fragment = range.extractContents();
-    el.appendChild(fragment);
-    if (el.querySelector('ul, ol, li')) {
-      el.classList.add('highlight-block');
-    }
-    range.insertNode(el);
-    selection.removeAllRanges();
-    const newRange = document.createRange();
-    newRange.selectNodeContents(el);
-    selection.addRange(newRange);
-  } else {
-    el.innerHTML = '&#8203;';
-    range.deleteContents();
-    range.insertNode(el);
-    selection.removeAllRanges();
-    const newRange = document.createRange();
-    if (el.firstChild) newRange.setStart(el.firstChild, 1);
-    newRange.collapse(true);
-    selection.addRange(newRange);
+/** Formats all of the selected text, or none of it if all has the format already. */
+function toggleSelectedFormat(editorEl: HTMLElement, range: Range, cmd: string): void {
+  const { selector, tag, command } = INLINE_FORMATS[cmd];
+  const wanted = !isFormatted(editorEl, range, selector);
+  const now = (): Range => _getEditorSelectionRange(editorEl) || range;
+  const isDone = (): boolean => isFormatted(editorEl, now(), selector) === wanted;
+  // The command of the browser can be undone. In a heading it would remove the weight of the heading.
+  const node = range.commonAncestorContainer;
+  const inHeading = !!(node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement)?.closest('h1, h2, h3, h4, h5, h6')
+    || !!range.cloneContents().querySelector('h1, h2, h3, h4, h5, h6');
+  // It would also remove the checkboxes of selected items
+  const hasCheckbox = Array.from(editorEl.querySelectorAll('li')).some(li => range.intersectsNode(li) && li.querySelector('input'));
+  if (command && !hasCheckbox && !(cmd === 'bold' && inHeading)) {
+    document.execCommand(command, false);
+    if (!isDone()) document.execCommand(command, false);
   }
+  if (isDone()) return;
+  if (wanted) addFormat(editorEl, now(), selector, () => document.createElement(tag));
+  else removeFormat(editorEl, now(), selector);
 }
 
-export function wrapSelectionInCodeBlock(): void {
+/** Starts or ends a highlight or code at the caret. */
+function toggleFormatAtCaret(tag: string): void {
+  const el = getSelectionTagNode(tag);
+  if (el) {
+    leaveFormat(el);
+    return;
+  }
   const selection = window.getSelection();
-  if (!selection || !selection.rangeCount) return;
-  const range = selection.getRangeAt(0);
-  const selectedText = range.toString();
-
-  const pre = document.createElement('pre');
-  const code = document.createElement('code');
-  code.textContent = selectedText || `// ${t('editor.code')}`;
-  pre.appendChild(code);
-  
-  range.deleteContents();
-  range.insertNode(pre);
+  if (!selection?.rangeCount) return;
+  const added = document.createElement(tag);
+  added.textContent = '\u200B';
+  selection.getRangeAt(0).insertNode(added);
+  if (added.firstChild) selection.collapse(added.firstChild, 1);
 }
 
-export function insertTableRichText(): void {
+/** Asks for the address and links the selected text, or changes the link at the caret. */
+async function editLink(editorEl: HTMLElement): Promise<void> {
+  const range = _getEditorSelectionRange(editorEl)?.cloneRange() || null;
+  const link = getSelectionTagNode('a') as HTMLAnchorElement | null;
+  const old = link && editorEl.contains(link) && !link.classList.contains('note-link') ? link.getAttribute('href') : null;
+  const entered = (await showPromptDialog(t('prompt.enterUrl') || 'Enter URL:', old || 'https://'))?.trim();
+  if (!entered) return;
+  const url = completeUrl(entered);
+  const createLink = (): HTMLAnchorElement => {
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  };
+  if (old && link?.isConnected) {
+    link.setAttribute('href', url);
+  } else {
+    editorEl.focus();
+    const selection = window.getSelection();
+    if (range && selection && editorEl.contains(range.commonAncestorContainer)) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    if (range && _isRangeWithText(range)) {
+      removeFormat(editorEl, range, 'a:not(.note-link)');
+      addFormat(editorEl, _getEditorSelectionRange(editorEl) || range, 'a', createLink);
+    } else if (selection?.rangeCount) {
+      const added = createLink();
+      added.textContent = url;
+      const at = selection.getRangeAt(0);
+      at.insertNode(added);
+      at.setStartAfter(added);
+      at.collapse(true);
+    }
+  }
+  editorEl.dispatchEvent(new Event('input', { bubbles: true }));
+  updateToolbarActiveStates();
+}
+
+/** Removes the formats of the selected text only. Links, lists, tasks and mentions stay. */
+function clearFormats(editorEl: HTMLElement): void {
+  const range = _getEditorSelectionRange(editorEl);
+  if (range && _isRangeWithText(range)) {
+    document.execCommand('removeFormat', false);
+    const formats = 'b, strong, i, em, u, s, strike, del, mark, code, font';
+    removeFormat(editorEl, _getEditorSelectionRange(editorEl) || range, formats);
+  }
+  setBlockTag(editorEl, 'p', true);
+}
+
+export function insertTableRichText(editorEl: HTMLElement): void {
   const html = '<table style="border-collapse: collapse; width: 100%; border: 1px solid var(--card-border); margin: 10px 0;">' +
     '<thead><tr style="background: var(--card-bg-alt);">' +
       '<th style="border: 1px solid var(--card-border); padding: 8px;">' + escH(t('editor.tableHeader', { n: 1 })) + '</th>' +
@@ -100,14 +151,15 @@ export function insertTableRichText(): void {
       '<td style="border: 1px solid var(--card-border); padding: 8px;">' + escH(t('editor.tableCell', { n: 1 })) + '</td>' +
       '<td style="border: 1px solid var(--card-border); padding: 8px;">' + escH(t('editor.tableCell', { n: 2 })) + '</td>' +
     '</tr></tbody>' +
-  '</table><p><br></p>';
-  document.execCommand('insertHTML', false, html);
+  '</table>';
+  insertBlockHtml(editorEl, html);
 }
 
 export async function formatRichTextInEditor(editorEl: HTMLElement | null, cmd: string): Promise<void> {
   if (!editorEl) return;
   editorState._lastFocusedEditor = editorEl;
-  editorEl.focus();
+  focusEditor(editorEl);
+  saveUndoState(editorEl);
 
   if (editorEl.id === 'edit-summary') {
     if (cmd === 'h3' || cmd === 'link' || cmd === 'table' || cmd === 'checklist') {
@@ -119,183 +171,45 @@ export async function formatRichTextInEditor(editorEl: HTMLElement | null, cmd: 
   }
 
   const range = _getEditorSelectionRange(editorEl);
-  const hasSelectionText = _isRangeWithText(range);
 
-  const inlineRemoveSelectorByCmd: Record<string, string> = {
-    bold: 'strong, b',
-    italic: 'em, i',
-    underline: 'u',
-    strike: 'strike, s, del',
-    mark: 'mark',
-    code: 'code'
-  };
-
-  if (cmd in inlineRemoveSelectorByCmd) {
-    if (hasSelectionText) {
-      const selector = inlineRemoveSelectorByCmd[cmd];
-      const alreadyFormatted = _selectionHasInlineFormat(editorEl, selector, range);
-      if (alreadyFormatted) {
-        _removeInlineTagFromSelection(editorEl, selector, range);
-      } else if (cmd === 'bold') {
-        document.execCommand('bold', false);
-      } else if (cmd === 'italic') {
-        document.execCommand('italic', false);
-      } else if (cmd === 'underline') {
-        document.execCommand('underline', false);
-      } else if (cmd === 'strike') {
-        document.execCommand('strikeThrough', false);
-      } else if (cmd === 'mark') {
-        wrapSelectionInTag('mark');
-      } else if (cmd === 'code') {
-        wrapSelectionInTag('code');
-      }
-    } else if (cmd === 'bold') {
-      document.execCommand('bold', false);
-    } else if (cmd === 'italic') {
-      document.execCommand('italic', false);
-    } else if (cmd === 'underline') {
-      document.execCommand('underline', false);
-    } else if (cmd === 'strike') {
-      document.execCommand('strikeThrough', false);
-    } else if (cmd === 'mark') {
-      const markNode = getSelectionTagNode('mark');
-      if (markNode && markNode.parentNode) {
-        let nextSibling = markNode.nextSibling;
-        if (!nextSibling || nextSibling.nodeType !== Node.TEXT_NODE) {
-          nextSibling = document.createTextNode('\u200B');
-          markNode.parentNode.insertBefore(nextSibling, markNode.nextSibling);
-        }
-        const textSib = nextSibling as Text;
-        const newRange = document.createRange();
-        const targetOffset = (textSib.nodeValue && textSib.nodeValue.startsWith('\u200B')) ? 1 : 0;
-        newRange.setStart(textSib, Math.min(targetOffset, textSib.length));
-        newRange.collapse(true);
-        const sel = window.getSelection();
-        if (sel) {
-          sel.removeAllRanges();
-          sel.addRange(newRange);
-        }
-      } else {
-        wrapSelectionInTag('mark');
-      }
-    } else if (cmd === 'code') {
-      const codeNode = getSelectionTagNode('code');
-      if (codeNode && codeNode.parentNode) {
-        let nextSibling = codeNode.nextSibling;
-        if (!nextSibling || nextSibling.nodeType !== Node.TEXT_NODE) {
-          nextSibling = document.createTextNode('\u200B');
-          codeNode.parentNode.insertBefore(nextSibling, codeNode.nextSibling);
-        }
-        const textSib = nextSibling as Text;
-        const newRange = document.createRange();
-        const targetOffset = (textSib.nodeValue && textSib.nodeValue.startsWith('\u200B')) ? 1 : 0;
-        newRange.setStart(textSib, Math.min(targetOffset, textSib.length));
-        newRange.collapse(true);
-        const sel = window.getSelection();
-        if (sel) {
-          sel.removeAllRanges();
-          sel.addRange(newRange);
-        }
-      } else {
-        wrapSelectionInTag('code');
-      }
-    }
-
+  if (cmd in INLINE_FORMATS) {
+    const { tag, command } = INLINE_FORMATS[cmd];
+    if (range && _isRangeWithText(range)) toggleSelectedFormat(editorEl, range, cmd);
+    else if (command) document.execCommand(command, false);
+    else toggleFormatAtCaret(tag);
     editorEl.dispatchEvent(new Event('input', { bubbles: true }));
-    if (typeof updateToolbarActiveStates === 'function') updateToolbarActiveStates();
+    updateToolbarActiveStates();
     return;
   }
 
-  if (cmd === 'h1' || cmd === 'h1set') {
-    if (isSelectionInTag('h1')) {
-      document.execCommand('formatBlock', false, '<p>');
-    } else {
-      document.execCommand('formatBlock', false, '<h1>');
-      cleanHeaderFormatting('h1');
-    }
-  } else if (cmd === 'h2' || cmd === 'h2set') {
-    if (isSelectionInTag('h2')) {
-      document.execCommand('formatBlock', false, '<p>');
-    } else {
-      document.execCommand('formatBlock', false, '<h2>');
-      cleanHeaderFormatting('h2');
-    }
-  } else if (cmd === 'h3') {
-    if (isSelectionInTag('h3')) {
-      document.execCommand('formatBlock', false, '<p>');
-    } else {
-      document.execCommand('formatBlock', false, '<h3>');
-      cleanHeaderFormatting('h3');
-    }
+  if (/^h[123](set)?$/.test(cmd)) {
+    const tag = cmd.slice(0, 2);
+    setBlockTag(editorEl, tag);
+    cleanHeaderFormatting(tag);
   } else if (cmd === 'p' || cmd === 'body') {
-    document.execCommand('formatBlock', false, '<p>');
-  } else if (cmd === 'ul') {
-    document.execCommand('insertUnorderedList', false);
-  } else if (cmd === 'ol') {
-    document.execCommand('insertOrderedList', false);
+    setBlockTag(editorEl, 'p');
   } else if (cmd === 'blockquote') {
-    if (isSelectionInTag('blockquote')) {
-      document.execCommand('formatBlock', false, '<p>');
-    } else {
-      document.execCommand('formatBlock', false, '<blockquote>');
-    }
+    setBlockTag(editorEl, 'blockquote');
+  } else if (cmd === 'ul' || cmd === 'ol') {
+    preparePlainLines(editorEl);
+    toggleList(editorEl, cmd);
+  } else if (cmd === 'checklist') {
+    preparePlainLines(editorEl);
+    toggleChecklist(editorEl);
   } else if (cmd === 'math') {
     if (typeof openMathFormulaEditor === 'function') openMathFormulaEditor(null, editorEl);
     return;
   } else if (cmd === 'link') {
-    const selection = window.getSelection();
-    let savedRange: Range | null = null;
-    let selectedText = '';
-    if (selection && selection.rangeCount > 0 && selection.anchorNode && editorEl.contains(selection.anchorNode)) {
-      savedRange = selection.getRangeAt(0).cloneRange();
-      selectedText = selection.toString();
-    }
-    const url = await showPromptDialog(typeof t === 'function' ? t('prompt.enterUrl') || 'Enter URL:' : 'Enter URL:', 'https://');
-    if (url && url.trim()) {
-      editorEl.focus();
-      if (savedRange) {
-        const sel = window.getSelection();
-        if (sel) {
-          sel.removeAllRanges();
-          sel.addRange(savedRange);
-        }
-      }
-      let finalUrl = url.trim();
-      if (/^www\./i.test(finalUrl)) finalUrl = 'https://' + finalUrl;
-      const textToUse = selectedText || finalUrl;
-      const anchorHtml = `<a href="${escA(finalUrl)}" target="_blank" rel="noopener noreferrer">${escH(textToUse)}</a>`;
-      document.execCommand('insertHTML', false, anchorHtml);
-      editorEl.dispatchEvent(new Event('input', { bubbles: true }));
-      if (typeof updateToolbarActiveStates === 'function') updateToolbarActiveStates();
-    }
+    await editLink(editorEl);
     return;
   } else if (cmd === 'hr') {
-    document.execCommand('insertHorizontalRule', false);
-  } else if (cmd === 'checklist') {
-    if (typeof isSelectionInChecklist === 'function' && isSelectionInChecklist()) {
-      if (typeof removeChecklistItemRichText === 'function') removeChecklistItemRichText();
-    } else if (typeof insertChecklistItemRichText === 'function') {
-      insertChecklistItemRichText();
-    }
+    insertBlockHtml(editorEl, '<hr>');
   } else if (cmd === 'codeblock') {
-    if (typeof wrapSelectionInCodeBlock === 'function') wrapSelectionInCodeBlock();
+    toggleCodeBlock(editorEl);
   } else if (cmd === 'table') {
-    if (typeof insertTableRichText === 'function') insertTableRichText();
+    insertTableRichText(editorEl);
   } else if (cmd === 'clear') {
-    document.execCommand('removeFormat', false);
-    document.execCommand('formatBlock', false, '<p>');
-
-    const selection = window.getSelection();
-    if (selection && selection.rangeCount > 0) {
-      const clearRange = selection.getRangeAt(0);
-      const marks = editorEl.querySelectorAll('mark, code');
-      marks.forEach(m => {
-        if (clearRange.intersectsNode ? clearRange.intersectsNode(m) : (selection.containsNode && selection.containsNode(m, true))) {
-          const textNode = document.createTextNode(m.textContent || '');
-          m.parentNode?.replaceChild(textNode, m);
-        }
-      });
-    }
+    clearFormats(editorEl);
   }
 
   editorEl.dispatchEvent(new Event('input', { bubbles: true }));

@@ -1,6 +1,6 @@
 import { marked } from 'marked';
 import { describe, expect, it } from 'vitest';
-import { sanitizeAiHtml, sanitizeUntrustedHtml } from '../../src/services/htmlSanitizer';
+import { containsCode, sanitizeAiHtml, sanitizeUntrustedHtml } from '../../src/services/htmlSanitizer';
 import { renderMarkdownWithLatex } from '../../src/services/richText';
 import { installLlmModule } from '../../src/modules/llm';
 import { installNotesModule } from '../../src/modules/notes';
@@ -93,5 +93,29 @@ describe('Internet pictures in AI answers', () => {
   it('leaves the pictures stored with the note', () => {
     const html = '<img src="notes/_assets/a.png"><img src="data:image/png;base64,AA">';
     expect(sanitizeAiHtml(html)).toBe(html);
+  });
+});
+
+describe('The notice about code in a note', () => {
+  it.each([
+    '<script>attack()</script>',
+    '<img src="x" onerror="attack()">',
+    '<a href="java&#9;script:attack()">x</a>',
+    '<a href="javascript&colon;attack()">x</a>',
+    '<iframe srcdoc="x"></iframe>',
+    '<svg><a xlink:href="javascript:attack()"><text>x</text></a></svg>',
+    '<b onclick="openNestedNote(\'a\'); attack()">x</b>',
+  ])('appears for %s', (html) => {
+    expect(containsCode(`<html><body><main><p>Text</p>${html}</main></body></html>`)).toBe(true);
+  });
+
+  it.each([
+    '<p>Use &lt;script&gt; and onclick="x" or javascript: in a text</p>',
+    '<pre><code>element.onclick = () => {};</code></pre>',
+    '<a href="https://a.example/?on=1">x</a><img src="data:image/png;base64,AA" alt="a">',
+    '<span onclick="openNestedNote(\'notes/a.html\')">Written by an old version of the app</span>',
+    '<button onclick="event.stopPropagation(); event.preventDefault(); window.acceptInlineProposal(this)">x</button>',
+  ])('stays away for %s', (html) => {
+    expect(containsCode(`<html><body><main>${html}</main></body></html>`)).toBe(false);
   });
 });

@@ -371,6 +371,14 @@ export const ChecklistIcon = (p: IconProps) => (
   </SvgIcon>
 );
 
+export const ImageIcon = (p: IconProps) => (
+  <SvgIcon size={13} {...p}>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <circle cx="8.5" cy="8.5" r="1.5" />
+    <polyline points="21 15 16 10 5 21" />
+  </SvgIcon>
+);
+
 export const TableIcon = (p: IconProps) => (
   <SvgIcon size={13} {...p}>
     <rect x="3" y="3" width="18" height="18" rx="2" />

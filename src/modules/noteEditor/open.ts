@@ -1,6 +1,6 @@
 // Opens a note in the editor.
+import { resetUndo } from './undo';
 import { notifyNoteWindowReady } from '../../services/platformGateway';
-import { keepRemoteImages } from '../../services/remoteImages';
 import { changeNote } from '../../store/domain/notesStore';
 import {
   getContainerElement, getLeftPaneElement, getMainEditorElement, getNoteEditOverlayElement, getSummaryEditorElement,
@@ -17,6 +17,7 @@ import { resolveNoteImages } from './images';
 import { syncImageStrip } from './imageStrip';
 import { renderInspectorPanel } from './inspector';
 import { closeLinkNotePicker } from './linkedNotes';
+import { showNoteNotices } from './noteNotices';
 import { updateNoteWindowTitle } from './noteWindow';
 import { _renderPlannerBlocksForNote } from './plannerBlocks';
 import { updateReviewNoteButtonState } from './reviewed';
@@ -34,6 +35,7 @@ import { setOverlayViewMode, syncPreview } from './viewMode';
 import { populateWorkstreamEditor } from './workstreams';
 import { applyEditorZoom } from './zoom';
 
+declare const rootHandle: { isDemo?: boolean } | null | undefined;
 declare const currentNote: OverlayNoteRecord | null | undefined;
 declare const manifest: OverlayNoteRecord[];
 declare const plannerEvents: OverlayPlannerEvent[];
@@ -132,7 +134,9 @@ export async function _doOpenNoteOverlay(
     )) ||
     (typeof navigator !== 'undefined' && (navigator as Navigator & { standalone?: boolean }).standalone === true)
   );
-  if (bridge?.noteWindow?.open && (isStandaloneApp || options?.openInNewWindow) && (!isDedicatedNoteWindow || options?.openInNewWindow) && !options?.sameWindow && !isInDailyReview && !isViewOnly) {
+  // The demo exists only in the memory of this window: another one would not find the note
+  const isDemo = typeof rootHandle !== 'undefined' && !!rootHandle?.isDemo;
+  if (!isDemo && bridge?.noteWindow?.open && (isStandaloneApp || options?.openInNewWindow) && (!isDedicatedNoteWindow || options?.openInNewWindow) && !options?.sameWindow && !isInDailyReview && !isViewOnly) {
     let meta: OverlayNoteRecord | null | undefined = null;
     if (path) {
       meta = (typeof getMetaByPath === 'function' ? getMetaByPath(path) : null)
@@ -274,6 +278,7 @@ export async function _doOpenNoteOverlay(
     const sumHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
     summaryEditorEl.innerHTML = sumHTML;
     if (typeof renderLatexInElement === 'function') renderLatexInElement(summaryEditorEl);
+    resetUndo(summaryEditorEl);
   }
   const aiEnabled = typeof LLMService !== 'undefined' && LLMService.isEnabled();
   noteEditorStoreBridge.syncAiControls?.({
@@ -304,9 +309,9 @@ export async function _doOpenNoteOverlay(
     }
     editArea.innerHTML = cleanHTML;
     if (typeof renderLatexInElement === 'function') renderLatexInElement(editArea);
+    resetUndo(editArea);
   }
-  void keepRemoteImages(summaryEditorEl);
-  void keepRemoteImages(editArea);
+  showNoteNotices();
   populateTagEditor('editor-group', currentNote.group_tags,       'group');
   populateTagEditor('editor-major', currentNote.major_topic_tags, 'major');
   populateTagEditor('editor-topic', currentNote.topic_tags,       'topic');

@@ -139,6 +139,7 @@ test.describe('Security', () => {
     const path = await plantNote(page, { body: '<p>Old note</p><img src="https://wiki.example/old.png">' });
     await page.evaluate((p) => openNoteOverlay(p), path);
     const pictures = page.locator('#edit-textarea img');
+    await page.locator('#btn-download-linked-images').click();
     await expect(pictures.first()).toHaveAttribute('src', /^data:image/);
 
     await page.evaluate(() => {
