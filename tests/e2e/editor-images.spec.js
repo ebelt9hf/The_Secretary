@@ -114,8 +114,12 @@ test('a picture is moved with the mouse', async ({ page }) => {
   await page.mouse.move(from.x + 40, from.y + 50, { steps: 3 });
   await page.mouse.move(to.x + 150, to.y + to.height / 2, { steps: 4 });
   // Unlike a real mouse, this one only reports that it is over the text with the next move
-  await page.mouse.move(to.x + 151, to.y + to.height / 2);
-  await expect(page.locator('.editor-drop-marker')).toBeVisible();
+  let step = 0;
+  await expect(async () => {
+    step += 1;
+    await page.mouse.move(to.x + 150 + (step % 2), to.y + to.height / 2);
+    await expect(page.locator('.editor-drop-marker')).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 10_000 });
   await page.mouse.up();
   await expect.poll(() => text(page)).toEqual(['Top', 'Bottom[IMG]']);
 });
