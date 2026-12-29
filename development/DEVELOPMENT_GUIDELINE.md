@@ -80,3 +80,12 @@ Run the verification script to ensure zero missing keys across all 15 languages:
 ```bash
 python3 development/check_translations.py
 ```
+
+## Large test workspace
+
+An invented workspace of someone with 10 meetings a day for 3 years: about 8,600 notes and 8,000 events. Use it to check that a change stays quick with many notes.
+
+- `npm run large-workspace`: opens the app with it on port 5180, in memory only. Add `?cloud` to the address for a cloud vault, as phones use it; that needs localhost or https. `?years=1&meetings=5` changes the size.
+- `npm run large-workspace:build`, then `npm run large-workspace:preview`: the same with the built app on port 5181, as quick as for users. A phone in the same network can open it at the address that is printed, without `?cloud`.
+- `npm run large-workspace:measure -- phone cloud built`: goes through the app and prints the time and the longest freeze of each step. Also `desktop`, and `profile` for CPU profiles.
+- `npm run large-workspace:folder`: writes it to a new folder, for the desktop app.

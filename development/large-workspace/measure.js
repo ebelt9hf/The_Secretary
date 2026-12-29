@@ -1,7 +1,9 @@
 // Opens the large test workspace and goes through the app, as on a desktop computer and as on a slow
 // phone. Prints for each step how long it takes and the longest time in which nothing reacts.
 //   npm run large-workspace            (in another terminal)
-//   npm run large-workspace:measure -- [desktop|phone] [profile] [only=<start of a step>]
+//   npm run large-workspace:measure -- [desktop|phone] [profile] [cloud] [built] [only=<start of a step>]
+// `cloud` opens the workspace as a cloud vault, as phones do. `built` measures the built app instead:
+// run `npm run large-workspace:build` and `npm run large-workspace:preview` first.
 // `profile` also saves a CPU profile of each step in test-results/, to open in Chrome's DevTools.
 import fs from 'node:fs';
 import { chromium, devices } from '@playwright/test';
@@ -10,7 +12,8 @@ const args = process.argv.slice(2);
 const names = args.filter((arg) => arg === 'desktop' || arg === 'phone');
 const withProfile = args.includes('profile');
 const only = args.find((arg) => arg.startsWith('only='))?.slice(5);
-const url = process.env.LARGE_WORKSPACE_URL || 'http://localhost:5180/app.html';
+const isCloud = args.includes('cloud');
+const url = process.env.LARGE_WORKSPACE_URL || `http://localhost:${args.includes('built') ? 5181 : 5180}/app.html${isCloud ? '?cloud' : ''}`;
 // A processor that is four times slower stands for an older phone.
 const DEVICES = {
   desktop: { context: { viewport: { width: 1440, height: 900 } }, slowdown: 1 },
@@ -62,13 +65,13 @@ const STEPS = [
     }
   }],
   ['notes: search in texts', async () => {
-    toggleSearchOption('content');
     const input = document.getElementById('note-search');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'supplier');
     input.dispatchEvent(new Event('input', { bubbles: true }));
     const count = document.getElementById('search-match-count');
     const before = count.textContent;
-    for (let i = 0; i < 600 && count.textContent === before; i++) await new Promise((resolve) => setTimeout(resolve, 50));
+    // The notes found by title come first
+    for (let i = 0; i < 1200 && (count.textContent === before || (parseInt(count.textContent) || 0) < 1000); i++) await new Promise((resolve) => setTimeout(resolve, 50));
   }],
   ['graph', () => window.KnowledgeGraphViewer.openGraphModal()],
 ];
@@ -114,8 +117,19 @@ async function measure(name) {
     results.push({ step, 'total ms': Math.round(result.total), 'longest freeze ms': Math.round(result.freeze), 'blocked ms': Math.round(result.blocked), ...(error && { error }) });
   };
 
+  const isOpen = () => window.largeWorkspace && globalThis.startupState === 'BOOT_READY';
   await page.goto(url, { waitUntil: 'commit' });
-  await run('start', () => page.waitForFunction(() => window.largeWorkspace && globalThis.startupState === 'BOOT_READY', null, { timeout: 180_000 }));
+  if (isCloud) {
+    // Fills the cloud first, which is not part of the measurement
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await page.waitForFunction(() => window.isNewDevice, null, { timeout: 120_000 });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
+    await run('first start: download', () => page.waitForFunction(isOpen, null, { timeout: 180_000 }));
+    await page.waitForTimeout(3000);
+    await page.goto('about:blank');
+    await page.goto(url, { waitUntil: 'commit' });
+  }
+  await run('start', () => page.waitForFunction(isOpen, null, { timeout: 180_000 }));
   await page.waitForTimeout(1500);
   // The steps for notes start from their tab
   if (only && !only.startsWith('planner')) await page.evaluate(() => switchTab('notes'));

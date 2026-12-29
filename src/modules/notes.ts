@@ -204,6 +204,8 @@ interface NoteGraphIndexState {
   titleToPathMap: Map<string, string>;
   isHydrated: boolean;
   includesDiskScan?: boolean;
+  /** The links of the notes on this device are known, which are not all in a cloud vault */
+  includesDeviceScan?: boolean;
 }
 
 declare const manifest: NotesRecord[];
@@ -268,7 +270,7 @@ declare const StorageAPI: {
   readMetadataBuffer: () => Promise<{ version?: number; items?: unknown[] } | null>;
   writeMetadataBuffer: (payload: unknown) => Promise<void>;
   hasNoteContent: (path: string) => Promise<boolean>;
-  readNoteContent: (path: string) => Promise<string>;
+  readNoteContent: (path: string, options?: { onlyOnDevice?: boolean }) => Promise<string>;
   writeNoteContent: (path: string, html: string, meta?: { title?: string }) => Promise<void>;
   deleteNoteContent: (path: string) => Promise<void>;
   readNotesManifest: () => Promise<NotesRecord[]>;
@@ -2361,6 +2363,16 @@ function parseNoteHTML(html: string): ParsedNoteData {
   };
 }
 
+/** Only the text of a note, for the search. Much quicker than parseNoteHTML, which cleans the HTML for display. */
+function readNoteText(html: string): string {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  const main = doc.querySelector('main');
+  const root = main?.innerHTML.trim() ? main : doc.body;
+  if (!root) return '';
+  root.querySelectorAll(root === main ? 'script, style' : 'header, nav, section#note-summary, script, style').forEach(el => el.remove());
+  return root.textContent || '';
+}
+
 function normalizePreviewText(value: unknown): string {
   return String(value || '').replace(/\s+/g, ' ').trim();
 }
@@ -3592,6 +3604,9 @@ if (typeof window !== 'undefined') {
 
 async function migrateFavicons(): Promise<void> {
   if (!rootHandle) return;
+  // The icon is for files that are opened in a browser. In the cloud vault there are none, and
+  // looking for it would download every note.
+  if (StorageAPI.getStorageEngine?.() === 'firebase') return;
 
   // Check migration flags
   const folderName = rootHandle.name;
@@ -3673,6 +3688,8 @@ interface NoteLinkRefs {
 /** The version of the note list that the index was made from */
 let indexedNotesVersion = -1;
 const noteLinkRefsCache = new Map<string, NoteLinkRefs>();
+/** Paths of notes that are only in the cloud. Once they are opened, their text is in the cache. */
+const notesNotOnDevice = new Set<string>();
 
 /** Links to other notes: `<a data-note-id data-note-path>` of the editor and `[[Title]]` in plain text. */
 function extractNoteLinkRefs(content: string): NoteLinkRefs['links'] {
@@ -3696,7 +3713,7 @@ function extractNoteLinkRefs(content: string): NoteLinkRefs['links'] {
   return links;
 }
 
-async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Promise<NoteGraphIndexState | undefined> {
+async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean; onlyOnDevice?: boolean } = {}): Promise<NoteGraphIndexState | undefined> {
   if (typeof manifest === 'undefined' || !Array.isArray(manifest)) return;
 
   const notesVersion = notesRepository.getVersion();
@@ -3730,6 +3747,7 @@ async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Pro
 
   const missingNotes: NotesRecord[] = [];
   let isComplete = true;
+  let isDeviceComplete = true;
   for (const note of manifest) {
     if (!note || !note.path) continue;
     const path = note.path;
@@ -3748,9 +3766,10 @@ async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Pro
     }
 
     if (content) readLinks(note, content);
-    else if (options?.fetchDisk) missingNotes.push(note);
+    else if (options.fetchDisk && !(options.onlyOnDevice && notesNotOnDevice.has(path))) missingNotes.push(note);
     else {
       isComplete = false;
+      if (!notesNotOnDevice.has(path)) isDeviceComplete = false;
       forwardLinks.set(path, new Set());
     }
   }
@@ -3765,8 +3784,15 @@ async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Pro
       const chunk = missingNotes.slice(i, i + CONCURRENCY);
       await Promise.all(chunk.map(async (note) => {
         try {
-          const raw: unknown = await StorageAPI.readNoteContent(note.path);
-          readLinks(note, typeof raw === 'string' ? raw : String((raw as { text?: unknown } | null)?.text || ''));
+          const raw: unknown = await (options.onlyOnDevice
+            ? StorageAPI.readNoteContent(note.path, { onlyOnDevice: true })
+            : StorageAPI.readNoteContent(note.path));
+          const content = typeof raw === 'string' ? raw : String((raw as { text?: unknown } | null)?.text || '');
+          if (!content && options.onlyOnDevice) {
+            isComplete = false;
+            notesNotOnDevice.add(note.path);
+          } else notesNotOnDevice.delete(note.path);
+          readLinks(note, content);
         } catch (e) {
           // Not remembered, so that the next time reads the note again
           forwardLinks.set(note.path, new Set());
@@ -3790,7 +3816,8 @@ async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Pro
     backlinks,
     titleToPathMap,
     isHydrated: true,
-    includesDiskScan: isComplete
+    includesDiskScan: isComplete,
+    includesDeviceScan: isDeviceComplete
   };
 
   if (typeof StateBus !== 'undefined') {
@@ -3803,16 +3830,22 @@ if (typeof window !== 'undefined') {
 }
 
 let runningLinkScan: Promise<unknown> | null = null;
+let isRunningOnDevice = false;
 
 /** Reads the links of all notes, once at a time however many ask for it. */
-function scanNoteLinks(): Promise<unknown> {
-  runningLinkScan ||= rebuildNoteGraphIndex({ fetchDisk: true }).finally(() => { runningLinkScan = null; });
+async function scanNoteLinks({ onlyOnDevice = false } = {}): Promise<unknown> {
+  if (runningLinkScan && isRunningOnDevice && !onlyOnDevice) await runningLinkScan;
+  if (!runningLinkScan) {
+    isRunningOnDevice = onlyOnDevice;
+    runningLinkScan = rebuildNoteGraphIndex({ fetchDisk: true, onlyOnDevice }).finally(() => { runningLinkScan = null; });
+  }
   return runningLinkScan;
 }
 
 /**
- * The notes that link to this one. As long as not every note has been read, these can be too few:
- * then `onComplete` is called as soon as all are known, or `isWaiting` waits for that.
+ * The notes that link to this one. As long as not every note has been read, these can be too few.
+ * `onComplete` is called once the notes on this device have been read. `isWaiting` waits for all
+ * notes, also those that must be downloaded from the cloud vault first.
  */
 async function getBacklinksForNote(
   note: NotesRecord | null | undefined,
@@ -3820,10 +3853,11 @@ async function getBacklinksForNote(
 ): Promise<NotesRecord[]> {
   if (!note || !note.path) return [];
   if (!noteGraphIndex.isHydrated || indexedNotesVersion !== notesRepository.getVersion()) await rebuildNoteGraphIndex();
-  if (!noteGraphIndex.includesDiskScan) {
-    const scan = scanNoteLinks();
-    if (isWaiting) await scan;
-    else if (onComplete) scan.then(onComplete, (e) => console.warn('Could not read the links of all notes', e));
+  if (isWaiting) {
+    if (!noteGraphIndex.includesDiskScan) await scanNoteLinks();
+  } else if (onComplete && !noteGraphIndex.includesDiskScan && !noteGraphIndex.includesDeviceScan) {
+    // Nobody asked for this, so it must not download the whole cloud vault
+    scanNoteLinks({ onlyOnDevice: true }).then(onComplete, (e) => console.warn('Could not read the links of all notes', e));
   }
   const sourcePaths = noteGraphIndex.backlinks.get(note.path);
   if (!sourcePaths || sourcePaths.size === 0) return [];
@@ -4232,6 +4266,7 @@ export function installNotesModule(): void {
     splitLabelAcrossNotes,
     removeLabelAcrossNotes,
     parseNoteHTML,
+    readNoteText,
     normalizePreviewText,
     truncatePreviewText,
     isSentenceLikeHighlight,

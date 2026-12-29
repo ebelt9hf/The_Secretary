@@ -98,7 +98,7 @@ interface VaultIdbApi {
   _accountsKey?: string;
   getAccount?: () => { userId?: string } | null;
   putNote?: (id: string, data: Record<string, unknown>) => Promise<void>;
-  getNote?: (id: string) => Promise<{ content?: string; workspace?: string } | null>;
+  getNote?: (id: string) => Promise<{ content?: string; contentHtml?: string; workspace?: string } | null>;
   deleteNote?: (id: string) => Promise<void>;
   putRecord?: (store: string, rec: Record<string, unknown>) => Promise<void>;
   getRecord?: (store: string, id: string) => Promise<Record<string, unknown> | null>;
@@ -2142,7 +2142,8 @@ export const StorageAPI = {
     }
   },
 
-  async readNoteContent(path: string): Promise<string> {
+  /** With `onlyOnDevice`, a note that would have to be downloaded from the cloud is empty. */
+  async readNoteContent(path: string, { onlyOnDevice = false }: { onlyOnDevice?: boolean } = {}): Promise<string> {
     if (!path) return '';
 
     // 1. Check RAM Cache (0ms)
@@ -2155,9 +2156,11 @@ export const StorageAPI = {
 
     // 2. Check IndexedDB Persistent Layer (fast local)
     const idb = _getVaultIdb();
+    let downloaded = '';
     if (idb && typeof idb.getNote === 'function') {
       try {
         const rec = await idb.getNote(cleanId) || await idb.getNote(path);
+        downloaded = rec?.contentHtml || '';
         // Another workspace can have a note with the same id, such as a daily note.
         const isOwn = (rec?.workspace || '') === workspace || (!rec?.workspace && this.getStorageEngine() === 'firebase');
         if (rec && rec.content && isOwn) {
@@ -2177,6 +2180,7 @@ export const StorageAPI = {
     // 4. Check Connector
     const sync = _getFirebaseSyncService();
     if (this.getStorageEngine() === 'firebase') {
+      if (onlyOnDevice) return downloaded;
       if (sync?.state?.isUnlocked) {
         const noteId = sync._normalizeId
           ? sync._normalizeId(path)

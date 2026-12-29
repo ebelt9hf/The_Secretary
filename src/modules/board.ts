@@ -213,6 +213,7 @@ declare function renderTodosBoard(): void;
 declare function refreshTodoViews(): void;
 declare function addRestoredNote(path: string, html: string, title?: string): Promise<void>;
 declare function rebuildIndexHTML(): Promise<void>;
+declare function readNoteText(html: string): string;
 declare function parseNoteHTML(html: string): BoardParsedNote;
 declare function applyNoteEdits(originalHTML: string, changes: Record<string, unknown>): string;
 declare function htmlToPlainText(html: string | null | undefined): string;
@@ -976,17 +977,24 @@ async function getAllNotes(): Promise<BoardNoteRecord[]> {
   return [...byPath.values()];
 }
 
-async function batchPromises<T, R>(items: T[], batchSize: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+async function batchPromises<T, R>(items: T[], batchSize: number, fn: (item: T) => Promise<R>, isStopped?: () => boolean): Promise<R[]> {
   const results: R[] = [];
   for (let i = 0; i < items.length; i += batchSize) {
     const batch = items.slice(i, i + batchSize);
     const batchResults = await Promise.all(batch.map(fn));
     results.push(...batchResults);
+    if (isStopped?.()) break;
   }
   return results;
 }
 
-async function getFilteredNotes(): Promise<BoardNoteRecord[]> {
+/**
+ * The notes for the filter and the search. Reading texts can take a while, so `onTitleMatches` gets
+ * what is found in titles and tags first, and nothing more is read once `isStopped`.
+ */
+async function getFilteredNotes(
+  { isStopped, onTitleMatches }: { isStopped?: () => boolean; onTitleMatches?: (items: BoardNoteRecord[]) => void } = {}
+): Promise<BoardNoteRecord[]> {
   let items = await getAllNotes();
   if (activeGroup && activeGroup !== 'All') {
     if (activeGroup === '(Untagged)') {
@@ -1035,7 +1043,9 @@ async function getFilteredNotes(): Promise<BoardNoteRecord[]> {
       return title.toLowerCase().includes(qLower) || tags.some(tag => tag.toLowerCase().includes(qLower));
     });
     if (searchInContent) {
-      const toCheck = items.filter(n => !metaMatches.includes(n));
+      const found = new Set(metaMatches);
+      const toCheck = items.filter(n => !found.has(n));
+      onTitleMatches?.(metaMatches);
       const results = await batchPromises(toCheck, 25, async (n): Promise<BoardNoteRecord | null> => {
         try {
           let text = '';
@@ -1044,8 +1054,7 @@ async function getFilteredNotes(): Promise<BoardNoteRecord[]> {
             text = cached.text;
           } else {
             const html = await StorageAPI.readNoteContent(n.path);
-            const p = parseNoteHTML(html);
-            text = new DOMParser().parseFromString('<div>'+(p.mainHTML||'')+'</div>','text/html').body.textContent||'';
+            text = readNoteText(html);
             const payload = {
               modified: n.modified || '',
               text: text
@@ -1057,7 +1066,7 @@ async function getFilteredNotes(): Promise<BoardNoteRecord[]> {
           if (searchCaseSensitive) return text.includes(q) ? n : null;
           return text.toLowerCase().includes(qLower) ? n : null;
         } catch(e) { return null; }
-      });
+      }, isStopped);
       items = [...metaMatches, ...results.filter((n): n is BoardNoteRecord => Boolean(n))];
     } else {
       items = metaMatches;
@@ -1709,6 +1718,10 @@ function renderNoteCard(n: BoardNoteRecord, laneVal: string | null | undefined, 
     </div>
   </div>`;
 }
+/** Before the texts are searched, the notes found by title are shown if it takes longer than this. */
+const TITLE_MATCHES_DELAY_MS = 200;
+let newestBoardRun = 0;
+
 async function renderBoard(): Promise<void> {
   if (typeof expandedLaneVal !== 'undefined' && expandedLaneVal != null) {
     document.body.classList.add('reading-mode-active');
@@ -1728,8 +1741,27 @@ async function renderBoard(): Promise<void> {
   const board = setWorkspaceBoardModeWithFlush('notes') || getSwimlaneBoardElement();
   if (!board) return;
 
-  const items = await getFilteredNotes();
+  // Typing starts a search for each letter: only the newest one may finish
+  const run = ++newestBoardRun;
+  const isStopped = (): boolean => run !== newestBoardRun;
+  let firstDrawing: Promise<void> | null = null;
+  let firstDrawingTimer: ReturnType<typeof setTimeout> | undefined;
+  const items = await getFilteredNotes({
+    isStopped,
+    onTitleMatches: (matches) => {
+      if (!matches.length) return;
+      firstDrawingTimer = setTimeout(() => {
+        if (!isStopped()) firstDrawing = drawBoardNotes(board, matches);
+      }, TITLE_MATCHES_DELAY_MS);
+    },
+  });
+  clearTimeout(firstDrawingTimer);
+  await firstDrawing;
+  if (isStopped()) return;
+  await drawBoardNotes(board, items);
+}
 
+async function drawBoardNotes(board: HTMLElement, items: BoardNoteRecord[]): Promise<void> {
   // Update dynamic search match count
   setNotesToolbarState({
     searchMatchText: searchQuery ? t('board.notesFound', { count: items.length }) : ''
@@ -3516,7 +3548,7 @@ async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRe
             <div style="font-weight:700;font-size:var(--font-size-small);color:var(--accent);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.35rem;display:flex;align-items:center;gap:5px">
               ${iconHtml('lightbulb')} ${escH(t('notes.summaryHeader') || 'Summary')}
             </div>
-            <div>${escH(summaryText)}</div>
+            <div>${sanitizeUntrustedHtml(summaryText)}</div>
           </div>
         `;
       }

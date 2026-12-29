@@ -234,14 +234,18 @@ export function generateLargeWorkspace({ years = 3, meetingsPerDay = 10, seed = 
         parts.push(`<p>See also <a href="#" class="note-link wiki-link" data-note-id="${other.id}" data-note-path="${other.path}">${other.title}</a></p>`);
       }
 
-      notesOfDay.push(addNote({
+      const note = addNote({
         id, title, date, minutes: start, group: meeting.group, workstream,
         topics: random.sample(TOPICS, 1 + random.int(3)),
         mainHTML: parts.join('\n'),
         summary: random.chance(0.6) ? random.sample(SENTENCES, 2).join(' ') : '',
         stats: { todoMarkers, mentions: attendees.length, decisions: noteDecisions.length },
         noteDecisions,
-      }));
+      });
+      notesOfDay.push(note);
+      // The app gives an event the tags of its note
+      for (const kind of ['group_tags', 'major_topic_tags', 'topic_tags']) event[kind] = [...note[kind]];
+      event.tags = [...new Set([...note.group_tags, ...note.major_topic_tags, ...note.topic_tags])];
     }
 
     if (isPast) {
