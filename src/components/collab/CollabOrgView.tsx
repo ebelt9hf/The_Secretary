@@ -300,6 +300,21 @@ function OrgNodeCard({
         </div>
       ) : null}
 
+      {card.secondManagerLabel ? (
+        <div
+          className="org-node-second-manager"
+          style={{
+            fontSize: 'var(--font-size-caption)',
+            color: 'var(--text-muted)',
+            borderTop: '1px dashed var(--card-border)',
+            marginTop: '6px',
+            paddingTop: '4px',
+          }}
+        >
+          {t('team.secondManagerLabel', 'Second manager')}: {card.secondManagerLabel}
+        </div>
+      ) : null}
+
       {hasDirects && onToggleCollapse ? (
         <button
           type="button"

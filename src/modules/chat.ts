@@ -429,6 +429,7 @@ declare function renderTeamPanel(): void;
 declare function showCollaboratorModal(name: string): void;
 declare function getColleagueManagerId(id: string): string | null | undefined;
 declare function getColleagueManagerChain(id: string): string[];
+declare function getColleagueSecondManagerId(id: string): string;
 declare function getColleagueDirects(id: string): ChatColleagueRecord[];
 declare function getColleaguePeers(id: string): ChatColleagueRecord[];
 declare function formatNoteContextForAI(note: ChatNoteEntry, mdOrMaxChars?: string | number): string;
@@ -3788,6 +3789,9 @@ Directives importantes:
               const isPeer = myPeers.some(c => c.id === colleagueId);
               
               const colleagueChain = (typeof getColleagueManagerChain === 'function') ? getColleagueManagerChain(colleagueId) : [];
+              const hasSecondManagers = typeof getColleagueSecondManagerId === 'function';
+              const secondManagerId = hasSecondManagers ? getColleagueSecondManagerId(colleagueId) : '';
+              const isMySecondManager = hasSecondManagers && getColleagueSecondManagerId('me') === colleagueId;
               const reportsToMeIndirectly = colleagueChain.includes('me') && !isDirectReport;
               
               if (colleagueId === 'me') {
@@ -3798,6 +3802,10 @@ Directives importantes:
                 relationship = `Votre responsable de niveau supérieur (N+${indexInChain + 1}) dans votre ligne hiérarchique directe.`;
               } else if (isDirectReport) {
                 relationship = 'Votre collaborateur direct (N-1).';
+              } else if (secondManagerId === 'me') {
+                relationship = 'Vous êtes son second manager.';
+              } else if (isMySecondManager) {
+                relationship = 'Votre second manager.';
               } else if (isPeer) {
                 relationship = 'Votre pair (collègue dans la même équipe).';
               } else if (reportsToMeIndirectly) {
@@ -3819,6 +3827,7 @@ Directives importantes:
 - Relation avec vous : ${relationship}
 - Équipe : ${teamName}
 - Manager direct : ${managerLabel}
+- Second manager : ${secondManagerId ? getColleagueLabelById(secondManagerId, 'Inconnu') : 'Aucun'}
 - Ligne hiérarchique du collègue : ${colleagueChain.map(id => (typeof getColleagueLabelById === 'function' ? getColleagueLabelById(id, id) : id)).join(' -> ') || 'Aucune'}`;
             }
           }
