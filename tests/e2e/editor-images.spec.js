@@ -102,6 +102,8 @@ test('dropped pictures land under the mouse', async ({ page }) => {
 });
 
 test('a picture is moved with the mouse', async ({ page }) => {
+  // High enough for the last line, also with the larger letters of Linux
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await openApp(page);
   const editor = page.locator('#edit-textarea');
   await openNoteWith(page, `<p>Top</p><p><img src="${PICTURE}" style="display: block; width: 100px"></p><p>Bottom</p>`);
@@ -114,12 +116,8 @@ test('a picture is moved with the mouse', async ({ page }) => {
   await page.mouse.move(from.x + 40, from.y + 50, { steps: 3 });
   await page.mouse.move(to.x + 150, to.y + to.height / 2, { steps: 4 });
   // Unlike a real mouse, this one only reports that it is over the text with the next move
-  let step = 0;
-  await expect(async () => {
-    step += 1;
-    await page.mouse.move(to.x + 150 + (step % 2), to.y + to.height / 2);
-    await expect(page.locator('.editor-drop-marker')).toBeVisible({ timeout: 300 });
-  }).toPass({ timeout: 10_000 });
+  await page.mouse.move(to.x + 151, to.y + to.height / 2);
+  await expect(page.locator('.editor-drop-marker')).toBeVisible();
   await page.mouse.up();
   await expect.poll(() => text(page)).toEqual(['Top', 'Bottom[IMG]']);
 });
