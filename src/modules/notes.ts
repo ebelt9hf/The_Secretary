@@ -3658,42 +3658,78 @@ async function migrateFavicons(): Promise<void> {
 }
 
 // ═══ Wikilinks & Knowledge Graph Index ═══
+
+interface NoteLinkRefs {
+  /** Changes when the note is saved, so that its links are read again */
+  readonly version: string;
+  readonly links: ReadonlyArray<{ id?: string; path?: string; title?: string }>;
+}
+const noteLinkRefsCache = new Map<string, NoteLinkRefs>();
+
+/** Links to other notes: `<a data-note-id data-note-path>` of the editor and `[[Title]]` in plain text. */
+function extractNoteLinkRefs(content: string): NoteLinkRefs['links'] {
+  const decode = (value: string): string => value
+    .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
+  // Exclude code and pre blocks
+  const clean = content.replace(/<pre\b[\s\S]*?<\/pre>/gi, '').replace(/<code\b[\s\S]*?<\/code>/gi, '');
+  const links: Array<{ id?: string; path?: string; title?: string }> = [];
+  for (const [tag] of clean.matchAll(/<a\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi)) {
+    const attribute = (name: string): string => {
+      const m = tag.match(new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)')`, 'i'));
+      return decode(m?.[1] ?? m?.[2] ?? '');
+    };
+    const id = attribute('data-note-id');
+    const path = attribute('data-note-path');
+    if (id || path) links.push({ id, path });
+  }
+  for (const [, title] of clean.matchAll(/\[\[([^\]]+)\]\]/g)) {
+    links.push({ title: decode(title).toLowerCase() });
+  }
+  return links;
+}
+
 async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Promise<NoteGraphIndexState | undefined> {
   if (typeof manifest === 'undefined' || !Array.isArray(manifest)) return;
 
   const forwardLinks = new Map<string, Set<string>>(); // path -> Set<path>
   const backlinks = new Map<string, Set<string>>();    // path -> Set<path>
   const titleToPathMap = new Map<string, string>();
+  const idToPathMap = new Map<string, string>();
 
   manifest.forEach(note => {
-    if (note && note.path && note.title) {
-      titleToPathMap.set(note.title.toLowerCase().trim(), note.path);
-    }
+    if (!note?.path) return;
+    if (note.title) titleToPathMap.set(note.title.toLowerCase().trim(), note.path);
+    if (note.id) idToPathMap.set(note.id, note.path);
   });
 
-  const wikiLinkRegex = /\[\[([^\]]+)\]\]/g;
-
-  const extractLinksForNote = (note: NotesRecord, content: string): void => {
+  const versionOf = (note: NotesRecord): string => `${note.modified || ''}|${note.updatedAt || ''}`;
+  const addLinks = (note: NotesRecord, links: NoteLinkRefs['links']): void => {
     const outgoing = new Set<string>();
-    // Exclude code and pre blocks from wikilink parsing
-    const cleanContent = String(content || '').replace(/<pre[\s\S]*?<\/pre>/gi, '').replace(/<code[\s\S]*?<\/code>/gi, '');
-    wikiLinkRegex.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = wikiLinkRegex.exec(cleanContent)) !== null) {
-      const targetTitle = m[1].trim().toLowerCase();
-      const targetPath = titleToPathMap.get(targetTitle);
-      if (targetPath && targetPath !== note.path) {
-        outgoing.add(targetPath);
-      }
+    for (const { id, path, title } of links) {
+      // The id stays the same when a note moves
+      const target = (id && idToPathMap.get(id)) || path || (title && titleToPathMap.get(title));
+      if (target && target !== note.path) outgoing.add(target);
     }
     forwardLinks.set(note.path, outgoing);
+  };
+  const readLinks = (note: NotesRecord, content: string): void => {
+    const links = extractNoteLinkRefs(content);
+    const version = versionOf(note);
+    if (content && version !== '|') noteLinkRefsCache.set(note.path, { version, links });
+    addLinks(note, links);
   };
 
   const missingNotes: NotesRecord[] = [];
   for (const note of manifest) {
     if (!note || !note.path) continue;
     const path = note.path;
-    let content = (htmlLRUCache.get(path)?.text) || (noteContentCache[path]?.text) || (note.mainHTML || '');
+    const known = noteLinkRefsCache.get(path);
+    if (known && known.version === versionOf(note)) {
+      addLinks(note, known.links);
+      continue;
+    }
+    // Not from htmlLRUCache or noteContentCache: their text is for the search and has no links any more
+    let content = note.mainHTML || '';
     if (!content && typeof StorageAPI !== 'undefined' && StorageAPI.getNoteFromCache) {
       content = StorageAPI.getNoteFromCache(path) || '';
     }
@@ -3701,11 +3737,9 @@ async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Pro
       content = currentNote.mainHTML || currentNote.originalHTML || '';
     }
 
-    if (!content && options?.fetchDisk) {
-      missingNotes.push(note);
-      continue;
-    }
-    extractLinksForNote(note, content);
+    if (content) readLinks(note, content);
+    else if (options?.fetchDisk) missingNotes.push(note);
+    else forwardLinks.set(path, new Set());
   }
 
   if (missingNotes.length > 0) {
@@ -3713,15 +3747,13 @@ async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean } = {}): Pro
     for (let i = 0; i < missingNotes.length; i += CONCURRENCY) {
       const chunk = missingNotes.slice(i, i + CONCURRENCY);
       await Promise.all(chunk.map(async (note) => {
-        const path = note.path;
-        let content = '';
-        if (typeof StorageAPI !== 'undefined' && StorageAPI.readNoteContent) {
-          try {
-            const raw: unknown = await StorageAPI.readNoteContent(path);
-            content = typeof raw === 'string' ? raw : (String((raw as { text?: unknown } | null)?.text || ''));
-          } catch (e) {}
+        try {
+          const raw: unknown = await StorageAPI.readNoteContent(note.path);
+          readLinks(note, typeof raw === 'string' ? raw : String((raw as { text?: unknown } | null)?.text || ''));
+        } catch (e) {
+          // Not remembered, so that the next time reads the note again
+          forwardLinks.set(note.path, new Set());
         }
-        extractLinksForNote(note, content);
       }));
     }
   }

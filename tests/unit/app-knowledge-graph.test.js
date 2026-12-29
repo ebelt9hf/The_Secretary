@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
+import { drawGraph, fitView } from '../../src/modules/graphCanvas.ts';
 import { mountKnowledgeGraphModalForTest } from '../helpers/mount-knowledge-graph-modal.tsx';
 
 describe('KnowledgeGraphViewer (Visual Knowledge Graph)', () => {
@@ -135,18 +136,6 @@ describe('KnowledgeGraphViewer (Visual Knowledge Graph)', () => {
     delete globalThis.manifest;
     delete globalThis.noteGraphIndex;
     delete globalThis.rebuildNoteGraphIndex;
-    if (globalThis.KnowledgeGraphViewer) {
-      if (globalThis.KnowledgeGraphViewer.animFrameId) {
-        cancelAnimationFrame(globalThis.KnowledgeGraphViewer.animFrameId);
-        globalThis.KnowledgeGraphViewer.animFrameId = null;
-      }
-      globalThis.KnowledgeGraphViewer.activeWorkstream = 'all';
-      globalThis.KnowledgeGraphViewer.hoveredNodeId = null;
-      globalThis.KnowledgeGraphViewer.selectedNodeId = null;
-      globalThis.KnowledgeGraphViewer.zoom = 1;
-      globalThis.KnowledgeGraphViewer.panX = 0;
-      globalThis.KnowledgeGraphViewer.panY = 0;
-    }
   });
 
   it('builds edges from production Map/Set noteGraphIndex structure', () => {
@@ -278,15 +267,11 @@ describe('KnowledgeGraphViewer (Visual Knowledge Graph)', () => {
       setTransform: vi.fn()
     };
 
-    KnowledgeGraphViewer.canvas = { width: 800, height: 600 };
-    KnowledgeGraphViewer.ctx = fakeCtx;
-    KnowledgeGraphViewer.activeGraphData = { workstreams: ['Eng'] };
-    KnowledgeGraphViewer.filteredGraphData = {
+    drawGraph({ width: 800, height: 600, getContext: () => fakeCtx }, {
       nodes: [{ id: 'a', title: 'Alpha', workstream: 'Eng', x: 200, y: 200, radius: 7, degree: 1 }],
-      links: []
-    };
-
-    KnowledgeGraphViewer.draw();
+      links: [], workstreams: ['Eng'], hoveredNodeId: null,
+      zoom: 1, panX: 0, panY: 0, viewWidth: 800, viewHeight: 600
+    });
 
     const textOp = fillStylesUsed.find(op => op.op === 'fillText');
     expect(textOp).toBeDefined();
@@ -347,17 +332,54 @@ describe('KnowledgeGraphViewer (Visual Knowledge Graph)', () => {
       setTransform: vi.fn()
     };
 
-    KnowledgeGraphViewer.canvas = { width: 900, height: 600 };
-    KnowledgeGraphViewer.ctx = fakeCtx;
-    KnowledgeGraphViewer.activeGraphData = graphData;
-    KnowledgeGraphViewer.filteredGraphData = graphData;
-    KnowledgeGraphViewer.zoom = 1;
-    KnowledgeGraphViewer.hoveredNodeId = 'notes/note-500.html';
-
-    KnowledgeGraphViewer.draw();
+    drawGraph({ width: 900, height: 600, getContext: () => fakeCtx }, {
+      ...graphData, hoveredNodeId: 'notes/note-500.html',
+      ...fitView({ nodes: graphData.nodes, viewWidth: 900, viewHeight: 600 }), viewWidth: 900, viewHeight: 600
+    });
 
     // Should cap/cull labels at 1000 nodes instead of drawing 1000 overlapping labels
     expect(fillTextCalls).toBeLessThan(150);
     expect(fillTextCalls).toBeGreaterThan(0);
+  });
+
+  it('gives each note its day and links the notes of a topic in the order of time', () => {
+    const { nodes, links } = KnowledgeGraphViewer.buildGraphData([
+      { path: 'c', title: 'C', date: '2026-03-01', topic_tags: ['Budget'] },
+      { path: 'a', title: 'A', date: '2026-01-01', topic_tags: ['budget'] },
+      { path: 'b', title: 'B', modified: '2026-02-01T10:00:00', major_topic_tags: ['Budget'] },
+      { path: 'd', title: 'D' }
+    ], { forwardLinks: { c: ['b'] } });
+
+    expect(nodes.find((n) => n.id === 'a').time).toBe(new Date(2026, 0, 1).getTime());
+    expect(nodes.find((n) => n.id === 'b').time).toBe(new Date(2026, 1, 1).getTime());
+    expect(nodes.find((n) => n.id === 'd').time).toBeNull();
+    // b and c have a real link already
+    expect(links).toEqual([{ source: 'c', target: 'b' }, { source: 'a', target: 'b', topic: 'Budget' }]);
+    expect(nodes.find((n) => n.id === 'a').degree).toBe(0);
+  });
+
+  it('lists the workstreams of the notes that the workstream index does not know', () => {
+    globalThis.getKnownWorkstreamsList = () => ['Legal', 'Product'];
+    try {
+      const graph = KnowledgeGraphViewer.buildGraphData([
+        { path: 'a', title: 'A', workstream: 'product, Sales' },
+        { path: 'b', title: 'B', workstream: 'Hiring' }
+      ], { forwardLinks: {} });
+      expect(graph.workstreams).toEqual(['Product', 'Hiring', 'Sales']);
+      expect(KnowledgeGraphViewer.filterGraph(graph, 'Sales').nodes.map((n) => n.id)).toEqual(['a']);
+    } finally {
+      delete globalThis.getKnownWorkstreamsList;
+    }
+  });
+
+  it('keeps many linked notes apart and none of them far away', () => {
+    const notes = Array.from({ length: 300 }, (_, i) => ({ path: `n${i}`, title: `${i}`, workstream: `W${i % 3}` }));
+    const forwardLinks = Object.fromEntries(notes.map((n, i) => [n.path, [`n${Math.floor(i / 7)}`]]));
+    const graph = KnowledgeGraphViewer.buildGraphData(notes, { forwardLinks });
+    for (let alpha = 0.35; alpha > 0.004; alpha *= 0.985) KnowledgeGraphViewer.stepSimulation(graph, 900, 600, alpha);
+
+    const nearest = graph.nodes.map((a) => Math.min(...graph.nodes.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+    expect(nearest.sort((a, b) => a - b)[150]).toBeGreaterThan(10);
+    expect(Math.max(...graph.nodes.map((n) => Math.hypot(n.x - 450, n.y - 300)))).toBeLessThan(2000);
   });
 });

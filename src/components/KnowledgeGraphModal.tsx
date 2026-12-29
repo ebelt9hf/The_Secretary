@@ -10,20 +10,22 @@ import type {
   KnowledgeGraphNode,
 } from '../types/secretary';
 import {
+  drawGraph,
+  filterByPeriod,
+  fitView,
+  layoutTimeline,
+  type GraphLayout,
+  type GraphScene,
+} from '../modules/graphCanvas';
+import {
   closeKnowledgeGraph,
-  openKnowledgeGraph,
   useKnowledgeGraphState,
 } from '../store/knowledgeGraphStore';
 
-interface GraphSimState {
-  zoom: number;
-  panX: number;
-  panY: number;
+interface GraphSimState extends GraphScene {
   simAlpha: number;
-  viewWidth: number;
-  viewHeight: number;
-  hoveredNodeId: string | null;
-  selectedNodeId: string | null;
+  /** After the user moved or zoomed, the view stays where it is */
+  isViewMoved: boolean;
   isDragging: boolean;
   dragMoved: boolean;
   dragStartX: number;
@@ -31,137 +33,36 @@ interface GraphSimState {
   panStartX: number;
   panStartY: number;
   animFrameId: number | null;
-  filteredData: KnowledgeGraphFilteredData | null;
-  workstreams: string[];
+  /** The notes and links after the filters. The network moves these notes, the timeline has copies. */
+  network: KnowledgeGraphFilteredData;
 }
 
 const EMPTY_GRAPH: KnowledgeGraphData = { nodes: [], links: [], workstreams: [] };
+const LAYOUT_KEY = 'secretaryGraphLayout';
+/** From this number of notes on, the timeline is easier to read than the network */
+const MANY_NOTES = 80;
+const TOOL_STYLE = { fontSize: 'var(--font-size-small)', padding: '3px 8px' } as const;
+const PERIODS = [30, 90, 365] as const;
 
-function getResolvedTextColor(): string {
-  if (typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.documentElement) {
-    const val = getComputedStyle(document.documentElement).getPropertyValue('--text').trim();
-    if (val) return val;
+function savedLayout(noteCount: number): GraphLayout {
+  try {
+    const saved = localStorage.getItem(LAYOUT_KEY);
+    if (saved === 'network' || saved === 'timeline') return saved;
+  } catch {
+    // no storage: the default is fine
   }
-  return '#333333';
-}
-
-function drawGraphCanvas(canvas: HTMLCanvasElement, sim: GraphSimState): void {
-  const ctx = canvas.getContext('2d');
-  if (!ctx || !sim.filteredData) return;
-
-  const { nodes, links } = sim.filteredData;
-  const wsList = sim.workstreams;
-  const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
-  const vw = sim.viewWidth || canvas.width || 800;
-  const vh = sim.viewHeight || canvas.height || 600;
-  const textColor = getResolvedTextColor();
-
-  ctx.save();
-  if (typeof ctx.setTransform === 'function') {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-  }
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  if (typeof ctx.setTransform === 'function') {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  ctx.translate(sim.panX, sim.panY);
-  ctx.scale(sim.zoom, sim.zoom);
-
-  const minX = -sim.panX / sim.zoom - 40;
-  const maxX = (vw - sim.panX) / sim.zoom + 40;
-  const minY = -sim.panY / sim.zoom - 40;
-  const maxY = (vh - sim.panY) / sim.zoom + 40;
-
-  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-  const hoveredId = sim.hoveredNodeId;
-
-  ctx.lineWidth = 1.2 / Math.max(0.5, sim.zoom);
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-
-  for (let i = 0; i < links.length; i++) {
-    const l = links[i];
-    const a = nodeMap.get(l.source);
-    const b = nodeMap.get(l.target);
-    if (!a || !b) continue;
-    if (
-      (a.x < minX && b.x < minX) ||
-      (a.x > maxX && b.x > maxX) ||
-      (a.y < minY && b.y < minY) ||
-      (a.y > maxY && b.y > maxY)
-    ) {
-      continue;
-    }
-
-    const isHighlighted = hoveredId !== null && (a.id === hoveredId || b.id === hoveredId);
-    if (isHighlighted) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(99, 102, 241, 0.85)';
-      ctx.lineWidth = 2 / Math.max(0.5, sim.zoom);
-    }
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-    if (isHighlighted) {
-      ctx.restore();
-    }
-  }
-
-  const drawAllLabels = nodes.length <= 80 || sim.zoom >= 1.25;
-  let labelThresholdDegree = 0;
-  if (!drawAllLabels) {
-    const sortedDegrees = nodes.map((n) => n.degree || 0).sort((a, b) => b - a);
-    labelThresholdDegree = Math.max(2, sortedDegrees[Math.min(39, sortedDegrees.length - 1)] || 2);
-  }
-
-  ctx.lineWidth = 1.5 / Math.max(0.5, sim.zoom);
-  ctx.font = `${Math.round(11 / Math.min(1, Math.max(0.6, sim.zoom)))}px sans-serif`;
-  ctx.textAlign = 'center';
-
-  let labelsDrawn = 0;
-  const maxLabels = 120;
-  const viewer = typeof window !== 'undefined' ? window.KnowledgeGraphViewer : undefined;
-
-  for (let i = 0; i < nodes.length; i++) {
-    const n = nodes[i];
-    if (n.x < minX || n.x > maxX || n.y < minY || n.y > maxY) continue;
-
-    const color = viewer?.getNodeColor ? viewer.getNodeColor(n.workstream, wsList) : '#6366f1';
-    ctx.beginPath();
-    ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-
-    ctx.strokeStyle = n.id === hoveredId ? '#facc15' : '#ffffff';
-    ctx.stroke();
-
-    const isFocusNode = n.id === hoveredId || n.id === sim.selectedNodeId;
-    const shouldDrawLabel =
-      isFocusNode || (labelsDrawn < maxLabels && (drawAllLabels || (n.degree || 0) >= labelThresholdDegree));
-
-    if (shouldDrawLabel) {
-      ctx.fillStyle = textColor;
-      const label = n.title.length > 20 ? `${n.title.slice(0, 18)}…` : n.title;
-      ctx.fillText(label, n.x, n.y + n.radius + 12);
-      labelsDrawn++;
-    }
-  }
-
-  ctx.restore();
+  return noteCount > MANY_NOTES ? 'timeline' : 'network';
 }
 
 function findHitNode(sim: GraphSimState, sx: number, sy: number): KnowledgeGraphNode | null {
-  const nodes = sim.filteredData?.nodes;
-  if (!nodes || nodes.length === 0) return null;
-  const wx = (sx - sim.panX) / sim.zoom;
+  const nodes = sim.nodes;
+    const wx = (sx - sim.panX) / sim.zoom;
   const wy = (sy - sim.panY) / sim.zoom;
-  const pad = 4 / Math.max(0.5, sim.zoom);
   for (let i = nodes.length - 1; i >= 0; i--) {
     const n = nodes[i];
     const dx = n.x - wx;
     const dy = n.y - wy;
-    const r = n.radius + pad;
+    const r = Math.max(2.5 / sim.zoom, n.radius) + 4 / sim.zoom;
     if (dx * dx + dy * dy <= r * r) return n;
   }
   return null;
@@ -175,19 +76,31 @@ function findHitNode(sim: GraphSimState, sx: number, sy: number): KnowledgeGraph
 export function KnowledgeGraphModal(): React.ReactPortal | null {
   const { isOpen, openCount } = useKnowledgeGraphState();
   const { t } = useI18n();
+  const locale = window.getAppLocale?.() || undefined;
   const [graphData, setGraphData] = useState<KnowledgeGraphData>(EMPTY_GRAPH);
   const [activeWorkstream, setActiveWorkstream] = useState<string>('all');
+  const [layout, setLayout] = useState<GraphLayout>('network');
+  const [periodDays, setPeriodDays] = useState<number | null>(null);
+  const [showTopics, setShowTopics] = useState(true);
+  const [counts, setCounts] = useState({ notes: 0, links: 0 });
+  const [isLoading, setIsLoading] = useState(false);
+  const [hovered, setHovered] = useState<{ node: KnowledgeGraphNode; left: number; top: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const simRef = useRef<GraphSimState>({
     zoom: 1,
     panX: 0,
     panY: 0,
-    simAlpha: 0.35,
     viewWidth: 800,
     viewHeight: 600,
+    nodes: [],
+    links: [],
+    workstreams: [],
+    network: { nodes: [], links: [] },
+    timeline: null,
     hoveredNodeId: null,
-    selectedNodeId: null,
+    simAlpha: 0.35,
+    isViewMoved: false,
     isDragging: false,
     dragMoved: false,
     dragStartX: 0,
@@ -195,8 +108,6 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
     panStartX: 0,
     panStartY: 0,
     animFrameId: null,
-    filteredData: null,
-    workstreams: [],
   });
 
   const stopAnimation = useCallback(() => {
@@ -218,18 +129,14 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
         return;
       }
 
-      const viewer = typeof window !== 'undefined' ? window.KnowledgeGraphViewer : undefined;
-      if (sim.simAlpha >= 0.004 && sim.filteredData) {
-        if (viewer?.stepSimulation) {
-          viewer.stepSimulation(sim.filteredData, sim.viewWidth, sim.viewHeight, sim.simAlpha);
-        }
+      const isMoving = !sim.timeline && sim.simAlpha >= 0.004 && sim.nodes.length > 0;
+      if (isMoving) {
+        window.KnowledgeGraphViewer?.stepSimulation(sim.network, sim.viewWidth, sim.viewHeight, sim.simAlpha);
         sim.simAlpha *= 0.985;
-        drawGraphCanvas(activeCanvas, sim);
-        sim.animFrameId = requestAnimationFrame(tick);
-      } else {
-        drawGraphCanvas(activeCanvas, sim);
-        sim.animFrameId = null;
+        if (!sim.isViewMoved) Object.assign(sim, fitView(sim));
       }
+      drawGraph(activeCanvas, sim);
+      sim.animFrameId = isMoving ? requestAnimationFrame(tick) : null;
     };
 
     sim.animFrameId = requestAnimationFrame(tick);
@@ -249,60 +156,77 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
     }
 
     let isCancelled = false;
-    const viewer = typeof window !== 'undefined' ? window.KnowledgeGraphViewer : undefined;
-    const built = viewer?.buildGraphData ? viewer.buildGraphData() : EMPTY_GRAPH;
-
-    const sim = simRef.current;
-    sim.zoom = 1;
-    sim.panX = 0;
-    sim.panY = 0;
-    sim.hoveredNodeId = null;
-    sim.simAlpha = 0.35;
-    sim.workstreams = built.workstreams;
-    sim.filteredData = viewer?.filterGraph
-      ? viewer.filterGraph(built, 'all')
-      : { nodes: [...built.nodes], links: [...built.links] };
+    const viewer = window.KnowledgeGraphViewer;
+    const built = viewer?.buildGraphData() ?? EMPTY_GRAPH;
 
     setActiveWorkstream('all');
+    setPeriodDays(null);
+    setHovered(null);
+    setLayout(savedLayout(built.nodes.length));
     setGraphData(built);
 
-    const needsHydration =
-      typeof window !== 'undefined' &&
-      window.noteGraphIndex &&
-      (!window.noteGraphIndex.isHydrated || !window.noteGraphIndex.includesDiskScan);
-
-    if (needsHydration && typeof window.rebuildNoteGraphIndex === 'function') {
+    // Always, because notes change between two visits. Only notes with changes are read again.
+    if (typeof window.rebuildNoteGraphIndex === 'function') {
+      setIsLoading(true);
       Promise.resolve(window.rebuildNoteGraphIndex({ fetchDisk: true }))
         .then(() => {
           if (isCancelled) return;
-          const refreshed = viewer?.buildGraphData ? viewer.buildGraphData() : EMPTY_GRAPH;
+          const refreshed = viewer?.buildGraphData() ?? EMPTY_GRAPH;
+          // Notes stay where they are on the screen, only the lines are new
+          const before = new Map(built.nodes.map((n) => [n.id, n]));
+          for (const node of refreshed.nodes) {
+            const old = before.get(node.id);
+            if (old) Object.assign(node, { x: old.x, y: old.y });
+          }
           setGraphData(refreshed);
-          sim.workstreams = refreshed.workstreams;
-          sim.simAlpha = Math.max(sim.simAlpha, 0.35);
-          ensureLoopRunning();
         })
         .catch(() => {
           // Non-fatal hydration failure; keep partial graph visible
+        })
+        .finally(() => {
+          if (!isCancelled) setIsLoading(false);
         });
     }
 
     return () => {
       isCancelled = true;
+      setIsLoading(false);
       stopAnimation();
     };
-  }, [isOpen, openCount, stopAnimation, ensureLoopRunning]);
+  }, [isOpen, openCount, stopAnimation]);
+
+  /** Places the notes in the window, for the current layout and size. */
+  const arrange = useCallback(
+    (sim: GraphSimState) => {
+      sim.timeline =
+        layout === 'timeline'
+          ? layoutTimeline(sim.network.nodes, sim.workstreams, sim.viewWidth, sim.viewHeight)
+          : null;
+      sim.nodes = sim.timeline ? sim.timeline.nodes : sim.network.nodes;
+      sim.links = sim.network.links;
+      if (!sim.isViewMoved) Object.assign(sim, fitView(sim));
+    },
+    [layout],
+  );
 
   useEffect(() => {
     if (!isOpen) return;
-    const viewer = typeof window !== 'undefined' ? window.KnowledgeGraphViewer : undefined;
     const sim = simRef.current;
+    const inWorkstream = window.KnowledgeGraphViewer?.filterGraph(graphData, activeWorkstream) ?? graphData;
+    const { nodes, links } = filterByPeriod(inWorkstream, periodDays);
+    sim.network = { nodes, links: showTopics ? links : links.filter((l) => l.topic === undefined) };
     sim.workstreams = graphData.workstreams;
-    sim.filteredData = viewer?.filterGraph
-      ? viewer.filterGraph(graphData, activeWorkstream)
-      : { nodes: [...graphData.nodes], links: [...graphData.links] };
-    sim.simAlpha = Math.max(sim.simAlpha, 0.25);
+    sim.locale = locale;
+    sim.noDateLabel = t('graph.noDate', 'No date');
+    sim.noWorkstreamLabel = t('graph.noWorkstream', 'No workstream');
+    sim.hoveredNodeId = null;
+    sim.isViewMoved = false;
+    sim.simAlpha = 0.35;
+    setHovered(null);
+    setCounts({ notes: nodes.length, links: links.filter((l) => l.topic === undefined).length });
+    arrange(sim);
     ensureLoopRunning();
-  }, [isOpen, graphData, activeWorkstream, ensureLoopRunning]);
+  }, [isOpen, graphData, activeWorkstream, periodDays, showTopics, locale, t, arrange, ensureLoopRunning]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -324,32 +248,22 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
 
     measureCanvas();
 
-    const nodesCount = sim.filteredData?.nodes?.length || 0;
-    const viewer = typeof window !== 'undefined' ? window.KnowledgeGraphViewer : undefined;
-    if (nodesCount > 80 && sim.filteredData && viewer?._getWorldBounds) {
-      const { worldWidth, worldHeight } = viewer._getWorldBounds(
-        sim.filteredData.nodes,
-        sim.viewWidth,
-        sim.viewHeight,
-      );
-      const fitScale = Math.min(sim.viewWidth / worldWidth, sim.viewHeight / worldHeight, 1);
-      sim.zoom = Math.max(0.35, fitScale);
-      sim.panX = (sim.viewWidth - worldWidth * sim.zoom) / 2;
-      sim.panY = (sim.viewHeight - worldHeight * sim.zoom) / 2;
-    }
+    arrange(sim);
 
     const zoomAt = (clientX: number, clientY: number, factor: number) => {
       const cRect = canvas.getBoundingClientRect();
       const sx = clientX - cRect.left;
       const sy = clientY - cRect.top;
-      const nextZoom = Math.min(4, Math.max(0.2, sim.zoom * factor));
+      const nextZoom = Math.min(6, Math.max(0.05, sim.zoom * factor));
       if (nextZoom === sim.zoom) return;
       const wx = (sx - sim.panX) / sim.zoom;
       const wy = (sy - sim.panY) / sim.zoom;
       sim.zoom = nextZoom;
       sim.panX = sx - wx * sim.zoom;
       sim.panY = sy - wy * sim.zoom;
-      drawGraphCanvas(canvas, sim);
+      sim.isViewMoved = true;
+      setHovered(null);
+      drawGraph(canvas, sim);
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -409,7 +323,9 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
         sim.dragMoved = true;
         sim.panX = sim.panStartX + dx;
         sim.panY = sim.panStartY + dy;
-        drawGraphCanvas(canvas, sim);
+        sim.isViewMoved = true;
+        setHovered(null);
+        drawGraph(canvas, sim);
       }
     };
 
@@ -425,7 +341,10 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       if (nextHover !== sim.hoveredNodeId) {
         sim.hoveredNodeId = nextHover;
         canvas.style.cursor = hit ? 'pointer' : 'grab';
-        drawGraphCanvas(canvas, sim);
+        setHovered(
+          hit && { node: hit, left: hit.x * sim.zoom + sim.panX, top: hit.y * sim.zoom + sim.panY },
+        );
+        drawGraph(canvas, sim);
       }
     };
 
@@ -437,7 +356,8 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       sim.isDragging = false;
       if (sim.hoveredNodeId !== null) {
         sim.hoveredNodeId = null;
-        drawGraphCanvas(canvas, sim);
+        setHovered(null);
+        drawGraph(canvas, sim);
       }
     };
 
@@ -449,7 +369,6 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       const cRect = canvas.getBoundingClientRect();
       const hit = findHitNode(sim, e.clientX - cRect.left, e.clientY - cRect.top);
       if (hit) {
-        sim.selectedNodeId = hit.id;
         if (typeof window !== 'undefined' && typeof window.openNoteOverlay === 'function') {
           handleClose();
           window.openNoteOverlay(hit.id);
@@ -471,7 +390,8 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
     if (typeof ResizeObserver === 'function' && canvas.parentElement) {
       observer = new ResizeObserver(() => {
         measureCanvas();
-        drawGraphCanvas(canvas, sim);
+        arrange(sim);
+        drawGraph(canvas, sim);
       });
       observer.observe(canvas.parentElement);
     }
@@ -491,7 +411,31 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       canvas.removeEventListener('mouseleave', onMouseLeave);
       canvas.removeEventListener('click', onClick);
     };
-  }, [isOpen, openCount, handleClose, ensureLoopRunning, stopAnimation]);
+  }, [isOpen, openCount, arrange, handleClose, ensureLoopRunning, stopAnimation]);
+
+  const chooseLayout = (next: GraphLayout) => {
+    setLayout(next);
+    try {
+      localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      // no storage: the choice is for this time only
+    }
+  };
+
+  const showAll = () => {
+    const sim = simRef.current;
+    sim.isViewMoved = false;
+    Object.assign(sim, fitView(sim));
+    if (canvasRef.current) drawGraph(canvasRef.current, sim);
+  };
+
+  const hoveredInfo = hovered && [
+    hovered.node.time == null
+      ? t('graph.noDate', 'No date')
+      : new Date(hovered.node.time).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }),
+    hovered.node.workstreams?.join(', ') || hovered.node.workstream,
+    t('graph.linkCount', 'Links: {count}', { count: hovered.node.degree }),
+  ].filter(Boolean).join(' · ');
 
   const workstreamPills = ['all', ...graphData.workstreams];
 
@@ -512,9 +456,9 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       <div
         className="modal"
         style={{
-          maxWidth: '960px',
+          maxWidth: '1400px',
           width: '94%',
-          height: '85vh',
+          height: '90vh',
           display: 'flex',
           flexDirection: 'column',
         }}
@@ -551,25 +495,88 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
               </svg>
               <span>{t('graph.modalTitle', 'Knowledge Graph')}</span>
             </h2>
-            <div
-              id="knowledge-graph-ws-pills"
-              style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}
-            >
-              {workstreamPills.map((ws) => (
+            <div id="knowledge-graph-tools" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+              {(['timeline', 'network'] as const).map((name) => (
                 <button
-                  key={ws}
+                  key={name}
                   type="button"
-                  className={`btn btn-sm ${activeWorkstream === ws ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ fontSize: 'var(--font-size-small)', padding: '3px 8px' }}
-                  title={t('graph.filterByWsTooltip', 'Filter graph by workstream')}
-                  onClick={() => setActiveWorkstream(ws)}
+                  data-graph-layout={name}
+                  aria-pressed={layout === name}
+                  className={`btn btn-sm ${layout === name ? 'btn-primary' : 'btn-secondary'}`}
+                  style={TOOL_STYLE}
+                  title={
+                    name === 'timeline'
+                      ? t('graph.viewTimelineTooltip', 'Place the notes by date, with one lane per workstream')
+                      : t('graph.viewNetworkTooltip', 'Place linked notes close to each other; older notes are paler')
+                  }
+                  onClick={() => chooseLayout(name)}
                 >
-                  {ws === 'all' ? t('common.all', 'All') : ws}
+                  {name === 'timeline' ? t('team.viewTimeline', 'Timeline') : t('graph.viewNetwork', 'Network')}
                 </button>
               ))}
+              <select
+                id="knowledge-graph-period"
+                name="knowledge-graph-period"
+                value={periodDays ?? ''}
+                title={t('graph.periodTooltip', 'Show only the notes from this period')}
+                aria-label={t('graph.periodTooltip', 'Show only the notes from this period')}
+                style={{
+                  ...TOOL_STYLE,
+                  width: 'auto',
+                  height: '36px',
+                  border: '1px solid var(--card-border)',
+                  borderRadius: 'var(--radius-md)',
+                }}
+                onChange={(e) => setPeriodDays(e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">{t('graph.periodAll', 'All dates')}</option>
+                {PERIODS.map((days) => (
+                  <option key={days} value={days}>
+                    {t('graph.periodDays', 'Last {days} days', { days })}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                id="knowledge-graph-topics"
+                aria-pressed={showTopics}
+                className={`btn btn-sm ${showTopics ? 'btn-primary' : 'btn-secondary'}`}
+                style={TOOL_STYLE}
+                title={t('graph.sharedTopicsTooltip', 'Show or hide the thin lines between consecutive notes on the same topic')}
+                onClick={() => setShowTopics(!showTopics)}
+              >
+                {t('graph.sharedTopics', 'Shared topics')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary"
+                style={TOOL_STYLE}
+                title={t('graph.fitTooltip', 'Reset the zoom so that all notes are visible')}
+                onClick={showAll}
+              >
+                {t('todo.ganttScaleFit', 'Fit')}
+              </button>
             </div>
           </div>
           <ModalCloseButton onClick={handleClose} title={t('common.closeTooltip', 'Close dialog')} />
+        </div>
+
+        <div
+          id="knowledge-graph-ws-pills"
+          style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', maxHeight: '72px', overflowY: 'auto', flexShrink: 0, marginBottom: '10px' }}
+        >
+          {workstreamPills.map((ws) => (
+            <button
+              key={ws}
+              type="button"
+              className={`btn btn-sm ${activeWorkstream === ws ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ fontSize: 'var(--font-size-small)', padding: '3px 8px' }}
+              title={t('graph.filterByWsTooltip', 'Filter graph by workstream')}
+              onClick={() => setActiveWorkstream(ws)}
+            >
+              {ws === 'all' ? t('common.all', 'All') : ws}
+            </button>
+          ))}
         </div>
 
         <div
@@ -587,21 +594,65 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
             id="knowledge-graph-canvas"
             style={{ width: '100%', height: '100%', display: 'block', cursor: 'pointer' }}
           />
-          <div
-            style={{
-              position: 'absolute',
-              bottom: '12px',
-              left: '14px',
-              fontSize: 'var(--font-size-caption)',
-              color: 'var(--text-muted)',
-              pointerEvents: 'none',
-              background: 'rgba(0,0,0,0.4)',
-              padding: '4px 8px',
-              borderRadius: 'var(--radius-xs)',
-            }}
-          >
-            {t('graph.hint', 'Click any note to open it directly')}
-          </div>
+          {hovered && (
+            <div
+              id="knowledge-graph-tooltip"
+              style={{
+                position: 'absolute',
+                left: `clamp(8px, ${hovered.left + 14}px, calc(100% - 268px))`,
+                ...(hovered.top > 90
+                  ? { bottom: `calc(100% - ${hovered.top - 14}px)` }
+                  : { top: `${hovered.top + 28}px` }),
+                maxWidth: '260px',
+                pointerEvents: 'none',
+                padding: '8px 10px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--surface-raised)',
+                border: '1px solid var(--card-border)',
+                boxShadow: 'var(--shadow-md)',
+                fontSize: 'var(--font-size-caption)',
+              }}
+            >
+              <strong style={{ display: 'block', fontSize: 'var(--font-size-small)' }}>{hovered.node.title}</strong>
+              <span style={{ color: 'var(--text-muted)' }}>{hoveredInfo}</span>
+            </div>
+          )}
+        </div>
+        <div
+          id="knowledge-graph-footer"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '4px 16px',
+            alignItems: 'center',
+            paddingTop: '8px',
+            fontSize: 'var(--font-size-caption)',
+            color: 'var(--text-muted)',
+          }}
+        >
+          <span>{t('graph.counts', 'Notes: {notes} · Links: {links}', counts)}</span>
+          <span>
+            {isLoading
+              ? t('common.loading', 'Loading…')
+              : counts.links > 0
+                ? t('graph.hint', 'Click any note to open it directly')
+                : t('graph.noLinks', 'No links here yet. Type /note in a note to link it to another note.')}
+          </span>
+          {layout === 'network' && (
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
+              {t('graph.older', 'Older')}
+              <span
+                aria-hidden="true"
+                style={{
+                  width: '60px',
+                  height: '8px',
+                  borderRadius: 'var(--radius-full)',
+                  background: 'linear-gradient(to right, color-mix(in srgb, var(--text) 25%, transparent), var(--text))',
+                }}
+              />
+              {t('graph.newer', 'Newer')}
+            </span>
+          )}
         </div>
       </div>
     </div>,

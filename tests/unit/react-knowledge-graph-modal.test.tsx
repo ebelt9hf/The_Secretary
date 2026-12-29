@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { KnowledgeGraphModal } from '../../src/components/KnowledgeGraphModal';
 import type { KnowledgeGraphData, KnowledgeGraphNode } from '../../src/types/secretary';
 import {
+  closeKnowledgeGraph,
   openKnowledgeGraph,
   resetKnowledgeGraphStore,
 } from '../../src/store/knowledgeGraphStore';
@@ -29,6 +30,7 @@ describe('React Knowledge Graph Modal (src/components/KnowledgeGraphModal.tsx)',
   beforeEach(() => {
     document.body.innerHTML = '';
     resetKnowledgeGraphStore();
+    localStorage.removeItem('secretaryGraphLayout');
 
     window.t = (key: string, vars?: Record<string, string | number> | string) => {
       if (typeof vars === 'object' && vars && typeof vars.fallback === 'string') return vars.fallback;
@@ -55,7 +57,6 @@ describe('React Knowledge Graph Modal (src/components/KnowledgeGraphModal.tsx)',
       }),
       stepSimulation: vi.fn(),
       getNodeColor: vi.fn().mockReturnValue('#6366f1'),
-      _getWorldBounds: vi.fn().mockReturnValue({ worldWidth: 800, worldHeight: 600 }),
       openGraphModal: vi.fn(),
       closeGraphModal: vi.fn(),
     };
@@ -74,6 +75,9 @@ describe('React Knowledge Graph Modal (src/components/KnowledgeGraphModal.tsx)',
       arc: vi.fn(),
       fill: vi.fn(),
       fillText: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
     } as unknown as CanvasRenderingContext2D);
   });
 
@@ -110,6 +114,24 @@ describe('React Knowledge Graph Modal (src/components/KnowledgeGraphModal.tsx)',
 
     expect(engBtn.classList.contains('btn-primary')).toBe(true);
     expect(window.KnowledgeGraphViewer?.filterGraph).toHaveBeenCalledWith(expect.anything(), 'Eng');
+  });
+
+  it('starts with the timeline when there are many notes, and remembers the choice of the user', () => {
+    delete window.t; // the fallback texts, with their numbers
+    const many = Array.from({ length: 81 }, (_, i) => ({
+      id: `n${i}`, title: `N${i}`, group: '', workstream: 'Eng', time: i * 86_400_000, degree: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 6,
+    }));
+    vi.mocked(window.KnowledgeGraphViewer!.buildGraphData).mockReturnValue({ nodes: many, links: [], workstreams: ['Eng'] });
+    render(<KnowledgeGraphModal />);
+    act(() => openKnowledgeGraph());
+    const isTimeline = () => screen.getByRole('button', { name: 'Timeline' }).getAttribute('aria-pressed') === 'true';
+    expect(isTimeline()).toBe(true);
+    expect(document.getElementById('knowledge-graph-footer')!.textContent).toContain('Notes: 81 · Links: 0');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Network' }));
+    act(() => closeKnowledgeGraph());
+    act(() => openKnowledgeGraph());
+    expect(isTimeline()).toBe(false);
   });
 
   it('closes via Close button and Escape key while cancelling animation frames', () => {
