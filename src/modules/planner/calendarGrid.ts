@@ -1,5 +1,5 @@
 // The calendar: the days with their events, free slots and hours outside work.
-import { parseTimeToMinutes as timeToMinutes } from '../../services/dateTime';
+import { formatHours, parseTimeToMinutes as timeToMinutes } from '../../services/dateTime';
 import { iconHtml } from '../../services/iconHtml';
 import { EVENT, STOP, onAction } from '../../services/inlineActions';
 import type {
@@ -47,11 +47,9 @@ export function _buildPlannerGridState(): PlannerGridState {
     const options: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' };
     weekTitle = { mode: 'single', text: new Intl.DateTimeFormat(locale, options).format(d) };
   } else {
-    const startStr = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(days[0]);
-    const endStr = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(days[days.length - 1]);
-    const year = days[0].getFullYear();
+    const range = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' });
     const weekNum = _getPlannerIsoWeekNumber(days[0]);
-    weekTitle = { mode: 'range', text: `${startStr} – ${endStr}, ${year}`, weekNum };
+    weekTitle = { mode: 'range', text: range.formatRange(days[0], days[days.length - 1]), weekNum };
   }
 
   const todayStr = formatLocalDateValue(new Date());
@@ -69,8 +67,8 @@ export function _buildPlannerGridState(): PlannerGridState {
     const dateNum = colDate.getDate();
 
     const { plannedMins, availableMins } = _getDayCapacity(colDateStr);
-    const plannedH = (plannedMins / 60).toFixed(1).replace('.0', '');
-    const availableH = (availableMins / 60).toFixed(1).replace('.0', '');
+    const plannedH = formatHours(plannedMins / 60);
+    const availableH = formatHours(availableMins / 60);
     const ratio = availableMins > 0 ? Math.min(1, plannedMins / availableMins) : 0;
     const percentage = Math.round(ratio * 100);
     const hue = Math.round(120 - ratio * 120);

@@ -893,7 +893,7 @@ export interface PlannerSideTodoItem {
   hasCommitmentRing: boolean;
   isScheduled: boolean;
   dueDate?: string;
-  dueBracket?: string;
+  dueRelative?: string;
   dueUrgencyClass?: string;
 }
 

@@ -48,7 +48,7 @@ describe('Todo editor driven by js/app-todos-board.js', () => {
     expect(byId('todo-edit-overlay').style.display).toBe('flex');
     expect(byId<HTMLInputElement>('todo-edit-title').value).toBe('First');
     expect(byId('todo-status-combo').dataset.status).toBe('wip');
-    expect(byId('todo-due-display-text').textContent).toContain('2026-03-04');
+    expect(byId('todo-due-display-text').textContent).toContain('Mar 4');
     expect(byId('todo-edit-assoc-notes-container').textContent).toContain('Origin');
 
     fireEvent.click(byId('todo-edit-checklist-items').querySelector('input')!);

@@ -494,6 +494,7 @@ function OrgTreeBranchContent({
             borderRadius: 'var(--radius-xs)',
             cursor: 'pointer',
             userSelect: 'none',
+            whiteSpace: 'nowrap',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',

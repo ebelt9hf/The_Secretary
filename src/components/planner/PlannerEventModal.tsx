@@ -1173,7 +1173,7 @@ export function PlannerEventModal({
                   <>
                     <div className="field-row" id="pe-note-field" style={{ marginBottom: '0.8rem', width: '100%' }}>
                       <label className="field-label" htmlFor="pe-note-combobox">
-                        {`${typeLabel} ${t('planner.noteLabel') || 'Note'}`}
+                        {`${t('planner.noteLabel') || 'Note'} · ${typeLabel}`}
                       </label>
                       {selectedPrimaryNote ? (
                         <div

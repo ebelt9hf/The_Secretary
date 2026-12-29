@@ -106,7 +106,7 @@ describe('PlannerSideTodoList & PlannerInspector React Components', () => {
         hasCommitmentRing: true,
         isScheduled: false,
         dueDate: '2026-12-15',
-        dueBracket: '[2d]',
+        dueRelative: 'in 2 days',
         dueUrgencyClass: 'due-soon',
       },
     ];

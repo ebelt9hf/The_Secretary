@@ -364,14 +364,13 @@ button:focus-visible,
   background-color: var(--bg);
   color: var(--text);
   transition: background-color var(--transition), color var(--transition);
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden auto;
   box-sizing: border-box;
 }
 
 #screen-connect::before, #screen-connect::after {
   content: '';
-  position: absolute;
+  position: fixed; /* does not make the page longer */
   width: 450px;
   height: 450px;
   border-radius: 50%;
@@ -1924,6 +1923,12 @@ html.is-electron-linux:not(.is-fullscreen) body .topbar-main-row{margin-right:va
   outline-offset: 2px;
 }
 .spacer{flex:1}
+.topbar-sub-row .topbar-search{min-width:70px;flex:0 1 180px;text-overflow:ellipsis}
+.topbar-main-row[data-fit]{gap:2px}
+.topbar-main-row[data-fit] .topbar-title-text{display:none}
+.topbar-main-row[data-fit] .tab-btn{padding-inline:.5rem}
+.topbar-main-row[data-fit='tight'] .tab-btn-icon,
+.topbar-main-row[data-fit='icons'] .tab-btn:not(.active) .tab-btn-label{display:none}
 .topbar-folder{font-size:var(--font-size-caption);opacity:.65;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topbar-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:.35rem;border-radius:var(--radius-md);padding:.28rem .65rem;line-height:1.2;font-size:var(--font-size-ui);font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap;transition:all var(--transition);user-select:none;}
 .topbar-btn:hover{background:rgba(255,255,255,.24);transform: translateY(-1px);}
@@ -1992,7 +1997,7 @@ html.is-electron-linux:not(.is-fullscreen) body .topbar-main-row{margin-right:va
 .topbar-icon-btn.active{background:rgba(255,255,255,.92);color: color-mix(in srgb, var(--accent) 80%, #000);box-shadow: 0 2px 6px rgba(0,0,0,0.15);}
 
 /* Search group */
-.topbar-search-group{display:flex;align-items:center;gap:var(--space-2)}
+.topbar-search-group{min-width:0;flex:0 1 auto;display:flex;align-items:center;gap:var(--space-2)}
 
 /* Layout */
 .app-body{display:flex;flex:1;overflow:hidden;min-width:0;min-height:0;flex-direction:row;align-items:stretch}
@@ -2774,4 +2779,6 @@ body[data-theme='dark'] .app-version-banner.banner-update {
 .sync-tab-btn:hover {
   color: var(--accent-text) !important;
 }
-
+@media (min-width: 641px) and (max-width: 1100px) {
+  .topbar-sub-row .topbar-folder { display: none; }
+}

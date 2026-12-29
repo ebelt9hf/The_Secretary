@@ -444,7 +444,8 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
           height: `${item.heightPx}px`,
           left: item.leftVal,
           width: item.widthVal,
-        }}
+          '--title-lines': Math.max(1, Math.floor((item.heightPx - 10) / 17) - (item.collaborators.length > 0 ? 1 : 0)),
+        } as React.CSSProperties}
         draggable={resizingHoverKey !== item.key && !isPhone()}
         data-event-id={item.id}
         data-movable={item.isContinuationFromYesterday || item.isAllDayOoo ? undefined : ''}

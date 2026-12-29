@@ -57,6 +57,7 @@
   margin-top: 0.25em;
   margin-bottom: 0.25em;
 }
+.reader-note-body :is(ul, ol) { padding-left: 1.4em; }
 .note-view-body li {
   margin-bottom: 0.35em;
   line-height: 1.68;
@@ -886,7 +887,9 @@
 .note-summary-textarea li:has(> input[type="checkbox"]),
 #nn-content li:has(> input[type="checkbox"]),
 .note-editor-rich li:has(> input[type="checkbox"]),
-.note-view-body li:has(> input[type="checkbox"]) {
+.note-view-body li:has(> input[type="checkbox"]),
+.reader-note-body li:has(> input[type="checkbox"]),
+.retro-summary-full-html li:has(> input[type="checkbox"]) {
   list-style-type: none !important;
 }
 #edit-textarea input[type="checkbox"],

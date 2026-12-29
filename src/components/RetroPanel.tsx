@@ -94,7 +94,7 @@ function getRuntimeSnapshot(): RetroRuntimeSnapshot {
   };
 }
 
-import { toLocalDateStr as formatLocalDateFallback } from '../services/dateTime';
+import { formatHours, toLocalDateStr as formatLocalDateFallback } from '../services/dateTime';
 import { sanitizeHtml as sanitizeSummaryHtml } from '../services/richText';
 import { AlertTriangleIcon, DocIcon, LogOutIcon, StarIcon, ZapIcon } from './ui/Icons';
 
@@ -582,7 +582,7 @@ export function RetroPanel(): React.ReactElement {
                     key={cat}
                     className={`retro-stack-seg ${cat}`}
                     style={{ width: `${((allocation[cat] / allocation.total) * 100).toFixed(2)}%` }}
-                    title={`${getCategoryLabel(cat)}: ${allocation[cat].toFixed(1)}h`}
+                    title={`${getCategoryLabel(cat)}: ${formatHours(allocation[cat])}h`}
                   />
                 ))
               ) : (
@@ -599,7 +599,7 @@ export function RetroPanel(): React.ReactElement {
                 ALLOCATION_CATEGORIES.filter((cat) => allocation[cat] > 0).map((cat) => (
                   <span key={cat} className="retro-legend-item" title={getCategoryDesc(cat)}>
                     <span className={`retro-legend-dot ${cat}`} />
-                    {`${getCategoryLabel(cat)}: ${allocation[cat].toFixed(1)}h`}
+                    {`${getCategoryLabel(cat)}: ${formatHours(allocation[cat])}h`}
                   </span>
                 ))}
             </div>
@@ -667,7 +667,7 @@ export function RetroPanel(): React.ReactElement {
                                 key={seg.cat}
                                 className={`retro-day-bar-seg ${seg.cat}`}
                                 style={{ width: `${seg.widthPct.toFixed(2)}%` }}
-                                title={`${getCategoryLabel(seg.cat)}: ${seg.hours.toFixed(1)}h`}
+                                title={`${getCategoryLabel(seg.cat)}: ${formatHours(seg.hours)}h`}
                               />
                             ))
                           ) : (
@@ -676,7 +676,7 @@ export function RetroPanel(): React.ReactElement {
                         </div>
                         <div className="retro-day-stats-label">
                           {row.isFuture
-                            ? `${t('retro.plannedLabel', 'Planned')}: ${row.plannedTotal.toFixed(1)}h`
+                            ? `${t('retro.plannedLabel', 'Planned')}: ${formatHours(row.plannedTotal)}h`
                             : row.coveringOoo
                               ? <><LogOutIcon size={13} /> {row.coveringOoo.title || t('retro.oooLabel', 'OOO')}</>
                               : formatTaskCount(row.completedCount)}

@@ -1923,10 +1923,12 @@
   box-sizing: border-box;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 720px) {
   .retro-day-summary-row {
     grid-template-columns: 1fr;
   }
+}
+@media (max-width: 900px) {
   .retro-bottom-grid {
     grid-template-columns: 1fr;
   }
@@ -2340,7 +2342,7 @@ body[data-theme='dark'] .decision-popover {
   position: relative;
   flex: 0 1 auto;
   min-width: 36px;
-  max-width: 130px;
+  max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   transition: max-width 0.35s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;

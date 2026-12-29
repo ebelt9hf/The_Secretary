@@ -2961,7 +2961,7 @@ async function renderChronologicalMapView(board: HTMLElement, items: BoardNoteRe
       if (appMain) {
         const containerTop = appMain.getBoundingClientRect().top;
         const elementTop = todayEl.getBoundingClientRect().top;
-        appMain.scrollTop = Math.max(0, appMain.scrollTop + (elementTop - containerTop) - 40);
+        appMain.scrollTop = Math.max(0, appMain.scrollTop + (elementTop - containerTop) - stickyWeekHeight(todayEl));
       } else if (typeof todayEl.scrollIntoView === 'function') {
         todayEl.scrollIntoView({ behavior: 'instant', block: 'start' });
       }
@@ -3679,6 +3679,12 @@ function getNotesScrollTimelineInfo(): { label: string; isToday: boolean; isCurr
   return { label, isToday, isCurrentPeriod };
 }
 
+/** The week's header stays at the top while scrolling and would cover what is scrolled to. */
+function stickyWeekHeight(el: Element): number {
+  const header = el.closest('.map-milestone')?.querySelector<HTMLElement>('.map-milestone-header');
+  return Math.max(40, (header?.offsetHeight || 0) + 12);
+}
+
 function scrollToTodayNotes(): void {
   const appMain = getAppMainElement();
   if (!appMain) return;
@@ -3705,7 +3711,7 @@ function scrollToTodayNotes(): void {
       const containerTop = appMain.getBoundingClientRect().top;
       const elementTop = target.getBoundingClientRect().top;
       appMain.scrollTo({
-        top: Math.max(0, appMain.scrollTop + (elementTop - containerTop) - 40),
+        top: Math.max(0, appMain.scrollTop + (elementTop - containerTop) - stickyWeekHeight(target)),
         behavior: 'smooth'
       });
       return;
