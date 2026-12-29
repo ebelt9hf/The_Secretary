@@ -22,11 +22,9 @@
     },
     "pairing_codes": {
       "$code": {
-        // Pairing codes are short-lived tokens used to connect devices.
-        // Protected against global enumeration: only specific keys can be accessed by authenticated owners/recipients.
+        // Not used by the app. Closed for writing, or anyone could store data here without an invite code.
         ".read": "auth != null && data.exists() && (!data.hasChild('ownerUid') || data.child('ownerUid').val() === auth.uid)",
-        ".write": "auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid)",
-        ".validate": "newData.hasChildren(['vaultMeta', 'createdAt'])"
+        ".write": false
       }
     },
     "subscribers": {
@@ -38,10 +36,10 @@
       }
     },
     "licenses": {
-      // License key validation registry: restricted to authenticated owner to prevent key scraping
+      // License keys, added in the Firebase console only
       "$licenseKey": {
         ".read": "auth != null && data.exists() && data.child('ownerUid').val() === auth.uid",
-        ".write": "auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid)"
+        ".write": false
       }
     },
     "users": {
