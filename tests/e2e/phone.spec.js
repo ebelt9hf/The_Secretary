@@ -95,8 +95,15 @@ test('notes and chat use the whole width', async ({ page }) => {
   await expect(text).toBeVisible();
   expect((await text.boundingBox()).width).toBeGreaterThan(300);
   await expect(page.locator('#overlay-right-panel')).toHaveClass(/collapsed/);
+  await expect(page.locator('#overlay-right-panel')).toBeHidden();
+  await page.locator('#overlay-more-btn').tap();
+  await page.getByRole('menuitem', { name: 'Linked Notes' }).tap();
+  await expect(page.locator('#overlay-right-panel')).toBeVisible();
   await page.locator('.overlay-related-notes-header').tap();
-  await expect(page.locator('#overlay-right-panel')).not.toHaveClass(/collapsed/);
+  await expect(page.locator('#overlay-right-panel')).toBeHidden();
+  // The tools are below the text, within reach of the thumb
+  const tools = await page.locator('#edit-toolbar').boundingBox();
+  expect(tools.y + tools.height).toBeGreaterThan(640);
   await text.tap();
   await page.keyboard.type('Written on a phone');
   await expect(text).toContainText('Written on a phone');
@@ -104,8 +111,8 @@ test('notes and chat use the whole width', async ({ page }) => {
   // The bar has room for the title, the other actions are in a menu
   expect((await page.locator('#edit-meta-title-preview').boundingBox()).width).toBeGreaterThan(110);
   await page.locator('#overlay-more-btn').tap();
-  await expect(page.locator('[data-context-menu] [role=menuitem]')).toHaveCount(4);
-  await page.getByRole('menuitem', { name: /revision history/ }).tap();
+  await expect(page.locator('[data-context-menu] [role=menuitem]')).toHaveCount(7);
+  await page.getByRole('menuitem', { name: 'Revision History' }).tap();
   await expect(page.locator('[data-context-menu]')).toHaveCount(0);
   await expect(page.locator('#note-history-empty-hint, #note-history-list').first()).toBeVisible();
   await page.keyboard.press('Escape');
@@ -127,5 +134,14 @@ test('a note can be created without a keyboard shortcut', async ({ page }) => {
   await page.locator('.omnibar-preview-card').tap();
   await expect(page.locator('#note-edit-overlay')).toBeVisible();
   await expect.poll(() => page.evaluate(() => manifest.some((note) => note.title === 'Phone note'))).toBe(true);
+  await expect.poll(() => cutOff(page)).toEqual([]);
+});
+
+test('the top bar names the screen and has the rest in a menu', async ({ page }) => {
+  await page.locator('#tab-notes').tap();
+  await expect(page.locator('.phone-screen-title')).toHaveText('Notes');
+  await page.locator('#btn-topbar-more').tap();
+  await page.getByRole('menuitem', { name: 'Preferences' }).tap();
+  await expect(page.locator('.phone-screen-title')).toHaveText('Preferences');
   await expect.poll(() => cutOff(page)).toEqual([]);
 });

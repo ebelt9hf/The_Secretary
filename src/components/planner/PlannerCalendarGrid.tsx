@@ -195,7 +195,9 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
           </button>
         ) : null}
 
-        <span className="planner-header-day">{day.dayName}</span>
+        <span className="planner-header-day">
+          {isPhone() && grid.days.length > 2 ? day.dayName.slice(0, 3) : day.dayName}
+        </span>
         <span className="planner-header-date">{day.dateNum}</span>
 
         {day.oooHeaders.map((ooo) => (

@@ -281,7 +281,7 @@ export function NoteEditorBody(): React.ReactElement {
             </div>
           </div>
 
-          <div className="note-body-header">
+          <div className={`note-body-header${aiEnabled ? '' : ' ai-off'}`}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span className="note-summary-title">{t('editor.noteSectionTitle', 'Note')}</span>
             </div>

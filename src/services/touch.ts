@@ -88,3 +88,27 @@ export function installLongPress(target: Document = document): () => void {
     target.removeEventListener('contextmenu', onMenu, true);
   };
 }
+
+/**
+ * The keyboard of an iPhone covers the page instead of making it smaller.
+ * The note editor uses these values to keep its tools above it (see css/app-phone.css).
+ */
+export function installKeyboardSpace(): () => void {
+  const viewport = window.visualViewport;
+  if (!viewport) return () => {};
+  const root = document.documentElement;
+  const update = (): void => {
+    if (viewport.scale > 1.01) return; // zoomed in with two fingers
+    const isOpen = window.innerHeight - viewport.height > 120;
+    root.classList.toggle('keyboard-open', isOpen);
+    root.style.setProperty('--visible-top', isOpen ? `${Math.round(viewport.offsetTop)}px` : '0px');
+    root.style.setProperty('--visible-height', isOpen ? `${Math.round(viewport.height)}px` : '100dvh');
+  };
+  viewport.addEventListener('resize', update);
+  viewport.addEventListener('scroll', update);
+  update();
+  return () => {
+    viewport.removeEventListener('resize', update);
+    viewport.removeEventListener('scroll', update);
+  };
+}

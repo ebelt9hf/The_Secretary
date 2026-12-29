@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { SearchIcon } from './ui/Icons';
+import { DownloadIcon, HelpCircleIcon, LogOutIcon, SearchIcon, SettingsIcon } from './ui/Icons';
+import { MoreMenu } from './ui/MoreMenu';
 import { useI18n } from '../bridge/useI18n';
 import { navigateTab } from '../hooks/useAppUI';
 import { RetroHoverCard } from './RetroHoverCard';
@@ -55,6 +56,18 @@ export function TopbarNav(): React.ReactElement {
     }
   };
 
+  // On a phone the top bar names the screen, and the menu holds what is rarely needed
+  const screenTitle = {
+    planner: t('topbar.planner', 'Planner'),
+    todos: t('topbar.todos', 'Todos'),
+    retro: t('topbar.retro', 'Retrospective'),
+    notes: t('topbar.notes', 'Notes'),
+    decisions: t('topbar.workstreams', 'Workstreams'),
+    team: t('topbar.team', 'Team'),
+    prefs: t('topbar.prefsTitle', 'Preferences'),
+    'daily-review': t('topbar.dailyReview', 'Daily Review'),
+  }[activeTab as string] || 'Secretary';
+
   return (
     <div
       ref={registerTopbarMainRowElement}
@@ -62,6 +75,7 @@ export function TopbarNav(): React.ReactElement {
       id="topbar-main-row"
       onDoubleClick={handleRowDoubleClick}
     >
+      <h1 className="phone-screen-title">{screenTitle}</h1>
       <div
         className="topbar-title-wrap"
         data-react-topbar="true"
@@ -307,6 +321,19 @@ export function TopbarNav(): React.ReactElement {
           <line x1="21" y1="12" x2="9" y2="12" />
         </svg>
       </button>
+
+      <MoreMenu
+        id="btn-topbar-more"
+        items={[
+          { id: 'prefs', label: t('topbar.prefsTitle', 'Preferences'), icon: <SettingsIcon size={18} />, closeBeforeSelect: true, onSelect: () => navigateTab('prefs') },
+          { id: 'tutorial', label: t('prefs.interactiveTutorial', 'Interactive Tutorial'), icon: <HelpCircleIcon size={18} />, closeBeforeSelect: true, onSelect: () => void window.startTutorial?.() },
+          ...(pwaInstallable
+            ? [{ id: 'install', label: t('pwa.installApp', 'Install App'), icon: <DownloadIcon size={18} />, closeBeforeSelect: true, onSelect: () => void window.PwaManager?.promptInstall() }]
+            : []),
+          { kind: 'separator', id: 'sep' },
+          { id: 'logoff', label: t('sync.logOffBtn', 'Log Off'), icon: <LogOutIcon size={18} />, closeBeforeSelect: true, onSelect: () => void window.handleLogOffUI?.() },
+        ]}
+      />
     </div>
   );
 }
