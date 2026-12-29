@@ -312,7 +312,7 @@ describe('Firebase Multi-Step Progressive Setup & Diagnostic UI', () => {
     });
 
     it('openManagedFirebaseSetupFromLanding opens modal directly to intent step when valid invite code exists', () => {
-      window.FirebaseSyncService.setInviteCode('ETIENNE-BETA');
+      window.FirebaseSyncService.setInviteCode('GOOD-CODE-1');
       act(() => window.openManagedFirebaseSetupFromLanding());
 
       expect(document.getElementById('sync-step-intent').style.display).toBe('block');

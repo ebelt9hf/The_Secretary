@@ -4,7 +4,7 @@ This guide explains how your Firebase project (`secretary-98cdd`) operates, how 
 
 ---
 
-## 1. How It Operates Today (Free Open Mode)
+## 1. How It Operates Today (Invited Users)
 
 1. **Zero-Knowledge Encryption**:
    - All notes, titles, tags, and content are encrypted with **AES-256-GCM** client-side on the user's computer before reaching Firebase.
@@ -14,6 +14,18 @@ This guide explains how your Firebase project (`secretary-98cdd`) operates, how 
    - Each device gets a unique user ID (`auth.uid`).
 3. **Multi-Device Pairing**:
    - Devices pair using a **Sync Code** (`SEC-XXXX-YYYY`) which links devices to the same encrypted cloud vault.
+
+4. **Invite Codes**:
+   - A new vault needs an invite code. The codes exist only in the database under `invite_codes`, never in this repository, which is public.
+   - The rules in `database.rules.json` check the code. Vaults that already exist need none.
+
+### Add an invite code
+1. Open the [Realtime Database](https://console.firebase.google.com/project/secretary-98cdd/database), tab **Data**.
+2. Under `invite_codes`, add a key with the value `true`. Use a long random code of capital letters, digits and hyphens, for example from `openssl rand -hex 8 | tr a-f A-F`.
+3. To stop a code, delete it or set it to `false`. Accounts that already joined with it stay.
+
+### Publish the rules
+Open the [rules](https://console.firebase.google.com/project/secretary-98cdd/database/rules), replace everything with the content of `database.rules.json`, and click **Publish**.
 
 ---
 
@@ -53,31 +65,7 @@ You can generate a license key (e.g. `SEC-PRO-2026-001`) and add it under `"lice
 When you decide it is time to enforce subscriptions:
 
 1. Open [Firebase Database Rules Console](https://console.firebase.google.com/project/secretary-98cdd/database/rules).
-2. Replace the `users` rule block with the gated rules from [`database.rules.json`](file:///Users/etiennebeltzung/Projects/Project%203/database.rules.json):
-   ```json
-   {
-     "rules": {
-       "pairing_codes": {
-         "$code": {
-           ".read": "auth != null",
-           ".write": "auth != null"
-         }
-       },
-       "subscribers": {
-         "$uid": {
-           ".read": "auth != null && auth.uid === $uid",
-           ".write": false
-         }
-       },
-       "users": {
-         "$uid": {
-           ".read": "auth != null && auth.uid === $uid && root.child('subscribers').child($uid).child('status').val() === 'active'",
-           ".write": "auth != null && auth.uid === $uid && root.child('subscribers').child($uid).child('status').val() === 'active'"
-         }
-       }
-     }
-   }
-   ```
+2. Use the content of [`database.rules.json`](database.rules.json), with the two lines of MODE 1 under `users` replaced by those of MODE 2.
 3. Click **Publish**. From that moment on, only users listed in `subscribers` with `status: "active"` can sync to your managed Firebase cloud!
 
 ---

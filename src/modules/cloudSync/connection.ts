@@ -63,18 +63,6 @@ export const connectionPart = definePart({
     }
   },
 
-  VALID_INVITE_CODES: [
-    'ETIENNE-BETA',
-    'SECRETARY-2026',
-    'ETIENNE-VIP',
-    'SECRETARY-VIP',
-    'VIP-ACCESS',
-    'ETIENNE-CLOUD',
-    'ETIENNE-ACCESS',
-    'SECRETARY-CLOUD',
-    'INVITE-2026'
-  ],
-
   isEtienneFirebase(config: FirebaseConfigShape | null = null): boolean {
     const customCfg = this.getCustomFirebaseConfig();
     if (customCfg && customCfg.apiKey && customCfg.projectId && customCfg.projectId !== 'secretary-98cdd') {
@@ -85,61 +73,18 @@ export const connectionPart = definePart({
     return cfg.projectId === 'secretary-98cdd' || (!cfg.projectId && !customCfg);
   },
 
-  validateInviteCode(rawCode: string | null | undefined): boolean {
-    if (!rawCode || typeof rawCode !== 'string') return false;
-    const normalized = rawCode.trim().toUpperCase().replace(/[\s_]+/g, '-');
-    if (!normalized) return false;
-
-    // Check stored code if already verified
-    const current = this.getInviteCode?.();
-    if (current && current === normalized) return true;
-
-    const validList = this.VALID_INVITE_CODES || [];
-    if (validList.includes(normalized)) return true;
-
-    const customList = _getGlobalScope().ETIENNE_VALID_INVITE_CODES;
-    if (Array.isArray(customList) && customList.some(c => String(c).trim().toUpperCase().replace(/[\s_]+/g, '-') === normalized)) {
-      return true;
-    }
-
-    if (/^SEC-INV-[A-Z0-9]{4,}$/.test(normalized)) return true;
-    if (/^ETN-[A-Z0-9-]{4,}$/.test(normalized)) return true;
-
-    return false;
+  /** Only the server knows the invite codes. Throws if it cannot be asked. */
+  async verifyInviteCodeRemote(rawCode: string): Promise<boolean> {
+    if (!rawCode.trim()) return false;
+    await this.ensureBridgeInitialized();
+    const result = await this._getBridge()?.checkInviteCode?.(rawCode);
+    if (result?.valid) return true;
+    if (result?.reason === 'not_found') return false;
+    throw new Error('The invite code could not be checked');
   },
 
-  async verifyInviteCodeRemote(rawCode: string | null | undefined): Promise<boolean> {
-    if (!rawCode || typeof rawCode !== 'string') return false;
-    const normalized = rawCode.trim().toUpperCase().replace(/[\s_]+/g, '-');
-    if (!normalized) return false;
-
-    // Fast-path: local override or development list
-    const customList = _getGlobalScope().ETIENNE_VALID_INVITE_CODES;
-    if (Array.isArray(customList) && customList.some(c => String(c).trim().toUpperCase().replace(/[\s_]+/g, '-') === normalized)) {
-      return true;
-    }
-
-    const bridge = this._getBridge();
-    if (bridge && typeof bridge.checkInviteCode === 'function') {
-      try {
-        const res = await bridge.checkInviteCode(normalized);
-        if (res && res.valid === true) {
-          return true;
-        }
-        if (res && res.reason === 'not_found') {
-          return false;
-        }
-      } catch (e) {
-        console.warn('[FirebaseSyncService] Remote invite check error:', e);
-      }
-    }
-
-    // Fallback to local regex/patterns if bridge is offline or unavailable
-    return this.validateInviteCode(rawCode);
-  },
-
-  setInviteCode(rawCode: string, skipValidate = false): boolean {
-    if (!skipValidate && !this.validateInviteCode(rawCode)) return false;
+  /** Call only with a code that the server accepted. */
+  setInviteCode(rawCode: string): boolean {
     const normalized = rawCode.trim().toUpperCase().replace(/[\s_]+/g, '-');
     try {
       if (typeof localStorage !== 'undefined') {
@@ -172,9 +117,9 @@ export const connectionPart = definePart({
     return null;
   },
 
+  /** Whether this device has a code that was accepted before. The server's rules decide what it may save. */
   hasValidInviteCode(): boolean {
-    const code = this.getInviteCode();
-    return !!code && (this.validateInviteCode(code) || (typeof code === 'string' && code.trim().length >= 4));
+    return Boolean(this.getInviteCode());
   },
 
   clearInviteCode(): boolean {

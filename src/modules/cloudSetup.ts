@@ -32,8 +32,7 @@ interface FirebaseSyncServiceLike {
   isEtienneFirebase?: () => boolean;
   hasValidInviteCode?: () => boolean;
   verifyInviteCodeRemote?: (code: string) => Promise<boolean>;
-  validateInviteCode?: (code: string) => boolean;
-  setInviteCode?: (code: string, persist?: boolean) => void;
+  setInviteCode?: (code: string) => void;
   getInviteCode?: () => string;
   requiresInviteCode?: () => boolean;
   parseFirebaseConfigString?: (json: string) => { apiKey?: string; projectId?: string } | null;
@@ -385,9 +384,7 @@ export async function verifyAndApplyInviteCodeUI({ inviteCode = '' }: { inviteCo
   const sync = getSyncService();
 
   try {
-    const isValid = await (sync?.verifyInviteCodeRemote
-      ? sync.verifyInviteCodeRemote(code)
-      : Promise.resolve(sync?.validateInviteCode?.(code)));
+    const isValid = await sync?.verifyInviteCodeRemote?.(code);
 
     if (!isValid) {
       updateCloudDialog('setup', { isInviteCodeWrong: true });
@@ -398,7 +395,7 @@ export async function verifyAndApplyInviteCodeUI({ inviteCode = '' }: { inviteCo
     }
 
     updateCloudDialog('setup', { isInviteCodeWrong: false });
-    sync?.setInviteCode?.(code, true);
+    sync?.setInviteCode?.(code);
     if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
     if (typeof showToast === 'function') {
       showToast(typeof t === 'function' ? t('sync.inviteCodeAccepted') : "Invite code accepted! Access to Etienne's Cloud Vault unlocked.");
@@ -407,6 +404,9 @@ export async function verifyAndApplyInviteCodeUI({ inviteCode = '' }: { inviteCo
     const nextStep = g._cloudSyncSubMode || 'intent';
     g._cloudSyncSubMode = null;
     setCloudSyncStep(nextStep);
+  } catch (e) {
+    console.warn('[CloudSync] Invite code check failed:', e);
+    showToast?.(t('sync.vaultCheckFailed'), true);
   } finally {
     updateCloudDialog('setup', { isCheckingInviteCode: false });
   }

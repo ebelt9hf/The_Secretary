@@ -30,6 +30,10 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
     window.FirebaseSyncService?.clearInviteCode?.();
     localStorage.clear();
     globalThis.settings = {};
+    window.FirebaseBridge = {
+      ensureAuth: async () => null,
+      checkInviteCode: async (code) => (code.trim().toUpperCase() === 'GOOD-CODE-1' ? { valid: true } : { valid: false, reason: 'not_found' }),
+    };
 
     document.body.innerHTML = '';
     unmountDialogs = mountCloudDialogsForTest();
@@ -37,6 +41,7 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
 
   afterEach(() => {
     unmountDialogs();
+    delete window.FirebaseBridge;
     window.FirebaseSyncService?.clearCustomFirebaseConfig?.();
     window.FirebaseSyncService?.clearInviteCode?.();
     localStorage.clear();
@@ -56,33 +61,26 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
       expect(window.FirebaseSyncService.isEtienneFirebase()).toBe(false);
     });
 
-    it('validates known official invite codes regardless of case or whitespace', () => {
-      expect(window.FirebaseSyncService.validateInviteCode('ETIENNE-BETA')).toBe(true);
-      expect(window.FirebaseSyncService.validateInviteCode('  etienne-beta  ')).toBe(true);
-      expect(window.FirebaseSyncService.validateInviteCode('SECRETARY-2026')).toBe(true);
-      expect(window.FirebaseSyncService.validateInviteCode('etienne-vip')).toBe(true);
-      expect(window.FirebaseSyncService.validateInviteCode('SEC-INV-PRO99')).toBe(true);
-      expect(window.FirebaseSyncService.validateInviteCode('ETN-VIP-2026')).toBe(true);
-    });
-
-    it('rejects invalid or empty invite codes', () => {
-      expect(window.FirebaseSyncService.validateInviteCode('')).toBe(false);
-      expect(window.FirebaseSyncService.validateInviteCode('random-invalid-code')).toBe(false);
-      expect(window.FirebaseSyncService.validateInviteCode('12345')).toBe(false);
-      expect(window.FirebaseSyncService.validateInviteCode(null)).toBe(false);
+    it('knows no code itself: only the server decides', async () => {
+      const verify = (code) => window.FirebaseSyncService.verifyInviteCodeRemote(code);
+      expect(await verify('  good-code-1 ')).toBe(true);
+      for (const code of ['ETIENNE-BETA', 'SEC-INV-PRO99', 'ETN-VIP-2026', '']) expect(await verify(code)).toBe(false);
+      // Without an answer the code is neither right nor wrong
+      window.FirebaseBridge.checkInviteCode = async () => ({ valid: false, error: new Error('offline') });
+      await expect(verify('GOOD-CODE-1')).rejects.toThrow();
     });
 
     it('sets and retrieves valid invite code in localStorage and settings', () => {
-      const success = window.FirebaseSyncService.setInviteCode('ETIENNE-BETA');
+      const success = window.FirebaseSyncService.setInviteCode('GOOD-CODE-1');
       expect(success).toBe(true);
-      expect(window.FirebaseSyncService.getInviteCode()).toBe('ETIENNE-BETA');
+      expect(window.FirebaseSyncService.getInviteCode()).toBe('GOOD-CODE-1');
       expect(window.FirebaseSyncService.hasValidInviteCode()).toBe(true);
-      expect(localStorage.getItem('secretary_etienne_invite_code')).toBe('ETIENNE-BETA');
-      expect(globalThis.settings.etienneInviteCode).toBe('ETIENNE-BETA');
+      expect(localStorage.getItem('secretary_etienne_invite_code')).toBe('GOOD-CODE-1');
+      expect(globalThis.settings.etienneInviteCode).toBe('GOOD-CODE-1');
     });
 
     it('clears stored invite code', () => {
-      window.FirebaseSyncService.setInviteCode('ETIENNE-BETA');
+      window.FirebaseSyncService.setInviteCode('GOOD-CODE-1');
       expect(window.FirebaseSyncService.hasValidInviteCode()).toBe(true);
 
       window.FirebaseSyncService.clearInviteCode();
@@ -96,7 +94,7 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
       expect(window.FirebaseSyncService.requiresInviteCode()).toBe(true);
 
       // 2. Etienne Firebase with valid code -> does not require code
-      window.FirebaseSyncService.setInviteCode('ETIENNE-BETA');
+      window.FirebaseSyncService.setInviteCode('GOOD-CODE-1');
       expect(window.FirebaseSyncService.requiresInviteCode()).toBe(false);
 
       // 3. Custom Firebase -> never requires invite code
@@ -117,7 +115,7 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
     });
 
     it('openManagedFirebaseSetupFromLanding routes to intent step when valid invite code is present', () => {
-      window.FirebaseSyncService.setInviteCode('ETIENNE-BETA');
+      window.FirebaseSyncService.setInviteCode('GOOD-CODE-1');
       act(() => window.openManagedFirebaseSetupFromLanding());
       expect(document.getElementById('sync-step-intent').style.display).toBe('block');
       expect(document.getElementById('sync-step-invite').style.display).toBe('none');
@@ -141,7 +139,7 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
     it('verifyAndApplyInviteCodeUI unlocks vault and transitions to intent step for valid code', async () => {
       act(() => window.setCloudSyncStep('invite'));
       const input = document.getElementById('sync-invite-code-input');
-      fireEvent.change(input, { target: { value: 'ETIENNE-BETA' } });
+      fireEvent.change(input, { target: { value: 'GOOD-CODE-1' } });
       const toastMock = vi.fn();
       globalThis.showToast = toastMock;
 
@@ -151,6 +149,28 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
       expect(toastMock).toHaveBeenCalledWith('sync.inviteCodeAccepted');
       expect(document.getElementById('sync-step-intent').style.display).toBe('block');
       expect(document.getElementById('sync-step-invite').style.display).toBe('none');
+    });
+
+    it('says that the code could not be checked when the cloud gives no answer', async () => {
+      window.FirebaseBridge.checkInviteCode = async () => ({ valid: false, error: new Error('offline') });
+      act(() => window.setCloudSyncStep('invite'));
+      fireEvent.change(document.getElementById('sync-invite-code-input'), { target: { value: 'GOOD-CODE-1' } });
+      globalThis.showToast = vi.fn();
+      await act(async () => fireEvent.click(document.getElementById('btn-submit-invite-code')));
+
+      expect(globalThis.showToast).toHaveBeenCalledWith('sync.vaultCheckFailed', true);
+      expect(document.getElementById('sync-invite-error-alert').style.display).toBe('none');
+      expect(window.FirebaseSyncService.hasValidInviteCode()).toBe(false);
+      expect(document.getElementById('btn-submit-invite-code').disabled).toBe(false);
+    });
+
+    it('shows the code to the server before it saves a new vault', async () => {
+      const calls = [];
+      window.FirebaseBridge.joinWithInvite = async (...args) => { calls.push(['join', ...args]); };
+      window.FirebaseBridge.createVaultMeta = async (uid) => { calls.push(['create', uid]); return true; };
+      window.FirebaseSyncService.setInviteCode('good-code-1');
+      await window.FirebaseSyncService._createCloudVaultMeta('anna', { salt: 's' });
+      expect(calls).toEqual([['join', 'anna', 'GOOD-CODE-1'], ['create', 'anna']]);
     });
 
     it('submitCloudSyncSetup prevents authentication and redirects to invite step if code missing on Etienne Firebase', async () => {

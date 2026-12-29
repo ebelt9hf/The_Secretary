@@ -431,7 +431,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 letterSpacing: '1px',
                 textTransform: 'uppercase',
               }}
-              placeholder={t('sync.inviteCodePlaceholder', 'e.g. ETIENNE-BETA')}
+              placeholder={t('sync.inviteCodePlaceholder', 'e.g. ABCD-1234-EFGH')}
               title={t('sync.inviteCodeTooltip', 'Enter the invite code provided by Etienne')}
               data-i18n-title="sync.inviteCodeTooltip"
               data-i18n-placeholder="sync.inviteCodePlaceholder"
