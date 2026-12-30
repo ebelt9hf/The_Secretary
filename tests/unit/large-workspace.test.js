@@ -48,6 +48,33 @@ describe('with many notes', () => {
     expect(readNoteText('<header>H</header><section id="note-summary">S</section><p>Old note</p>').trim()).toBe('Old note');
   });
 
+  it('reads the same text as the full parser, with and without the short way', () => {
+    const parsed = (html) => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const main = doc.querySelector('main');
+      const root = main?.innerHTML.trim() ? main : doc.body;
+      root.querySelectorAll(root === main ? 'script, style' : 'header, nav, section#note-summary, script, style').forEach((el) => el.remove());
+      return root.textContent;
+    };
+    const page = (main, head = '') => `<!DOCTYPE html><html><head><title>A < B</title><style>a > b {}</style>${head}</head><body><section>S</section><main class="x">${main}</main></body></html>`;
+    const texts = [
+      '<h2>One</h2>\n<p data-x="1 > 2" hidden>Two&nbsp;&amp;lt; <b>3</b> &gt; 2</p>', 'a & b &copy; &#8364; &euro', 'x &ampy; &lt;b&gt;', '<p title="</main>">cut</p>', "<p title='a\"b'>q</p>",
+      '<img src="data:image/png;base64,AA=="><br/>after', '1 < 2 and <3', '<!-- no --><p>yes</p>', '<pre>\nfirst</pre>', '<table>loose<tr><td>cell</td></tr></table>', '<textarea><b>raw</b></textarea>',
+      '<select><option>o</option></select>', '<p>line\r\nbreak</p>', '  \n ', '', '<script>x</script>ok', '<svg><title>t</title></svg>v', "<p a'b>text 'x>y</p>", '<P CLASS="x">Big</P >end', '<main>inner</main>tail',
+      '<template><p>t</p></template>z', '</p>stray', '<p>open <b>never closed', '<a href=x>bare</a>', '<unknown-tag a="1">u</unknown-tag>',
+    ].map((main) => page(main));
+    texts.push(page('real', '<!-- <main>old</main> -->'), page('real', '<meta content="<main>old</main>">'), page('real', '<!-- <main>'), '<p>no main</p>', '<MAIN>big</MAIN>', '<main>open', page('two') + '<main>more</main>', '');
+    for (const html of texts) expect(readNoteText(html), html).toBe(parsed(html));
+
+    const workspace = generateLargeWorkspace({ years: 0.1 });
+    const notes = Object.values(workspace.files).filter((html) => typeof html === 'string' && html.includes('<main'));
+    expect(notes.length).toBeGreaterThan(10);
+    const parser = vi.spyOn(DOMParser.prototype, 'parseFromString');
+    const quick = notes.map(readNoteText);
+    expect(parser).not.toHaveBeenCalled(); // the short way is really taken
+    expect(quick).toEqual(notes.map(parsed));
+  });
+
   it('shows matches in titles first, and stops reading for a newer search', async () => {
     files['notes/b.html'] = '<main>about note a</main>';
     globalThis.searchQuery = 'note a';

@@ -80,6 +80,32 @@ describe('Reading many notes from the cloud vault', () => {
     expect(getPage).toHaveBeenCalledTimes(3);
   });
 
+  it('downloads several parts at once and misses none, also with numbers as ids', async () => {
+    const paths = await fill(450);
+    for (const id of ['7', '99999', 'zz', 'A-1']) {
+      vault.notes[id] = { meta: { id, updatedAt: 1, ...await sync._seal('note-meta', id, { id, path: `notes/${id}.html`, updatedAt: 1 }, 1), deleted: false }, body: { id, updatedAt: 1, ...await sync._seal('note-body', id, { id, contentHtml: `text ${id}` }, 1) } };
+      paths.push(`notes/${id}.html`);
+    }
+    // Like Firebase: whole numbers first
+    const isNumber = (key) => /^\d+$/.test(key);
+    const compare = (a, b) => isNumber(b) - isNumber(a) || (isNumber(a) ? a - b : a < b ? -1 : Number(a > b));
+    let atOnce = 0;
+    let most = 0;
+    vi.spyOn(cloud.bridge, 'getPage').mockImplementation(async (_uid, _part, after, count) => {
+      most = Math.max(most, ++atOnce);
+      await new Promise((resolve) => { setTimeout(resolve, 5); });
+      atOnce--;
+      return Object.keys(vault.notes).sort(compare).filter((key) => after === null || compare(key, after) > 0).slice(0, count)
+        .map((key) => ({ key, id: key, value: structuredClone(vault.notes[key]) }));
+    });
+    const getNote = vi.spyOn(cloud.bridge, 'getNote');
+    const seen = [];
+    await StorageAPI.readManyNotes(paths, (path, text) => seen.push(`${path}|${text}`));
+    expect(seen.sort()).toEqual(paths.map((path) => `${path}|text ${path.slice(6, -5)}`).sort());
+    expect(most).toBeGreaterThanOrEqual(4);
+    expect(getNote.mock.calls.length).toBeLessThanOrEqual(3); // only the notes at the borders, if at all
+  });
+
   it('downloads a single missing note alone, and nothing when only those on the device are wanted', async () => {
     const paths = await fill(60);
     const getPage = vi.spyOn(cloud.bridge, 'getPage');

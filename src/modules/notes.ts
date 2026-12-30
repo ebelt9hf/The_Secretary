@@ -2364,8 +2364,30 @@ function parseNoteHTML(html: string): ParsedNoteData {
   };
 }
 
+const PLAIN_TAG = /<\/?[a-z][a-z0-9-]*(?:\s+[^\s"'<>/=]+(?:=(?:"[^"]*"|'[^']*'))?)*\s*\/?>/gi;
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: '\u00a0' };
+
+/** The text of <main> without building a document, or null for anything that is not certain to give the same text. */
+function readPlainNoteText(html: string): string | null {
+  const start = html.indexOf('<main');
+  const end = html.indexOf('</main>');
+  if (start < 0 || end < start || html.includes('<main', start + 5)) return null;
+  const before = html.slice(0, start)
+    .replace(/<!doctype[^>]*>|<!--[\s\S]*?-->|<(style|script|title)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(PLAIN_TAG, '');
+  if (before.includes('<')) return null; // such as a <main> in a comment
+  const main = html.slice(start, end);
+  // Elements with text that is not shown, or that the parser changes or moves
+  if (/<(?:[!?]|(?:script|style|template|textarea|title|svg|math|iframe|noscript|noembed|noframes|xmp|plaintext|listing|pre|table|select|frameset)\b)|[\r\0]/i.test(main)) return null;
+  const text = main.replace(PLAIN_TAG, '');
+  if (text.includes('<') || !text.trim() || /&(?!(?:amp|lt|gt|quot|#39|nbsp);)[#a-z0-9]/i.test(text)) return null;
+  return text.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => ENTITIES[name]);
+}
+
 /** Only the text of a note, for the search. Much quicker than parseNoteHTML, which cleans the HTML for display. */
 function readNoteText(html: string): string {
+  const plain = readPlainNoteText(String(html || ''));
+  if (plain !== null) return plain;
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
   const main = doc.querySelector('main');
   const root = main?.innerHTML.trim() ? main : doc.body;

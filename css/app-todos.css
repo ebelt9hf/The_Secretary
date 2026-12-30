@@ -3049,24 +3049,26 @@ body[data-theme='dark'] .eisenhower-quick-popover {
   left: 0;
   right: 0;
   bottom: 0;
-  display: flex;
   pointer-events: auto;
+  cursor: cell;
+  /* One line at the end of each week. The width of a week is set by the view. */
+  background-image: linear-gradient(to left, color-mix(in srgb, var(--card-border) 40%, transparent) 1px, transparent 1px);
 }
 
 .delegated-week-grid-cell {
-  border-right: 1px solid color-mix(in srgb, var(--card-border) 40%, transparent);
-  height: 100%;
-  box-sizing: border-box;
-  cursor: cell;
-  transition: background 0.12s ease;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
 }
 
-.delegated-week-grid-cell:hover {
+.delegated-week-grid-cell.is-hovered {
+  visibility: hidden;
   background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
-.delegated-week-grid-cell:last-child {
-  border-right: none;
+.delegated-timeline-grid-bg:hover .is-hovered {
+  visibility: visible;
 }
 
 .delegated-week-grid-cell.is-current-week {

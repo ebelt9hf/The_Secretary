@@ -1,4 +1,5 @@
 // ── Secretary: Notes Board ──
+import { isPhone } from '../services/touch';
 import { EVENT, STOP, onAction } from '../services/inlineActions';
 import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import { dayHeading } from '../services/dateNames';
@@ -856,7 +857,7 @@ function toggleSearchOption(opt: string): void {
 }
 
 function setFilter(type: string, value: string): Promise<void> | void {
-  if (typeof mapMilestonesLimit !== 'undefined') mapMilestonesLimit = 8;
+  mapMilestonesLimit = firstMilestones();
   if (type === 'group') {
     if ((activeFilter?.type === 'group' && activeFilter?.value === value) || (activeGroup === value && !activeFilter)) {
       activeFilter = null;
@@ -938,7 +939,7 @@ function renderFilterChips(): void {
 function renderSidebarGroups(): void { /* removed — groups are now swimlane headers */ }
 
 function clearFilter(): void {
-  if (typeof mapMilestonesLimit !== 'undefined') mapMilestonesLimit = 8;
+  mapMilestonesLimit = firstMilestones();
   activeGroup = 'All';
   activeFilter = null;
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
@@ -2838,7 +2839,11 @@ function getPlannedNotesFromBlocs(
 }
 
 // ── Chronological Map View Renderer & Infinite Scroll ─────────────────────────
-let mapMilestonesLimit = 8;
+/** Weeks or months of the map to start with. More follow while scrolling. */
+function firstMilestones(): number {
+  return isPhone() ? 4 : 8;
+}
+let mapMilestonesLimit = firstMilestones();
 let _mapSentinelObserver: IntersectionObserver | null = null;
 let _mapLoadingTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -2936,7 +2941,7 @@ async function renderChronologicalMapView(board: HTMLElement, items: BoardNoteRe
   // Ensure mapMilestonesLimit is at least large enough to include today
   const todayMilestoneIdx = milestoneKeys.findIndex(k => k.includes(todayStr.slice(0, 7)) || (milestoneMap.get(k)?.notes || []).some(n => n.date === todayStr));
   if (todayMilestoneIdx >= 0 && todayMilestoneIdx >= mapMilestonesLimit) {
-    mapMilestonesLimit = todayMilestoneIdx + 4;
+    mapMilestonesLimit = todayMilestoneIdx + firstMilestones() / 2;
   }
 
   const visibleKeys = milestoneKeys.slice(0, mapMilestonesLimit);

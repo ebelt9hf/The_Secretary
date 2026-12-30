@@ -26,6 +26,41 @@ function renderMilestoneIcon(type: string): React.ReactElement {
   return <MessageSquareIcon size={11} strokeWidth={2.2} />;
 }
 
+/** The lines between the weeks of one row are a background: an element for each week makes thousands of them. */
+export function WeekGrid({ weeks, title, onChooseWeek }: {
+  weeks: Array<{ startDateStr: string; isCurrentWeek?: boolean }>;
+  title: string;
+  onChooseWeek: (startDate: string) => void;
+}): React.ReactElement {
+  const hoverRef = useRef<HTMLDivElement | null>(null);
+  const width = 100 / weeks.length;
+  const current = weeks.findIndex((w) => w.isCurrentWeek);
+  const weekAt = (e: React.MouseEvent<HTMLElement>): number => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const index = Math.floor(((e.clientX - rect.left) / (rect.width || 1)) * weeks.length);
+    return Math.min(weeks.length - 1, Math.max(0, index));
+  };
+  return (
+    <div
+      className="delegated-timeline-grid-bg"
+      style={{ backgroundSize: `${width}% 100%` }}
+      title={title}
+      onMouseMove={(e) => {
+        if (hoverRef.current) hoverRef.current.style.left = `${weekAt(e) * width}%`;
+      }}
+      onDoubleClick={(e) => {
+        const week = weeks[weekAt(e)];
+        if (week) onChooseWeek(week.startDateStr);
+      }}
+    >
+      {current >= 0 ? (
+        <div className="delegated-week-grid-cell is-current-week" style={{ left: `${current * width}%`, width: `${width}%` }} />
+      ) : null}
+      <div ref={hoverRef} className="delegated-week-grid-cell is-hovered" style={{ width: `${width}%` }} />
+    </div>
+  );
+}
+
 /**
  * Declarative Delegated & Follow-up Tasks Gantt Timeline view.
  */
@@ -354,25 +389,16 @@ export function DelegatedGanttView({ gantt, callbacks }: DelegatedGanttViewProps
                             </div>
 
                             <div className="delegated-timeline-col">
-                              <div className="delegated-timeline-grid-bg">
-                                {gantt.weeks.map((w) => (
-                                  <div
-                                    key={w.startDateStr}
-                                    className={`delegated-week-grid-cell${w.isCurrentWeek ? ' is-current-week' : ''}`}
-                                    style={{ flex: 1 }}
-                                    title={t(
-                                      'todo.ganttQuickSchedule',
-                                      'Double-click to set due date for this week',
-                                    )}
-                                    onDoubleClick={() =>
-                                      callbacks.onScheduleTodoAtDateFromGantt(
-                                        row.todoId,
-                                        w.startDateStr,
-                                      )
-                                    }
-                                  />
-                                ))}
-                              </div>
+                              <WeekGrid
+                                weeks={gantt.weeks}
+                                title={t(
+                                  'todo.ganttQuickSchedule',
+                                  'Double-click to set due date for this week',
+                                )}
+                                onChooseWeek={(date) =>
+                                  callbacks.onScheduleTodoAtDateFromGantt(row.todoId, date)
+                                }
+                              />
 
                               <div
                                 className="delegated-today-marker-line"
