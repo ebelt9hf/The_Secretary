@@ -419,7 +419,7 @@ export function DelegatedGanttView({ gantt, callbacks }: DelegatedGanttViewProps
                                 title={t('todo.delegatedDateTooltip', 'Date delegated')}
                               >
                                 <span className="date-lbl">{t('todo.delegatedShort', 'Del:')}</span>
-                                <span className="date-val">{row.delegatedDate}</span>
+                                <span className="date-val">{row.delegatedDate?.slice(0, 10)}</span>
                               </div>
                               {row.dueDate ? (
                                 <div
