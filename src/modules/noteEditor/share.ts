@@ -2,6 +2,7 @@
 import { sanitizeUntrustedHtml } from '../../services/htmlSanitizer';
 import { openAppModal } from '../../store/modalStore';
 import { getMainEditorElement, getTitleInputElement } from '../../store/noteEditorHostStore';
+import { processAndExternalizeImages, resolveNoteImages } from './images';
 import { _setUI, _uiRepo, getNoteEditorTitle, overlayWin } from './shared';
 import type { OverlayNoteRecord } from './types';
 
@@ -16,7 +17,7 @@ declare function toast(msg: string, isError?: boolean): void;
 
 let _activeShareTab = 'slack';
 
-export function openNoteShareModal(): void {
+export async function openNoteShareModal(): Promise<void> {
   const defaultTitle = typeof t === 'function' ? (t('common.note') || 'Note') : 'Note';
   const noteTitle = getTitleInputElement()?.value || (currentNote && currentNote.title) || getNoteEditorTitle() || defaultTitle;
   const ta = getMainEditorElement();
@@ -25,7 +26,8 @@ export function openNoteShareModal(): void {
 
   overlayWin()._currentShareNoteData = {
     title: noteTitle,
-    mainHTML: rawHTML
+    // Pictures that were not scrolled to are only placeholders in the editor
+    mainHTML: rawHTML.includes('data-pending-asset=') ? await resolveNoteImages(await processAndExternalizeImages(rawHTML)) : rawHTML
   };
 
   switchShareTab(_activeShareTab || 'slack');

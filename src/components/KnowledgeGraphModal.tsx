@@ -11,9 +11,11 @@ import type {
 } from '../types/secretary';
 import {
   drawGraph,
+  drawMoreLinks,
   filterByPeriod,
   fitView,
   layoutTimeline,
+  putBehind,
   type GraphLayout,
   type GraphScene,
 } from '../modules/graphCanvas';
@@ -33,6 +35,9 @@ interface GraphSimState extends GraphScene {
   panStartX: number;
   panStartY: number;
   animFrameId: number | null;
+  /** The pale lines of a big graph are drawn once it rests */
+  linksTimer: number;
+  linksFrameId: number;
   /** The notes and links after the filters. The network moves these notes, the timeline has copies. */
   network: KnowledgeGraphFilteredData;
 }
@@ -66,6 +71,45 @@ function findHitNode(sim: GraphSimState, sx: number, sy: number): KnowledgeGraph
     if (dx * dx + dy * dy <= r * r) return n;
   }
   return null;
+}
+
+const LINKS_PER_FRAME = 3000;
+
+function stopLinks(sim: GraphSimState): void {
+  window.clearTimeout(sim.linksTimer);
+  cancelAnimationFrame(sim.linksFrameId);
+}
+
+/** Thousands of lines take too long for one frame: the notes come first, the pale lines follow behind them. */
+function draw(canvas: HTMLCanvasElement, sim: GraphSimState): void {
+  stopLinks(sim);
+  const links = drawGraph(canvas, sim, true);
+  if (!links.length) return;
+  sim.linksTimer = window.setTimeout(() => {
+    const nodeMap = new Map(sim.nodes.map((n) => [n.id, n]));
+    const lines = document.createElement('canvas');
+    lines.width = canvas.width;
+    lines.height = canvas.height;
+    let next = 0;
+    const drawSome = () => {
+      drawMoreLinks(lines, sim, links.slice(next, next += LINKS_PER_FRAME), nodeMap);
+      if (next < links.length) sim.linksFrameId = requestAnimationFrame(drawSome);
+      else putBehind(canvas, lines);
+    };
+    sim.linksFrameId = requestAnimationFrame(drawSome);
+  }, 120);
+}
+
+/** The same notes and links, so nothing has to be drawn again */
+function isSameGraph(a: KnowledgeGraphData, b: KnowledgeGraphData): boolean {
+  return a.nodes.length === b.nodes.length && a.links.length === b.links.length
+    && a.workstreams.join('\n') === b.workstreams.join('\n')
+    && a.nodes.every((n, i) => {
+      const other = b.nodes[i];
+      return n.id === other.id && n.title === other.title && n.time === other.time && n.workstream === other.workstream
+        && n.workstreams?.join() === other.workstreams?.join();
+    })
+    && a.links.every((l, i) => l.source === b.links[i].source && l.target === b.links[i].target && l.topic === b.links[i].topic);
 }
 
 /**
@@ -108,9 +152,12 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
     panStartX: 0,
     panStartY: 0,
     animFrameId: null,
+    linksTimer: 0,
+    linksFrameId: 0,
   });
 
   const stopAnimation = useCallback(() => {
+    stopLinks(simRef.current);
     if (simRef.current.animFrameId !== null) {
       cancelAnimationFrame(simRef.current.animFrameId);
       simRef.current.animFrameId = null;
@@ -135,7 +182,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
         sim.simAlpha *= 0.985;
         if (!sim.isViewMoved) Object.assign(sim, fitView(sim));
       }
-      drawGraph(activeCanvas, sim);
+      draw(activeCanvas, sim);
       sim.animFrameId = isMoving ? requestAnimationFrame(tick) : null;
     };
 
@@ -172,6 +219,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
         .then(() => {
           if (isCancelled) return;
           const refreshed = viewer?.buildGraphData() ?? EMPTY_GRAPH;
+          if (isSameGraph(built, refreshed)) return;
           // Notes stay where they are on the screen, only the lines are new
           const before = new Map(built.nodes.map((n) => [n.id, n]));
           for (const node of refreshed.nodes) {
@@ -263,7 +311,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       sim.panY = sy - wy * sim.zoom;
       sim.isViewMoved = true;
       setHovered(null);
-      drawGraph(canvas, sim);
+      draw(canvas, sim);
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -325,7 +373,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
         sim.panY = sim.panStartY + dy;
         sim.isViewMoved = true;
         setHovered(null);
-        drawGraph(canvas, sim);
+        draw(canvas, sim);
       }
     };
 
@@ -344,7 +392,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
         setHovered(
           hit && { node: hit, left: hit.x * sim.zoom + sim.panX, top: hit.y * sim.zoom + sim.panY },
         );
-        drawGraph(canvas, sim);
+        draw(canvas, sim);
       }
     };
 
@@ -357,7 +405,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       if (sim.hoveredNodeId !== null) {
         sim.hoveredNodeId = null;
         setHovered(null);
-        drawGraph(canvas, sim);
+        draw(canvas, sim);
       }
     };
 
@@ -391,7 +439,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
       observer = new ResizeObserver(() => {
         measureCanvas();
         arrange(sim);
-        drawGraph(canvas, sim);
+        draw(canvas, sim);
       });
       observer.observe(canvas.parentElement);
     }
@@ -426,7 +474,7 @@ export function KnowledgeGraphModal(): React.ReactPortal | null {
     const sim = simRef.current;
     sim.isViewMoved = false;
     Object.assign(sim, fitView(sim));
-    if (canvasRef.current) drawGraph(canvasRef.current, sim);
+    if (canvasRef.current) draw(canvasRef.current, sim);
   };
 
   const hoveredInfo = hovered && [

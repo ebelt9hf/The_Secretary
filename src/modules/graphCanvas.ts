@@ -44,6 +44,8 @@ const DAY = 86_400_000;
 const ROW_HEIGHT = 20;
 const LANE_PADDING = 24;
 const UNDATED_X = -60;
+const SQUARE = 40;
+const MANY_LINKS = 1500;
 export const AXIS_HEIGHT = 28;
 
 /** Notes from the last `days` days, and the links between them. `null` keeps everything. */
@@ -201,9 +203,67 @@ function cssColor(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-export function drawGraph(canvas: Pick<HTMLCanvasElement, 'width' | 'height' | 'getContext'>, scene: GraphScene): void {
+type GraphCanvas = Pick<HTMLCanvasElement, 'width' | 'height' | 'getContext'>;
+
+function drawLinks(
+  ctx: CanvasRenderingContext2D,
+  { links: allLinks, timeline, zoom, panX, panY, viewWidth, viewHeight, hoveredNodeId }: GraphScene,
+  links: GraphLink[],
+  nodeMap: Map<string, GraphNode>,
+  isFocusing: boolean,
+): void {
+  const plotBottom = timeline ? viewHeight - AXIS_HEIGHT : viewHeight;
+  // The more lines, the paler, so that the notes stay readable
+  const linkAlpha = Math.min(0.7, Math.max(0.15, 60 / Math.max(1, allLinks.length)));
+  for (const l of links) {
+    const a = nodeMap.get(l.source);
+    const b = nodeMap.get(l.target);
+    if (!a || !b) continue;
+    const [ax, ay, bx, by] = [a.x * zoom + panX, a.y * zoom + panY, b.x * zoom + panX, b.y * zoom + panY];
+    if ((ax < 0 && bx < 0) || (ax > viewWidth && bx > viewWidth) || (ay < 0 && by < 0) || (ay > plotBottom && by > plotBottom)) continue;
+    const isFocused = l.source === hoveredNodeId || l.target === hoveredNodeId;
+    const isTopic = l.topic !== undefined;
+    ctx.strokeStyle = isFocused ? '#6366f1' : '#94a3b8';
+    ctx.lineWidth = isTopic ? 1 : 1.6;
+    ctx.globalAlpha = isFocused ? (isTopic ? 0.6 : 1) : (isFocusing ? 0.06 : isTopic ? linkAlpha / 2 : linkAlpha);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    // Curved in the timeline, so that a line does not hide behind the notes of its row
+    if (timeline) ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 - Math.min(40, Math.abs(bx - ax) * 0.2), bx, by);
+    else ctx.lineTo(bx, by);
+    ctx.stroke();
+  }
+}
+
+/** Draws some of the lines that `drawGraph` left out on a canvas of their own, see `putBehind`. */
+export function drawMoreLinks(canvas: GraphCanvas, scene: GraphScene, links: GraphLink[], nodeMap: Map<string, GraphNode>): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  const dpr = window.devicePixelRatio || 1;
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.beginPath();
+  ctx.rect(0, 0, scene.viewWidth, scene.timeline ? scene.viewHeight - AXIS_HEIGHT : scene.viewHeight);
+  ctx.clip();
+  drawLinks(ctx, scene, links, nodeMap, scene.hoveredNodeId !== null && nodeMap.has(scene.hoveredNodeId));
+  ctx.restore();
+}
+
+/** All lines in one step: drawing each of them behind the notes is slow. */
+export function putBehind(canvas: GraphCanvas, lines: HTMLCanvasElement): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.drawImage(lines, 0, 0);
+  ctx.restore();
+}
+
+/** With `canLeaveLinks`, the pale lines of a big graph are left out and returned, for `drawMoreLinks`. */
+export function drawGraph(canvas: GraphCanvas, scene: GraphScene, canLeaveLinks = false): GraphLink[] {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return [];
   const { nodes, links, timeline, zoom, panX, panY, viewWidth, viewHeight, hoveredNodeId } = scene;
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
   const textColor = cssColor('--text', '#333333');
@@ -264,26 +324,13 @@ export function drawGraph(canvas: Pick<HTMLCanvasElement, 'width' | 'height' | '
     ctx.clip();
   }
 
-  // The more lines, the paler, so that the notes stay readable
-  const linkAlpha = Math.min(0.7, Math.max(0.15, 60 / Math.max(1, links.length)));
-  for (const l of links) {
-    const a = nodeMap.get(l.source);
-    const b = nodeMap.get(l.target);
-    if (!a || !b) continue;
-    const [ax, ay, bx, by] = [toX(a.x), toY(a.y), toX(b.x), toY(b.y)];
-    if ((ax < 0 && bx < 0) || (ax > viewWidth && bx > viewWidth) || (ay < 0 && by < 0) || (ay > plotBottom && by > plotBottom)) continue;
-    const isFocused = l.source === hoveredNodeId || l.target === hoveredNodeId;
-    const isTopic = l.topic !== undefined;
-    ctx.strokeStyle = isFocused ? '#6366f1' : '#94a3b8';
-    ctx.lineWidth = isTopic ? 1 : 1.6;
-    ctx.globalAlpha = isFocused ? (isTopic ? 0.6 : 1) : (focused ? 0.06 : isTopic ? linkAlpha / 2 : linkAlpha);
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    // Curved in the timeline, so that a line does not hide behind the notes of its row
-    if (timeline) ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 - Math.min(40, Math.abs(bx - ax) * 0.2), bx, by);
-    else ctx.lineTo(bx, by);
-    ctx.stroke();
+  const later: GraphLink[] = [];
+  let now = links;
+  if (canLeaveLinks && links.length > MANY_LINKS) {
+    const canWait = links.filter((l) => l.topic === undefined).length > MANY_LINKS ? () => true : (l: GraphLink) => l.topic !== undefined;
+    now = links.filter((l) => l.source === hoveredNodeId || l.target === hoveredNodeId || !canWait(l) || !later.push(l));
   }
+  drawLinks(ctx, scene, now, nodeMap, focused !== null);
 
   // Recent notes are strong, old notes are pale. The timeline has its axis for that.
   const times = nodes.flatMap((n) => (n.time == null ? [] : [n.time]));
@@ -293,12 +340,15 @@ export function drawGraph(canvas: Pick<HTMLCanvasElement, 'width' | 'height' | '
     timeline || !(span > 0) ? 1 : 0.3 + 0.7 * (n.time == null ? 0 : (n.time - oldest) / span);
 
   const visible: GraphNode[] = [];
+  const colors = new Map<string, string>();
   for (const n of nodes) {
     const [x, y, r] = [toX(n.x), toY(n.y), radiusOf(n)];
     if (x < -r || x > viewWidth + r || y < -r || y > plotBottom + r) continue;
     visible.push(n);
     ctx.globalAlpha = focused ? (focused.has(n.id) ? 1 : 0.12) : strength(n);
-    ctx.fillStyle = KnowledgeGraphViewer.getNodeColor(n.workstream, scene.workstreams);
+    let color = colors.get(n.workstream);
+    if (!color) colors.set(n.workstream, color = KnowledgeGraphViewer.getNodeColor(n.workstream, scene.workstreams));
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
@@ -341,6 +391,30 @@ export function drawGraph(canvas: Pick<HTMLCanvasElement, 'width' | 'height' | '
     );
   ctx.globalAlpha = 0.9;
   const isBig = candidates.length > 80;
+  // The notes by the square of the window they are in, to look only at those near a label
+  const squares = new Map<string, GraphNode[]>();
+  let biggest = 0;
+  if (isBig) {
+    for (const n of candidates) {
+      biggest = Math.max(biggest, radiusOf(n));
+      const key = `${Math.floor(toX(n.x) / SQUARE)},${Math.floor(toY(n.y) / SQUARE)}`;
+      const square = squares.get(key);
+      if (square) square.push(n);
+      else squares.set(key, [n]);
+    }
+  }
+  const isNoteAt = (label: GraphNode, x: number, y: number, half: number): boolean => {
+    const [reachX, reachY] = [half + biggest, 5 + biggest];
+    for (let row = Math.floor((y - reachY) / SQUARE); row <= Math.floor((y + reachY) / SQUARE); row++) {
+      for (let column = Math.floor((x - reachX) / SQUARE); column <= Math.floor((x + reachX) / SQUARE); column++) {
+        for (const other of squares.get(`${column},${row}`) || []) {
+          const r = radiusOf(other);
+          if (other !== label && Math.abs(toX(other.x) - x) < half + r && Math.abs(toY(other.y) - y) < 5 + r) return true;
+        }
+      }
+    }
+    return false;
+  };
   let count = 0;
   for (const n of candidates.slice(0, 400)) {
     if (count >= 100) break;
@@ -349,11 +423,8 @@ export function drawGraph(canvas: Pick<HTMLCanvasElement, 'width' | 'height' | '
     const x = Math.min(viewWidth - half - 4, Math.max(half + 4, toX(n.x)));
     const y = toY(n.y) + radiusOf(n) + 12;
     // In a big graph a label must not hide other notes
-    const hidesNotes = isBig && candidates.some((other) => {
-      const r = radiusOf(other);
-      return other !== n && Math.abs(toX(other.x) - x) < half + r && Math.abs(toY(other.y) - (y - 4)) < 5 + r;
-    });
-    if (!hidesNotes && label(text, x, y, half)) count++;
+    if (!(isBig && isNoteAt(n, x, y - 4, half)) && label(text, x, y, half)) count++;
   }
   ctx.restore();
+  return later;
 }

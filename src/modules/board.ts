@@ -185,6 +185,7 @@ declare const workstreamCustomOrder: string[] | undefined;
 declare const favoriteRegistryProjects: Set<string> | undefined;
 
 declare const StorageAPI: {
+  readManyNotes: (paths: string[], onNote: (path: string, content: string) => void, options?: { onlyOnDevice?: boolean; isStopped?: () => boolean }) => Promise<void>;
   _deleteNoteTier1?: (noteId: string | null, path: string) => Promise<void>;
   moveToTrash: (path: string, meta?: Record<string, unknown>) => Promise<void>;
   restoreFromTrash: (filename: string) => Promise<{ path: string; content: string; title?: string }>;
@@ -977,17 +978,6 @@ async function getAllNotes(): Promise<BoardNoteRecord[]> {
   return [...byPath.values()];
 }
 
-async function batchPromises<T, R>(items: T[], batchSize: number, fn: (item: T) => Promise<R>, isStopped?: () => boolean): Promise<R[]> {
-  const results: R[] = [];
-  for (let i = 0; i < items.length; i += batchSize) {
-    const batch = items.slice(i, i + batchSize);
-    const batchResults = await Promise.all(batch.map(fn));
-    results.push(...batchResults);
-    if (isStopped?.()) break;
-  }
-  return results;
-}
-
 /**
  * The notes for the filter and the search. Reading texts can take a while, so `onTitleMatches` gets
  * what is found in titles and tags first, and nothing more is read once `isStopped`.
@@ -1046,28 +1036,25 @@ async function getFilteredNotes(
       const found = new Set(metaMatches);
       const toCheck = items.filter(n => !found.has(n));
       onTitleMatches?.(metaMatches);
-      const results = await batchPromises(toCheck, 25, async (n): Promise<BoardNoteRecord | null> => {
-        try {
-          let text = '';
-          const cached = lruGet(htmlLRUCache, n.path, { hitScope: 'caches', hitKey: 'htmlHits', missKey: 'htmlMisses' }) || noteContentCache[n.path];
-          if (cached && cached.modified === n.modified) {
-            text = cached.text;
-          } else {
-            const html = await StorageAPI.readNoteContent(n.path);
-            text = readNoteText(html);
-            const payload = {
-              modified: n.modified || '',
-              text: text
-            };
-            noteContentCache[n.path] = payload;
-            lruSet(htmlLRUCache, n.path, payload, HTML_LRU_LIMIT);
-          }
-          if (re) return re.test(text) ? n : null;
-          if (searchCaseSensitive) return text.includes(q) ? n : null;
-          return text.toLowerCase().includes(qLower) ? n : null;
-        } catch(e) { return null; }
-      }, isStopped);
-      items = [...metaMatches, ...results.filter((n): n is BoardNoteRecord => Boolean(n))];
+      const matches = (text: string): boolean => {
+        if (re) return re.test(text);
+        return searchCaseSensitive ? text.includes(q) : text.toLowerCase().includes(qLower);
+      };
+      const inText = new Set<BoardNoteRecord>();
+      const unread = new Map<string, BoardNoteRecord>();
+      for (const n of toCheck) {
+        const cached = lruGet(htmlLRUCache, n.path, { hitScope: 'caches', hitKey: 'htmlHits', missKey: 'htmlMisses' }) || noteContentCache[n.path];
+        if (!cached || cached.modified !== n.modified) unread.set(n.path, n);
+        else if (matches(cached.text)) inText.add(n);
+      }
+      await StorageAPI.readManyNotes([...unread.keys()], (path, html) => {
+        const n = unread.get(path)!;
+        const payload = { modified: n.modified || '', text: readNoteText(html) };
+        noteContentCache[path] = payload;
+        lruSet(htmlLRUCache, path, payload, HTML_LRU_LIMIT);
+        if (matches(payload.text)) inText.add(n);
+      }, { isStopped });
+      items = [...metaMatches, ...toCheck.filter((n) => inText.has(n))];
     } else {
       items = metaMatches;
     }
@@ -1743,7 +1730,9 @@ async function renderBoard(): Promise<void> {
 
   // Typing starts a search for each letter: only the newest one may finish
   const run = ++newestBoardRun;
-  const isStopped = (): boolean => run !== newestBoardRun;
+  // The start draws the notes and then opens the tab of the last time
+  const tab = activeTab;
+  const isStopped = (): boolean => run !== newestBoardRun || activeTab !== tab;
   let firstDrawing: Promise<void> | null = null;
   let firstDrawingTimer: ReturnType<typeof setTimeout> | undefined;
   const items = await getFilteredNotes({
@@ -3958,7 +3947,6 @@ export function installBoardModule(): void {
     renderSidebarGroups,
     clearFilter,
     getAllNotes,
-    batchPromises,
     getFilteredNotes,
     getNoteWorkstreams,
     getNoteWorkstreamName,

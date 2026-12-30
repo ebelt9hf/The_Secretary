@@ -21,6 +21,7 @@ import { addTodos, changeTodo, setTodos, touchTodos } from '../store/domain/todo
 import { newTodoDraftRepository } from '../store/ui/newTodoDraftRepository';
 import { addPlannerEvents, changePlannerEvent } from '../store/domain/plannerDataStore';
 import { setCurrentNote } from '../store/selectionStore';
+import { printWithAllImages } from './noteEditor/imagesWhileScrolling';
 
 interface NotesTodoRecord {
   readonly id: string;
@@ -247,6 +248,7 @@ declare const StateBus: {
   on: (topic: string, cb: (...args: unknown[]) => void) => () => void;
 };
 declare const StorageAPI: {
+  readManyNotes: (paths: string[], onNote: (path: string, content: string) => void, options?: { onlyOnDevice?: boolean; isStopped?: () => boolean }) => Promise<void>;
   getStorageEngine?: () => string;
   hasTodosManifest: () => Promise<boolean>;
   readTodosManifest: () => Promise<unknown>;
@@ -730,9 +732,8 @@ async function ensureTodosManifestFullyLoaded(): Promise<void> {
       todosLoadState = 'ready';
 
       if (typeof rebuildCollaborativeAggregates === 'function') rebuildCollaborativeAggregates();
-      if (typeof renderBoard === 'function') renderBoard();
+      if (typeof renderBoard === 'function') renderBoard(); // also draws the planner, if that is open
       if (activeTab === 'team' && typeof renderTeamPanel === 'function') renderTeamPanel();
-      if (activeTab === 'planner' && typeof renderPlanner === 'function') renderPlanner();
       if (activeTab === 'retro' && typeof renderRetroPanel === 'function') renderRetroPanel();
     } catch (e) {
       if (StorageAPI.isLoadOutdated?.(load)) return;
@@ -3776,29 +3777,19 @@ async function rebuildNoteGraphIndex(options: { fetchDisk?: boolean; onlyOnDevic
 
   if (missingNotes.length > 0) {
     const load = StorageAPI.startLoad?.();
-    const CONCURRENCY = 16;
-    for (let i = 0; i < missingNotes.length; i += CONCURRENCY) {
-      // Leaves room for clicks and typing in between
-      if (i > 0) await new Promise(resolve => setTimeout(resolve, 0));
-      if (StorageAPI.isWorkspaceLeft?.(load)) return;
-      const chunk = missingNotes.slice(i, i + CONCURRENCY);
-      await Promise.all(chunk.map(async (note) => {
-        try {
-          const raw: unknown = await (options.onlyOnDevice
-            ? StorageAPI.readNoteContent(note.path, { onlyOnDevice: true })
-            : StorageAPI.readNoteContent(note.path));
-          const content = typeof raw === 'string' ? raw : String((raw as { text?: unknown } | null)?.text || '');
-          if (!content && options.onlyOnDevice) {
-            isComplete = false;
-            notesNotOnDevice.add(note.path);
-          } else notesNotOnDevice.delete(note.path);
-          readLinks(note, content);
-        } catch (e) {
-          // Not remembered, so that the next time reads the note again
-          forwardLinks.set(note.path, new Set());
-        }
-      }));
-    }
+    const unread = new Map(missingNotes.map((note) => [note.path, note]));
+    await StorageAPI.readManyNotes([...unread.keys()], (path, content) => {
+      const note = unread.get(path)!;
+      unread.delete(path);
+      if (!content && options.onlyOnDevice) {
+        isComplete = false;
+        notesNotOnDevice.add(path);
+      } else notesNotOnDevice.delete(path);
+      readLinks(note, content);
+    }, { onlyOnDevice: options.onlyOnDevice });
+    if (StorageAPI.isWorkspaceLeft?.(load)) return;
+    // Not remembered, so that the next time reads them again
+    for (const path of unread.keys()) forwardLinks.set(path, new Set());
   }
 
   forwardLinks.forEach((targets, sourcePath) => {
@@ -4160,7 +4151,7 @@ const NoteFileExportEngine = {
   },
 
   printToPdf(): void {
-    window.print();
+    void printWithAllImages();
   }
 };
 if (typeof window !== 'undefined') {

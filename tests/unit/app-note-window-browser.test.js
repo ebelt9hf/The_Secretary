@@ -230,6 +230,8 @@ describe('Note Window in Browser Environment', () => {
     const notFoundErr = new Error('File not found: notes/missing.html');
     notFoundErr.name = 'NotFoundError';
     globalThis.StorageAPI = {
+      // Leaves out what cannot be read, like the real one
+      readManyNotes: (paths) => Promise.allSettled(paths.map((path) => globalThis.StorageAPI.readNoteContent(path))),
       readNoteContent: vi.fn().mockRejectedValue(notFoundErr)
     };
 

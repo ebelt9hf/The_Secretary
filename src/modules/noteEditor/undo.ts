@@ -1,6 +1,8 @@
 // Undo and redo in the note. The browser only knows its own changes and loses text when lists, pictures or
 // other parts were changed by the app, so the editor remembers its states itself.
 
+import { restoreLoadedImages, watchNoteImages, withoutLoadedImages } from './imagesWhileScrolling';
+
 interface SavedPoint {
   path: number[];
   offset: number;
@@ -42,7 +44,7 @@ function savePoint(editorEl: HTMLElement, node: Node | null, offset: number): Sa
 function readState(editorEl: HTMLElement): SavedState {
   const selection = window.getSelection();
   return {
-    html: editorEl.innerHTML,
+    html: withoutLoadedImages(editorEl.innerHTML),
     from: savePoint(editorEl, selection?.anchorNode || null, selection?.anchorOffset || 0),
     to: savePoint(editorEl, selection?.focusNode || null, selection?.focusOffset || 0),
   };
@@ -63,6 +65,7 @@ function findPoint(editorEl: HTMLElement, point: SavedPoint): [Node, number] {
 function writeState(editorEl: HTMLElement, state: SavedState): void {
   const template = document.createElement('template');
   template.innerHTML = state.html;
+  restoreLoadedImages(template.content);
   template.content.querySelectorAll('.editor-img-selected').forEach(img => img.classList.remove('editor-img-selected'));
   const wanted = Array.from(template.content.childNodes);
   const present = Array.from(editorEl.childNodes);
@@ -130,7 +133,7 @@ export function undoOrRedo(editorEl: HTMLElement, isRedo: boolean): void {
   isRestoring = true;
   try {
     writeState(editorEl, state);
-    history.current = { ...state, html: editorEl.innerHTML };
+    history.current = { ...state, html: withoutLoadedImages(editorEl.innerHTML) };
     editorEl.dispatchEvent(new Event('input', { bubbles: true }));
   } finally {
     isRestoring = false;
@@ -140,6 +143,7 @@ export function undoOrRedo(editorEl: HTMLElement, isRedo: boolean): void {
 export function attachUndo(editorEl: HTMLElement): void {
   if (histories.has(editorEl)) return;
   histories.set(editorEl, newHistory(editorEl));
+  watchNoteImages(editorEl);
 
   editorEl.addEventListener('keydown', (e: KeyboardEvent) => {
     if (!editorEl.isContentEditable || e.isComposing) return;

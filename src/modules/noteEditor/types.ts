@@ -261,6 +261,7 @@ export interface OverlayFirebaseSyncServiceExtra {
   state?: { isUnlocked?: boolean };
   getDoc?: (collection: string, id: string) => Promise<Record<string, any> | null>;
   saveAsset?: (relPath: string, dataUrl: string) => Promise<void>;
+  isAssetInVault?: (relPath: string, dataUrl: string) => Promise<boolean>;
   onStatusChange?: (cb: () => void) => void;
   hasConflict?: (id: string) => boolean;
   getConflict?: (id: string) => OverlaySyncConflictItem | undefined;

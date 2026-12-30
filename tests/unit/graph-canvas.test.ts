@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { filterByPeriod, fitView, layoutTimeline, timeTicks } from '../../src/modules/graphCanvas';
-import type { GraphNode } from '../../src/modules/knowledgeGraph';
+import { drawGraph, drawMoreLinks, filterByPeriod, fitView, layoutTimeline, timeTicks } from '../../src/modules/graphCanvas';
+import type { GraphLink, GraphNode } from '../../src/modules/knowledgeGraph';
 
 const day = (y: number, m: number, d: number) => new Date(y, m - 1, d).getTime();
 const note = (id: string, time: number | null, workstream = ''): GraphNode => ({
@@ -65,5 +65,28 @@ describe('knowledge graph over time (src/modules/graphCanvas.ts)', () => {
     const recent = filterByPeriod(graph, 30, now);
     expect(recent.nodes.map((n) => n.id)).toEqual(['a', 'b']);
     expect(recent.links).toEqual([{ source: 'a', target: 'b' }]);
+  });
+
+  it('leaves the pale lines of a big graph for later, but not real links or those of the chosen note', () => {
+    let lines = 0;
+    const ctx = new Proxy({}, { get: (_, name) => () => { if (name === 'stroke') lines++; }, set: () => true });
+    const canvas = { width: 800, height: 600, getContext: () => ctx } as unknown as HTMLCanvasElement;
+    const nodes = Array.from({ length: 2002 }, (_, i) => ({ ...note(`n${i}`, null), x: i % 700, y: 100 + (i % 7) * 50 }));
+    const links: GraphLink[] = Array.from({ length: 2001 }, (_, i) => ({ source: `n${i}`, target: `n${i + 1}`, ...(i > 0 && { topic: 'T' }) }));
+    const scene = { nodes, links, workstreams: [], hoveredNodeId: 'n50', zoom: 1, panX: 0, panY: 0, viewWidth: 800, viewHeight: 600 };
+
+    const later = drawGraph(canvas, scene, true);
+    expect(later).toHaveLength(1998); // without the real link and the two of n50
+    const first = lines;
+    drawMoreLinks(canvas, scene, later, new Map(nodes.map((n) => [n.id, n])));
+    const inParts = lines;
+    lines = 0;
+    expect(drawGraph(canvas, scene)).toEqual([]);
+    expect(lines).toBe(inParts);
+    expect(first).toBeLessThan(10);
+
+    // So many real links wait as well
+    const real = links.map(({ source, target }) => ({ source, target }));
+    expect(drawGraph(canvas, { ...scene, links: real }, true)).toHaveLength(1999);
   });
 });

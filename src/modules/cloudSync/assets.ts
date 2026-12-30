@@ -118,7 +118,8 @@ export const assetsPart = definePart({
                     data: decData,
                     mimeType: remoteRec.mimeType || 'image/webp',
                     updatedAt: remoteRec.updatedAt || Date.now(),
-                    deleted: false
+                    deleted: false,
+                    vault: this._vaultMark()
                   };
                   await VaultIDBStorage.putRecord('assets', rec as unknown as Record<string, unknown>);
                   break;
@@ -157,6 +158,27 @@ export const assetsPart = definePart({
       }
     }
     return null;
+  },
+
+  /** Names the vault. A new one for the same user has another salt. */
+  _vaultMark(): string {
+    return `${this.state.userId || ''}:${this.state.vaultMeta?.salt || ''}`;
+  },
+
+  /** The cloud has the picture now, so changing a note with it does not have to send it again. */
+  async _markAssetSent(record: FirebaseAssetRecord): Promise<void> {
+    if (record.data === undefined) return;
+    await VaultIDBStorage.putRecord('assets', { ...record, vault: this._vaultMark() } as unknown as Record<string, unknown>);
+  },
+
+  /** Whether the vault has exactly this picture, or gets it with the next upload. */
+  async isAssetInVault(assetId: string, dataUrl: string): Promise<boolean> {
+    if (!this.state.isUnlocked || !this.state.masterKey) return false;
+    const id = assetId.split('/').pop() || assetId;
+    const pending = this.state.pendingAssetsQueue?.get(id);
+    if (pending) return !pending.deleted && pending.data === dataUrl;
+    const stored = await VaultIDBStorage.getRecord<FirebaseAssetRecord>('assets', id);
+    return Boolean(stored) && !stored!.deleted && stored!.vault === this._vaultMark() && stored!.data === dataUrl;
   },
 
   /** For an image that getAsset() does not have: also true when the cloud cannot be asked. */

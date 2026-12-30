@@ -103,6 +103,8 @@ interface VaultIdbApi {
   putRecord?: (store: string, rec: Record<string, unknown>) => Promise<void>;
   getRecord?: (store: string, id: string) => Promise<Record<string, unknown> | null>;
   getAllRecords?: (store: string) => Promise<Array<Record<string, unknown>>>;
+  getNotes?: (ids: string[]) => Promise<Array<Record<string, any> | null>>;
+  addNotes?: (records: Array<Record<string, unknown>>) => Promise<boolean>;
   deleteRecord?: (store: string, id: string) => Promise<void>;
   deleteDoc?: (kind: string, id: string) => Promise<void>;
   deleteAsset?: (id: string) => Promise<void>;
@@ -120,6 +122,7 @@ interface FirebaseSyncApi {
     userId?: string;
     userEmail?: string | null;
     vaultMeta?: { salt?: string };
+    pendingQueue?: Map<string, unknown>;
     localCache?: Map<string, unknown>;
   };
   getStatus?: () => Record<string, unknown>;
@@ -142,6 +145,7 @@ interface FirebaseSyncApi {
   saveAsset?: (relPath: string, dataUrl: string) => Promise<void>;
   deleteAsset?: (fileName: string) => Promise<void>;
   getAsset?: (idOrPath: string) => Promise<string | null>;
+  downloadNotes?: (ids: string[], onNotes: (notes: StorageNoteEntry[]) => Promise<void> | void, isStopped?: () => boolean) => Promise<void>;
   lockVault?: () => void;
   clearSavedPassphrase?: () => Promise<void>;
 }
@@ -591,11 +595,6 @@ export const StorageAPI = {
       try {
         await idb.putRecord('assets', {
           id: fileName,
-          data: String(fullDataUrl),
-          updatedAt: Date.now()
-        });
-        await idb.putRecord('assets', {
-          id: `notes/_assets/${fileName}`,
           data: String(fullDataUrl),
           updatedAt: Date.now()
         });
@@ -2143,6 +2142,72 @@ export const StorageAPI = {
   },
 
   /** With `onlyOnDevice`, a note that would have to be downloaded from the cloud is empty. */
+  /**
+   * Reads many notes, such as for the search. `onNote` gets each text; notes that cannot be read are left out.
+   * They do not go to the cache, which is for the notes that are being used.
+   */
+  async readManyNotes(
+    paths: string[],
+    onNote: (path: string, content: string) => void,
+    { onlyOnDevice = false, isStopped }: { onlyOnDevice?: boolean; isStopped?: () => boolean } = {},
+  ): Promise<void> {
+    const AT_ONCE = 200;
+    const isCloud = this.getStorageEngine() === 'firebase';
+    const workspace = this._copyOwner('note');
+    const idb = _getVaultIdb();
+    const sync = _getFirebaseSyncService();
+    const idOf = (path: string): string => path.replace(/^notes\//, '').replace(/\.html$/, '');
+    const load = this.startLoad?.();
+    const isOver = (): boolean => Boolean(isStopped?.() || this.isWorkspaceLeft?.(load));
+
+    let missing: string[] = [];
+    const single: string[] = [];
+    for (let i = 0; i < paths.length && !isOver(); i += AT_ONCE) {
+      const chunk = paths.slice(i, i + AT_ONCE);
+      const records = await idb?.getNotes?.(chunk.map(idOf)).catch(() => null);
+      if (isOver()) return;
+      chunk.forEach((path, k) => {
+        const id = idOf(path);
+        if (this._noteCache.has(path) || this._syncQueue.has(id) || sync?.state?.pendingQueue?.has(id)) {
+          single.push(path);
+          return;
+        }
+        const rec = records?.[k];
+        const isOwn = (rec?.workspace || '') === workspace || (!rec?.workspace && isCloud);
+        const content = rec && !rec.deleted && isOwn ? rec.content || (isCloud ? rec.contentHtml : '') : '';
+        if (content) onNote(path, content);
+        else if (isCloud && onlyOnDevice) onNote(path, '');
+        else missing.push(path);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0)); // room for clicks and typing
+    }
+
+    // A page has a hundred notes, wanted or not
+    if (isCloud && sync?.downloadNotes && missing.length > 50 && missing.length > paths.length / 20) {
+      const pathOf = new Map(missing.map((path) => [idOf(path), path]));
+      await sync.downloadNotes([...pathOf.keys()], async (notes) => {
+        await idb?.addNotes?.(notes.map((note) => ({ ...note, content: note.contentHtml || '', workspace })));
+        for (const note of notes) {
+          const path = pathOf.get(String(note.id));
+          if (!path || !pathOf.delete(String(note.id))) continue;
+          onNote(path, String(note.contentHtml || ''));
+        }
+      }, isOver);
+      missing = [...pathOf.values()];
+    }
+
+    const rest = [...single, ...missing];
+    for (let i = 0; i < rest.length && !isOver(); i += 25) {
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, 0));
+      await Promise.all(rest.slice(i, i + 25).map(async (path) => {
+        try {
+          const content = await this.readNoteContent(path, { onlyOnDevice });
+          if (!isOver()) onNote(path, typeof content === 'string' ? content : '');
+        } catch (_e) { /* left out */ }
+      }));
+    }
+  },
+
   async readNoteContent(path: string, { onlyOnDevice = false }: { onlyOnDevice?: boolean } = {}): Promise<string> {
     if (!path) return '';
 
@@ -3115,12 +3180,7 @@ export const StorageAPI = {
     const sync = _getFirebaseSyncService();
     if (this.getStorageEngine() === 'firebase' && sync?.getAsset) {
       const asset = await sync.getAsset(fileName) || await sync.getAsset(relPath);
-      if (asset) {
-        if (idb && typeof idb.putRecord === 'function') {
-          idb.putRecord('assets', { id: fileName, data: String(asset), updatedAt: Date.now() }).catch(() => {});
-        }
-        return asset;
-      }
+      if (asset) return asset; // it is on the device now
     }
     if (typeof readAssetAsDataUrl === 'function') {
       const fromFs = await readAssetAsDataUrl(relPath);

@@ -1525,15 +1525,21 @@ function getAppSettingsRef(): CollabSettingsShape {
   return cbWin().settings!;
 }
 
-function extractPlannerCollaborators(event: CollabPlannerEventRecord | null | undefined): string[] {
+/** `knownNames` keeps the shown name of each person ('' for the user) while many events are read. */
+function extractPlannerCollaborators(event: CollabPlannerEventRecord | null | undefined, knownNames?: Map<string, string>): string[] {
   if (!event || typeof event !== 'object') return [];
   const names = new Set<string>();
 
   const addName = (value: unknown) => {
     if (!value) return;
     const clean = String(value).trim();
-    if (!clean || isUserCollaborator(clean)) return;
-    names.add(getCollaboratorDisplayName(clean));
+    if (!clean) return;
+    let name = knownNames?.get(clean);
+    if (name === undefined) {
+      name = isUserCollaborator(clean) ? '' : getCollaboratorDisplayName(clean);
+      knownNames?.set(clean, name);
+    }
+    if (name) names.add(name);
   };
 
   if (Array.isArray(event.collaborators)) {
@@ -2908,6 +2914,7 @@ function parseNoteContentForCollab(html: string, _path?: string) {
 // Rebuild aggregates after changes
 function rebuildCollaborativeAggregates() {
   collaboratorsMap = {};
+  const knownNames = new Map<string, string>();
   const discoveredCollaborators = new Set<string>();
 
   const trackDiscoveredCollaborator = (name: string) => {
@@ -3023,7 +3030,7 @@ function rebuildCollaborativeAggregates() {
 
   if (Array.isArray(plannerEvents)) {
     plannerEvents.forEach(event => {
-      extractPlannerCollaborators(event).forEach(trackDiscoveredCollaborator);
+      extractPlannerCollaborators(event, knownNames).forEach(trackDiscoveredCollaborator);
     });
   }
 

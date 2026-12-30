@@ -4,6 +4,8 @@ import type { FirebaseNoteRecord, FirebasePendingNoteItem } from './types';
 
 declare const VaultIDBStorage: typeof import('../vaultIdb').VaultIDBStorage;
 
+const NOTES_PER_PAGE = 100;
+
 /** Reading and writing notes. */
 export const notesPart = definePart({
   // ── High Performance CRUD on Local Firestore Cache ──
@@ -323,6 +325,42 @@ export const notesPart = definePart({
     return Boolean(record) && (record!.content === undefined || record!.contentHtml !== undefined);
   },
 
+  /**
+   * Downloads many notes in pages, which takes far fewer requests than one by one. `onNotes` gets each page.
+   * Notes it does not give are missing, unreadable or could not be downloaded: getNote() decides about those.
+   */
+  async downloadNotes(ids: string[], onNotes: (notes: FirebaseNoteRecord[]) => Promise<void> | void, isStopped?: () => boolean): Promise<void> {
+    const bridge = this._getBridge();
+    const { userId } = this.state;
+    if (!this.state.isUnlocked || !this.state.masterKey || !bridge?.getPage || !userId || userId === 'default_user') return;
+    const wanted = new Set(ids);
+    const isCurrent = (): boolean => this.state.isUnlocked && this.state.userId === userId && !isStopped?.();
+    const loadPage = (afterKey: string | null) => bridge.getPage!(userId, 'vault', afterKey, NOTES_PER_PAGE).catch(() => []);
+
+    let page = await loadPage(null);
+    while (page.length && wanted.size && isCurrent()) {
+      // The next page is on its way while this one is decrypted
+      const next = page.length < NOTES_PER_PAGE ? Promise.resolve([]) : loadPage(page[page.length - 1].key);
+      const opened = await Promise.all(page.map(async ({ id, value }) => {
+        const cleanId = this._normalizeId(id);
+        const record = value as unknown as FirebaseNoteRecord | null;
+        if (!wanted.delete(cleanId) || !record || record.deleted || record.meta?.deleted || !record.meta?.ciphertext || !record.body?.ciphertext) return null;
+        try {
+          const meta = await this._open<FirebaseNoteRecord>('note-meta', cleanId, record.meta);
+          const body = meta && await this._open<{ contentHtml?: string; html?: string }>('note-body', cleanId, record.body);
+          if (!meta || !body) return null;
+          const contentHtml = body.contentHtml ?? body.html ?? '';
+          return { ...meta, id: cleanId, path: meta.path || `notes/${cleanId}.html`, contentHtml, html: contentHtml } as FirebaseNoteRecord;
+        } catch (e) {
+          return null;
+        }
+      }));
+      if (!isCurrent()) return;
+      await onNotes(opened.filter((note): note is FirebaseNoteRecord => Boolean(note)));
+      page = await next;
+    }
+  },
+
   async getNote(noteId: string): Promise<FirebaseNoteRecord | null> {
     if (!this.state.isUnlocked || !this.state.masterKey) return null;
     const cleanId = this._normalizeId(noteId);
@@ -408,7 +446,7 @@ export const notesPart = definePart({
           contentHtml,
           html: contentHtml
         };
-        this.state.localCache.set(cleanId, fullNote);
+        this._setLocalCache(cleanId, fullNote);
         try { await VaultIDBStorage.putNote(fullNote); } catch (e) {}
         this._updateManifestCache(cleanId, fullNote);
         return fullNote;

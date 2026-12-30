@@ -170,7 +170,7 @@ async function showNoteHTMLInEditor(html: string): Promise<void> {
   if (ta) {
     let cleanHTML = parsed.mainHTML || '<p><br></p>';
     if (typeof resolveNoteImages === 'function') {
-      cleanHTML = await resolveNoteImages(cleanHTML);
+      cleanHTML = await resolveNoteImages(cleanHTML, { whileScrolling: true });
     }
     if (typeof window.cleanHtmlBeforeSave === 'function') {
       cleanHTML = window.cleanHtmlBeforeSave(cleanHTML);

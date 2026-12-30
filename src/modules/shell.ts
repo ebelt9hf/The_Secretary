@@ -80,7 +80,7 @@ declare function showConfirmDialog(msg: string, opts?: { isDanger?: boolean; con
 declare function clearDone(): Promise<void>;
 declare function isSaveInProgress(): boolean;
 declare function parseNoteHTML(html: string): Partial<ShellNoteItem>;
-declare function resolveNoteImages(html: string): Promise<string>;
+declare function resolveNoteImages(html: string, options?: { whileScrolling?: boolean }): Promise<string>;
 declare function syncPreview(): void;
 declare function dismissReloadBanner(): void;
 declare function populateTagEditor(id: string, tags: readonly string[] | undefined, type: string): void;
@@ -367,7 +367,7 @@ export async function refreshOpenNoteIfChanged(reason = 'focus'): Promise<void> 
       if (ta) {
         let cleanHTML = parsed.mainHTML || '<p><br></p>';
         if (typeof resolveNoteImages === 'function') {
-          cleanHTML = await resolveNoteImages(cleanHTML);
+          cleanHTML = await resolveNoteImages(cleanHTML, { whileScrolling: true });
         }
         ta.innerHTML = cleanHTML;
         resetUndo(ta);

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { CloseIcon } from '../ui/Icons';
 import {
@@ -9,12 +9,41 @@ import {
   useNoteImageStrip,
 } from '../../store/noteEditorHostStore';
 import { useNoteEditorOverlaysState } from '../../store/noteEditorOverlaysStore';
+import { thumbnailOf } from '../../modules/noteEditor/imagesWhileScrolling';
+import type { NoteImageStripItem } from '../../types/secretary';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import {
   NoteAssociatedBlocksContent,
   NoteMainBlockContent,
   NoteWorkstreamSelectorContent,
 } from './NoteEditorOverlaysHost';
+
+interface StripImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
+  item: NoteImageStripItem;
+  /** In a note with many pictures, which are not all loaded: a small copy, made once it is visible */
+  isSmallCopy: boolean;
+}
+
+function StripImage({ item, isSmallCopy, ...rest }: StripImageProps): React.ReactElement {
+  const ref = useRef<HTMLImageElement>(null);
+  const [small, setSmall] = useState<string | null>(null);
+  const path = isSmallCopy && typeof IntersectionObserver === 'function' ? item.assetPath : null;
+  useEffect(() => {
+    if (!path || !ref.current) return undefined;
+    let isGone = false;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      void thumbnailOf(path).then((src) => { if (!isGone) setSmall(src); });
+    });
+    observer.observe(ref.current);
+    return () => {
+      isGone = true;
+      observer.disconnect();
+    };
+  }, [path]);
+  return <img ref={ref} className="edit-img-thumb" src={(path && small) || item.src} {...rest} />;
+}
 
 /**
  * Collapsible Note Metadata Section (`#edit-meta-wrap`).
@@ -202,9 +231,9 @@ export function NoteEditorMetadata(): React.ReactElement {
           >
             {imageStrip.items.map((item, idx) => (
               <div key={item.id || item.assetPath || `${item.src}-${idx}`} className="edit-img-thumb-wrap">
-                <img
-                  className="edit-img-thumb"
-                  src={item.src}
+                <StripImage
+                  item={item}
+                  isSmallCopy={imageStrip.items.length > 8}
                   alt={t('editor.imagePreview', 'Image preview')}
                   title={t('editor.locateImageTooltip', 'Scroll to and select image in note')}
                   onClick={(event) => {
