@@ -87,6 +87,13 @@ async function measure(name) {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) window.__tasks.push({ start: entry.startTime, time: entry.duration });
     }).observe({ type: 'longtask', buffered: true });
+    const timer = setInterval(() => {
+      if (globalThis.startupState === 'BOOT_HYDRATING') window.__shown ??= performance.now();
+      if (globalThis.startupState !== 'BOOT_READY') return;
+      window.__loaded = performance.now();
+      window.__shown ??= window.__loaded;
+      clearInterval(timer);
+    }, 4);
   });
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
@@ -129,8 +136,25 @@ async function measure(name) {
     await page.goto('about:blank');
     await page.goto(url, { waitUntil: 'commit' });
   }
-  await run('start', () => page.waitForFunction(isOpen, null, { timeout: 180_000 }));
+  await page.waitForFunction(isOpen, null, { timeout: 180_000 });
   await page.waitForTimeout(1500);
+  // Without the time in which the page makes its test data
+  results.push(...await page.evaluate(() => {
+    const setup = performance.getEntriesByName('test-setup', 'measure')[0];
+    const opened = setup.startTime + setup.duration;
+    const inSetup = (task) => Math.max(0, Math.min(task.start + task.time, opened) - Math.max(task.start, setup.startTime));
+    const tasks = window.__tasks.map((task) => ({ start: task.start, time: task.time - inSetup(task) }));
+    const row = (step, until) => {
+      const own = tasks.filter((task) => task.start < until);
+      return {
+        step,
+        'total ms': Math.round(until - setup.duration),
+        'longest freeze ms': Math.round(Math.max(0, ...own.map((task) => task.time))),
+        'blocked ms': Math.round(own.reduce((sum, task) => sum + task.time, 0)),
+      };
+    };
+    return [row('start: planner is shown', window.__shown), row('start: all loaded', window.__loaded)];
+  }));
   // The steps for notes start from their tab
   if (only && !only.startsWith('planner')) await page.evaluate(() => switchTab('notes'));
   for (const [step, action] of STEPS) {

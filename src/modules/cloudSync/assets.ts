@@ -1,3 +1,4 @@
+import { ImageCache } from '../../services/imageCache';
 import { SyncBroadcastBus } from './broadcast';
 import { definePart } from './service';
 import type { FirebaseAssetRecord } from './types';
@@ -29,7 +30,7 @@ export const assetsPart = definePart({
       appVersion: this.getCurrentVersion()
     };
 
-    if (!this.state.assetsCache) this.state.assetsCache = new Map();
+    if (!this.state.assetsCache) this.state.assetsCache = new ImageCache();
     if (!this.state.pendingAssetsQueue) this.state.pendingAssetsQueue = new Map();
     this.state.assetsCache.set(normalizedId, dataUrlOrBase64);
     this.state.assetsCache.set(`_assets/${normalizedId}`, dataUrlOrBase64);
@@ -73,7 +74,7 @@ export const assetsPart = definePart({
     const fileName = clean.split('/').pop() || clean;
     const candidateKeys = Array.from(new Set([fileName, clean, `_assets/${fileName}`, `notes/_assets/${fileName}`])).filter(Boolean);
 
-    if (!this.state.assetsCache) this.state.assetsCache = new Map();
+    if (!this.state.assetsCache) this.state.assetsCache = new ImageCache();
     for (const key of candidateKeys) {
       if (this.state.assetsCache.has(key)) {
         return this.state.assetsCache.get(key) || null;
@@ -176,7 +177,7 @@ export const assetsPart = definePart({
     const fileName = clean.split('/').pop() || clean;
     const candidateKeys = Array.from(new Set([fileName, clean, `_assets/${fileName}`, `notes/_assets/${fileName}`, String(assetId)])).filter(Boolean);
 
-    if (!this.state.assetsCache) this.state.assetsCache = new Map();
+    if (!this.state.assetsCache) this.state.assetsCache = new ImageCache();
     if (!this.state.pendingAssetsQueue) this.state.pendingAssetsQueue = new Map();
     for (const k of candidateKeys) {
       this.state.assetsCache.delete(k);

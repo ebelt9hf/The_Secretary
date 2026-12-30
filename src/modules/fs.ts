@@ -3,6 +3,8 @@
  * Replaces legacy `js/app-fs.js`.
  */
 
+import { ImageCache } from '../services/imageCache';
+
 const host = (): Record<string, any> => (typeof window !== 'undefined' ? window : globalThis) as unknown as Record<string, any>;
 
 export function _getRootHandle() {
@@ -165,7 +167,7 @@ export async function readFile(pathStr: string): Promise<string> {
   throw err;
 }
 
-export const _assetDataUrlCache = new Map<string, string>();
+export const _assetDataUrlCache: Map<string, string> = new ImageCache();
 
 export async function readAssetAsDataUrl(pathStr: string): Promise<string | null> {
   if (!pathStr || !pathStr.trim()) return null;

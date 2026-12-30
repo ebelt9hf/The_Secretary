@@ -174,13 +174,15 @@ export function generateLargeWorkspace({ years = 3, meetingsPerDay = 10, seed = 
         duration: meeting.minutes,
         type: meeting.type,
         workstream,
-        collaborators: attendees.map((person) => person.id),
+        collaboratorIds: attendees.map((person) => person.id),
+        collaborators: attendees.map((person) => person.label),
+        noteId: isPast ? id : '',
+        linkedNoteIds: isPast ? [id] : [],
       };
       events.push(event);
       start += meeting.minutes + (index === 4 ? 45 : 5);
       if (!isPast) continue;
 
-      event.noteId = id;
       const parts = [`<h2>Attendees</h2><p>${attendees.map((person) => `<span class="pill-mention" data-colleague-id="${person.id}" contenteditable="false">@${person.label}</span>`).join(' ')}</p>`];
       for (const topic of random.sample(TOPICS, 2 + random.int(3))) {
         parts.push(`<h2>${topic[0].toUpperCase()}${topic.slice(1)}</h2><p>${random.sample(SENTENCES, 2 + random.int(3)).join(' ')}</p>`);
@@ -214,9 +216,11 @@ export function generateLargeWorkspace({ years = 3, meetingsPerDay = 10, seed = 
           noteId: id,
           created,
           depends_on: [],
+          ownerId: 'me',
+          owner: 'Test User',
           assignmentStatus: 'unassigned',
         };
-        if (random.chance(0.3)) Object.assign(todo, { ownerId: owner.id, assignmentStatus: 'communicated' });
+        if (random.chance(0.3)) Object.assign(todo, { ownerId: owner.id, owner: owner.label, assignmentStatus: 'communicated' });
         if (isDone) {
           const completedAt = Math.min(now.getTime(), new Date(created).getTime() + (1 + random.int(9)) * 86400000);
           todo.completedAt = new Date(completedAt).toISOString();

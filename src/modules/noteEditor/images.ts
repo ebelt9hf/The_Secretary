@@ -1,5 +1,6 @@
 // The pictures of a note: they are stored as files and loaded when the note is shown.
 import { sanitizeUntrustedHtml } from '../../services/htmlSanitizer';
+import { ImageCache } from '../../services/imageCache';
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 import { firebaseSyncService, overlayGlobal, overlayWin } from './shared';
 import type { OverlaySnapshotItem } from './types';
@@ -25,7 +26,7 @@ declare function writeFile(path: string, content: string): Promise<void>;
 declare function readAssetAsDataUrl(path: string): Promise<string | null>;
 
 export const _savedAssetPaths = new Set<string>();
-export const _savedAssetDataUrls = new Map<string, string>();
+export const _savedAssetDataUrls: Map<string, string> = new ImageCache();
 export const _origSavedAssetPathsClear = _savedAssetPaths.clear.bind(_savedAssetPaths);
 _savedAssetPaths.clear = function(): void {
   _savedAssetDataUrls.clear();

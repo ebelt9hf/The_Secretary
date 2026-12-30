@@ -1,3 +1,4 @@
+import { ImageCache } from '../../services/imageCache';
 import { definePart } from './service';
 import type {
   FirebaseVersionStatus,
@@ -120,7 +121,7 @@ export const statusPart = definePart({
     encryptedDocs: new Map(), // docKey -> { id, kind, docId, iv, ciphertext, updatedAt, deleted }
     docsCache: new Map(), // docKey -> decrypted data
     encryptedAssets: new Map(), // assetId -> { id, iv, ciphertext, mimeType, updatedAt, deleted }
-    assetsCache: new Map(), // assetId -> decrypted dataUrl/string
+    assetsCache: new ImageCache(), // assetId -> decrypted dataUrl/string
     conflicts: new Map(), // cleanId -> { id, path, localNote, remoteNote, detectedAt }
     versionStatus: null,
     isPassphraseChanged: false // on another device, since this one was unlocked

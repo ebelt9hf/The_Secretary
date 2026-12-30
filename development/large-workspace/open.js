@@ -13,9 +13,6 @@ const generate = () => generateLargeWorkspace({ years: number('years', 3), meeti
 const PASSPHRASE = 'large-test-workspace';
 const CLOUD_KEY = `${number('years', 3)}-${number('meetings', 10)}`;
 
-// The app must not open the vault of the last visit by itself, before the stand-in is ready
-localStorage.removeItem('secretaryLocalSettings');
-
 const isReady = () => ['mountFolder', 'createVirtualDirectoryHandle', 'FirebaseSyncService'].every((name) => window[name]);
 
 /** Keeps what the stand-in for the cloud stores, apart from the data of the app. */
@@ -65,6 +62,8 @@ async function fillCloud(sync, cloud, uid) {
 }
 
 async function openCloud() {
+  // Otherwise the app sees the vault in the settings below and opens it a second time
+  await window.checkSavedFolderPromise;
   const sync = window.FirebaseSyncService;
   const cloud = createFakeCloud();
   window.FirebaseBridge = globalThis.FirebaseBridge = cloud.bridge;
@@ -82,6 +81,7 @@ async function openCloud() {
   stored = null;
   window.isNewDevice = !localStorage.getItem('large-workspace-opened');
   localStorage.setItem('large-workspace-opened', 'true');
+  performance.measure('test-setup', 'test-setup');
   performance.mark('open-workspace');
   Object.assign(window.settings, { storageEngine: 'firebase', firstRunSetupDone: true, folderInitialized: true });
   window.StorageAPI.setStorageEngine('firebase');
@@ -96,11 +96,14 @@ async function openFolder() {
   const { files, counts } = generate();
   localStorage.setItem('secretary_folder_init_Large Test Workspace', 'true');
   const handle = window.createVirtualDirectoryHandle('Large Test Workspace', files);
+  performance.measure('test-setup', 'test-setup');
   performance.mark('open-workspace');
   await window.mountFolder(handle, { usesFolderStorage: true });
   window.largeWorkspace = { counts };
 }
 
+// Data that the test makes or reads here is not part of the start of the app, so it is timed apart
+performance.mark('test-setup');
 while (!isReady()) await new Promise((resolve) => setTimeout(resolve, 20));
 await (options.has('cloud') ? openCloud() : openFolder());
 console.info('Large test workspace', window.largeWorkspace?.counts);

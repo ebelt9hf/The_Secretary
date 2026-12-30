@@ -612,9 +612,6 @@ export async function mountFolder(
       } else {
         await switchTab('planner');
       }
-      if (typeof renderPlanner === 'function' && activeTab === 'planner') {
-        renderPlanner();
-      }
     } catch (routeErr) {
       console.warn('Post-startup route/tab initialization error:', routeErr);
       if (typeof switchTab === 'function') {
@@ -723,11 +720,7 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
       console.warn('Background hydration failed', e);
     } finally {
       if (isOutdated()) return;
-      try { renderFilterChips(); } catch (e) {}
-      try { renderBoard(); } catch (e) {}
-      if (activeTab === 'planner') {
-        try { renderPlanner(); } catch (e) {}
-      }
+      try { renderBoard(); } catch (e) {} // also draws the planner, if that is open
       if (activeTab === 'chat' && win().AIChatController) {
         try { win().AIChatController?.render?.(); } catch {}
       }

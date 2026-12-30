@@ -17,7 +17,11 @@ export default defineConfig((env) => mergeConfig(appConfig(env), {
       handler: (html, { path }) => (path.endsWith('app.html') ? {
         // Never talks to the real cloud
         html: html.replace(/<script src="js\/firebase-(bundle|config)\.js[^>]*><\/script>/g, ''),
-        tags: [{ tag: 'script', attrs: { type: 'module', src: '/development/large-workspace/open.js' }, injectTo: 'head' }],
+        tags: [
+          // The app must not open the vault of the last visit by itself, before the stand-in is ready
+          { tag: 'script', children: "localStorage.removeItem('secretaryLocalSettings');", injectTo: 'head-prepend' },
+          { tag: 'script', attrs: { type: 'module', src: '/development/large-workspace/open.js' }, injectTo: 'head' },
+        ],
       } : html),
     },
   }],
