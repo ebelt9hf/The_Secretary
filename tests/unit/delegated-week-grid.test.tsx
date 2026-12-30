@@ -1,7 +1,7 @@
 import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { WeekGrid } from '../../src/components/board/DelegatedGanttView';
+import { headingDates, WeekGrid } from '../../src/components/board/DelegatedGanttView';
 
 describe('the weeks behind a delegated task', () => {
   const weeks = ['2026-01-05', '2026-01-12', '2026-01-19', '2026-01-26'].map((startDateStr, i) => ({ startDateStr, isCurrentWeek: i === 1 }));
@@ -17,5 +17,27 @@ describe('the weeks behind a delegated task', () => {
     fireEvent.mouseMove(grid, { clientX: 310 });
     expect(container.querySelector<HTMLElement>('.is-hovered')!.style.left).toBe('50%');
     expect(grid.children).toHaveLength(2);
+  });
+
+  it('has weeks as headings while there is room, and months or years at their real place otherwise', () => {
+    const from = (count: number) => Array.from({ length: count }, (_, i) => {
+      const day = new Date(Date.UTC(2024, 0, 22 + i * 7)).toISOString().slice(0, 10);
+      return { key: `W${i}`, dateLabel: '', startDateStr: day, isCurrentWeek: false };
+    });
+    expect(headingDates(from(12), 900)).toBeNull();
+    expect(headingDates(from(12), 0)).toBeNull(); // not measured yet
+
+    const months = headingDates(from(30), 900)!;
+    expect(months.map(({ label }) => label)).toEqual(['Feb 2024', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug']);
+    expect(months[0].left).toBeCloseTo((10 / 210) * 100, 1); // 1 February, 10 of 210 days later
+
+    expect(headingDates(from(32), 900)!.at(-1)).toMatchObject({ label: '' }); // 1 September, too close to the end
+
+    for (const count of [30, 60, 156, 520]) {
+      const lefts = headingDates(from(count), 900)!.map(({ left }) => left);
+      expect(lefts.length).toBeGreaterThan(1);
+      expect(lefts[0] / 100 * 900).toBeLessThan(80); // the start has a name as well
+      lefts.slice(1).forEach((left, i) => expect(((left - lefts[i]) / 100) * 900).toBeGreaterThan(64));
+    }
   });
 });
