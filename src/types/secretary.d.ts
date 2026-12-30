@@ -3782,7 +3782,7 @@ declare global {
     copySetupPassphrase?: (passphrase: string) => void;
     cancelSyncConflictModalUI?: () => void;
     selectConflictStrategyUI?: (strategy: string) => void;
-    applySyncConflictResolutionUI?: (choice: { strategy: string; priority: string }) => void;
+    applySyncConflictResolutionUI?: (choice: { strategy: string; priority: string; skipDuplicates: boolean }) => void;
     submitPasswordResetUI?: (form: { email: string }) => void;
     submitLinkEmailUI?: (form: { email: string; password: string }) => void;
     submitCloudSyncUnlock?: (form: { passphrase: string; isRemembered?: boolean }) => void;

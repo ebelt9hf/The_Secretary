@@ -68,7 +68,12 @@ export interface CloudSyncDialogsState {
   rotate: DialogWithSecrets & { error: string; isBusy: boolean; username: string };
   linkEmail: DialogWithSecrets & { email: string };
   passwordReset: { email: string; message: { text: string; isError: boolean } | null };
-  conflict: { info: SyncConflictInfo | null; strategy: SyncConflictStrategy; priority: SyncConflictPriority };
+  conflict: {
+    info: SyncConflictInfo | null;
+    strategy: SyncConflictStrategy;
+    priority: SyncConflictPriority;
+    isSkippingDuplicates: boolean;
+  };
   revert: { notesCount: number | null; isDeleting: boolean };
   logOff: { isFolderNoteVisible: boolean; isKeepCacheVisible: boolean };
   deleteUser: { confirmation: string; isFolderNoteVisible: boolean; isDeleting: boolean };
@@ -110,7 +115,7 @@ export function createCloudSyncDialogsState(): CloudSyncDialogsState {
     rotate: { closeCount: 0, error: '', isBusy: false, username: DEFAULT_USERNAME },
     linkEmail: { closeCount: 0, email: '' },
     passwordReset: { email: '', message: null },
-    conflict: { info: null, strategy: 'merge', priority: 'local' },
+    conflict: { info: null, strategy: 'merge', priority: 'local', isSkippingDuplicates: false },
     revert: { notesCount: null, isDeleting: false },
     logOff: { isFolderNoteVisible: true, isKeepCacheVisible: true },
     deleteUser: { confirmation: '', isFolderNoteVisible: false, isDeleting: false },
