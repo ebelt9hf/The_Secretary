@@ -69,10 +69,20 @@ export function formatHours(hours: number): string {
   return new Intl.NumberFormat(appLocale(), { maximumFractionDigits: 1 }).format(hours);
 }
 
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** Creating a format is slow, and lists need the same one for every entry. */
+export function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let format = dateFormats.get(key);
+  if (!format) dateFormats.set(key, format = new Intl.DateTimeFormat(locale, options));
+  return format;
+}
+
 /** "Dec 30", with the year if it is not the current one */
 export function formatDayLabel(value: Date | string): string {
   const d = value instanceof Date ? value : new Date(`${value}T00:00:00`);
   if (isNaN(d.getTime())) return '';
   const year = d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
-  return new Intl.DateTimeFormat(appLocale(), { month: 'short', day: 'numeric', year }).format(d);
+  return dateFormat(appLocale(), { month: 'short', day: 'numeric', year }).format(d);
 }

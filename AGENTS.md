@@ -29,6 +29,14 @@ Secretary supports **15 European languages**: English (`en`), Deutsch (`de`), Fr
 
 ## 3. Versioning Guidelines
 
+### Combine work on `dev-next`
+
+- Several changes are being collected on the branch **`dev-next`** before they go to `main` together. Start new work from `dev-next` and bring it back there, not to `main`.
+- In a worktree or on a branch of your own: commit there, then merge it into `dev-next` when the user asks for it.
+- Do **not** bump the version on `dev-next`. It is bumped once, when `dev-next` goes to `main`.
+- Do not use the old local branch `dev`: it has a different history, far behind `main`. Do not delete or reset it either.
+- Only the user decides when `dev-next` goes to `main`.
+
 - **Version Number Increments on `main`**: Version numbers, cache-buster query strings (`?v=X.X.X`), and release links MUST be increased with each commit to the `main` branch.
   - Default increment: Patch version (`--patch`) for bug fixes, tweaks, and regular commits.
   - Minor version (`--minor`) or Major version (`--major`) when introducing significant features, new architecture, or breaking changes.

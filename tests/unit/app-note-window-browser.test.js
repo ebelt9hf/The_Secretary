@@ -230,15 +230,16 @@ describe('Note Window in Browser Environment', () => {
     const notFoundErr = new Error('File not found: notes/missing.html');
     notFoundErr.name = 'NotFoundError';
     globalThis.StorageAPI = {
+      // Leaves out what cannot be read, like the real one
+      readManyNotes: (paths) => Promise.allSettled(paths.map((path) => globalThis.StorageAPI.readNoteContent(path))),
       readNoteContent: vi.fn().mockRejectedValue(notFoundErr)
     };
 
     const targetNote = { id: 'target-note', path: 'notes/target.html', title: 'Target' };
-    const backlinks = await globalThis.getBacklinksForNote(targetNote);
+    const backlinks = await globalThis.getBacklinksForNote(targetNote, { isWaiting: true });
+    expect(globalThis.StorageAPI.readNoteContent).toHaveBeenCalledWith('notes/missing.html');
     expect(Array.isArray(backlinks)).toBe(true);
     expect(backlinks.length).toBe(0);
-    expect(globalThis.noteContentCache['notes/missing.html']).toBeDefined();
-    expect(globalThis.noteContentCache['notes/missing.html'].notFound).toBe(true);
   });
 
   it('closeNoteOverlay does not call renderInspectorPanel during final close save and always removes the Fermeture de la note progress dialog', async () => {

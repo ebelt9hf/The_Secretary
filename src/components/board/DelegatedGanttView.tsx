@@ -1,5 +1,8 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
+import { timeTicks } from '../../modules/graphCanvas';
+import { appLocale } from '../../services/dateNames';
+import { isPhone } from '../../services/touch';
 import { registerDelegatedGanttSection } from '../../store/workspaceBoardStore';
 import type { TodosBoardViewState } from '../../types/secretary';
 import { EmptyState } from '../ui/EmptyState';
@@ -26,6 +29,72 @@ function renderMilestoneIcon(type: string): React.ReactElement {
   return <MessageSquareIcon size={11} strokeWidth={2.2} />;
 }
 
+type Weeks = DelegatedGanttViewProps['gantt']['weeks'];
+
+const startOf = (date: string, days = 0): number => {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(year, month - 1, day + days).getTime();
+};
+
+/** Dates for the headings when there is no room for each week: months, quarters or years. Null: show the weeks. */
+export function headingDates(weeks: Weeks, width: number): Array<{ left: number; label: string }> | null {
+  // On a phone, a week has only its number, and only every second one is shown
+  if (!weeks.length || !width || width / weeks.length >= (isPhone() ? 18 : 64)) return null;
+  const from = startOf(weeks[0].startDateStr);
+  const to = startOf(weeks[weeks.length - 1].startDateStr, 7);
+  const roomOf = (label: string): number => label.length * 8 + 8;
+  const dates = timeTicks(from, to, width * 0.92, appLocale()) // the room that a month with its year needs
+    .map(({ time, label }) => ({ left: ((time - from) / (to - from)) * 100, label }))
+    .filter(({ left }) => left < 100)
+    // At the end, a line without its name instead of half a name
+    .map(({ left, label }) => ({ left, label: ((100 - left) / 100) * width < roomOf(label) ? '' : label }));
+  const first = new Date(from).toLocaleDateString(appLocale(), { month: 'short', year: 'numeric' });
+  if (((dates[0]?.left ?? 100) / 100) * width > roomOf(first)) dates.unshift({ left: 0, label: first });
+  return dates;
+}
+
+/** The lines between the weeks of one row are a background: an element for each week makes thousands of them. */
+export function WeekGrid({ weeks, title, lines, onChooseWeek }: {
+  weeks: Array<{ startDateStr: string; isCurrentWeek?: boolean }>;
+  title: string;
+  /** Where the lines are instead of between the weeks, in percent */
+  lines?: number[];
+  onChooseWeek: (startDate: string) => void;
+}): React.ReactElement {
+  const hoverRef = useRef<HTMLDivElement | null>(null);
+  const width = 100 / weeks.length;
+  const current = weeks.findIndex((w) => w.isCurrentWeek);
+  const weekAt = (e: React.MouseEvent<HTMLElement>): number => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const index = Math.floor(((e.clientX - rect.left) / (rect.width || 1)) * weeks.length);
+    return Math.min(weeks.length - 1, Math.max(0, index));
+  };
+  return (
+    <div
+      className="delegated-timeline-grid-bg"
+      style={lines ? {
+        backgroundImage: lines.map(() => 'linear-gradient(var(--week-line), var(--week-line))').join(', ') || 'none',
+        backgroundPosition: lines.map((left) => `${left}% 0`).join(', '),
+        backgroundSize: '1px 100%',
+        backgroundRepeat: 'no-repeat',
+      } : { backgroundSize: `${width}% 100%` }}
+      title={title}
+      onMouseMove={(e) => {
+        if (hoverRef.current) hoverRef.current.style.left = `${weekAt(e) * width}%`;
+      }}
+      onDoubleClick={(e) => {
+        const week = weeks[weekAt(e)];
+        if (week) onChooseWeek(week.startDateStr);
+      }}
+    >
+      {current >= 0 ? (
+        <div className="delegated-week-grid-cell is-current-week" style={{ left: `${current * width}%`, width: `${width}%` }} />
+      ) : null}
+      <div ref={hoverRef} className="delegated-week-grid-cell is-hovered" style={{ width: `${width}%` }} />
+    </div>
+  );
+}
+
 /**
  * Declarative Delegated & Follow-up Tasks Gantt Timeline view.
  */
@@ -33,6 +102,23 @@ export function DelegatedGanttView({ gantt, callbacks }: DelegatedGanttViewProps
   const { t } = useI18n();
   const collapsedSet = new Set(gantt.collapsedGroups);
   const sectionRef = useRef<HTMLDivElement | null>(null);
+  const scaleRef = useRef<HTMLDivElement | null>(null);
+  const [scaleWidth, setScaleWidth] = useState(0);
+  const locale = appLocale();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the language changes the names
+  const dates = useMemo(() => headingDates(gantt.weeks, scaleWidth), [gantt.weeks, scaleWidth, locale]);
+  const lines = useMemo(() => dates?.map(({ left }) => left), [dates]);
+
+  useLayoutEffect(() => {
+    const scale = scaleRef.current;
+    if (!scale) return;
+    const measure = () => setScaleWidth(scale.clientWidth);
+    measure();
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(scale);
+    return () => observer.disconnect();
+  }, []);
 
   useLayoutEffect(() => {
     registerDelegatedGanttSection(sectionRef.current);
@@ -168,12 +254,14 @@ export function DelegatedGanttView({ gantt, callbacks }: DelegatedGanttViewProps
           <div className="col-lbl col-task">{t('todo.colTask', 'Task & Assignee')}</div>
           <div className="col-lbl col-dates">{t('todo.colDates', 'Lifecycle Dates')}</div>
           <div className="col-lbl col-gantt">
-            <div className="delegated-week-scale-wrap">
-              {gantt.weeks.map((w) => (
+            <div ref={scaleRef} className="delegated-week-scale-wrap">
+              {dates ? dates.map(({ left, label }) => (
+                <div key={left} className="delegated-date-heading" style={{ left: `${left}%` }}>{label}</div>
+              )) : gantt.weeks.map((w) => (
                 <div
                   key={w.startDateStr}
                   className={`delegated-week-col-header${w.isCurrentWeek ? ' is-current-week' : ''}`}
-                  style={{ flex: 1 }}
+                  style={{ flex: '1 1 0', minWidth: 0 }}
                 >
                   <div className="week-title-row">
                     <span className="week-num">{w.key}</span>
@@ -331,7 +419,7 @@ export function DelegatedGanttView({ gantt, callbacks }: DelegatedGanttViewProps
                                 title={t('todo.delegatedDateTooltip', 'Date delegated')}
                               >
                                 <span className="date-lbl">{t('todo.delegatedShort', 'Del:')}</span>
-                                <span className="date-val">{row.delegatedDate}</span>
+                                <span className="date-val">{row.delegatedDate?.slice(0, 10)}</span>
                               </div>
                               {row.dueDate ? (
                                 <div
@@ -354,25 +442,17 @@ export function DelegatedGanttView({ gantt, callbacks }: DelegatedGanttViewProps
                             </div>
 
                             <div className="delegated-timeline-col">
-                              <div className="delegated-timeline-grid-bg">
-                                {gantt.weeks.map((w) => (
-                                  <div
-                                    key={w.startDateStr}
-                                    className={`delegated-week-grid-cell${w.isCurrentWeek ? ' is-current-week' : ''}`}
-                                    style={{ flex: 1 }}
-                                    title={t(
-                                      'todo.ganttQuickSchedule',
-                                      'Double-click to set due date for this week',
-                                    )}
-                                    onDoubleClick={() =>
-                                      callbacks.onScheduleTodoAtDateFromGantt(
-                                        row.todoId,
-                                        w.startDateStr,
-                                      )
-                                    }
-                                  />
-                                ))}
-                              </div>
+                              <WeekGrid
+                                weeks={gantt.weeks}
+                                lines={lines}
+                                title={t(
+                                  'todo.ganttQuickSchedule',
+                                  'Double-click to set due date for this week',
+                                )}
+                                onChooseWeek={(date) =>
+                                  callbacks.onScheduleTodoAtDateFromGantt(row.todoId, date)
+                                }
+                              />
 
                               <div
                                 className="delegated-today-marker-line"

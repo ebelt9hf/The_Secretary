@@ -612,9 +612,6 @@ export async function mountFolder(
       } else {
         await switchTab('planner');
       }
-      if (typeof renderPlanner === 'function' && activeTab === 'planner') {
-        renderPlanner();
-      }
     } catch (routeErr) {
       console.warn('Post-startup route/tab initialization error:', routeErr);
       if (typeof switchTab === 'function') {
@@ -719,17 +716,11 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
       if (typeof indexCollaborativeData === 'function') {
         await indexCollaborativeData({ maxAgeDays: 28 });
       }
-      if (isOutdated()) return;
-      await migrateFavicons();
     } catch (e) {
       console.warn('Background hydration failed', e);
     } finally {
       if (isOutdated()) return;
-      try { renderFilterChips(); } catch (e) {}
-      try { renderBoard(); } catch (e) {}
-      if (activeTab === 'planner') {
-        try { renderPlanner(); } catch (e) {}
-      }
+      try { renderBoard(); } catch (e) {} // also draws the planner, if that is open
       if (activeTab === 'chat' && win().AIChatController) {
         try { win().AIChatController?.render?.(); } catch {}
       }
@@ -737,6 +728,8 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
         perfTelemetry.startup.hydrationDurationMs = Math.round(performance.now() - (perfTelemetry.startup.hydrationStartedAt || performance.now()));
       }
       setStartupState('BOOT_READY');
+      // Can take long with many notes, and nothing waits for it
+      migrateFavicons().catch((e) => console.warn('Favicon migration failed', e));
 
       if (typeof CalendarSyncService !== 'undefined' && typeof CalendarSyncService.init === 'function') {
         try { CalendarSyncService.init(); } catch (calErr) { console.warn('Failed to init CalendarSyncService:', calErr); }

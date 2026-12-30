@@ -328,6 +328,7 @@ export const uploadPart = definePart({
               const current = this.state.pendingAssetsQueue.get(id);
               if (current && current.updatedAt === flushedRecord.updatedAt) {
                 this.state.pendingAssetsQueue.delete(id);
+                if (!flushedRecord.deleted) await this._markAssetSent(flushedRecord);
               }
             }
           } catch (cloudErr) {

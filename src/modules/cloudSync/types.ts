@@ -171,6 +171,8 @@ export interface FirebaseDocRecord {
 
 export interface FirebaseAssetRecord {
   id: string;
+  /** Only on the device: the vault that has this picture */
+  vault?: string;
   data?: string;
   mimeType?: string;
   iv?: string;

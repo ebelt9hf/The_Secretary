@@ -1,7 +1,9 @@
 // The pictures of a note: they are stored as files and loaded when the note is shown.
 import { sanitizeUntrustedHtml } from '../../services/htmlSanitizer';
+import { ImageCache } from '../../services/imageCache';
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 import { firebaseSyncService, overlayGlobal, overlayWin } from './shared';
+import { isLoadedWhileScrolling, isWaitingForScroll, setImageReader, setPlaceholder } from './imagesWhileScrolling';
 import type { OverlaySnapshotItem } from './types';
 
 declare const _assetDataUrlCache: Map<string, string>;
@@ -25,7 +27,7 @@ declare function writeFile(path: string, content: string): Promise<void>;
 declare function readAssetAsDataUrl(path: string): Promise<string | null>;
 
 export const _savedAssetPaths = new Set<string>();
-export const _savedAssetDataUrls = new Map<string, string>();
+export const _savedAssetDataUrls: Map<string, string> = new ImageCache();
 export const _origSavedAssetPathsClear = _savedAssetPaths.clear.bind(_savedAssetPaths);
 _savedAssetPaths.clear = function(): void {
   _savedAssetDataUrls.clear();
@@ -51,6 +53,12 @@ export async function _ensureAssetSaved(relPath: string, fullDataUrl: string): P
   }
   if (_savedAssetPaths.has(relPath) && _savedAssetDataUrls.get(relPath) === fullDataUrl) return true;
   try {
+    // A picture that came from the vault or was sent to it before is not sent again
+    if (overlayWin().StorageAPI?.getStorageEngine?.() === 'firebase' && await firebaseSyncService()?.isAssetInVault?.(relPath, fullDataUrl)) {
+      _savedAssetPaths.add(relPath);
+      _savedAssetDataUrls.set(relPath, fullDataUrl);
+      return true;
+    }
     if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.writeAsset === 'function') {
       await StorageAPI.writeAsset(relPath, fullDataUrl);
     } else {
@@ -199,8 +207,19 @@ export function resolveNoteImagesSync(rawHtml: string): string {
   return content.innerHTML;
 }
 
-/** Every note passes here just before it is shown, so this also filters out anything that could run code. */
-export async function resolveNoteImages(rawHtml: string): Promise<string> {
+async function readNoteImage(path: string): Promise<string | null> {
+  const dataUrl = (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readAsset === 'function' ? await StorageAPI.readAsset(path) : null)
+    || (typeof readAssetAsDataUrl === 'function' ? await readAssetAsDataUrl(path) : null)
+    || cachedAsset(path);
+  return isLoadedAsset(dataUrl) ? dataUrl : null;
+}
+setImageReader(readNoteImage);
+
+/**
+ * Every note passes here just before it is shown, so this also filters out anything that could run code.
+ * With `whileScrolling`, for the editor, a note with many pictures loads most of them only when they are scrolled to.
+ */
+export async function resolveNoteImages(rawHtml: string, { whileScrolling = false }: { whileScrolling?: boolean } = {}): Promise<string> {
   if (!rawHtml || typeof rawHtml !== 'string') return rawHtml;
   const html = sanitizeUntrustedHtml(rawHtml);
   if (!html.includes('_assets/')) return html;
@@ -208,12 +227,14 @@ export async function resolveNoteImages(rawHtml: string): Promise<string> {
   try {
     const { content, images } = findAssetImages(html);
     if (!images.length) return html;
-    for (const { element, path } of images) {
-      const dataUrl = (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readAsset === 'function' ? await StorageAPI.readAsset(path) : null)
-        || (typeof readAssetAsDataUrl === 'function' ? await readAssetAsDataUrl(path) : null)
-        || cachedAsset(path);
+    for (const [index, { element, path }] of images.entries()) {
+      if (whileScrolling && isLoadedWhileScrolling(index, images.length)) {
+        setPlaceholder(element, path);
+        continue;
+      }
+      const dataUrl = await readNoteImage(path);
       element.setAttribute('data-asset-path', path);
-      if (isLoadedAsset(dataUrl)) {
+      if (dataUrl) {
         element.setAttribute('src', dataUrl);
       } else {
         // Prevent web browsers and desktop environments from issuing 404 HTTP requests for missing or locked local assets
@@ -237,7 +258,7 @@ export async function reResolvePendingEditorImages(): Promise<void> {
   if (!pendingImgs.length) return;
   for (const img of pendingImgs) {
     const assetPath = img.getAttribute('data-pending-asset');
-    if (!assetPath) continue;
+    if (!assetPath || isWaitingForScroll(img)) continue;
     const dataUrl = (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readAsset === 'function' ? await StorageAPI.readAsset(assetPath) : null)
       || (typeof readAssetAsDataUrl === 'function' ? await readAssetAsDataUrl(assetPath) : null);
     if (dataUrl) {

@@ -2,6 +2,7 @@
  * Internationalization engine.
  * Replaces legacy `js/app-i18n.js`.
  */
+import { dateFormat } from '../services/dateTime';
 
 const host = (): Record<string, any> => window as unknown as Record<string, any>;
 
@@ -181,7 +182,7 @@ export function word(nounKey: string, count: number): string {
 }
 
 export function formatMonthShort(date: Date): string {
-  return new Intl.DateTimeFormat(getAppLocale(), { month: 'short' }).format(date);
+  return dateFormat(getAppLocale(), { month: 'short' }).format(date);
 }
 
 export function getDayName(index: number): string {

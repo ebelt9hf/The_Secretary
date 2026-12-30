@@ -1,4 +1,5 @@
 // ── Secretary: Notes Board ──
+import { isPhone } from '../services/touch';
 import { EVENT, STOP, onAction } from '../services/inlineActions';
 import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import { dayHeading } from '../services/dateNames';
@@ -6,6 +7,7 @@ import type React from 'react';
 import { noteEditorRepository } from '../store/ui/noteEditorRepository';
 import {
   getMapScrollSentinelElement,
+  addReaderNotesWithFlush,
   getReaderNoteElement,
   getSwimlaneBoardElement,
   setReaderActiveIdxStore,
@@ -184,6 +186,7 @@ declare const workstreamCustomOrder: string[] | undefined;
 declare const favoriteRegistryProjects: Set<string> | undefined;
 
 declare const StorageAPI: {
+  readManyNotes: (paths: string[], onNote: (path: string, content: string) => void, options?: { onlyOnDevice?: boolean; isStopped?: () => boolean }) => Promise<void>;
   _deleteNoteTier1?: (noteId: string | null, path: string) => Promise<void>;
   moveToTrash: (path: string, meta?: Record<string, unknown>) => Promise<void>;
   restoreFromTrash: (filename: string) => Promise<{ path: string; content: string; title?: string }>;
@@ -212,6 +215,7 @@ declare function renderTodosBoard(): void;
 declare function refreshTodoViews(): void;
 declare function addRestoredNote(path: string, html: string, title?: string): Promise<void>;
 declare function rebuildIndexHTML(): Promise<void>;
+declare function readNoteText(html: string): string;
 declare function parseNoteHTML(html: string): BoardParsedNote;
 declare function applyNoteEdits(originalHTML: string, changes: Record<string, unknown>): string;
 declare function htmlToPlainText(html: string | null | undefined): string;
@@ -853,7 +857,7 @@ function toggleSearchOption(opt: string): void {
 }
 
 function setFilter(type: string, value: string): Promise<void> | void {
-  if (typeof mapMilestonesLimit !== 'undefined') mapMilestonesLimit = 8;
+  mapMilestonesLimit = firstMilestones();
   if (type === 'group') {
     if ((activeFilter?.type === 'group' && activeFilter?.value === value) || (activeGroup === value && !activeFilter)) {
       activeFilter = null;
@@ -935,7 +939,7 @@ function renderFilterChips(): void {
 function renderSidebarGroups(): void { /* removed — groups are now swimlane headers */ }
 
 function clearFilter(): void {
-  if (typeof mapMilestonesLimit !== 'undefined') mapMilestonesLimit = 8;
+  mapMilestonesLimit = firstMilestones();
   activeGroup = 'All';
   activeFilter = null;
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
@@ -975,17 +979,13 @@ async function getAllNotes(): Promise<BoardNoteRecord[]> {
   return [...byPath.values()];
 }
 
-async function batchPromises<T, R>(items: T[], batchSize: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = [];
-  for (let i = 0; i < items.length; i += batchSize) {
-    const batch = items.slice(i, i + batchSize);
-    const batchResults = await Promise.all(batch.map(fn));
-    results.push(...batchResults);
-  }
-  return results;
-}
-
-async function getFilteredNotes(): Promise<BoardNoteRecord[]> {
+/**
+ * The notes for the filter and the search. Reading texts can take a while, so `onTitleMatches` gets
+ * what is found in titles and tags first, and nothing more is read once `isStopped`.
+ */
+async function getFilteredNotes(
+  { isStopped, onTitleMatches }: { isStopped?: () => boolean; onTitleMatches?: (items: BoardNoteRecord[]) => void } = {}
+): Promise<BoardNoteRecord[]> {
   let items = await getAllNotes();
   if (activeGroup && activeGroup !== 'All') {
     if (activeGroup === '(Untagged)') {
@@ -1034,30 +1034,28 @@ async function getFilteredNotes(): Promise<BoardNoteRecord[]> {
       return title.toLowerCase().includes(qLower) || tags.some(tag => tag.toLowerCase().includes(qLower));
     });
     if (searchInContent) {
-      const toCheck = items.filter(n => !metaMatches.includes(n));
-      const results = await batchPromises(toCheck, 25, async (n): Promise<BoardNoteRecord | null> => {
-        try {
-          let text = '';
-          const cached = lruGet(htmlLRUCache, n.path, { hitScope: 'caches', hitKey: 'htmlHits', missKey: 'htmlMisses' }) || noteContentCache[n.path];
-          if (cached && cached.modified === n.modified) {
-            text = cached.text;
-          } else {
-            const html = await StorageAPI.readNoteContent(n.path);
-            const p = parseNoteHTML(html);
-            text = new DOMParser().parseFromString('<div>'+(p.mainHTML||'')+'</div>','text/html').body.textContent||'';
-            const payload = {
-              modified: n.modified || '',
-              text: text
-            };
-            noteContentCache[n.path] = payload;
-            lruSet(htmlLRUCache, n.path, payload, HTML_LRU_LIMIT);
-          }
-          if (re) return re.test(text) ? n : null;
-          if (searchCaseSensitive) return text.includes(q) ? n : null;
-          return text.toLowerCase().includes(qLower) ? n : null;
-        } catch(e) { return null; }
-      });
-      items = [...metaMatches, ...results.filter((n): n is BoardNoteRecord => Boolean(n))];
+      const found = new Set(metaMatches);
+      const toCheck = items.filter(n => !found.has(n));
+      onTitleMatches?.(metaMatches);
+      const matches = (text: string): boolean => {
+        if (re) return re.test(text);
+        return searchCaseSensitive ? text.includes(q) : text.toLowerCase().includes(qLower);
+      };
+      const inText = new Set<BoardNoteRecord>();
+      const unread = new Map<string, BoardNoteRecord>();
+      for (const n of toCheck) {
+        const cached = lruGet(htmlLRUCache, n.path, { hitScope: 'caches', hitKey: 'htmlHits', missKey: 'htmlMisses' }) || noteContentCache[n.path];
+        if (!cached || cached.modified !== n.modified) unread.set(n.path, n);
+        else if (matches(cached.text)) inText.add(n);
+      }
+      await StorageAPI.readManyNotes([...unread.keys()], (path, html) => {
+        const n = unread.get(path)!;
+        const payload = { modified: n.modified || '', text: readNoteText(html) };
+        noteContentCache[path] = payload;
+        lruSet(htmlLRUCache, path, payload, HTML_LRU_LIMIT);
+        if (matches(payload.text)) inText.add(n);
+      }, { isStopped });
+      items = [...metaMatches, ...toCheck.filter((n) => inText.has(n))];
     } else {
       items = metaMatches;
     }
@@ -1708,6 +1706,10 @@ function renderNoteCard(n: BoardNoteRecord, laneVal: string | null | undefined, 
     </div>
   </div>`;
 }
+/** Before the texts are searched, the notes found by title are shown if it takes longer than this. */
+const TITLE_MATCHES_DELAY_MS = 200;
+let newestBoardRun = 0;
+
 async function renderBoard(): Promise<void> {
   if (typeof expandedLaneVal !== 'undefined' && expandedLaneVal != null) {
     document.body.classList.add('reading-mode-active');
@@ -1727,8 +1729,29 @@ async function renderBoard(): Promise<void> {
   const board = setWorkspaceBoardModeWithFlush('notes') || getSwimlaneBoardElement();
   if (!board) return;
 
-  const items = await getFilteredNotes();
+  // Typing starts a search for each letter: only the newest one may finish
+  const run = ++newestBoardRun;
+  // The start draws the notes and then opens the tab of the last time
+  const tab = activeTab;
+  const isStopped = (): boolean => run !== newestBoardRun || activeTab !== tab;
+  let firstDrawing: Promise<void> | null = null;
+  let firstDrawingTimer: ReturnType<typeof setTimeout> | undefined;
+  const items = await getFilteredNotes({
+    isStopped,
+    onTitleMatches: (matches) => {
+      if (!matches.length) return;
+      firstDrawingTimer = setTimeout(() => {
+        if (!isStopped()) firstDrawing = drawBoardNotes(board, matches);
+      }, TITLE_MATCHES_DELAY_MS);
+    },
+  });
+  clearTimeout(firstDrawingTimer);
+  await firstDrawing;
+  if (isStopped()) return;
+  await drawBoardNotes(board, items);
+}
 
+async function drawBoardNotes(board: HTMLElement, items: BoardNoteRecord[]): Promise<void> {
   // Update dynamic search match count
   setNotesToolbarState({
     searchMatchText: searchQuery ? t('board.notesFound', { count: items.length }) : ''
@@ -2816,7 +2839,11 @@ function getPlannedNotesFromBlocs(
 }
 
 // ── Chronological Map View Renderer & Infinite Scroll ─────────────────────────
-let mapMilestonesLimit = 8;
+/** Weeks or months of the map to start with. More follow while scrolling. */
+function firstMilestones(): number {
+  return isPhone() ? 4 : 8;
+}
+let mapMilestonesLimit = firstMilestones();
 let _mapSentinelObserver: IntersectionObserver | null = null;
 let _mapLoadingTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -2894,8 +2921,12 @@ async function renderChronologicalMapView(board: HTMLElement, items: BoardNoteRe
   const milestoneMap = new Map<string, { label: string; notes: BoardNoteRecord[] }>();
   const olderNotes: BoardNoteRecord[] = [];
 
+  const milestoneOfDate = new Map<string, { key: string; label: string }>();
   for (const n of allItems) {
-    const { key, label } = getMapMilestoneInfo(n.date, mapZoomLevel);
+    const date = n.date || '';
+    let milestone = milestoneOfDate.get(date);
+    if (!milestone) milestoneOfDate.set(date, milestone = getMapMilestoneInfo(date, mapZoomLevel));
+    const { key, label } = milestone;
     if (key === '__older__') {
       olderNotes.push(n);
     } else {
@@ -2910,7 +2941,7 @@ async function renderChronologicalMapView(board: HTMLElement, items: BoardNoteRe
   // Ensure mapMilestonesLimit is at least large enough to include today
   const todayMilestoneIdx = milestoneKeys.findIndex(k => k.includes(todayStr.slice(0, 7)) || (milestoneMap.get(k)?.notes || []).some(n => n.date === todayStr));
   if (todayMilestoneIdx >= 0 && todayMilestoneIdx >= mapMilestonesLimit) {
-    mapMilestonesLimit = todayMilestoneIdx + 4;
+    mapMilestonesLimit = todayMilestoneIdx + firstMilestones() / 2;
   }
 
   const visibleKeys = milestoneKeys.slice(0, mapMilestonesLimit);
@@ -3365,8 +3396,11 @@ if (typeof window !== 'undefined') {
   boardWin().showBreadcrumbDropdown = showBreadcrumbDropdown;
 }
 
+let _readerScrollObserver: IntersectionObserver | null = null;
+
 function initReaderScrollObserver(totalNotes: number): void {
   if (typeof IntersectionObserver === 'undefined') return;
+  _readerScrollObserver?.disconnect();
 
   const appMain = getAppMainElement();
   const observer = new IntersectionObserver(entries => {
@@ -3390,9 +3424,14 @@ function initReaderScrollObserver(totalNotes: number): void {
     const card = getReaderNoteElement(idx);
     if (card) observer.observe(card);
   }
+  _readerScrollObserver = observer;
 }
 
 // ── Integrated Reader & Review Mode Renderer ────────────────────────────────
+// All notes at once would be a page with thousands of texts, which phones cannot hold.
+const READER_NOTES_AT_ONCE = 40;
+let _readerContentObserver: IntersectionObserver | null = null;
+
 async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRecord[]): Promise<void> {
   let targetItems = items.slice();
 
@@ -3454,16 +3493,30 @@ async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRe
     ? `${targetTypeLabel}: ${notesReaderTarget.value}`
     : t('notes.readerHeader');
 
+  const readerItems = (from: number, to: number) => sortedNotes.slice(from, to).map(n => ({
+    path: n.path,
+    title: n.title || t('common.untitledNote'),
+    date: n.date || '',
+    isDaily: isDailySummaryNote(n),
+  }));
+  let shownCount = Math.min(sortedNotes.length, READER_NOTES_AT_ONCE);
+  _readerContentObserver?.disconnect();
+  _readerContentObserver = null;
+
   _syncNotesBoardIfReact(board, {
     kind: 'reader',
     targetTitle,
     hasFilterTarget: Boolean(notesReaderTarget),
-    notes: sortedNotes.map(n => ({
-      path: n.path,
-      title: n.title || t('common.untitledNote'),
-      date: n.date || '',
-      isDaily: isDailySummaryNote(n),
-    })),
+    notes: readerItems(0, shownCount),
+    totalCount: sortedNotes.length,
+    onShowMore: () => {
+      const from = shownCount;
+      shownCount = Math.min(sortedNotes.length, from + READER_NOTES_AT_ONCE);
+      if (shownCount === from) return;
+      addReaderNotesWithFlush(readerItems(from, shownCount));
+      loadWhenVisible(from);
+      initReaderScrollObserver(shownCount);
+    },
     onScrollToNote: (idx) => scrollToReaderNote(idx),
     onEditNote: (path) => openNoteOverlayInEditMode(path),
     onClearFilter: () => clearNotesReaderTarget(),
@@ -3489,7 +3542,7 @@ async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRe
             <div style="font-weight:700;font-size:var(--font-size-small);color:var(--accent);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.35rem;display:flex;align-items:center;gap:5px">
               ${iconHtml('lightbulb')} ${escH(t('notes.summaryHeader') || 'Summary')}
             </div>
-            <div>${escH(summaryText)}</div>
+            <div>${sanitizeUntrustedHtml(summaryText)}</div>
           </div>
         `;
       }
@@ -3499,38 +3552,38 @@ async function renderIntegratedReaderView(board: HTMLElement, items: BoardNoteRe
     }
   };
 
+  const readerObserver = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries, observer) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        const idx = parseInt(entry.target.getAttribute('data-reader-idx') || '', 10);
+        if (!isNaN(idx)) {
+          loadContentForIdx(idx);
+          observer.unobserve(entry.target);
+        }
+      }
+    }
+  }, { rootMargin: '400px 0px 400px 0px' });
+  _readerContentObserver = readerObserver;
+
+  function loadWhenVisible(from: number): void {
+    for (let idx = from; idx < shownCount; idx++) {
+      const cardEl = getReaderNoteElement(idx);
+      if (cardEl) readerObserver?.observe(cardEl);
+    }
+  }
+
   const initialBatch = Math.min(sortedNotes.length, 12);
   for (let idx = 0; idx < initialBatch; idx++) {
     await loadContentForIdx(idx);
   }
-
-  if (sortedNotes.length > initialBatch && typeof IntersectionObserver !== 'undefined') {
-    const readerObserver = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          const idx = parseInt(entry.target.getAttribute('data-reader-idx') || '', 10);
-          if (!isNaN(idx)) {
-            loadContentForIdx(idx);
-            readerObserver.unobserve(entry.target);
-          }
-        }
-      }
-    }, { rootMargin: '400px 0px 400px 0px' });
-
-    for (let idx = initialBatch; idx < sortedNotes.length; idx++) {
-      const cardEl = getReaderNoteElement(idx);
-      if (cardEl) {
-        cardEl.setAttribute('data-reader-idx', String(idx));
-        readerObserver.observe(cardEl);
-      }
-    }
-  }
+  if (_readerContentObserver !== readerObserver) return; // shown anew in the meantime
+  loadWhenVisible(initialBatch);
 
   setupBoardInteractions();
   if (typeof renderFilterBarChips === 'function') renderFilterBarChips();
   if (typeof renderNotesWorkstreamBar === 'function') renderNotesWorkstreamBar();
   renderNotesBreadcrumbBar();
-  initReaderScrollObserver(sortedNotes.length);
+  initReaderScrollObserver(shownCount);
 }
 
 // ── Notes Scrollbar Timeline HUD & Today Indicator ──────────────────────────
@@ -3899,7 +3952,6 @@ export function installBoardModule(): void {
     renderSidebarGroups,
     clearFilter,
     getAllNotes,
-    batchPromises,
     getFilteredNotes,
     getNoteWorkstreams,
     getNoteWorkstreamName,

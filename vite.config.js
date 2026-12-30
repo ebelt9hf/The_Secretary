@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 import fs from 'fs';
 
+// The large test workspace builds the app into a folder of its own
+const OUT_DIR = process.env.SECRETARY_OUT_DIR || 'dist';
+
 function preservePwaAssetsPlugin() {
   const MANIFEST_PLACEHOLDER = '<!-- __VITE_PWA_MANIFEST_PLACEHOLDER__ -->';
   const ICON_PLACEHOLDER = '<!-- __VITE_PWA_ICON_PLACEHOLDER__ -->';
@@ -33,7 +36,7 @@ function preservePwaAssetsPlugin() {
         }
       },
       closeBundle() {
-        const assetsDir = resolve(__dirname, 'dist/assets');
+        const assetsDir = resolve(__dirname, `${OUT_DIR}/assets`);
         if (fs.existsSync(assetsDir)) {
           const files = fs.readdirSync(assetsDir);
           for (const file of files) {
@@ -54,7 +57,7 @@ function cleanDistAssets() {
     buildStart() {
       // Files that were removed from the project must not stay in the next release
       for (const folder of ['assets', 'js', 'css']) {
-        fs.rmSync(resolve(__dirname, 'dist', folder), { recursive: true, force: true });
+        fs.rmSync(resolve(__dirname, OUT_DIR, folder), { recursive: true, force: true });
       }
     }
   };
@@ -65,35 +68,35 @@ function copyStaticAssets() {
     name: 'copy-static-assets',
     closeBundle() {
       if (fs.existsSync('js')) {
-        fs.cpSync('js', 'dist/js', { recursive: true });
+        fs.cpSync('js', `${OUT_DIR}/js`, { recursive: true });
       }
       if (fs.existsSync('css')) {
-        fs.cpSync('css', 'dist/css', { recursive: true });
+        fs.cpSync('css', `${OUT_DIR}/css`, { recursive: true });
       }
-      const assetsDir = 'dist/assets';
+      const assetsDir = `${OUT_DIR}/assets`;
       if (!fs.existsSync(assetsDir)) {
         fs.mkdirSync(assetsDir, { recursive: true });
       }
       if (fs.existsSync('icon.svg')) {
-        fs.copyFileSync('icon.svg', 'dist/icon.svg');
-        fs.copyFileSync('icon.svg', 'dist/assets/icon.svg');
+        fs.copyFileSync('icon.svg', `${OUT_DIR}/icon.svg`);
+        fs.copyFileSync('icon.svg', `${OUT_DIR}/assets/icon.svg`);
       }
       if (fs.existsSync('icon-192.png')) {
-        fs.copyFileSync('icon-192.png', 'dist/icon-192.png');
-        fs.copyFileSync('icon-192.png', 'dist/assets/icon-192.png');
+        fs.copyFileSync('icon-192.png', `${OUT_DIR}/icon-192.png`);
+        fs.copyFileSync('icon-192.png', `${OUT_DIR}/assets/icon-192.png`);
       }
       if (fs.existsSync('icon-512.png')) {
-        fs.copyFileSync('icon-512.png', 'dist/icon-512.png');
-        fs.copyFileSync('icon-512.png', 'dist/assets/icon-512.png');
+        fs.copyFileSync('icon-512.png', `${OUT_DIR}/icon-512.png`);
+        fs.copyFileSync('icon-512.png', `${OUT_DIR}/assets/icon-512.png`);
       }
       if (fs.existsSync('manifest.webmanifest')) {
-        fs.copyFileSync('manifest.webmanifest', 'dist/manifest.webmanifest');
+        fs.copyFileSync('manifest.webmanifest', `${OUT_DIR}/manifest.webmanifest`);
       }
       if (fs.existsSync('sw.js')) {
-        fs.copyFileSync('sw.js', 'dist/sw.js');
+        fs.copyFileSync('sw.js', `${OUT_DIR}/sw.js`);
       }
-      if (fs.existsSync('dist/app.html')) {
-        fs.copyFileSync('dist/app.html', 'dist/index.html');
+      if (fs.existsSync(`${OUT_DIR}/app.html`)) {
+        fs.copyFileSync(`${OUT_DIR}/app.html`, `${OUT_DIR}/index.html`);
       }
     }
   };
@@ -133,7 +136,7 @@ export default defineConfig(({ command }) => ({
   plugins: [react(), cleanDistAssets(), ...preservePwaAssetsPlugin(), copyStaticAssets(), devAppHtmlRewrite(), allowViteDevScript()],
   html: command === 'serve' ? { cspNonce: DEV_SCRIPT_NONCE } : {},
   build: {
-    outDir: 'dist',
+    outDir: OUT_DIR,
     emptyOutDir: false,
     rolldownOptions: {
       input: {

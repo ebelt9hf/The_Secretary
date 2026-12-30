@@ -336,6 +336,50 @@ export const VaultIDBStorage = {
     );
   },
 
+  /** Many notes with one read, in the order of the ids. Those that are not there are null. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async getNotes(ids: string[]): Promise<any[]> {
+    const db = await this.getDB();
+    if (!db) return ids.map((id) => this._memFallback.notes.get(id) || null);
+    const notes = ids.map(() => null);
+    return this._runTx<any[]>(
+      'notes',
+      'readonly',
+      (tx, store, done) => {
+        ids.forEach((id, i) => {
+          const req = store.get(id);
+          req.onsuccess = () => { notes[i] = req.result || null; };
+        });
+        tx.oncomplete = () => done(notes);
+      },
+      notes,
+      15000,
+    );
+  },
+
+  /** Stores downloaded notes, but never over a text that came to the device in the meantime, such as an edit. */
+  async addNotes(records: Array<Record<string, unknown>>): Promise<boolean> {
+    const hasText = (rec: Record<string, unknown> | undefined): boolean => Boolean(rec && (rec.deleted || rec.content || rec.contentHtml));
+    const db = await this.getDB();
+    if (!db) {
+      for (const rec of records) if (!hasText(this._memFallback.notes.get(String(rec.id)))) this._memFallback.notes.set(String(rec.id), rec);
+      return true;
+    }
+    return this._runTx(
+      'notes',
+      'readwrite',
+      (tx, store, done) => {
+        for (const rec of records) {
+          const req = store.get(String(rec.id));
+          req.onsuccess = () => { if (!hasText(req.result)) store.put(rec); };
+        }
+        tx.oncomplete = () => done(true);
+      },
+      false,
+      15000,
+    );
+  },
+
   async getNote(cleanId: string) {
     return this.getRecord('notes', cleanId);
   },

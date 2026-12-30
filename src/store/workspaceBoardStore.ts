@@ -2,6 +2,7 @@ import { flushSync } from 'react-dom';
 import { createExternalStore } from './createExternalStore';
 import { setSelectedNoteCardPath } from './noteEditorHostStore';
 import type {
+  NotesBoardReaderNoteItem,
   NotesBoardViewState,
   TodosBoardViewState,
   WorkspaceBoardMode,
@@ -260,6 +261,18 @@ export function setWorkspaceBoardModeWithFlush(mode: WorkspaceBoardMode): HTMLEl
     setWorkspaceBoardModeStore(mode);
   }
   return getBoardSlotHost(mode);
+}
+
+/** Adds notes at the end of the reader. What is shown already stays, with its text. */
+export function addReaderNotesWithFlush(notes: NotesBoardReaderNoteItem[]): void {
+  const { notesBoard } = store.getState();
+  if (notesBoard?.kind !== 'reader') return;
+  const next = { ...notesBoard, notes: [...notesBoard.notes, ...notes] };
+  try {
+    flushSync(() => store.patchState({ notesBoard: next }));
+  } catch {
+    store.patchState({ notesBoard: next });
+  }
 }
 
 export function syncNotesBoardWithFlush(next: NotesBoardViewState | null): HTMLElement | null {

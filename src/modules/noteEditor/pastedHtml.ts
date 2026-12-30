@@ -179,7 +179,7 @@ export function sanitizePastedHTML(htmlString: string): string {
       const src = el.getAttribute('src');
       const dataAssetPath = el.getAttribute('data-asset-path');
       cleanEl.setAttribute('data-id', 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
-      for (const name of ['alt', 'width', 'height', 'data-asset-path', 'style']) {
+      for (const name of ['alt', 'width', 'height', 'data-asset-path', 'data-pending-asset', 'style']) {
         const value = el.getAttribute(name);
         if (value) cleanEl.setAttribute(name, value);
       }

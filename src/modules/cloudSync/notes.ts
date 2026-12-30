@@ -4,6 +4,9 @@ import type { FirebaseNoteRecord, FirebasePendingNoteItem } from './types';
 
 declare const VaultIDBStorage: typeof import('../vaultIdb').VaultIDBStorage;
 
+const NOTES_PER_PAGE = 100;
+const PARTS_AT_ONCE = 4;
+
 /** Reading and writing notes. */
 export const notesPart = definePart({
   // ── High Performance CRUD on Local Firestore Cache ──
@@ -323,6 +326,56 @@ export const notesPart = definePart({
     return Boolean(record) && (record!.content === undefined || record!.contentHtml !== undefined);
   },
 
+  /**
+   * Downloads many notes in pages, which takes far fewer requests than one by one. `onNotes` gets each page.
+   * Notes it does not give are missing, unreadable or could not be downloaded: getNote() decides about those.
+   */
+  async downloadNotes(ids: string[], onNotes: (notes: FirebaseNoteRecord[]) => Promise<void> | void, isStopped?: () => boolean): Promise<void> {
+    const bridge = this._getBridge();
+    const { userId } = this.state;
+    if (!this.state.isUnlocked || !this.state.masterKey || !bridge?.getPage || !userId || userId === 'default_user') return;
+    const wanted = new Set(ids);
+    const isCurrent = (): boolean => this.state.isUnlocked && this.state.userId === userId && !isStopped?.();
+    const loadPage = (afterKey: string | null) => bridge.getPage!(userId, 'vault', afterKey, NOTES_PER_PAGE).catch(() => []);
+
+    // Several parts of the vault at once, because on a phone most of the time is spent waiting for the network.
+    // The cloud sorts whole numbers before all other keys, so none of them can be a border.
+    const isNumber = (key: string): boolean => /^-?\d+$/.test(key);
+    const borders: string[] = [];
+    if (wanted.size > PARTS_AT_ONCE * NOTES_PER_PAGE) {
+      const sorted = [...wanted].filter((id) => /^[\w-]+$/.test(id) && !isNumber(id)).sort();
+      for (let i = 1; i < PARTS_AT_ONCE && sorted.length; i++) borders.push(sorted[Math.floor((sorted.length * i) / PARTS_AT_ONCE)]);
+    }
+    const isPast = (key: string, end: string | undefined): boolean => end !== undefined && !isNumber(key) && key >= end;
+
+    const downloadPart = async (afterKey: string | null, end: string | undefined): Promise<void> => {
+      let page = await loadPage(afterKey);
+      while (page.length && wanted.size && isCurrent()) {
+        // The next page is on its way while this one is decrypted
+        const last = page[page.length - 1].key;
+        const next = page.length < NOTES_PER_PAGE || isPast(last, end) ? Promise.resolve([]) : loadPage(last);
+        const opened = await Promise.all(page.map(async ({ id, value }) => {
+          const cleanId = this._normalizeId(id);
+          const record = value as unknown as FirebaseNoteRecord | null;
+          if (!wanted.delete(cleanId) || !record || record.deleted || record.meta?.deleted || !record.meta?.ciphertext || !record.body?.ciphertext) return null;
+          try {
+            const meta = await this._open<FirebaseNoteRecord>('note-meta', cleanId, record.meta);
+            const body = meta && await this._open<{ contentHtml?: string; html?: string }>('note-body', cleanId, record.body);
+            if (!meta || !body) return null;
+            const contentHtml = body.contentHtml ?? body.html ?? '';
+            return { ...meta, id: cleanId, path: meta.path || `notes/${cleanId}.html`, contentHtml, html: contentHtml } as FirebaseNoteRecord;
+          } catch (e) {
+            return null;
+          }
+        }));
+        if (!isCurrent()) return;
+        await onNotes(opened.filter((note): note is FirebaseNoteRecord => Boolean(note)));
+        page = await next;
+      }
+    };
+    await Promise.all([null, ...borders].map((afterKey, i) => downloadPart(afterKey, borders[i])));
+  },
+
   async getNote(noteId: string): Promise<FirebaseNoteRecord | null> {
     if (!this.state.isUnlocked || !this.state.masterKey) return null;
     const cleanId = this._normalizeId(noteId);
@@ -408,7 +461,7 @@ export const notesPart = definePart({
           contentHtml,
           html: contentHtml
         };
-        this.state.localCache.set(cleanId, fullNote);
+        this._setLocalCache(cleanId, fullNote);
         try { await VaultIDBStorage.putNote(fullNote); } catch (e) {}
         this._updateManifestCache(cleanId, fullNote);
         return fullNote;

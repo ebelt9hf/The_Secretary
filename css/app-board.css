@@ -48,6 +48,14 @@
   box-sizing: border-box;
   margin-bottom: 0.85rem;
 }
+/* Cards out of view are skipped. Not on a phone, where their heights differ and the page would jump. */
+@media (min-width: 641px) and (min-height: 481px) {
+  .map-timeline-card-col {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 280px auto 348px;
+    overflow-clip-margin: 32px; /* for the shadows */
+  }
+}
 .map-time-stem-header {
   display: flex;
   flex-direction: column;

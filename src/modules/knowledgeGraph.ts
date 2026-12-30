@@ -2,6 +2,7 @@
  * Interactive Knowledge Graph Viewer (ES module migrated from `js/app-graph-view.js`).
  */
 
+import { parseLocalDateValue } from './utils';
 import {
   closeKnowledgeGraph,
   openKnowledgeGraph,
@@ -12,6 +13,12 @@ export interface GraphNoteInput {
   readonly title?: string;
   readonly group_tags?: readonly string[];
   readonly workstream?: string;
+  readonly major_topic_tags?: readonly string[];
+  readonly topic_tags?: readonly string[];
+  readonly date?: string;
+  readonly created?: string;
+  readonly modified?: string;
+  readonly updatedAt?: number;
 }
 
 export interface GraphNode {
@@ -19,6 +26,10 @@ export interface GraphNode {
   title: string;
   group: string;
   workstream: string;
+  /** All workstreams of the note; `workstream` is the first */
+  workstreams?: string[];
+  /** The day of the note, or `null` when it has no date */
+  time?: number | null;
   degree: number;
   x: number;
   y: number;
@@ -30,6 +41,8 @@ export interface GraphNode {
 export interface GraphLink {
   source: string;
   target: string;
+  /** Set when the notes do not link to each other but share this topic */
+  topic?: string;
 }
 
 export interface GraphData {
@@ -55,7 +68,47 @@ interface GraphGlobals {
     forwardLinks?: Map<string, Iterable<string>> | Record<string, Iterable<string>>;
   };
   getNoteWorkstreamName?: (note: GraphNoteInput) => string;
-  getKnownWorkstreamsList?: () => string[];
+  getKnownWorkstreamsList?: (notes?: GraphNoteInput[]) => string[];
+}
+
+function getNoteTime(note: GraphNoteInput): number | null {
+  for (const value of [note.date, note.created, note.modified, note.updatedAt]) {
+    const day = parseLocalDateValue(typeof value === 'number' ? new Date(value) : value);
+    if (day) return day.getTime();
+  }
+  return null;
+}
+
+/**
+ * Every topic is a thread through time: each of its notes is linked to the next one.
+ * Linking all notes of a topic with each other would hide everything else.
+ */
+function buildTopicLinks(notes: GraphNoteInput[], nodeMap: Map<string, GraphNode>, linked: Set<string>): GraphLink[] {
+  const byTopic = new Map<string, { topic: string; nodes: GraphNode[] }>();
+  for (const note of notes) {
+    const node = note?.path ? nodeMap.get(note.path) : undefined;
+    if (!node) continue;
+    const own = new Set((node.workstreams || []).map((ws) => ws.toLowerCase()));
+    for (const tag of [...(note.major_topic_tags || []), ...(note.topic_tags || [])]) {
+      const topic = String(tag || '').trim();
+      const key = topic.toLowerCase();
+      if (!key || own.has(key)) continue; // the workstream is the colour already
+      own.add(key);
+      if (!byTopic.has(key)) byTopic.set(key, { topic, nodes: [] });
+      byTopic.get(key)!.nodes.push(node);
+    }
+  }
+  const links: GraphLink[] = [];
+  for (const { topic, nodes } of byTopic.values()) {
+    nodes.sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+    for (let i = 1; i < nodes.length; i++) {
+      const [source, target] = [nodes[i - 1].id, nodes[i].id];
+      if (linked.has(`${source}->${target}`) || linked.has(`${target}->${source}`)) continue;
+      linked.add(`${source}->${target}`);
+      links.push({ source, target, topic });
+    }
+  }
+  return links;
 }
 
 function getGraphGlobals(): GraphGlobals {
@@ -63,28 +116,6 @@ function getGraphGlobals(): GraphGlobals {
 }
 
 export const KnowledgeGraphViewer = {
-  activeGraphData: null as GraphData | null,
-  filteredGraphData: null as GraphData | null,
-  animFrameId: null as number | null,
-  canvas: null as HTMLCanvasElement | null,
-  ctx: null as CanvasRenderingContext2D | null,
-  selectedNodeId: null as string | null,
-  hoveredNodeId: null as string | null,
-  activeWorkstream: 'all',
-  zoom: 1,
-  panX: 0,
-  panY: 0,
-  simAlpha: 0.35,
-  viewWidth: 800,
-  viewHeight: 600,
-  _isDragging: false,
-  _dragMoved: false,
-  _dragStartX: 0,
-  _dragStartY: 0,
-  _panStartX: 0,
-  _panStartY: 0,
-  _isHydrating: false,
-
   workstreamColors: [
     '#6366f1',
     '#10b981',
@@ -112,27 +143,39 @@ export const KnowledgeGraphViewer = {
     const idx = graphIndex || g.noteGraphIndex || { forwardLinks: {} };
     const forwardLinks = idx.forwardLinks || {};
 
-    const nodeMap = new Map<string, GraphNode>();
-    const workstreamsSet = new Set<string>();
-    const spread = Math.min(2000, Math.max(300, Math.sqrt(notes.length || 1) * 45));
+    const known = typeof g.getKnownWorkstreamsList === 'function' ? g.getKnownWorkstreamsList(notes) : [];
+    const spelling = new Map(known.map((ws) => [ws.toLowerCase(), ws]));
+    const used = new Set<string>();
 
+    const nodeMap = new Map<string, GraphNode>();
     notes.forEach((note) => {
       if (!note || !note.path) return;
-      const ws =
+      const name =
         typeof g.getNoteWorkstreamName === 'function'
           ? g.getNoteWorkstreamName(note)
           : note.workstream || '';
-      if (ws) workstreamsSet.add(ws);
+      // A note in several workstreams has them in one text, with commas
+      const noteWorkstreams = String(name || '')
+        .split(',')
+        .map((ws) => ws.trim())
+        .filter(Boolean)
+        .map((ws) => {
+          if (!spelling.has(ws.toLowerCase())) spelling.set(ws.toLowerCase(), ws);
+          return spelling.get(ws.toLowerCase())!;
+        });
+      noteWorkstreams.forEach((ws) => used.add(ws));
 
       nodeMap.set(note.path, {
         id: note.path,
         title: note.title || note.path.split('/').pop() || 'Untitled',
         group:
           Array.isArray(note.group_tags) && note.group_tags[0] ? note.group_tags[0] : 'General',
-        workstream: ws,
+        workstream: noteWorkstreams[0] || '',
+        workstreams: noteWorkstreams,
+        time: getNoteTime(note),
         degree: 0,
-        x: 400 + (Math.random() - 0.5) * spread,
-        y: 300 + (Math.random() - 0.5) * spread,
+        x: 0,
+        y: 0,
         vx: 0,
         vy: 0,
         radius: 6,
@@ -168,14 +211,40 @@ export const KnowledgeGraphViewer = {
       n.radius = Math.min(18, Math.max(5, 5 + n.degree * 2));
     });
 
-    const knownWs =
-      typeof g.getKnownWorkstreamsList === 'function' ? g.getKnownWorkstreamsList() : [];
+    links.push(...buildTopicLinks(notes, nodeMap, linkSet));
 
-    return {
-      nodes,
-      links,
-      workstreams: knownWs.length > 0 ? knownWs : Array.from(workstreamsSet).sort(),
-    };
+    const workstreams = [
+      ...known.filter((ws) => used.has(ws)),
+      ...[...used].filter((ws) => !known.includes(ws)).sort(),
+    ];
+    this._seedPositions(nodes, workstreams);
+    return { nodes, links, workstreams };
+  },
+
+  /** Notes start in one round group per workstream, always at the same place. */
+  _seedPositions(nodes: GraphNode[], workstreams: string[]): void {
+    const counts = new Map<string, number>();
+    const centers = this._getClusterCenters(nodes, 800, 600);
+    for (const n of nodes) {
+      const i = counts.get(n.workstream) || 0;
+      counts.set(n.workstream, i + 1);
+      const center = centers.get(n.workstream)!;
+      const angle = i * 2.39996 + Math.max(0, workstreams.indexOf(n.workstream));
+      n.x = center.x + Math.sqrt(i + 0.5) * 24 * Math.cos(angle);
+      n.y = center.y + Math.sqrt(i + 0.5) * 24 * Math.sin(angle);
+    }
+  },
+
+  /** The middle of each workstream, on an ellipse that has room for all groups. */
+  _getClusterCenters(nodes: GraphNode[], width: number, height: number): Map<string, { x: number; y: number }> {
+    const names = [...new Set(nodes.map((n) => n.workstream || ''))].sort();
+    const ring = names.length > 1 ? 30 + Math.sqrt(nodes.length) * 24 : 0;
+    return new Map(
+      names.map((name, i) => {
+        const angle = (i / names.length) * Math.PI * 2;
+        return [name, { x: width / 2 + ring * 1.3 * Math.cos(angle), y: height / 2 + ring * 0.8 * Math.sin(angle) }];
+      }),
+    );
   },
 
   filterGraph(graphData: GraphData | null, workstream = 'all'): GraphData {
@@ -187,8 +256,9 @@ export const KnowledgeGraphViewer = {
       };
     }
 
-    const filteredNodes = graphData.nodes.filter(
-      (n) => (n.workstream || '').toLowerCase() === workstream.toLowerCase(),
+    const wanted = workstream.toLowerCase();
+    const filteredNodes = graphData.nodes.filter((n) =>
+      (n.workstreams || [n.workstream || '']).some((ws) => ws.toLowerCase() === wanted),
     );
     const nodeIds = new Set(filteredNodes.map((n) => n.id));
     const filteredLinks = graphData.links.filter(
@@ -199,15 +269,6 @@ export const KnowledgeGraphViewer = {
       nodes: filteredNodes,
       links: filteredLinks,
     };
-  },
-
-  _getWorldBounds(nodes: GraphNode[], width: number, height: number) {
-    if (!nodes || nodes.length <= 80) {
-      return { worldWidth: width, worldHeight: height };
-    }
-    const worldWidth = Math.max(width, Math.sqrt(nodes.length) * 60);
-    const worldHeight = Math.max(height, Math.sqrt(nodes.length) * 45);
-    return { worldWidth, worldHeight };
   },
 
   _buildQuadtree(nodes: GraphNode[]): QuadtreeCell {
@@ -313,13 +374,12 @@ export const KnowledgeGraphViewer = {
   stepSimulation(graphData: GraphData | null, width = 800, height = 600, alpha = 0.05): void {
     if (!graphData || !Array.isArray(graphData.nodes) || graphData.nodes.length === 0) return;
     const { nodes, links } = graphData;
-    const kRep = 1500;
-    const kAtt = 0.04;
-    const targetDist = 70;
-    const maxRepDistSq = 350 * 350;
-    const { worldWidth, worldHeight } = this._getWorldBounds(nodes, width, height);
-    const cx = worldWidth / 2;
-    const cy = worldHeight / 2;
+    // Pull to the group and push between notes balance at about 26px from note to note
+    const kRep = 22;
+    const kCenter = 0.1;
+    const kAtt = 0.2;
+    const targetDist = 50;
+    const centers = this._getClusterCenters(nodes, width, height);
 
     if (nodes.length <= 80) {
       for (let i = 0; i < nodes.length; i++) {
@@ -329,10 +389,9 @@ export const KnowledgeGraphViewer = {
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const distSq = dx * dx + dy * dy;
-          if (distSq > maxRepDistSq) continue;
           const dist = Math.sqrt(distSq) || 1;
 
-          const force = (kRep / (dist * dist)) * alpha;
+          const force = (kRep / Math.max(dist, 8)) * alpha;
           const fx = (dx / dist) * force;
           const fy = (dy / dist) * force;
 
@@ -352,13 +411,10 @@ export const KnowledgeGraphViewer = {
         const dx = cell.cx - node.x;
         const dy = cell.cy - node.y;
         const distSq = dx * dx + dy * dy;
-        const maxRange = 350 + cell.size * 0.75;
-        if (distSq > maxRange * maxRange) return;
 
         if (!cell.children || cell.size / (Math.sqrt(distSq) || 1) < theta) {
-          if (distSq > maxRepDistSq && !cell.children) return;
           const dist = Math.sqrt(distSq) || 1;
-          const force = ((kRep * cell.mass) / (dist * dist)) * alpha;
+          const force = ((kRep * cell.mass) / Math.max(dist, 8)) * alpha;
           node.vx -= (dx / dist) * force;
           node.vy -= (dy / dist) * force;
           return;
@@ -375,6 +431,12 @@ export const KnowledgeGraphViewer = {
     }
 
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    // A note with many links must not pull all of them into one spot
+    const linkCounts = new Map<string, number>();
+    for (const { source, target } of links) {
+      linkCounts.set(source, (linkCounts.get(source) || 0) + 1);
+      linkCounts.set(target, (linkCounts.get(target) || 0) + 1);
+    }
     for (let i = 0; i < links.length; i++) {
       const link = links[i];
       const a = nodeMap.get(link.source);
@@ -384,7 +446,9 @@ export const KnowledgeGraphViewer = {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      const force = (dist - targetDist) * kAtt * alpha;
+      const strength =
+        (link.topic === undefined ? kAtt : kAtt / 8) / Math.max(linkCounts.get(a.id)!, linkCounts.get(b.id)!);
+      const force = (dist - targetDist) * strength * alpha;
       const fx = (dx / dist) * force;
       const fy = (dy / dist) * force;
 
@@ -394,21 +458,13 @@ export const KnowledgeGraphViewer = {
       b.vy -= fy;
     }
 
-    const maxX = Math.max(25, worldWidth - 25);
-    const maxY = Math.max(25, worldHeight - 25);
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
-      node.vx += (cx - node.x) * 0.005 * alpha;
-      node.vy += (cy - node.y) * 0.005 * alpha;
-
-      node.vx *= 0.88;
-      node.vy *= 0.88;
-
+      const center = centers.get(node.workstream || '')!;
+      node.vx = (node.vx + (center.x - node.x) * kCenter * alpha) * 0.88;
+      node.vy = (node.vy + (center.y - node.y) * kCenter * alpha) * 0.88;
       node.x += node.vx;
       node.y += node.vy;
-
-      node.x = Math.max(25, Math.min(maxX, node.x));
-      node.y = Math.max(25, Math.min(maxY, node.y));
     }
   },
 
@@ -425,126 +481,6 @@ export const KnowledgeGraphViewer = {
 
   closeGraphModal(): void {
     closeKnowledgeGraph();
-  },
-
-  _getResolvedTextColor(): string {
-    if (
-      typeof getComputedStyle === 'function' &&
-      typeof document !== 'undefined' &&
-      document.documentElement
-    ) {
-      const val = getComputedStyle(document.documentElement).getPropertyValue('--text').trim();
-      if (val) return val;
-    }
-    return '#333333';
-  },
-
-  draw(): void {
-    if (!this.ctx || !this.canvas || !this.filteredGraphData) return;
-    const ctx = this.ctx;
-    const { nodes, links } = this.filteredGraphData;
-    const wsList = this.activeGraphData?.workstreams || [];
-    const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
-    const vw = this.viewWidth || this.canvas.width;
-    const vh = this.viewHeight || this.canvas.height;
-    const textColor = this._getResolvedTextColor();
-
-    ctx.save();
-    if (typeof ctx.setTransform === 'function') {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-    }
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
-    if (typeof ctx.setTransform === 'function') {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    ctx.translate(this.panX, this.panY);
-    ctx.scale(this.zoom, this.zoom);
-
-    const minX = -this.panX / this.zoom - 40;
-    const maxX = (vw - this.panX) / this.zoom + 40;
-    const minY = -this.panY / this.zoom - 40;
-    const maxY = (vh - this.panY) / this.zoom + 40;
-
-    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-    const hoveredId = this.hoveredNodeId;
-
-    ctx.lineWidth = 1.2 / Math.max(0.5, this.zoom);
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-
-    for (let i = 0; i < links.length; i++) {
-      const l = links[i];
-      const a = nodeMap.get(l.source);
-      const b = nodeMap.get(l.target);
-      if (!a || !b) continue;
-      if (
-        (a.x < minX && b.x < minX) ||
-        (a.x > maxX && b.x > maxX) ||
-        (a.y < minY && b.y < minY) ||
-        (a.y > maxY && b.y > maxY)
-      ) {
-        continue;
-      }
-
-      const isHighlighted = hoveredId && (a.id === hoveredId || b.id === hoveredId);
-      if (isHighlighted) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(99, 102, 241, 0.85)';
-        ctx.lineWidth = 2 / Math.max(0.5, this.zoom);
-      }
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-      if (isHighlighted) {
-        ctx.restore();
-      }
-    }
-
-    const drawAllLabels = nodes.length <= 80 || this.zoom >= 1.25;
-    let labelThresholdDegree = 0;
-    if (!drawAllLabels) {
-      const sortedDegrees = nodes.map((n) => n.degree || 0).sort((a, b) => b - a);
-      labelThresholdDegree = Math.max(
-        2,
-        sortedDegrees[Math.min(39, sortedDegrees.length - 1)] || 2,
-      );
-    }
-
-    ctx.lineWidth = 1.5 / Math.max(0.5, this.zoom);
-    ctx.font = `${Math.round(11 / Math.min(1, Math.max(0.6, this.zoom)))}px sans-serif`;
-    ctx.textAlign = 'center';
-
-    let labelsDrawn = 0;
-    const maxLabels = 120;
-
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
-      if (n.x < minX || n.x > maxX || n.y < minY || n.y > maxY) continue;
-
-      const color = this.getNodeColor(n.workstream, wsList);
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-
-      ctx.strokeStyle = n.id === hoveredId ? '#facc15' : '#ffffff';
-      ctx.stroke();
-
-      const isFocusNode = n.id === hoveredId || n.id === this.selectedNodeId;
-      const shouldDrawLabel =
-        isFocusNode ||
-        (labelsDrawn < maxLabels && (drawAllLabels || (n.degree || 0) >= labelThresholdDegree));
-
-      if (shouldDrawLabel) {
-        ctx.fillStyle = textColor;
-        const label = n.title.length > 20 ? n.title.slice(0, 18) + '…' : n.title;
-        ctx.fillText(label, n.x, n.y + n.radius + 12);
-        labelsDrawn++;
-      }
-    }
-
-    ctx.restore();
   },
 };
 

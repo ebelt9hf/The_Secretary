@@ -36,8 +36,10 @@ export interface QuickStashControllerApi {
 export interface KnowledgeGraphNode {
   id: string;
   title: string;
-  group?: string;
+  group: string;
   workstream: string;
+  workstreams?: string[];
+  time?: number | null;
   degree: number;
   x: number;
   y: number;
@@ -49,6 +51,7 @@ export interface KnowledgeGraphNode {
 export interface KnowledgeGraphLink {
   source: string;
   target: string;
+  topic?: string;
 }
 
 export interface KnowledgeGraphData {
@@ -73,11 +76,6 @@ export interface KnowledgeGraphViewerApi {
     alpha?: number,
   ) => void;
   getNodeColor: (workstream: string, workstreamsList?: string[]) => string;
-  _getWorldBounds: (
-    nodes: KnowledgeGraphNode[],
-    width: number,
-    height: number,
-  ) => { worldWidth: number; worldHeight: number };
   openGraphModal: () => void;
   closeGraphModal: () => void;
 }
@@ -2390,7 +2388,10 @@ export type NotesBoardViewState =
       kind: 'reader';
       targetTitle: string;
       hasFilterTarget: boolean;
+      /** The first ones; more are added while scrolling. */
       notes: NotesBoardReaderNoteItem[];
+      totalCount?: number;
+      onShowMore?: () => void;
       onScrollToNote: (idx: number) => void;
       onEditNote: (path: string) => void;
       onClearFilter: () => void;

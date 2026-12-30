@@ -28,6 +28,7 @@
 # Node & Build artifacts
 node_modules/
 dist/
+dist-large-workspace/
 release/
 .vite/
 *.dmg

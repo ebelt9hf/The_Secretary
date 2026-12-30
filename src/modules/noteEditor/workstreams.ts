@@ -1,4 +1,5 @@
 // The workstreams of the open note, and the tags they come from.
+import { isAssociatedNote } from '../../services/associatedNotes';
 import { changeNote } from '../../store/domain/notesStore';
 import { getContainerElement, getWorkstreamChipSelectorElement } from '../../store/noteEditorHostStore';
 import { noteEditorOverlaysStoreBridge } from '../../store/noteEditorOverlaysStore';
@@ -353,14 +354,7 @@ export function detectWorkstreamDetailsForNote(
     }
 
     // Check associatedNotes in memory
-    const assocList = Array.isArray(memory?.associatedNotes) ? memory.associatedNotes : [];
-    const isManuallyAssoc = assocList.some(an => {
-      if (!an) return false;
-      const p = typeof an === 'string' ? an : (an.path || an.id);
-      const anTitle = typeof an === 'string' ? undefined : an.title;
-      return Boolean(p && (p === candidateItem?.path || p === candidateItem?.id || (candidateItem?.title && (anTitle === candidateItem?.title || p === candidateItem?.title))));
-    });
-    if (isManuallyAssoc) {
+    if (isAssociatedNote(memory?.associatedNotes, candidateItem)) {
       return { rule: { associatedNote: true }, groupIndex: -1 };
     }
 

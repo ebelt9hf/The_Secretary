@@ -80,6 +80,14 @@ Secretary has a **fully implemented real-time proposals system**. External AI ag
 
 ## 3. Code Quality & Verification Commands
 
+### Combine work on `dev-next`
+
+- Several changes are being collected on the branch **`dev-next`** before they go to `main` together. Start new work from `dev-next` and bring it back there, not to `main`.
+- In a worktree or on a branch of your own: commit there, then merge it into `dev-next` when the user asks for it.
+- Do **not** bump the version on `dev-next`. It is bumped once, when `dev-next` goes to `main`.
+- Do not use the old local branch `dev`: it has a different history, far behind `main`. Do not delete or reset it either.
+- Only the user decides when `dev-next` goes to `main`.
+
 When writing or modifying code in Secretary, follow these rules:
 
 1. **Translations Parity**:

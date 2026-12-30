@@ -514,9 +514,7 @@ export async function reloadListsFromVault(): Promise<void> {
   if (StorageAPI.isLoadOutdated(load)) return;
 
   if (typeof rebuildCollaborativeAggregates === 'function') rebuildCollaborativeAggregates();
-  if (typeof renderBoard === 'function') renderBoard();
-  if (typeof renderFilterChips === 'function') renderFilterChips();
-  if (activeTab === 'planner' && typeof renderPlanner === 'function') renderPlanner();
+  if (typeof renderBoard === 'function') renderBoard(); // also draws the planner, if that is open
   if ((activeTab === 'team' || activeTab === 'decisions') && typeof renderTeamPanel === 'function') renderTeamPanel();
   if (activeTab === 'retro' && typeof renderRetroPanel === 'function') renderRetroPanel();
   hydrateMetadataFromManifestIncremental({ chunkSize: 100, maxAgeDays: 28 }).catch((e: unknown) => console.warn('Note indexing failed', e));

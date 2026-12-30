@@ -121,7 +121,7 @@ declare function savePlanner(): Promise<void>;
 declare function saveTodosManifest(): Promise<void>;
 declare function updateNoteInCollabIndex(path?: string): Promise<void>;
 declare function parseNoteHTML(html: string): Partial<SyncNoteItem>;
-declare function resolveNoteImages(html: string): Promise<string>;
+declare function resolveNoteImages(html: string, options?: { whileScrolling?: boolean }): Promise<string>;
 declare function renderLatexInElement(el: HTMLElement): void;
 declare function populateTagEditor(id: string, tags: readonly string[] | undefined, type: string): void;
 declare function syncPreview(): void;
@@ -330,7 +330,7 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
           if (ta) {
             let cleanHTML = parsed.mainHTML || '<p><br></p>';
             if (typeof resolveNoteImages === 'function') {
-              cleanHTML = await resolveNoteImages(cleanHTML);
+              cleanHTML = await resolveNoteImages(cleanHTML, { whileScrolling: true });
             }
             if (cleanHtmlFn) {
               cleanHTML = cleanHtmlFn(cleanHTML);

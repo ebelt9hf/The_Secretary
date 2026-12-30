@@ -53,7 +53,8 @@ export const CryptoEngine = {
     if (typeof NodeBuffer !== 'undefined') {
       return NodeBuffer.from(buffer).toString('base64');
     }
-    const bytes = new Uint8Array(buffer);
+    const bytes = new Uint8Array(buffer) as Uint8Array & { toBase64?: () => string };
+    if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
     const CHUNK_SIZE = 0x8000;
     let binary = '';
     for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
@@ -66,6 +67,9 @@ export const CryptoEngine = {
   },
 
   base64ToArrayBuffer(base64: string): ArrayBuffer {
+    // Built into newer browsers, and many times quicker
+    const { fromBase64 } = Uint8Array as unknown as { fromBase64?: (text: string) => Uint8Array<ArrayBuffer> };
+    if (typeof fromBase64 === 'function') return fromBase64.call(Uint8Array, base64).buffer;
     if (typeof atob === 'function') {
       const binary = atob(base64);
       const bytes = new Uint8Array(binary.length);

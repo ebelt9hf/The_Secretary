@@ -122,6 +122,32 @@ test.describe('Phase 1 React Modules E2E Verification', () => {
     expect(failedLocalResponses).toEqual([]);
   });
 
+  test('shows a link that was just made in the editor, on both the timeline and the network', async ({ page }) => {
+    const { pageErrors } = attachRuntimeErrorCollectors(page);
+    await enterDemoWorkspace(page);
+    await page.locator('#tab-notes').click();
+
+    const footer = page.locator('#knowledge-graph-footer');
+    await page.locator('#btn-knowledge-graph').click();
+    await expect(footer).toContainText('Links: 0');
+    await page.keyboard.press('Escape');
+
+    await page.evaluate(async () => {
+      await openNoteOverlay(manifest[0].path);
+      insertLinkedNoteWikiLink(manifest[1]);
+      await closeNoteOverlay();
+    });
+    await page.locator('#btn-knowledge-graph').click();
+    await expect(footer).toContainText('Links: 1');
+
+    for (const layout of ['timeline', 'network']) {
+      const button = page.locator(`[data-graph-layout="${layout}"]`);
+      await button.click();
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+    }
+    expect(pageErrors).toEqual([]);
+  });
+
   test('opens React Quick Stash modal, previews tags live, saves, and triggers React Toast', async ({ page }) => {
     const { pageErrors, consoleErrors, failedLocalResponses } = attachRuntimeErrorCollectors(page);
 

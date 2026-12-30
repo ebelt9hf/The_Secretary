@@ -201,87 +201,6 @@ declare function updateNoteInCollabIndex(path: string): Promise<void>;
 
 const collabWinRec = (): Record<string, unknown> => window as unknown as Record<string, unknown>;
 
-// ─── Bidirectional Backlinks Resolver ────────────────────────────────────────
-
-async function getBacklinksForNote(targetNote: NoteRecord | null | undefined): Promise<NoteRecord[]> {
-  if (!targetNote) return [];
-  const winGetBacklinks = collabWinRec().getBacklinksForNote as
-    | ((note: NoteRecord) => Promise<NoteRecord[]>)
-    | undefined;
-  if (typeof winGetBacklinks === 'function' && winGetBacklinks !== getBacklinksForNote) {
-    return await winGetBacklinks(targetNote);
-  }
-  if (typeof noteGraphIndex !== 'undefined' && noteGraphIndex?.backlinks) {
-    if (!noteGraphIndex.isHydrated && typeof rebuildNoteGraphIndex === 'function') {
-      await rebuildNoteGraphIndex();
-    }
-    const sourcePaths = noteGraphIndex.backlinks.get(targetNote.path);
-    if (sourcePaths && sourcePaths.size > 0 && typeof manifest !== 'undefined') {
-      return Array.from(sourcePaths)
-        .map((p) => manifest.find((n) => n.path === p))
-        .filter((n): n is NoteRecord => Boolean(n));
-    }
-  }
-
-  const targetTitleLower = (targetNote.title || '').toLowerCase().trim();
-  if (!targetTitleLower || !targetNote.path) return [];
-  
-  const candidates = (typeof manifest !== 'undefined' ? manifest : []).filter((n) => n.id !== targetNote.id);
-  const backlinks: NoteRecord[] = [];
-
-  const batchSize = 50;
-  for (let i = 0; i < candidates.length; i += batchSize) {
-    const batch = candidates.slice(i, i + batchSize);
-    await Promise.all(batch.map(async (n) => {
-      try {
-        let content = '';
-        const cached = typeof noteContentCache !== 'undefined' ? noteContentCache[n.path] : null;
-        if (cached && (cached.notFound || cached.modified === n.modified)) {
-          content = cached.rawContent || '';
-        } else if (typeof StorageAPI !== 'undefined' && typeof StorageAPI.readNoteContent === 'function') {
-          try {
-            const html = await StorageAPI.readNoteContent(n.path);
-            if (typeof noteContentCache !== 'undefined') {
-              const parsed = typeof parseNoteHTML === 'function' ? parseNoteHTML(html) : { mainHTML: html };
-              noteContentCache[n.path] = {
-                modified: n.modified || '',
-                text: new DOMParser().parseFromString('<div>'+(parsed.mainHTML||'')+'</div>','text/html').body.textContent||'',
-                rawContent: html
-              };
-            }
-            content = html;
-          } catch (readErr: unknown) {
-            const errName = (readErr as { name?: string } | null)?.name;
-            if (errName === 'NotFoundError') {
-              if (typeof noteContentCache !== 'undefined') {
-                noteContentCache[n.path] = {
-                  modified: n.modified || '',
-                  text: '',
-                  rawContent: '',
-                  notFound: true
-                };
-              }
-            } else {
-              throw readErr;
-            }
-          }
-        }
-        
-        if (content && (content.toLowerCase().includes('data-path="' + targetNote.path.toLowerCase() + '"') ||
-            content.toLowerCase().includes('[[' + targetTitleLower + ']]'))) {
-          backlinks.push(n);
-        }
-      } catch (e: unknown) {
-        const errName = (e as { name?: string } | null)?.name;
-        if (errName !== 'NotFoundError') {
-          console.warn('Failed to parse backlink candidate', n.path, e);
-        }
-      }
-    }));
-  }
-  return backlinks;
-}
-
 // Link helper called when clicking on a broken wiki-link
 function createNoteFromBacklink(title?: string): void {
   newNoteDraftRepository.set('title', title || '');
@@ -2000,7 +1919,6 @@ export function installCollabLinksModule(): void {
   autocompleteQuery = '';
   const g: Record<string, unknown> = typeof window !== 'undefined' ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
   const exportsObj: Record<string, unknown> = {
-    getBacklinksForNote,
     createNoteFromBacklink,
     getCaretPositionInContentEditable,
     setCaretPositionInContentEditable,

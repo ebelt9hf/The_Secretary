@@ -2,6 +2,7 @@
  * Core Application Utilities, Sanitization, Dates, Tags, Dialogs & Toast Helpers.
  * Replaces legacy `js/app-utils.js`.
  */
+import { eventsOfTodo } from '../store/domain/plannerLinkIndex';
 import { showToast, showToastAction } from "../store/toastStore";
 import { appLocale, formatDayLabel, toLocalDateStr } from "../services/dateTime";
 import { sanitizeAiHtml, sanitizeUntrustedHtml } from "../services/htmlSanitizer";
@@ -490,13 +491,7 @@ export function getTodosByQuadrant(q: string): UtilsTodoRecord[] {
 export function getTodoPlannerAssociations(todoId: string): { workSessions: UtilsPlannerEventRecord[]; meetings: UtilsPlannerEventRecord[] } {
   const result: { workSessions: UtilsPlannerEventRecord[]; meetings: UtilsPlannerEventRecord[] } = { workSessions: [], meetings: [] };
   if (!todoId || typeof plannerEvents === 'undefined' || !Array.isArray(plannerEvents)) return result;
-  const targetId = String(todoId).trim();
-  for (const ev of plannerEvents) {
-    if (!ev) continue;
-    const isPrimary = String(ev.todoId || '').trim() === targetId;
-    const isLinked = Array.isArray(ev.linkedTodoIds) && ev.linkedTodoIds.some((id) => String(id).trim() === targetId);
-    if (!isPrimary && !isLinked) continue;
-
+  for (const ev of eventsOfTodo(plannerEvents, todoId)) {
     const titleLower = String(ev.title || '').toLowerCase();
     const isMeetingLike = ev.type === 'meeting' || ev.type === 'sync' || ev.type === 'call' || Boolean(ev.withWhom) || /sync|meeting|call|point|réunion/i.test(titleLower);
     if (isMeetingLike) {
@@ -506,6 +501,14 @@ export function getTodoPlannerAssociations(todoId: string): { workSessions: Util
     }
   }
   return result;
+}
+
+const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
+
+function relativeFormatOf(locale: string): Intl.RelativeTimeFormat {
+  let format = relativeFormats.get(locale);
+  if (!format) relativeFormats.set(locale, format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' }));
+  return format;
 }
 
 export function getTodoDueDateInfo(todo: UtilsTodoRecord | null | undefined): {
@@ -526,7 +529,7 @@ export function getTodoDueDateInfo(todo: UtilsTodoRecord | null | undefined): {
   const dayMs = 24 * 60 * 60 * 1000;
   const daysUntil = Math.round((due.getTime() - today.getTime()) / dayMs);
   const absDays = Math.abs(daysUntil);
-  const relativeFormat = new Intl.RelativeTimeFormat(appLocale(), { numeric: 'auto', style: 'short' });
+  const relativeFormat = relativeFormatOf(appLocale());
   const relative = absDays > 14
     ? relativeFormat.format(Math.sign(daysUntil) * Math.ceil(absDays / 7), 'week')
     : relativeFormat.format(daysUntil, 'day');

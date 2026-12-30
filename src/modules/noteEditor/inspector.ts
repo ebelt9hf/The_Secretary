@@ -74,7 +74,7 @@ declare function getMetadataDecisionEntriesForNote(noteOrId: OverlayNoteRecord |
 declare function getMetadataDecisionEntriesForMajor(major?: string | null): OverlayDecisionRecord[];
 declare function searchMetadataDecisionEntries(query: string, opts?: Record<string, unknown>): OverlayDecisionRecord[];
 declare function isNoteDecisionMetadataReady(note?: OverlayNoteRecord | null): boolean;
-declare function getBacklinksForNote(note: OverlayNoteRecord): Promise<Array<{ title?: string; path: string; date?: string }>>;
+declare function getBacklinksForNote(note: OverlayNoteRecord, options?: { onComplete?: () => void }): Promise<Array<{ title?: string; path: string; date?: string }>>;
 declare function getUnlinkedMentionsForNote(note: OverlayNoteRecord): Promise<Array<{ note?: OverlayNoteRecord; mNote?: OverlayNoteRecord; snippet?: string; title?: string; path?: string; date?: string }>>;
 declare function unmountAiLane(): void;
 
@@ -455,7 +455,14 @@ export async function _buildInspectorStatePayload(currentNoteId: string | null |
     }
 
     try {
-      const backlinks = await getBacklinksForNote(currentNote);
+      const shownNote = currentNote;
+      const backlinks = await getBacklinksForNote(shownNote, {
+        onComplete: async () => {
+          if (currentNote !== shownNote) return;
+          const all = await getBacklinksForNote(shownNote);
+          if (all.length !== backlinks.length && currentNote === shownNote) await renderInspectorPanel();
+        },
+      });
       payload.backlinks = backlinks.map(n => ({ title: n.title || '', path: n.path || '', date: n.date || '' }));
     } catch (e) { console.warn(e); }
 

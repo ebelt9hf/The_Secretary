@@ -299,7 +299,7 @@ export async function _doOpenNoteOverlay(
   if (editArea) {
     let cleanHTML = currentNote.mainHTML || getDefaultNoteTemplateHTML();
     if (typeof resolveNoteImages === 'function') {
-      cleanHTML = await resolveNoteImages(cleanHTML);
+      cleanHTML = await resolveNoteImages(cleanHTML, { whileScrolling: true });
     }
     if (typeof window.cleanHtmlBeforeSave === 'function') {
       cleanHTML = window.cleanHtmlBeforeSave(cleanHTML);

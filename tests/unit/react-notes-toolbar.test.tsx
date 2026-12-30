@@ -56,7 +56,6 @@ describe('React Notes Sub-Row & Filter Bar (NotesSubRow & FilterBar)', () => {
       filterGraph: vi.fn(),
       stepSimulation: vi.fn(),
       getNodeColor: vi.fn(),
-      _getWorldBounds: vi.fn(),
       openGraphModal: vi.fn(),
       closeGraphModal: vi.fn(),
     };
