@@ -12,8 +12,8 @@ Your data stays in a folder on your computer, in files you can read. To use seve
 
 | Platform | Download |
 |---|---|
-| **macOS** (Apple Silicon) | [**Secretary-5.1.3-arm64.dmg**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.1.3/Secretary-5.1.3-arm64.dmg) · [.zip](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.1.3/Secretary-5.1.3-arm64-mac.zip) |
-| **Windows** (x64) | [**Secretary-5.1.3-win.zip**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.1.3/Secretary-5.1.3-win.zip) |
+| **macOS** (Apple Silicon) | [**Secretary-5.2.0-arm64.dmg**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.2.0/Secretary-5.2.0-arm64.dmg) · [.zip](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.2.0/Secretary-5.2.0-arm64-mac.zip) |
+| **Windows** (x64) | [**Secretary-5.2.0-win.zip**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.2.0/Secretary-5.2.0-win.zip) |
 | **Browser** | [Open the web app](https://ebelt9hf.github.io/The_Secretary/app.html) |
 
 - **macOS**: Open the `.dmg` and drag **Secretary.app** to Applications. The app is not notarized by Apple, so macOS blocks the first launch. Allow it under **System Settings → Privacy & Security → Open Anyway**.
