@@ -1,12 +1,14 @@
 import { createExternalStore } from './createExternalStore';
 import { getInsertItemsButtonElement, getMainEditorElement } from './noteEditorHostStore';
-import { getPlannerEventCardElement } from './plannerStore';
-import type { SetupWizardViewState, TutorialOverlayState } from '../types/secretary';
+import { getNoteSearchInputElement } from './notesToolbarStore';
+import { getPlannerEventCardElement, getPlannerMoreButtonElement } from './plannerStore';
+import { getTopbarAiButton } from './appChromeStore';
+import type { SetupWizardViewState, TutorialBlockSlot, TutorialOverlayState } from '../types/secretary';
 
 export interface TutorialStoreSnapshot {
   tutorial: TutorialOverlayState;
   setupWizard: SetupWizardViewState | null;
-  createBlockTargetDate: string | null;
+  createBlockTarget: TutorialBlockSlot | null;
   openBlockTargetActive: boolean;
 }
 
@@ -20,11 +22,10 @@ const DEFAULT_TUTORIAL_STATE: TutorialOverlayState = {
 const store = createExternalStore<TutorialStoreSnapshot>({
   tutorial: DEFAULT_TUTORIAL_STATE,
   setupWizard: null,
-  createBlockTargetDate: null,
+  createBlockTarget: null,
   openBlockTargetActive: false,
 });
 
-let wizardExternalFilePickerEl: HTMLInputElement | null = null;
 const tutorialTargetEls = new Map<string, HTMLElement>();
 const tutorialTargetRefRegistrars = new Map<string, (el: HTMLElement | null) => void>();
 
@@ -45,17 +46,13 @@ export function getTutorialTargetRefRegistrar(key: string): (el: HTMLElement | n
   return registrar;
 }
 
-export function registerWizardExternalFilePicker(el: HTMLInputElement | null): void {
-  wizardExternalFilePickerEl = el;
+export function setTutorialCreateBlockTarget(slot: TutorialBlockSlot | null): void {
+  if (store.getState().createBlockTarget === slot) return;
+  store.patchState({ createBlockTarget: slot });
 }
 
-export function getWizardExternalFilePicker(): HTMLInputElement | null {
-  return wizardExternalFilePickerEl;
-}
-
-export function setTutorialCreateBlockTarget(dateStr: string | null): void {
-  if (store.getState().createBlockTargetDate === dateStr) return;
-  store.patchState({ createBlockTargetDate: dateStr });
+export function getTutorialCreateBlockTarget(): TutorialBlockSlot | null {
+  return store.getState().createBlockTarget;
 }
 
 export function setTutorialOpenBlockTarget(active: boolean): void {
@@ -88,19 +85,17 @@ export function setSetupWizardViewState(next: SetupWizardViewState | null): void
           },
           languageOptions: Array.isArray(next.languageOptions) ? [...next.languageOptions] : [],
           accentPresets: Array.isArray(next.accentPresets) ? [...next.accentPresets] : [],
-          providers: Array.isArray(next.providers) ? [...next.providers] : [],
         }
       : null,
   });
 }
 
 export function resetTutorialStore(): void {
-  wizardExternalFilePickerEl = null;
   tutorialTargetEls.clear();
   store.setState({
     tutorial: DEFAULT_TUTORIAL_STATE,
     setupWizard: null,
-    createBlockTargetDate: null,
+    createBlockTarget: null,
     openBlockTargetActive: false,
   });
 }
@@ -117,6 +112,9 @@ function resolveTutorialTargetElement(key: string): HTMLElement | null {
   if (registered) return registered;
   if (key === '#edit-textarea') return getMainEditorElement();
   if (key === '#btn-insert-items') return getInsertItemsButtonElement();
+  if (key === '#planner-more-menu-btn') return getPlannerMoreButtonElement();
+  if (key === '#btn-topbar-ai') return getTopbarAiButton();
+  if (key === '#note-search') return getNoteSearchInputElement();
   if (key === '.planner-event-card[data-event-id="evt-intro-tutorial"]') {
     return getPlannerEventCardElement('evt-intro-tutorial');
   }
@@ -156,8 +154,8 @@ export function resolveTutorialTargetRect(selector: string | null | undefined): 
 
 export const useTutorialStore = store.useStore;
 
-export const useTutorialCreateBlockTargetDate = (): string | null =>
-  store.useSelector((s) => s.createBlockTargetDate);
+export const useTutorialCreateBlockTarget = (): TutorialBlockSlot | null =>
+  store.useSelector((s) => s.createBlockTarget);
 
 export const useTutorialOpenBlockTargetActive = (): boolean =>
   store.useSelector((s) => s.openBlockTargetActive);

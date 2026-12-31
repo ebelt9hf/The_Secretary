@@ -181,13 +181,13 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
     expect(menu.style.left).toBe('320px');
 
     const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('.planner-more-menu-item'));
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(4);
     items.forEach((btn) => {
       expect(btn.title).toBeTruthy();
       expect(btn.title).not.toBe(btn.textContent?.trim());
     });
 
-    fireEvent.click(items[0]);
+    fireEvent.click(items[1]);
     expect(importSpy).toHaveBeenCalledTimes(1);
     expect(document.getElementById('planner-more-dropdown-menu')).toBeNull();
 
@@ -195,7 +195,7 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
     act(() => {
       plannerDialogsStoreBridge.toggleMoreDropdown({ top: 48, left: 320 });
     });
-    const shortcutsBtn = document.querySelectorAll('.planner-more-menu-item')[2];
+    const shortcutsBtn = document.querySelectorAll('.planner-more-menu-item')[3];
     fireEvent.click(shortcutsBtn);
     expect(document.getElementById('planner-more-dropdown-menu')).toBeNull();
     expect(document.querySelector('[data-react-planner-shortcuts-modal="true"]')).not.toBeNull();
@@ -207,7 +207,7 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
     expect(document.getElementById('planner-more-dropdown-menu')).not.toBeNull();
 
     // Export ICS
-    fireEvent.click(document.querySelectorAll('.planner-more-menu-item')[1]);
+    fireEvent.click(document.querySelectorAll('.planner-more-menu-item')[2]);
     expect(exportSpy).toHaveBeenCalledTimes(1);
 
     // Toggle open and test deferred outside click
@@ -219,5 +219,19 @@ describe('PlannerAutoBalanceModal & PlannerMoreDropdown React Components', () =>
     });
     fireEvent.click(document.body);
     expect(document.getElementById('planner-more-dropdown-menu')).toBeNull();
+  });
+
+  it('offers to connect a calendar first in the menu', () => {
+    const openCalendarSettings = vi.fn();
+    vi.stubGlobal('openCalendarSettings', openCalendarSettings);
+    render(<PlannerDialogsHost />);
+    act(() => plannerDialogsStoreBridge.toggleMoreDropdown({ top: 48, left: 320 }));
+
+    const first = document.querySelector('.planner-more-menu-item') as HTMLElement;
+    expect(first.id).toBe('planner-more-connect-calendar');
+    fireEvent.click(first);
+    expect(openCalendarSettings).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('planner-more-dropdown-menu')).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

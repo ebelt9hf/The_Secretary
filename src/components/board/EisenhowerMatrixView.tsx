@@ -6,6 +6,7 @@ import {
   registerEisenhowerRefs,
   registerScatterDotElement,
 } from '../../store/workspaceBoardStore';
+import { getTutorialTargetRefRegistrar } from '../../store/tutorialStore';
 import type {
   TodoQuadrantId,
   TodoScatterClusterData,
@@ -473,6 +474,7 @@ export function EisenhowerMatrixView({ state }: EisenhowerMatrixViewProps): Reac
 
           <button
             type="button"
+            ref={getTutorialTargetRefRegistrar('.eisenhower-add-btn')}
             className="eisenhower-add-btn"
             title={t('todo.newTodoTooltip', 'Create a new task')}
             onClick={() => callbacks.onOpenNewTodo()}

@@ -345,10 +345,10 @@ describe('Workstream Tab Add & Other Workstream AI Copilot', () => {
       expect(container.querySelector('.workstream-chat-header')).toBeNull();
       const onboarding = container.querySelector('.chat-onboarding');
       expect(onboarding).not.toBeNull();
-      expect(onboarding.textContent).toContain('Local LLM features are currently disabled');
+      expect(onboarding.textContent).toContain('The AI assistant is not connected yet');
       expect(onboarding.textContent).toContain('How to setup your local AI Agent');
 
-      const prefsBtn = onboarding.querySelector('button');
+      const prefsBtn = onboarding.querySelector('.btn-primary');
       expect(prefsBtn).not.toBeNull();
       expect(prefsBtn.textContent).toContain('Go to Preferences');
     });

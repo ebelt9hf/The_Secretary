@@ -16,6 +16,7 @@ import { removalPart } from './cloudSync/removal';
 import { statusPart } from './cloudSync/status';
 import { unsentEditsPart } from './cloudSync/unsentEdits';
 import { uploadPart } from './cloudSync/upload';
+import { vaultLoginPart } from './cloudSync/vaultLogin';
 import { vaultMetaPart } from './cloudSync/vaultMeta';
 import { vaultPart } from './cloudSync/vault';
 
@@ -36,6 +37,7 @@ export const FirebaseSyncService: CloudSync = {
   ...conflictsPart,
   ...appVersionPart,
   ...passphrasePart,
+  ...vaultLoginPart,
   ...vaultMetaPart,
   ...vaultPart,
   ...encryptionPart,

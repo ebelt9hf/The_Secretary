@@ -127,7 +127,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     expect(document.getElementById('btn-submit-cloud-sync').getAttribute('data-mode')).toBe('signin');
     expect(document.getElementById('sync-setup-email').getAttribute('autocomplete')).toBe('username');
     expect(document.getElementById('sync-setup-auth-password').getAttribute('autocomplete')).toBe('current-password');
-    expect(document.getElementById('sync-setup-username').disabled).toBe(true);
+    expect(document.getElementById('sync-setup-sync-code').disabled).toBe(true);
 
     // Test signup mode
     act(() => globalThis.switchSyncSetupTab('signup'));
@@ -137,21 +137,21 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     expect(document.getElementById('btn-submit-cloud-sync').getAttribute('data-mode')).toBe('signup');
     expect(document.getElementById('sync-setup-email').getAttribute('autocomplete')).toBe('username');
     expect(document.getElementById('sync-setup-auth-password').getAttribute('autocomplete')).toBe('new-password');
-    expect(document.getElementById('sync-setup-username').disabled).toBe(true);
+    expect(document.getElementById('sync-setup-sync-code').disabled).toBe(true);
 
     // Test link mode
     act(() => globalThis.switchSyncSetupTab('link'));
     expect(document.getElementById('sync-setup-auth-fields').style.display).toBe('none');
     expect(document.getElementById('sync-setup-code-container').style.display).toBe('block');
     expect(document.getElementById('btn-submit-cloud-sync').getAttribute('data-mode')).toBe('link');
-    expect(document.getElementById('sync-setup-username').disabled).toBe(false);
+    expect(document.getElementById('sync-setup-sync-code').disabled).toBe(false);
 
     // Test guest mode
     act(() => globalThis.switchSyncSetupTab('guest'));
     expect(document.getElementById('sync-setup-auth-fields').style.display).toBe('none');
     expect(document.getElementById('sync-setup-code-container').style.display).toBe('block');
     expect(document.getElementById('btn-submit-cloud-sync').getAttribute('data-mode')).toBe('guest');
-    expect(document.getElementById('sync-setup-username').disabled).toBe(false);
+    expect(document.getElementById('sync-setup-sync-code').disabled).toBe(false);
   });
 
   afterEach(() => {
@@ -188,6 +188,25 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     expect(emailEl.textContent).toBe('Guest / Anonymous Session');
     expect(btnSignOut.style.display).toBe('inline-flex');
     expect(btnResetPass.style.display).toBe('none');
+
+    // Such a vault can get a login, once it is unlocked
+    const addLogin = () => document.getElementById('btn-prefs-add-vault-login');
+    const codeRow = document.getElementById('prefs-sync-code-row');
+    window.FirebaseSyncService.state = { engine: 'firebase', isUnlocked: true };
+    act(() => globalThis.updateCloudSyncUI({ engine: 'firebase', status: 'synced' }));
+    expect(addLogin()).not.toBeNull();
+    expect(codeRow.style.display).toBe('none');
+
+    // With one, Settings shows the code, and nothing that would replace this login
+    window.FirebaseSyncService.getAuthUser = () => ({ uid: 'u-1', email: null, isAnonymous: false, isVaultLogin: true });
+    window.FirebaseSyncService.getVaultCode = () => 'GOOD-CODE-1';
+    act(() => globalThis.updateCloudSyncUI({ engine: 'firebase', status: 'synced' }));
+    expect(addLogin()).toBeNull();
+    expect(emailEl.textContent).toContain('GOOD-CODE-1');
+    expect(btnSignOut.style.display).toBe('inline-flex');
+    expect(codeRow.style.display).toBe('flex');
+    expect(document.getElementById('prefs-sync-code-input').value).toBe('GOOD-CODE-1');
+    window.FirebaseSyncService.getVaultCode = () => null;
 
     // 3. Not signed in / local
     window.FirebaseSyncService.getAuthUser = () => ({ uid: null, email: null, isAnonymous: false });
@@ -286,9 +305,9 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     const toastSpy = vi.fn();
     window.showToast = toastSpy;
 
-    // Missing sync code
+    // Missing code
     await globalThis.submitCloudSyncSetup({ mode: 'link', syncCode: '', passphrase: 'valid-passphrase-123' });
-    expect(toastSpy).toHaveBeenCalledWith('sync.syncCodeRequired', true);
+    expect(toastSpy).toHaveBeenCalledWith('sync.vaultCodeRequired', true);
 
     // Short passphrase
     toastSpy.mockClear();
@@ -296,22 +315,28 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     expect(toastSpy).toHaveBeenCalledWith('sync.passphraseTooShort', true);
   });
 
-  it('submitCloudSyncSetup in link mode links existing vault and displays error toast on failure', async () => {
+  it('submitCloudSyncSetup in link mode signs in with the code and says why it failed', async () => {
     const toastSpy = vi.fn();
     window.showToast = toastSpy;
-
     window.FirebaseSyncService = {
-      linkExistingVault: vi.fn().mockRejectedValue(new Error('Sync Code not found in cloud'))
+      signInWithVaultCode: vi.fn().mockRejectedValue(Object.assign(new Error('wrong code'), { code: 'login-rejected' }))
     };
 
     await globalThis.submitCloudSyncSetup({ mode: 'link', syncCode: 'SEC-TEST-9999', passphrase: 'super-secret-passphrase' });
-    expect(window.FirebaseSyncService.linkExistingVault).toHaveBeenCalledWith(
-      'SEC-TEST-9999',
-      'super-secret-passphrase',
-      expect.any(Object),
-      expect.any(Function)
-    );
-    expect(toastSpy).toHaveBeenCalledWith('sync.setupFailed: Sync Code not found in cloud', true);
+    expect(window.FirebaseSyncService.signInWithVaultCode).toHaveBeenCalledWith('SEC-TEST-9999', 'super-secret-passphrase');
+    expect(toastSpy).toHaveBeenCalledWith('sync.setupFailed: wrong code', true);
+    expect(document.getElementById('sync-connect-error-desc').textContent).toBe('sync.vaultLoginRejected');
+  });
+
+  it('submitCloudSyncSetup in signin mode never creates an account for a mistyped email', async () => {
+    window.showToast = vi.fn();
+    window.FirebaseSyncService = {
+      signInWithEmail: vi.fn().mockRejectedValue(Object.assign(new Error('Firebase: Error (auth/invalid-credential).'), { code: 'auth/invalid-credential' })),
+      signUpWithEmail: vi.fn()
+    };
+    await globalThis.submitCloudSyncSetup({ mode: 'signin', email: 'typo@example.com', accountPassword: 'secret123', passphrase: 'super-secret-passphrase' });
+    expect(window.FirebaseSyncService.signUpWithEmail).not.toHaveBeenCalled();
+    expect(window.showToast).toHaveBeenCalledWith(expect.stringContaining('auth/invalid-credential'), true);
   });
 
   it('submitCloudSyncSetup auto-applies custom Firebase config from textarea', async () => {
@@ -320,7 +345,8 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     window.FirebaseSyncService = {
       parseFirebaseConfigString: vi.fn().mockReturnValue({ apiKey: 'AIzaSyCustomKey', projectId: 'custom-vault' }),
       setCustomFirebaseConfig: vi.fn().mockReturnValue(true),
-      linkExistingVault: vi.fn().mockResolvedValue(true)
+      signInWithVaultCode: vi.fn().mockResolvedValue({ uid: 'u' }),
+      unlockVault: vi.fn().mockResolvedValue(true)
     };
     globalThis.closeModal = vi.fn();
     globalThis.updateCloudSyncUI = vi.fn();
@@ -331,15 +357,10 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
 
     expect(window.FirebaseSyncService.parseFirebaseConfigString).toHaveBeenCalledWith('{"apiKey": "AIzaSyCustomKey", "projectId": "custom-vault"}');
     expect(window.FirebaseSyncService.setCustomFirebaseConfig).toHaveBeenCalledWith({ apiKey: 'AIzaSyCustomKey', projectId: 'custom-vault' });
-    expect(window.FirebaseSyncService.linkExistingVault).toHaveBeenCalledWith(
-      'SEC-CUSTOM-111',
-      'valid-passphrase-123',
-      expect.any(Object),
-      expect.any(Function)
-    );
+    expect(window.FirebaseSyncService.signInWithVaultCode).toHaveBeenCalledWith('SEC-CUSTOM-111', 'valid-passphrase-123');
   });
 
-  it('submitCloudSyncSetup displays migration progress dialog during link operation', async () => {
+  it.each(['signin', 'link'])('submitCloudSyncSetup in %s mode advances to 100% and closes progress dialog before mount', async (mode) => {
     const dialogUpdateSpy = vi.fn();
     const dialogCloseSpy = vi.fn();
     globalThis.showMigrationProgressDialog = vi.fn().mockReturnValue({
@@ -348,37 +369,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     });
 
     window.FirebaseSyncService = {
-      linkExistingVault: vi.fn().mockImplementation(async (code, pass, config, onProgress) => {
-        if (typeof onProgress === 'function') {
-          onProgress('Connecting...', 20);
-          onProgress('Downloading...', 70);
-        }
-        return { linkedCount: 5, syncCode: code };
-      })
-    };
-    globalThis.closeModal = vi.fn();
-    globalThis.updateCloudSyncUI = vi.fn();
-    window.showToast = vi.fn();
-
-
-    await globalThis.submitCloudSyncSetup({ mode: 'link', syncCode: 'SEC-PROG-123', passphrase: 'valid-passphrase-123' });
-
-    expect(globalThis.showMigrationProgressDialog).toHaveBeenCalled();
-    expect(dialogUpdateSpy).toHaveBeenCalledWith('Connecting...', 20);
-    expect(dialogUpdateSpy).toHaveBeenCalledWith('Downloading...', 70);
-    expect(dialogUpdateSpy).toHaveBeenCalledWith(expect.any(String), 100);
-    expect(dialogCloseSpy).toHaveBeenCalled();
-  });
-
-  it('submitCloudSyncSetup in signin mode advances to 100% and closes progress dialog before mount', async () => {
-    const dialogUpdateSpy = vi.fn();
-    const dialogCloseSpy = vi.fn();
-    globalThis.showMigrationProgressDialog = vi.fn().mockReturnValue({
-      update: dialogUpdateSpy,
-      close: dialogCloseSpy
-    });
-
-    window.FirebaseSyncService = {
+      signInWithVaultCode: vi.fn().mockResolvedValue({ uid: 'test-uid' }),
       signInWithEmail: vi.fn().mockResolvedValue({ uid: 'test-uid' }),
       unlockVault: vi.fn().mockResolvedValue(true)
     };
@@ -390,7 +381,7 @@ describe('Firebase Email & Password Authentication and Account UI', () => {
     window.showToast = vi.fn();
 
 
-    await globalThis.submitCloudSyncSetup({ mode: 'signin', email: 'user@test.com', accountPassword: 'secure-password', passphrase: 'valid-passphrase-123' });
+    await globalThis.submitCloudSyncSetup({ mode, email: 'user@test.com', accountPassword: 'secure-password', syncCode: 'SEC-TEST', passphrase: 'valid-passphrase-123' });
 
     expect(dialogUpdateSpy).toHaveBeenCalledWith(expect.any(String), 95);
     expect(dialogUpdateSpy).toHaveBeenCalledWith(expect.any(String), 100);

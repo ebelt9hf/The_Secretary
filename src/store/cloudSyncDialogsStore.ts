@@ -41,7 +41,8 @@ export interface CloudSetupDialogState extends DialogWithSecrets {
   /** The Firebase project in use. `invite` is null if it needs no invite code. */
   backend: { isCustom: boolean; projectId: string; invite: 'verified' | 'required' | null };
   inviteCode: string;
-  isInviteCodeWrong: boolean;
+  /** Why the invite code was refused, or null. */
+  inviteCodeErrorKey: string | null;
   isCheckingInviteCode: boolean;
   error: { type: string; detail: string } | null;
   syncCode: string;
@@ -89,7 +90,7 @@ export function createCloudSyncDialogsState(): CloudSyncDialogsState {
       tabSwitches: 0,
       backend: { isCustom: false, projectId: '', invite: null },
       inviteCode: '',
-      isInviteCodeWrong: false,
+      inviteCodeErrorKey: null,
       isCheckingInviteCode: false,
       error: null,
       syncCode: '',

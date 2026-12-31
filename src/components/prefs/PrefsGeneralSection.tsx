@@ -66,7 +66,9 @@ export function PrefsGeneralSection(): React.ReactElement {
         ? user.email
         : user?.isAnonymous
           ? t('sync.accountGuestSession', 'Guest / Anonymous')
-          : t('sync.authStatusNotLinked', 'Not Linked')
+          : user?.isVaultLogin
+            ? cloudSync.syncCode || ''
+            : t('sync.authStatusNotLinked', 'Not Linked')
       : t('sync.folderStoringDesc', 'Notes and tasks stored locally')
     : 'user@example.com';
 
@@ -76,6 +78,8 @@ export function PrefsGeneralSection(): React.ReactElement {
       : ''
     : 'UID: user-123456';
 
+  // Changing the passphrase also changes this login, which other sign-in methods would get in the way of
+  const otherMethodDisplay = user?.isVaultLogin ? 'none' : 'flex';
   const passphraseRowDisplay = cloudSync ? (isFirebase ? 'flex' : 'none') : 'flex';
   const passphraseBadgeText = cloudSync
     ? cloudSync.vaultUnlocked
@@ -315,7 +319,7 @@ export function PrefsGeneralSection(): React.ReactElement {
             <div
               id="auth-method-row-google"
               style={{
-                display: 'flex',
+                display: otherMethodDisplay,
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 width: '100%',
@@ -417,7 +421,7 @@ export function PrefsGeneralSection(): React.ReactElement {
             <div
               id="auth-method-row-email"
               style={{
-                display: 'flex',
+                display: otherMethodDisplay,
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 width: '100%',
@@ -535,7 +539,7 @@ export function PrefsGeneralSection(): React.ReactElement {
             <div
               id="auth-method-row-magic"
               style={{
-                display: 'flex',
+                display: otherMethodDisplay,
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 width: '100%',

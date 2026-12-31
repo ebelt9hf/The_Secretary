@@ -177,14 +177,15 @@ describe('Firebase Multi-Step Progressive Setup & Diagnostic UI', () => {
       expect(recoveryEl.textContent).toBe('Firebase: Error (auth/invalid-credential).');
     });
 
-    it('shows sync code not found diagnostic alert', () => {
-      act(() => window.showCloudSyncDiagnosticError('syncCode'));
+    it('says why a login with a code was refused', () => {
+      act(() => window.showCloudSyncDiagnosticError('loginRejected'));
 
       const alertEl = document.getElementById('sync-connect-error-alert');
       const titleEl = document.getElementById('sync-connect-error-title');
 
       expect(alertEl.style.display).toBe('block');
       expect(titleEl.textContent).toBe('sync.errorSyncCodeTitle');
+      expect(document.getElementById('sync-connect-error-desc').textContent).toBe('sync.vaultLoginRejected');
     });
 
     it('clears diagnostic error alert cleanly', () => {
@@ -302,15 +303,6 @@ describe('Firebase Multi-Step Progressive Setup & Diagnostic UI', () => {
   });
 
   describe('Landing Page Openers', () => {
-    it('openManagedFirebaseSetupFromLanding routes to invite step when no invite code exists', () => {
-      window.FirebaseSyncService.clearInviteCode();
-      act(() => window.openManagedFirebaseSetupFromLanding());
-
-      expect(document.getElementById('sync-step-invite').style.display).toBe('block');
-      expect(document.getElementById('sync-step-intent').style.display).toBe('none');
-      expect(document.getElementById('sync-step-config').style.display).toBe('none');
-    });
-
     it('openManagedFirebaseSetupFromLanding opens modal directly to intent step when valid invite code exists', () => {
       window.FirebaseSyncService.setInviteCode('GOOD-CODE-1');
       act(() => window.openManagedFirebaseSetupFromLanding());

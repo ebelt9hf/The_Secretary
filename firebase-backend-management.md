@@ -11,12 +11,15 @@ This guide explains how your Firebase project (`secretary-98cdd`) operates, how 
    - Your Firebase Realtime Database only stores encrypted ciphertext blobs (`ciphertext`, `iv`, `tag`). Neither Firebase nor anyone else can read the notes.
 2. **Anonymous Authentication**:
    - When a user opens Secretary with Cloud Sync, Secretary signs in anonymously via Firebase Auth (`signInAnonymously`).
-   - Each device gets a unique user ID (`auth.uid`).
-3. **Multi-Device Pairing**:
-   - Devices pair using a **Sync Code** (`SEC-XXXX-YYYY`) which links devices to the same encrypted cloud vault.
+   - This session only lasts until the person logs in or creates an account, for example while an invite code is checked.
+3. **Accounts**:
+   - People log in with email and password, an email link, Google, or a code and their passphrase.
+   - The code is the invite code or, in an own Firebase project, a generated vault ID (`SEC-XXXX-YYYY`). These accounts appear in Firebase Auth as `vault-<number>@secretary-98cdd.firebaseapp.com`. Address and password are derived on the device (`src/modules/cloudSync/vaultLogin.ts`). The passphrase itself is never sent. Do not send mail to these addresses or reset their passwords: only the code and the passphrase together lead to the account.
+   - This login needs the **Email/Password** provider in Firebase Auth.
+   - Older vaults without an account can only be opened on the device that created them. The app offers them a login after unlocking and before logging off.
 
 4. **Invite Codes**:
-   - A new vault needs an invite code. The codes exist only in the database under `invite_codes`, never in this repository, which is public.
+   - A new vault needs an invite code, logging in does not. The codes exist only in the database under `invite_codes`, never in this repository, which is public.
    - The rules in `database.rules.json` check the code. Vaults that already exist need none.
 
 ### Add an invite code

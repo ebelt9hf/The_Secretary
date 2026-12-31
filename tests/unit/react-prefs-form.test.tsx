@@ -200,4 +200,19 @@ describe('Preferences form', () => {
     act(() => cloudSyncRepository.set('isPassphraseRemembered', false));
     expect(byId('prefs-sync-remember-pass').checked).toBe(false);
   });
+
+  it('shows the calendar guide when the planner asks for it', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.stubGlobal('switchTab', vi.fn());
+    render(<PrefsPanel />);
+    act(() => app.openCalendarSettings());
+    act(() => { vi.advanceTimersByTime(50); });
+
+    expect(byId('prefs-sec-schedule').style.display).not.toBe('none');
+    expect(app.switchTab).toHaveBeenCalledWith('prefs');
+    expect(byId('prefs-calendar-guide-container').style.display).toBe('block');
+    expect(scrollIntoView.mock.contexts).toContain(document.querySelector('.prefs-sync-methods-bar'));
+    vi.unstubAllGlobals();
+  });
 });

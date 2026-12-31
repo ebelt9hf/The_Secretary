@@ -148,8 +148,9 @@ interface LLMChatMessage {
 interface LLMFormattedPayload {
   model: string;
   messages: Array<{ role: string; content: unknown }>;
-  temperature: number;
+  temperature?: number;
   max_tokens?: number;
+  max_completion_tokens?: number;
   system?: string;
   reasoning?: { effort: string };
 }
@@ -725,7 +726,7 @@ const _defaultLLMService = {
         headers['x-api-key'] = apiKey;
       }
       headers['anthropic-version'] = '2023-06-01';
-      headers['dangerously-allow-developer-user-headers'] = 'true';
+      headers['anthropic-dangerous-direct-browser-access'] = 'true'; // without it, the browser blocks the reply
     } else {
       if (apiKey) {
         headers['Authorization'] = `Bearer ${apiKey}`;
@@ -830,9 +831,8 @@ const _defaultLLMService = {
     if (isAnthropic) {
       const payload: LLMFormattedPayload = {
         model,
-        messages: finalMessages,
-        temperature: temperature !== undefined ? temperature : 0.7,
-        max_tokens: maxTokens || 4000
+        messages: finalMessages, // no temperature: current Claude models refuse it
+        max_tokens: maxTokens || 16000 // includes the model's thinking
       };
       if (systemContent) {
         payload.system = systemContent;
@@ -848,11 +848,14 @@ const _defaultLLMService = {
 
       const payload: LLMFormattedPayload = {
         model,
-        messages: standardMessages,
-        temperature: temperature !== undefined ? temperature : 0.7
+        messages: standardMessages
       };
-      if (maxTokens) {
-        payload.max_tokens = maxTokens;
+      if (String(provider || '').toLowerCase() === 'openai') {
+        // Current OpenAI models refuse temperature and max_tokens
+        if (maxTokens) payload.max_completion_tokens = maxTokens;
+      } else {
+        payload.temperature = temperature !== undefined ? temperature : 0.7;
+        if (maxTokens) payload.max_tokens = maxTokens;
       }
       return payload;
     }
@@ -2904,7 +2907,9 @@ RÈGLES IMPORTANTES :
     const endpointRaw = formEndpoint || aiSettings.endpoint || defaultEndpoint;
     const endpoint = this.normalizeEndpoint(endpointRaw, provider);
     const model = formModel || aiSettings.model || defaultModel;
-    const apiKey = formApiKey !== undefined && formApiKey !== '' ? formApiKey : (aiSettings.apiKey || '');
+    // The saved key belongs to the saved provider and must not be sent to another one
+    const isSavedProvider = provider === String(aiSettings.provider || 'custom').toLowerCase();
+    const apiKey = formApiKey || (isSavedProvider ? aiSettings.apiKey : '') || '';
 
     const cfg: LLMConfig = { provider, endpoint, model, apiKey };
 
@@ -2927,7 +2932,7 @@ RÈGLES IMPORTANTES :
         options: {
           overrideConfig: cfg,
           temperature: 0,
-          maxTokens: 100,
+          maxTokens: 1024, // models that think first need room for it
           timeoutMs,
           maxFastRetries: 0,
           maxSlowDownRetries: 0

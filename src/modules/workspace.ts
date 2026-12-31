@@ -80,7 +80,6 @@ interface WorkspaceFirebaseSyncService {
   unlockVault: (passphrase: string) => Promise<boolean>;
   purgeLegacyPassphraseStorage?: () => void;
   clearSavedPassphrase: () => Promise<void>;
-  requiresInviteCode?: () => boolean;
 }
 
 interface WorkspaceAppBridge {
@@ -104,6 +103,7 @@ interface WorkspaceAppBridge {
 }
 
 interface WorkspaceWindow {
+  offerVaultLogin?: () => Promise<boolean>;
   AppBridge?: WorkspaceAppBridge;
   FirebaseSyncService?: WorkspaceFirebaseSyncService;
   StorageAPI?: WorkspaceStorageAPI;
@@ -136,6 +136,7 @@ interface WorkspaceWindow {
   copyWebAppUrl?: typeof copyWebAppUrl;
   openCustomFirebaseSetupFromLanding?: typeof openCustomFirebaseSetupFromLanding;
   openManagedFirebaseSetupFromLanding?: typeof openManagedFirebaseSetupFromLanding;
+  openVaultSignInFromLanding?: typeof openVaultSignInFromLanding;
   isLocalFilesystemSupported?: typeof isLocalFilesystemSupported;
   isSafariBrowser?: typeof isSafariBrowser;
   isLocalFolderOptionAvailable?: typeof isLocalFolderOptionAvailable;
@@ -244,6 +245,7 @@ declare function loadHandleIDB(): Promise<WorkspaceFolderHandle | null>;
 declare function saveHandleIDB(handle: WorkspaceFolderHandle): Promise<void>;
 declare function switchSyncSetupTab(tab: string): void;
 declare function setCloudSyncStep(step: string): void;
+declare function selectCloudSyncIntent(intent: 'connect' | 'create'): void;
 declare function updateCustomFirebaseStatusUI(): void;
 declare function normalizeLanguageCode(code: string): string;
 declare function setLanguage(code: string): void;
@@ -742,7 +744,9 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
           const folderName = (rootHandle && rootHandle.name) ? rootHandle.name : 'default';
           const isFolderInitInStorage = localStorage.getItem('secretary_folder_init_' + folderName) === 'true';
           const isFolderInitInSettings = settings && settings.folderInitialized === true;
-          const isFolderUnknownOrNew = isNewWorkspaceFolder || !isFolderInitInStorage || !isFolderInitInSettings || !(settings && settings.firstRunSetupDone);
+          const isVirtualWorkspace = Boolean(rootHandle?.isVirtual || rootHandle?.isDemo || rootHandle?.name === 'Demo Workspace (Sandbox)');
+          // The demo is set up already, and its settings are not kept
+          const isFolderUnknownOrNew = !isVirtualWorkspace && (isNewWorkspaceFolder || !isFolderInitInStorage || !isFolderInitInSettings || !(settings && settings.firstRunSetupDone));
 
           if (isFolderUnknownOrNew) {
             try { localStorage.setItem('secretary_folder_init_' + folderName, 'true'); } catch (ex) {}
@@ -758,7 +762,6 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
           }
 
           // Check and handle storageEngine mode & startup prompts
-          const isVirtualWorkspace = Boolean(rootHandle?.isVirtual || rootHandle?.isDemo || rootHandle?.name === 'Demo Workspace (Sandbox)');
           if (isVirtualWorkspace) {
             if (typeof settings === 'object' && settings) settings.storageEngine = 'filesystem';
             win().StorageAPI?.setStorageEngine?.('filesystem');
@@ -781,6 +784,7 @@ export function queueBackgroundHydration(isNewWorkspaceFolder = false) {
                           autoUnlocked = true;
                           if (typeof updateCloudSyncUI === 'function') updateCloudSyncUI();
                           await reloadListsFromVault();
+                          await win().offerVaultLogin?.();
                         } else {
                           // Passphrase was incorrect or changed on another device: clear stale saved passphrase
                           await fb.clearSavedPassphrase();
@@ -1041,15 +1045,18 @@ export function openManagedFirebaseSetupFromLanding(): void {
   cloudSyncRepository.set('isCustomConfigOpen', false);
   if (typeof switchSyncSetupTab === 'function') switchSyncSetupTab('signup');
   g()._cloudSyncCameFromConfig = false;
-  if (win().FirebaseSyncService?.requiresInviteCode?.()) {
-    if (typeof setCloudSyncStep === 'function') setCloudSyncStep('invite');
-  } else {
-    if (typeof setCloudSyncStep === 'function') setCloudSyncStep('intent');
-  }
+  if (typeof setCloudSyncStep === 'function') setCloudSyncStep('intent');
   if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
   focusCloudDialogElement('sync-setup-email', 150);
 }
 win().openManagedFirebaseSetupFromLanding = openManagedFirebaseSetupFromLanding;
+
+/** For people who have a vault already: straight to the sign-in form. */
+export function openVaultSignInFromLanding(): void {
+  openManagedFirebaseSetupFromLanding();
+  selectCloudSyncIntent('connect');
+}
+win().openVaultSignInFromLanding = openVaultSignInFromLanding;
 
 export function isLocalFilesystemSupported(): boolean {
   if (typeof window === 'undefined') return false;

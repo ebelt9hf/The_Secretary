@@ -71,7 +71,9 @@ my-workspace/
 
 ### Cloud vault
 
-You can use the managed vault with an invite code, or connect your own Firebase project.
+You can use the managed vault, or connect your own Firebase project. The managed vault asks for an invite code once, when you create your account.
+
+You log in with your email address, with Google, or without either: then your invite code and your passphrase are your login. In your own Firebase project, the app gives you a vault ID instead of the invite code.
 
 - **What the cloud sees**: Only encrypted content. Titles, text, tags, tasks and attachments are encrypted on your device with AES-256-GCM.
 - **Your passphrase**: It never leaves your device. On desktop, you can save it in the macOS Keychain or with Windows data protection (DPAPI). You can change it at any time.

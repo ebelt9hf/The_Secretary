@@ -188,7 +188,7 @@ describe('Planner Header and Side Panel UI Elements', () => {
     expect(dropdown).not.toBeNull();
 
     const menuItems = dropdown.querySelectorAll('.planner-more-menu-item');
-    expect(menuItems.length).toBe(3); // Import ICS, Export ICS, Shortcuts
+    expect(menuItems.length).toBe(4); // Connect calendar, Import ICS, Export ICS, Shortcuts
     for (const item of menuItems) {
       expect(item.querySelector('svg')).not.toBeNull();
       expect(item.getAttribute('title')).toBeTruthy();

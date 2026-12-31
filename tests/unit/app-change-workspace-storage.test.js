@@ -217,7 +217,7 @@ describe('Switching between the vault and the folder', () => {
 
 describe.each(['signin', 'link'])('Connecting an open folder to a vault (%s)', (mode) => {
   const connect = async () => {
-    sync.signInWithEmail = async () => ({ uid: 'user-1' });
+    sync.signInWithEmail = sync.signInWithVaultCode = async () => ({ uid: 'user-1' });
     await submitCloudSyncSetup({ mode, email: 'test@example.com', accountPassword: 'secret123', passphrase: PASS, syncCode: 'SEC-TEST' });
     await loadLists();
   };

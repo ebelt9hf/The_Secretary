@@ -17,173 +17,6 @@ declare function saveFolderSettingsDebounced(): void;
 
 /** Setting up, linking, unlocking and locking the vault, and changing its passphrase. */
 export const vaultPart = definePart({
-  async linkExistingVault(
-    syncCode: string,
-    passphrase: string,
-    config: FirebaseConfigShape | ((msg: string, pct: number) => void) = {},
-    onProgress: ((msg: string, pct: number) => void) | null = null,
-  ): Promise<{ linkedCount: number; syncCode: string }> {
-    let resolvedConfig: FirebaseConfigShape = {};
-    let progressCb = onProgress;
-    if (typeof config === 'function') {
-      progressCb = config;
-    } else if (config && typeof config === 'object') {
-      resolvedConfig = config;
-    }
-    const report = (msg: string, pct: number) => {
-      if (typeof progressCb === 'function') {
-        try { progressCb(msg, pct); } catch (e) {}
-      }
-    };
-
-    if (this.state.status === this.STATUS.DECLINED) {
-      throw new Error(typeof t === 'function' ? t('sync.statusDeclinedTooltip') : 'Cloud sync is disabled because your Secretary version is below the minimum supported version.');
-    }
-    if (!syncCode || !syncCode.trim()) {
-      throw new Error(typeof t === 'function' ? t('sync.syncCodeRequired') : 'Sync code is required');
-    }
-    const cleanPass = typeof CryptoEngine !== 'undefined' && typeof CryptoEngine.cleanPassphrase === 'function'
-      ? CryptoEngine.cleanPassphrase(passphrase)
-      : (typeof passphrase === 'string' ? passphrase.trim().normalize('NFC') : '');
-
-    if (!cleanPass || cleanPass.length < 10) {
-      throw new Error(typeof t === 'function' ? t('sync.passphraseTooShort') : 'Master passphrase must be at least 10 characters long');
-    }
-
-    const trimmedCode = syncCode.trim();
-    const cleanCode = trimmedCode.toUpperCase().startsWith('SEC-') ? trimmedCode.toUpperCase() : trimmedCode;
-
-    report(typeof t === 'function' ? t('sync.linkingConnecting') : 'Connecting to cloud vault...', 15);
-    await this.ensureBridgeInitialized(resolvedConfig);
-    const bridge = this._getBridge();
-    if (!bridge) {
-      throw new Error('Firebase connection not available');
-    }
-
-    // 1. Fetch remote vault metadata
-    report(typeof t === 'function' ? t('sync.linkingVerifying') : 'Verifying sync code and master passphrase...', 35);
-    const timeoutMsg = typeof t === 'function'
-      ? t('sync.networkTimeout')
-      : 'Connection timed out. Please verify your internet connection or Firebase configuration.';
-    let remoteMeta = await Promise.race([
-      bridge.getVaultMeta(cleanCode),
-      new Promise<null>((_, reject) => setTimeout(() => reject(new Error(timeoutMsg)), 15000))
-    ]);
-    if (!remoteMeta && cleanCode !== trimmedCode) {
-      try {
-        remoteMeta = await bridge.getVaultMeta(trimmedCode);
-      } catch (e) {}
-    }
-    if (!remoteMeta && !trimmedCode.toUpperCase().startsWith('SEC-')) {
-      try {
-        remoteMeta = await bridge.getVaultMeta(trimmedCode.toUpperCase());
-      } catch (e) {}
-    }
-    if (!remoteMeta || !remoteMeta.salt) {
-      throw new Error(typeof t === 'function' ? t('sync.syncCodeNotFound') : 'Sync Code not found in cloud. Please check the code.');
-    }
-
-    if (!this.validateSchemaCompatibility(remoteMeta)) {
-      const msg = typeof t === 'function'
-        ? t('sync.unsupportedSchemaVersion').replace('{schemaVersion}', String(remoteMeta.schemaVersion)).replace('{supportedVersion}', String(this.SCHEMA_VERSION))
-        : `This vault uses database schema v${remoteMeta.schemaVersion}, which is newer than your Secretary version supports (v${this.SCHEMA_VERSION}). Please update Secretary.`;
-      throw new Error(msg);
-    }
-
-    // 2. Verify master passphrase against remote canary
-    report(typeof t === 'function' ? t('sync.linkingVerifying') : 'Verifying sync code and master passphrase...', 50);
-    const check = await CryptoEngine.verifyPassphrase(passphrase, remoteMeta);
-    if (!check.valid || !check.key) {
-      throw new Error(typeof t === 'function' ? t('sync.incorrectPassphrase') : 'Incorrect master passphrase');
-    }
-
-    await this._openAccountData(remoteMeta, { linkedCode: cleanCode });
-    this.state.vaultMeta = remoteMeta;
-    this.state.masterKey = check.key;
-    this._previousKey = check.previousKey || null;
-    this.state.isUnlocked = true;
-    this.setActivePassphrase(passphrase);
-    this.setSyncCode(cleanCode);
-    this.state.engine = 'firebase';
-    this.state.status = this.STATUS.SYNCED;
-
-    await this._keepVaultMeta(remoteMeta);
-    if (typeof settings !== 'undefined' && settings) {
-      settings.vaultId = cleanCode;
-      settings.storageEngine = 'firebase';
-      if (typeof saveFolderSettingsDebounced === 'function') saveFolderSettingsDebounced();
-    }
-
-    // 3. Fetch all remote encrypted notes
-    report(typeof t === 'function' ? t('sync.linkingDownloading') : 'Downloading and decrypting notes...', 65);
-    const remoteNotes = await Promise.race([
-      bridge.getAllNotes(cleanCode),
-      new Promise<FirebaseNoteRecord[]>((_, reject) => setTimeout(() => reject(new Error(timeoutMsg)), 25000))
-    ]);
-    let linkedCount = 0;
-    if (Array.isArray(remoteNotes)) {
-      const total = remoteNotes.length;
-      for (let i = 0; i < total; i++) {
-        const rDoc = remoteNotes[i];
-        if (!rDoc || !rDoc.id) continue;
-        const cleanId = this._normalizeId(rDoc.id);
-        if (!this.validateSchemaCompatibility(rDoc)) {
-          console.warn(`[FirebaseSyncService] Skipping remote note ${cleanId}: requires newer schema v${rDoc.schemaVersion}`);
-          continue;
-        }
-        if (rDoc.deleted) {
-          this.state.localCache.set(cleanId, rDoc);
-          if (this.state.manifestCache) this.state.manifestCache.delete(cleanId);
-          try { await VaultIDBStorage.putNote(rDoc); } catch (e) {}
-        } else if (rDoc.ciphertext && rDoc.iv) {
-          try {
-            const dec = await this._open<Record<string, unknown>>('note-meta', cleanId, rDoc);
-            if (dec) {
-              const html = String(dec.contentHtml ?? dec.html ?? '');
-              const note: FirebaseNoteRecord = { ...dec, id: cleanId, contentHtml: html, html, updatedAt: rDoc.updatedAt, deleted: false };
-              this.state.localCache.set(cleanId, note);
-              this._updateManifestCache(cleanId, dec);
-              try { await VaultIDBStorage.putNote(note); } catch (e) {}
-              linkedCount++;
-            }
-          } catch (e) {
-            console.warn(`Failed to decrypt note ${cleanId}:`, e);
-          }
-        }
-        if (total > 0 && i % 3 === 0) {
-          const pct = Math.min(92, Math.round(65 + (i / total) * 25));
-          report(typeof t === 'function' ? t('sync.linkingDownloading') : 'Downloading and decrypting notes...', pct);
-        }
-      }
-    }
-
-    report(typeof t === 'function' ? t('sync.linkingFinalizing') : 'Finalizing synchronization...', 95);
-    // Persist manifest cache with timeout safeguard
-    try {
-      await Promise.race([
-        VaultIDBStorage.saveMeta('manifest_cache', Array.from(this.state.manifestCache.values())),
-        new Promise(resolve => setTimeout(resolve, 2000))
-      ]);
-    } catch (e) {}
-
-    // 4. Start real-time cloud listening safely
-    try {
-      this.listenRemoteVault();
-      await this.waitForDownload();
-    } catch (listenErr) {
-      console.warn('[FirebaseSyncService] listenRemoteVault non-blocking error:', listenErr);
-    }
-
-    const storageApi = _getGlobalScope().StorageAPI;
-    if (storageApi && typeof storageApi.setStorageEngine === 'function') {
-      storageApi.setStorageEngine('firebase');
-    }
-
-    this._notifyStatus('Linked to vault');
-    report(typeof t === 'function' ? t('sync.linkSuccess') : 'Device linked successfully! Encrypted notes synchronized.', 100);
-    return { linkedCount, syncCode: cleanCode };
-  },
-
   // ── Vault Setup & Unlock Lifecycle ──
   async loadPersistedVaultMeta(): Promise<FirebaseVaultMeta | null> {
     const owner = VaultIDBStorage.getAccount?.();
@@ -343,12 +176,19 @@ export const vaultPart = definePart({
 
     if (!vaultMeta && !this.state.vaultMeta) await this.loadPersistedVaultMeta();
     await this.ensureBridgeInitialized(config);
+    const isSignedOut = !this._authUid || this.state.isAnonymous;
+    const isLoginRefused = isSignedOut && !(await this._signInAgain(passphrase));
     await this._openAccountData();
     const foundMeta = vaultMeta || await this._findVaultMeta();
     if (!foundMeta) {
       throw new Error('No vault metadata found');
     }
-    const meta = this._withoutFinishedKey(foundMeta, await this._readOwnVaultMeta());
+    if (!this.validateSchemaCompatibility(foundMeta)) {
+      const versions = { schemaVersion: String(foundMeta.schemaVersion), supportedVersion: String(this.SCHEMA_VERSION) };
+      throw new Error(typeof t === 'function' ? t('sync.unsupportedSchemaVersion', versions) : `Unsupported database schema v${versions.schemaVersion}`);
+    }
+    const knownMeta = await this._readOwnVaultMeta();
+    const meta = this._withoutFinishedKey(foundMeta, knownMeta);
 
     const check = await CryptoEngine.verifyPassphrase(passphrase, meta);
     if (!check.valid || !check.key) {
@@ -362,6 +202,7 @@ export const vaultPart = definePart({
       return false;
     }
 
+    if (knownMeta && knownMeta.salt !== meta.salt && !isSignedOut) await this._signInAgain(passphrase);
     if (config) this.state.config = config;
     await this._keepVaultMeta(meta);
     this.state.isPassphraseChanged = false;
@@ -372,6 +213,9 @@ export const vaultPart = definePart({
     this.setActivePassphrase(passphrase);
     this.state.status = this.STATUS.SYNCED;
     this.state.lastError = null;
+    this._finishLoginChange(passphrase).catch(() => {});
+    // This device's copy stays usable: the passphrase was changed elsewhere, or the account was deleted
+    if (isLoginRefused) _getGlobalScope().noticeLoginRefused?.();
 
     // 1. Hydrate localCache with only recent notes from IndexedDB (bounded RAM usage)
     if (this.state.localCache.size === 0) {
@@ -518,6 +362,7 @@ export const vaultPart = definePart({
     newVaultMeta.appVersion = this.getCurrentVersion();
     this._saltBeingSaved = newVaultMeta.salt;
     try {
+      if (isInCloud) await this._keepOldLogin(oldPass);
       if (isInCloud) await this._replaceCloudVaultMeta(userId, newVaultMeta, vaultMeta.salt);
       this.state.vaultMeta = newVaultMeta;
       if (replaced) {
@@ -529,6 +374,7 @@ export const vaultPart = definePart({
     }
     this.setActivePassphrase(newPass);
     await this._keepVaultMeta(newVaultMeta);
+    if (!(await this._finishLoginChange(newPass))) _getGlobalScope().noticeLoginNotChanged?.();
     SyncBroadcastBus.broadcast('PASSPHRASE_CHANGED', { vaultMeta: newVaultMeta });
     try {
       if (await this.hasSavedPassphrase()) {

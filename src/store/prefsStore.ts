@@ -20,12 +20,13 @@ export const DEFAULT_PREFS_AI_PROVIDERS: PrefsAiProviderItem[] = [
   {
     id: 'lmstudio',
     name: 'LM Studio',
-    tag: 'Local • Fast Setup',
+    tag: 'Local • 100% Private',
     descKey: 'setupWizard.providerLmStudioDesc',
     linkUrl: 'https://lmstudio.ai',
     endpoint: 'http://127.0.0.1:1234/v1',
     model: 'qwen2.5-coder-7b-instruct',
     apiKey: 'lm-studio',
+    icon: '🖥️',
   },
   {
     id: 'ollama',
@@ -36,16 +37,18 @@ export const DEFAULT_PREFS_AI_PROVIDERS: PrefsAiProviderItem[] = [
     endpoint: 'http://127.0.0.1:11434/v1',
     model: 'llama3.1',
     apiKey: 'ollama',
+    icon: '🦙',
   },
   {
     id: 'openai',
     name: 'OpenAI',
-    tag: 'Cloud • GPT-4o',
+    tag: 'Cloud • GPT',
     descKey: 'setupWizard.providerOpenAiDesc',
     linkUrl: 'https://platform.openai.com/api-keys',
     endpoint: 'https://api.openai.com/v1',
-    model: 'gpt-4o',
+    model: 'gpt-6.1-terra',
     apiKey: '',
+    icon: '🟢',
   },
   {
     id: 'anthropic',
@@ -54,18 +57,20 @@ export const DEFAULT_PREFS_AI_PROVIDERS: PrefsAiProviderItem[] = [
     descKey: 'setupWizard.providerAnthropicDesc',
     linkUrl: 'https://console.anthropic.com/settings/keys',
     endpoint: 'https://api.anthropic.com/v1',
-    model: 'claude-3-5-sonnet-20241022',
+    model: 'claude-sonnet-5-6',
     apiKey: '',
+    icon: '🧠',
   },
   {
     id: 'google',
     name: 'Google Gemini',
-    tag: 'Cloud • Gemini 2.0',
+    tag: 'Cloud • Gemini',
     descKey: 'setupWizard.providerGoogleDesc',
     linkUrl: 'https://aistudio.google.com/app/apikey',
     endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-    model: 'gemini-2.0-flash-exp',
+    model: 'gemini-4-neon',
     apiKey: '',
+    icon: '✨',
   },
   {
     id: 'groq',
@@ -74,8 +79,9 @@ export const DEFAULT_PREFS_AI_PROVIDERS: PrefsAiProviderItem[] = [
     descKey: 'setupWizard.providerGroqDesc',
     linkUrl: 'https://console.groq.com/keys',
     endpoint: 'https://api.groq.com/openai/v1',
-    model: 'llama-3.3-70b-versatile',
+    model: 'openai/gpt-oss-120b',
     apiKey: '',
+    icon: '⚡',
   },
   {
     id: 'custom',
@@ -84,8 +90,9 @@ export const DEFAULT_PREFS_AI_PROVIDERS: PrefsAiProviderItem[] = [
     descKey: 'setupWizard.providerCustomDesc',
     linkUrl: 'https://openrouter.ai/keys',
     endpoint: 'https://openrouter.ai/api/v1',
-    model: 'openai/gpt-4o-mini',
+    model: 'openai/gpt-6.1-terra',
     apiKey: '',
+    icon: '🌐',
   },
 ];
 
@@ -117,6 +124,7 @@ let aiProviders: PrefsAiProviderItem[] = [...DEFAULT_PREFS_AI_PROVIDERS];
 let selectedAiProvider = 'custom';
 let calendarFeeds: CalendarFeedViewItem[] = [];
 let calendarGuideOpen = false;
+let calendarFeedsScrollRequest = 0;
 let calendarGuideTab: CalendarGuideTabId = 'outlook';
 let calendarPendingProposalsCount = 0;
 let calendarSyncTab: CalendarSyncTabId = 'feeds';
@@ -209,6 +217,12 @@ export function syncCalendarFeedsStore(
   if (typeof pendingCount === 'number') {
     calendarPendingProposalsCount = pendingCount;
   }
+  notify();
+}
+
+/** Brings the calendar feeds into view, further down in the schedule settings. */
+export function requestCalendarFeedsScrollStore(): void {
+  calendarFeedsScrollRequest += 1;
   notify();
 }
 
@@ -316,6 +330,7 @@ export function resetPrefsStore(): void {
   selectedAiProvider = 'custom';
   calendarFeeds = [];
   calendarGuideOpen = false;
+  calendarFeedsScrollRequest = 0;
   calendarGuideTab = 'outlook';
   calendarPendingProposalsCount = 0;
   notify();
@@ -354,6 +369,8 @@ export const useApiKeyRevision = (): number => prefsStore.useSelector(() => apiK
 export const useIsScanningModels = (): boolean => prefsStore.useSelector(() => isScanningModels);
 export const useAiSchema = (): string => prefsStore.useSelector(() => aiSchema);
 export const useBulkSummary = (): BulkSummaryState => prefsStore.useSelector(() => bulkSummary);
+/** Grows whenever the calendar feeds have to be brought into view; 0 if never. */
+export const useCalendarFeedsScrollRequest = (): number => prefsStore.useSelector(() => calendarFeedsScrollRequest);
 export const useCalendarSyncTab = (): CalendarSyncTabId => prefsStore.useSelector(() => calendarSyncTab);
 
 /** Null until the calendar sync service has reported. */

@@ -569,3 +569,27 @@ Opened via quick-create path (not the primary flow). Fields: Title, Date, Group,
 ### New Todo Modal (`#modal-new-todo`)
 
 Opened via `+ Todo` button in todo lanes. Fields: Title (used as filename), Description, Priority, Owner, Context. Creates a `.md` file immediately on "Save".
+
+
+---
+
+## 12. First Start: Setup Wizard & Guided Tour
+
+### Setup Wizard
+
+Opens in a new workspace folder, never in the demo. Two steps: profile (name, language, theme, accent) and working hours. The last step ends in "Enter Workspace", "Take Interactive Tour" or "Write your first note". Skipping, closing and `ESC` keep what was entered. Calendars and the AI assistant are connected later: in the planner's "…" menu ("Connect Calendar...") and in the AI chat, which explains it as long as no AI is connected.
+
+### Guided Tour
+
+Started from the wizard, the help button in the top bar or the preferences. The user first plans the block "Learn to use the Secretary" at the highlighted free time and opens its note, which explains the parts of the app and has two sentences to practise on. After that, each step highlights a button that starts something. Running the tour again moves the block; the note is written once and never overwritten.
+
+The texts take button and tab names from `src/services/tourLabels.ts`, so they match the screen in every language. Do not write a button's name into a translation.
+
+## 13. Accounts & Login in the Cloud Vault
+
+- **Logging in never asks for an invite code.** Only creating an account does, once. Someone who signs in with Google or an email link and has no vault yet is asked for the code then.
+- **A failed login never creates an account.** A mistyped email address shows an error.
+- **Without email, the code and the passphrase are the login**: the invite code in the managed vault, a generated vault ID in an own Firebase project. Settings show the code. Other ways to sign in are hidden for these accounts.
+- **A code belongs to one account.** Entering a used code when creating an account says so and points to logging in.
+- **Changing the passphrase changes this login as well.** If that is interrupted, it is completed at the next unlock on the same device.
+- **Vaults that only one device can open** (made before this login existed) are offered a login after unlocking, once per start, and always before logging off.

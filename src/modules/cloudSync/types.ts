@@ -258,7 +258,10 @@ export interface FirebaseBridgeApi {
   signInWithEmailLink?: (email: string, url: string) => Promise<FirebaseAuthUser | null>;
   signOut: () => Promise<void>;
   sendPasswordReset?: (email: string) => Promise<void>;
-  checkInviteCode?: (code: string) => Promise<{ valid?: boolean; reason?: string } | null>;
+  checkInviteCode?: (code: string) => Promise<{ valid?: boolean; reason?: string; owner?: string | null } | null>;
+  getMemberCode?: (userId: string) => Promise<string | null>;
+  setLoginPassword?: (password: string) => Promise<void>;
+  changeLoginPassword?: (email: string, oldPassword: string, newPassword: string) => Promise<void>;
   joinWithInvite?: (userId: string, code: string) => Promise<boolean>;
   listenVaultIndex?: (
     userId: string,
@@ -328,6 +331,8 @@ export interface FirebaseGlobalScope {
   handleSyncMessage?: (event: { data: Record<string, unknown> }) => Promise<void>;
   noticeDeletedCloudData?: (msg: string) => void;
   askForChangedPassphrase?: () => void;
+  noticeLoginNotChanged?: () => void;
+  noticeLoginRefused?: () => void;
   StorageAPI?: {
     flushPendingSaves?: () => Promise<void>;
     leaveVault?: () => Promise<void>;

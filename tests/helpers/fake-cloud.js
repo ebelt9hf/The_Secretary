@@ -9,6 +9,10 @@ export function createFakeCloud() {
     guests: 0,
     accounts: new Set(),
     isSignInRecent: true,
+    logins: new Map(), // email -> { uid, password }, for logins with a vault code
+    inviteCodes: new Set(),
+    inviteUses: new Map(), // code -> uid
+    members: new Map(), // uid -> code
     failing: new Set(), // names of bridge functions that do not work
     vault(uid) {
       if (!vaults.has(uid)) vaults.set(uid, { meta: null, notes: {}, docs: {}, assets: {} });
@@ -21,6 +25,20 @@ export function createFakeCloud() {
     return cloud.vault(uid);
   };
   const signIn = (uid) => { cloud.accounts.add(uid); cloud.user = { uid, email: `${uid}@example.com`, isAnonymous: false }; return cloud.user; };
+  const refuse = (code) => { throw Object.assign(new Error(code), { code }); };
+  const isVaultLogin = (email) => email.startsWith('vault-');
+  const openLogin = (email, password) => {
+    if (cloud.failing.has('signIn')) refuse('auth/network-request-failed');
+    const login = cloud.logins.get(email);
+    if (login?.password !== password) refuse('auth/invalid-credential');
+    cloud.user = { uid: login.uid, email, isAnonymous: false };
+    return cloud.user;
+  };
+  const addLogin = (uid, email, password) => {
+    if (cloud.logins.has(email)) refuse('auth/email-already-in-use');
+    cloud.logins.set(email, { uid, password });
+    return openLogin(email, password);
+  };
   const listen = (uid, onData, onError, read) => {
     try { onData(copy(read(own(uid, 'listen')))); } catch (e) { onError?.(e); }
     return () => {};
@@ -32,10 +50,28 @@ export function createFakeCloud() {
       if (!cloud.user) cloud.user = { uid: `guest-${++cloud.guests}`, isAnonymous: true };
       return cloud.user;
     },
-    signInWithEmail: async (email) => signIn(email.split('@')[0]),
-    signUpWithEmail: async (email) => signIn(email.split('@')[0]),
+    signInWithEmail: async (email, password) => (isVaultLogin(email) ? openLogin(email, password) : signIn(email.split('@')[0])),
+    signUpWithEmail: async (email, password) => (isVaultLogin(email) ? addLogin(`user-${cloud.logins.size + 1}`, email, password) : signIn(email.split('@')[0])),
     signOut: async () => { cloud.user = null; },
-    linkEmail: async () => { cloud.user = { ...cloud.user, isAnonymous: false }; return cloud.user; },
+    setLoginPassword: async (password) => { cloud.logins.get(cloud.user.email).password = password; },
+    changeLoginPassword: async (email, oldPassword, newPassword) => {
+      if (cloud.failing.has('changeLoginPassword')) refuse('auth/network-request-failed');
+      openLogin(email, oldPassword);
+      cloud.logins.get(email).password = newPassword;
+      if (cloud.failing.has('answer of changeLoginPassword')) refuse('auth/network-request-failed');
+    },
+    checkInviteCode: async (rawCode) => {
+      const code = rawCode.trim().toUpperCase().replace(/[\s_]+/g, '-');
+      return cloud.inviteCodes.has(code) ? { valid: true, owner: cloud.inviteUses.get(code) ?? null } : { valid: false, reason: 'not_found' };
+    },
+    getMemberCode: async (uid) => cloud.members.get(uid) ?? null,
+    joinWithInvite: async (uid, code) => {
+      if (!cloud.inviteUses.has(code)) cloud.inviteUses.set(code, uid);
+      if (cloud.inviteUses.get(code) !== uid) return false;
+      cloud.members.set(uid, code);
+      return true;
+    },
+    linkEmail: async (email, password) => { if (isVaultLogin(email)) return addLogin(cloud.user.uid, email, password); cloud.user = { ...cloud.user, isAnonymous: false }; return cloud.user; },
     getVaultMeta: async (uid) => copy(own(uid, 'getVaultMeta').meta),
     saveVaultMeta: async (uid, meta, knownSalt) => {
       const target = own(uid, 'saveVaultMeta');

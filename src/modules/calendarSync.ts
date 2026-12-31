@@ -1915,13 +1915,11 @@ Write-Host "✨ Sync complete!"
     },
 
     /**
-     * Shows the current status in the preferences and, while it is open, in the setup wizard.
+     * Shows the current status in the preferences.
      */
     updateExternalStatusUI(): void {
       if (typeof window === 'undefined') return;
       setCalendarExternalStatusStore(this.getExternalStatus());
-      const wiz = calWinRec().SetupWizardController as { isOpen?: boolean; render?: () => void } | undefined;
-      if (wiz?.isOpen) wiz.render?.();
       if (typeof updateExternalAgentPromptDisplay === 'function') {
         updateExternalAgentPromptDisplay();
       }

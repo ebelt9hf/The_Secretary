@@ -66,6 +66,7 @@ type DeletedCloudDataResult = "folder" | "browser" | "deleted" | "upload" | null
 
 interface FirebaseVaultState {
   isUnlocked?: boolean;
+  vaultMeta?: unknown;
   isPassphraseChanged?: boolean;
   engine?: string;
 }
@@ -106,12 +107,16 @@ interface CloudFirebaseSyncService {
   requiresInviteCode?: () => boolean;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
-  linkExistingVault: (
-    syncCode: string,
-    pass: string,
-    options?: Record<string, unknown>,
-    onProgress?: (message: string, percent?: number) => void
-  ) => Promise<void>;
+  signInWithVaultCode: (code: string, passphrase: string) => Promise<unknown>;
+  signUpWithVaultCode: (code: string, passphrase: string) => Promise<unknown>;
+  needsVaultLogin?: () => boolean;
+  addVaultLogin: (passphrase: string) => Promise<string>;
+  getActivePassphrase: () => Promise<string | null>;
+  isEtienneFirebase?: () => boolean;
+  getInviteCode?: () => string | null;
+  setInviteCode?: (code: string) => boolean;
+  checkInviteCode: (code: string) => Promise<'free' | 'used' | 'invalid'>;
+  needsInviteToCreate?: () => Promise<boolean>;
   signInWithGoogle: () => Promise<void>;
   sendSignInLink: (email: string) => Promise<void>;
   isSignInWithEmailLink?: (href: string) => boolean;
@@ -169,7 +174,7 @@ interface CloudStorageAPI {
   ) => Promise<void>;
   migrateToFirebase: (
     pass: string,
-    options?: { syncCode?: string | null },
+    options?: Record<string, unknown>,
     onProgress?: (step: MigrationProgressStep) => void
   ) => Promise<void>;
   hasUnsentEdits?: () => Promise<boolean>;
@@ -228,6 +233,10 @@ interface CloudAccountWindow {
   askForChangedPassphrase?: typeof askForChangedPassphrase;
   askAboutDeletedCloudData?: typeof askAboutDeletedCloudData;
   noticeDeletedCloudData?: (message: string) => void;
+  offerVaultLogin?: (options?: { isLoggingOff?: boolean }) => Promise<boolean>;
+  setUpVaultLoginUI?: () => Promise<boolean>;
+  noticeLoginNotChanged?: () => void;
+  noticeLoginRefused?: () => void;
   noticeKeyReplaced?: () => void;
   noticeOlderCloudVersion?: () => void;
   finalizeCloudSyncSessionUI?: typeof finalizeCloudSyncSessionUI;
@@ -308,7 +317,7 @@ declare function showChoiceDialog(
   choices: CloudChoiceOption[],
   options?: { title?: string; cancelLabel?: string }
 ): Promise<string | null>;
-declare function showAlertDialog(message: string): Promise<void>;
+declare function showAlertDialog(message: string, options?: { title?: string }): Promise<void>;
 declare function showConfirmDialog(
   message: string,
   options?: { confirmLabel?: string; cancelLabel?: string; isDanger?: boolean }
@@ -577,11 +586,30 @@ export async function askNewVaultPassphrase(): Promise<string | null> {
   return pass;
 }
 
+/** For accounts without a vault, which need an invite code to create one. Resolves to false if the user cancels. */
+async function askInviteCodeIfNeeded(onQuestion: (() => void) | null): Promise<boolean> {
+  const sync = cloudWin().FirebaseSyncService;
+  if (!(await sync.needsInviteToCreate?.())) return true;
+  onQuestion?.();
+  let code: string | null = '';
+  let message = t('sync.noVaultYet');
+  for (;;) {
+    code = await showPromptDialog(message, code, { okLabel: t('sync.verifyInviteBtn') });
+    if (code === null) return false;
+    const result = await sync.checkInviteCode(code);
+    if (result === 'free') {
+      sync.setInviteCode?.(code);
+      return true;
+    }
+    message = t(result === 'used' ? 'sync.inviteCodeUsed' : 'sync.invalidInviteCode');
+  }
+}
+
 /**
  * After signing in: unlocks the account's vault, or creates one only if the account has none. With
  * `canAsk`, a missing or wrong passphrase is asked for. Resolves to the passphrase used, or to null
  * if the user cancelled. If the vault was deleted from the cloud, the user decides about this device's
- * copy: only if they want it in the cloud again, the vault stays open. `onQuestion` is called before that.
+ * copy: only if they want it in the cloud again, the vault stays open. `onQuestion` is called before a question.
  */
 export async function openAccountVault(
   pass: string,
@@ -591,6 +619,7 @@ export async function openAccountVault(
   const cloudMeta = await sync.readAccountVaultMeta?.();
   const isDeleted = cloudMeta === null && Boolean(await sync.isCloudVaultDeleted?.());
   let activePass: string | null = pass;
+  if (cloudMeta === null && !isDeleted && !(await askInviteCodeIfNeeded(onQuestion))) return null;
   if (canAsk && activePass.length < 10 && !cloudMeta && !(await sync.loadPersistedVaultMeta())) {
     activePass = await askNewVaultPassphrase();
     if (!activePass) return null;
@@ -605,6 +634,7 @@ export async function openAccountVault(
   }
   if (!isUnlocked) {
     if (!canAsk) throw new Error(t('sync.incorrectPassphrase'));
+    onQuestion?.();
     activePass = await unlockVaultWithDialog(cloudMeta, Boolean(activePass));
     if (!activePass) return null;
   }
@@ -618,6 +648,49 @@ export async function openAccountVault(
   if (cloudMeta === null) await sync.publishVaultMeta();
   return activePass;
 }
+
+// ── Vaults that only the device that created them can open ──
+let _isLoginOffered = false;
+
+/**
+ * Such a vault gets a login, if the user wants. Offered once per start, and always before logging off, which
+ * would make the vault unreachable. Resolves to false if the user does not want to go on logging off.
+ */
+export async function offerVaultLogin({ isLoggingOff = false }: { isLoggingOff?: boolean } = {}): Promise<boolean> {
+  if (!cloudWin().FirebaseSyncService?.needsVaultLogin?.()) return true;
+  if (!isLoggingOff && (_isLoginOffered || !isMainWindow())) return true;
+  _isLoginOffered = true;
+  const choice = await showChoiceDialog(t('sync.addLoginText'), [
+    { value: 'add', label: t('sync.addLoginBtn') },
+    ...(isLoggingOff ? [{ value: 'logOff', label: t('sync.logOffWithoutLogin'), isDanger: true }] : []),
+  ], { title: t('sync.addLoginTitle'), cancelLabel: t(isLoggingOff ? 'editor.cancel' : 'sync.deletedLater') });
+  if (choice === 'add') return await setUpVaultLoginUI();
+  return choice === 'logOff';
+}
+cloudWin().offerVaultLogin = offerVaultLogin;
+
+/** Resolves to whether the vault now has a login. */
+export async function setUpVaultLoginUI(): Promise<boolean> {
+  const sync = cloudWin().FirebaseSyncService;
+  try {
+    const pass = (await sync.getActivePassphrase()) || (await unlockVaultWithDialog(sync.state.vaultMeta, false));
+    if (!pass) return false;
+    const code = await sync.addVaultLogin(pass);
+    updateCloudSyncUI();
+    await showAlertDialog(t('sync.loginAdded', { code }), { title: t('sync.addLoginTitle') });
+    return true;
+  } catch (e: unknown) {
+    console.error('Setting up the login failed:', e);
+    await showAlertDialog(`${t('sync.setupFailed')}: ${getErrorMessage(e)}`);
+    return false;
+  }
+}
+cloudWin().setUpVaultLoginUI = setUpVaultLoginUI;
+
+cloudWin().noticeLoginNotChanged = (): void => showToast(t('sync.loginNotChanged'), true);
+cloudWin().noticeLoginRefused = (): void => { if (isMainWindow()) showToast(t('sync.loginRefused'), true); };
+
+const isMainWindow = (): boolean => !_isFocusedMode && !document.body.matches('.secretary-window-standalone, .chat-window-mode');
 
 // ── Cloud data deleted on another device ──
 let _deletedCloudDataQuestion: Promise<DeletedCloudDataResult> | null = null;
@@ -634,8 +707,7 @@ cloudWin().askAboutDeletedCloudData = askAboutDeletedCloudData;
 
 /** While the app is used. Only the main window asks. */
 cloudWin().noticeDeletedCloudData = (message: string): void => {
-  const isMainWindow = !_isFocusedMode && !document.body.matches('.secretary-window-standalone, .chat-window-mode');
-  if (isMainWindow) askAboutDeletedCloudData();
+  if (isMainWindow()) askAboutDeletedCloudData();
   else showToast(message, true);
 };
 
@@ -855,10 +927,10 @@ export async function getFolderOfVault(): Promise<CloudFolderHandle | string | n
 
 /** Creates the vault from the open workspace. Other windows close first: they would go on saving into the folder. */
 async function moveWorkspaceToNewVault(
-  pass: string, syncCode: string, rememberPass: boolean, onProgress: (step: MigrationProgressStep) => void
+  pass: string, rememberPass: boolean, onProgress: (step: MigrationProgressStep) => void
 ): Promise<void> {
   const migrate = async (): Promise<void> => {
-    await cloudWin().StorageAPI.migrateToFirebase(pass, { syncCode: syncCode || null }, onProgress);
+    await cloudWin().StorageAPI.migrateToFirebase(pass, {}, onProgress);
     // Before new note windows are prepared, which unlock with it
     if (rememberPass) await (cloudWin().rememberPassphraseAfterSetup || rememberPassphraseAfterSetup)(pass);
   };
@@ -929,7 +1001,10 @@ export async function finalizeCloudSyncSessionUI({
 }
 cloudWin().finalizeCloudSyncSessionUI = finalizeCloudSyncSessionUI;
 
-/** Takes what the user entered in the setup dialog. `mode` is 'signin', 'signup', 'link' or 'guest'. */
+/**
+ * Takes what the user entered in the setup dialog. `mode` is 'signin' or 'signup' with an email
+ * address, 'link' or 'guest' to sign in or up with a vault code. `syncCode` is that code.
+ */
 export async function submitCloudSyncSetup({
   mode = 'signin',
   email: typedEmail = '',
@@ -974,17 +1049,20 @@ export async function submitCloudSyncSetup({
       }
     }
 
-    // Enforce invite code limit for Etienne Firebase
-    if (cloudWin().FirebaseSyncService?.requiresInviteCode?.()) {
+    // Only a new account needs an invite code
+    const isNewAccount = mode !== 'signin' && mode !== 'link';
+    if (isNewAccount && cloudWin().FirebaseSyncService?.requiresInviteCode?.()) {
       notify(typeof t === 'function' ? t('sync.inviteCodeRequired') : 'An invite code is required to use Etienne\'s Cloud Vault', true);
-      if (typeof setCloudSyncStep === 'function') setCloudSyncStep('invite');
+      if (typeof setCloudSyncStep === 'function') setCloudSyncStep('invite', { subMode: 'create' });
       return;
     }
 
     const email = typedEmail.trim();
     const authPass = accountPassword.trim();
     const pass = cloudWin().CryptoEngine?.cleanPassphrase ? cloudWin().CryptoEngine!.cleanPassphrase(passphrase) : passphrase.trim();
-    const syncCode = typedSyncCode.trim();
+    const isManaged = Boolean(cloudWin().FirebaseSyncService?.isEtienneFirebase?.());
+    // A new vault in this app's cloud has the invite code that was checked before
+    const vaultCode = (isNewAccount && isManaged && cloudWin().FirebaseSyncService?.getInviteCode?.()) || typedSyncCode.trim();
 
     if (isNotShownAgain && typeof settings !== 'undefined') {
       settings.disableCloudSyncPrompt = true;
@@ -1007,12 +1085,12 @@ export async function submitCloudSyncSetup({
       return;
     }
 
-    if (mode === 'link' && !syncCode) {
-      notify(typeof t === 'function' ? t('sync.syncCodeRequired') : 'Please enter a valid Sync Code', true);
+    if ((mode === 'link' || mode === 'guest') && !vaultCode) {
+      notify(t(isManaged ? 'sync.vaultCodeRequiredInvite' : 'sync.vaultCodeRequired'), true);
       return;
     }
 
-    if (mode === 'signin') {
+    if (mode === 'signin' || mode === 'link') {
       const progressDialog = typeof (cloudWin().showMigrationProgressDialog || showMigrationProgressDialog) === 'function' ? (cloudWin().showMigrationProgressDialog || showMigrationProgressDialog)(
         typeof t === 'function' ? t('sync.signInProgressTitle') : 'Sign In & Vault Synchronization',
         typeof t === 'function' ? t('sync.signInProgressAuthenticating') : 'Authenticating cloud account…'
@@ -1021,22 +1099,12 @@ export async function submitCloudSyncSetup({
       try {
         if (progressDialog) progressDialog.update(typeof t === 'function' ? t('sync.signInProgressAuthenticating') : 'Authenticating cloud account…', 20);
 
-        // 1. Authenticate with Firebase Email & Password
-        if (cloudWin().FirebaseSyncService?.signInWithEmail) {
-          try {
-            await cloudWin().FirebaseSyncService.signInWithEmail(email, authPass);
-          } catch (authErr: unknown) {
-            const errMsg = getErrorMessage(authErr) || getErrorCode(authErr) || String(authErr || '');
-            if ((errMsg.includes('user-not-found') || errMsg.includes('auth/invalid-credential')) && cloudWin().FirebaseSyncService?.signUpWithEmail) {
-              try {
-                await cloudWin().FirebaseSyncService.signUpWithEmail(email, authPass);
-              } catch {
-                throw authErr;
-              }
-            } else {
-              throw authErr;
-            }
-          }
+        // 1. Authenticate. Without an account, this fails: creating one is a choice of its own
+        if (mode === 'link') {
+          await cloudWin().FirebaseSyncService.signInWithVaultCode(vaultCode, pass);
+          if (isManaged) cloudWin().FirebaseSyncService.setInviteCode?.(vaultCode);
+        } else {
+          await cloudWin().FirebaseSyncService.signInWithEmail(email, authPass);
         }
 
         if (progressDialog) {
@@ -1044,7 +1112,9 @@ export async function submitCloudSyncSetup({
         }
 
         // 2. Unlock or initialize vault with Master Passphrase
-        if (!(await openAccountVault(pass, { onQuestion: () => progressDialog?.close() }))) return;
+        // The passphrase of a vault login was right, unless a change of it was interrupted
+        const openPass = await openAccountVault(pass, { canAsk: mode === 'link', onQuestion: () => progressDialog?.close() });
+        if (!openPass) return;
 
         if (progressDialog) {
           progressDialog.update(typeof t === 'function' ? t('sync.linkingFinalizing') : 'Finalizing synchronization…', 95);
@@ -1052,7 +1122,7 @@ export async function submitCloudSyncSetup({
 
         // 3. Bring the open folder's data along
         if (hasWorkspaceFolder()) progressDialog?.close(); // it would cover the question
-        if (!(await moveOpenWorkspaceToVault(pass))) return;
+        if (!(await moveOpenWorkspaceToVault(openPass))) return;
 
         if (typeof settings !== 'undefined' && settings) {
           settings.storageEngine = 'firebase';
@@ -1099,7 +1169,7 @@ export async function submitCloudSyncSetup({
 
       try {
         if (cloudWin().StorageAPI) {
-          await moveWorkspaceToNewVault(pass, syncCode, rememberPass, (prog) => {
+          await moveWorkspaceToNewVault(pass, rememberPass, (prog) => {
             progressDialog.update(prog.message, prog.percent);
           });
         }
@@ -1115,43 +1185,11 @@ export async function submitCloudSyncSetup({
         toastMessage: typeof t === 'function' ? t('sync.signUpSuccessToast') : 'Account created successfully! Vault initialized.',
         closeModalId: null
       });
-    } else if (mode === 'link') {
-      const progressDialog = typeof (cloudWin().showMigrationProgressDialog || showMigrationProgressDialog) === 'function' ? (cloudWin().showMigrationProgressDialog || showMigrationProgressDialog)(
-        typeof t === 'function' ? t('sync.linkingProgressTitle') : 'Linking Cloud Vault',
-        typeof t === 'function' ? t('sync.linkingConnecting') : 'Connecting to cloud vault…'
-      ) : null;
-
-      try {
-        // Linking switches to the vault. Stay on the open folder until its data is merged.
-        const isFolderInUse = hasWorkspaceFolder() && StorageAPI.getStorageEngine() !== 'firebase';
-        const stayOnFolder = isFolderInUse ? await StorageAPI.pauseListSaves() : null;
-        try {
-          await cloudWin().FirebaseSyncService.linkExistingVault(syncCode, pass, {}, (msg, pct) => {
-            if (progressDialog) progressDialog.update(msg, pct);
-          });
-        } finally {
-          stayOnFolder?.();
-        }
-        if (isFolderInUse) progressDialog?.close(); // it would cover the question
-        if ((isFolderInUse || isDemoOpen()) && !(await moveOpenWorkspaceToVault(pass))) return;
-        if (progressDialog) {
-          progressDialog.update(typeof t === 'function' ? t('sync.linkSuccess') : 'Device linked successfully! Encrypted notes synchronized.', 100);
-          await new Promise<void>(r => setTimeout(r, 180));
-          progressDialog.close();
-        }
-        await finalizeCloudSyncSessionUI({
-          pass,
-          rememberPass,
-          toastMessage: typeof t === 'function' ? t('sync.linkSuccess') : 'Device linked successfully! Encrypted notes synchronized.',
-          closeModalId: 'modal-cloud-sync-setup'
-        });
-      } finally {
-        if (progressDialog) progressDialog.close();
-      }
     } else {
-      // guest or legacy new mode
+      // Without email: the vault code and the passphrase are the login
       closeAppModal('modal-cloud-sync-setup');
       if (!(await confirmMovingFolderToVault())) return;
+      await cloudWin().FirebaseSyncService.signUpWithVaultCode(vaultCode, pass);
       const progressDialog = (cloudWin().showMigrationProgressDialog || showMigrationProgressDialog)(
         typeof t === 'function' ? t('sync.migrationProgressTitle') : 'Migrating to Cloud Vault…',
         typeof t === 'function' ? t('sync.migrationProgressCollecting') : 'Collecting local notes and documents…'
@@ -1159,7 +1197,7 @@ export async function submitCloudSyncSetup({
 
       try {
         if (cloudWin().StorageAPI) {
-          await moveWorkspaceToNewVault(pass, syncCode, rememberPass, (prog) => {
+          await moveWorkspaceToNewVault(pass, rememberPass, (prog) => {
             progressDialog.update(prog.message, prog.percent);
           });
         }
@@ -1185,14 +1223,22 @@ export async function submitCloudSyncSetup({
     console.error('[CloudSync] Setup failed:', err);
     const code = getErrorCode(err);
     const msg = getErrorMessage(err) || code || String(err || '');
+    const isNewVault = mode !== 'signin' && mode !== 'link';
+    // The dialog was closed for the progress
+    if (isNewVault && !isRegisteredModalActive('modal-cloud-sync-setup')) {
+      openAppModal('modal-cloud-sync-setup');
+      setCloudSyncStep('create', { tab: mode === 'signup' ? 'signup' : 'guest' });
+    }
     if (code === 'invite-used') {
-      setCloudSyncStep('invite', { subMode: 'connect' }); // the account exists by now
+      setCloudSyncStep('invite', { subMode: 'create' });
+    } else if (code === 'login-rejected') {
+      showCloudSyncDiagnosticError('loginRejected', msg);
+    } else if (code === 'code-used') {
+      showCloudSyncDiagnosticError('codeUsed', msg);
     } else if (code === 'vault-unreadable' || code === 'vault-not-saved') {
       showCloudSyncDiagnosticError('network', msg);
     } else if (msg.includes('passphrase') || msg.includes('decrypt') || msg.includes('Incorrect') || msg.includes('MAC') || msg.includes('cipher')) {
       showCloudSyncDiagnosticError('passphrase', msg);
-    } else if (msg.includes('sync-code') || msg.includes('Sync Code') || msg.includes('pairing') || msg.includes('Vault not found')) {
-      showCloudSyncDiagnosticError('syncCode', msg);
     } else if (msg.includes('network') || msg.includes('permission-denied') || msg.includes('offline') || msg.includes('database')) {
       showCloudSyncDiagnosticError('network', msg);
     } else {
@@ -1222,13 +1268,6 @@ export async function submitCloudSyncGoogle({
   isRemembered: rememberPass = false
 }: { passphrase?: string; isRemembered?: boolean } = {}): Promise<void> {
   clearCloudSyncDiagnosticError();
-  if (cloudWin().FirebaseSyncService?.requiresInviteCode?.()) {
-    if (typeof showToast === 'function') {
-      showToast(typeof t === 'function' ? t('sync.inviteCodeRequired') : 'An invite code is required to use Etienne\'s Cloud Vault', true);
-    }
-    if (typeof setCloudSyncStep === 'function') setCloudSyncStep('invite');
-    return;
-  }
   const typedPass = cloudWin().CryptoEngine?.cleanPassphrase ? cloudWin().CryptoEngine!.cleanPassphrase(passphrase) : passphrase.trim();
 
   try {
@@ -1251,13 +1290,6 @@ export async function submitCloudSyncMagicLink({
   email: typedEmail = '',
   passphrase: _passphrase = ''
 }: { email?: string; passphrase?: string } = {}): Promise<void> {
-  if (cloudWin().FirebaseSyncService?.requiresInviteCode?.()) {
-    if (typeof showToast === 'function') {
-      showToast(typeof t === 'function' ? t('sync.inviteCodeRequired') : 'An invite code is required to use Etienne\'s Cloud Vault', true);
-    }
-    if (typeof setCloudSyncStep === 'function') setCloudSyncStep('invite');
-    return;
-  }
   const email = typedEmail.trim();
 
   if (!email || !email.includes('@')) {
@@ -1315,6 +1347,7 @@ cloudWin().checkPendingEmailLinkAuth = checkPendingEmailLinkAuth;
 export async function handleLogOffUI(): Promise<boolean> {
   // Not by rootHandle: a vault has one as well
   const isDataSavedLocally = StorageAPI.getStorageEngine() !== 'firebase';
+  if (!isDataSavedLocally && !(await offerVaultLogin({ isLoggingOff: true }))) return false;
 
   if (hasRegisteredModalElement('modal-logoff-confirm')) {
     updateCloudDialog('logOff', { isFolderNoteVisible: Boolean(_getFolderThatStays()), isKeepCacheVisible: !isDataSavedLocally });
@@ -1729,6 +1762,7 @@ export async function submitCloudSyncUnlock({
     if (isRequested) return;
     await reloadListsFromVault();
     if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('sync.unlockedToast') : 'Vault unlocked');
+    await offerVaultLogin();
   } else {
     showUnlockError();
   }

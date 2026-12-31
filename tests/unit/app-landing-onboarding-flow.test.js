@@ -549,6 +549,18 @@ describe('Landing Screen Onboarding & Language Flow', () => {
       expect(cloudSyncRepository.get('isCustomConfigOpen')).toBe(false);
     });
 
+    it('takes people who have a vault from the start screen to the sign-in form', () => {
+      const openModalSpy = vi.fn();
+      const intentSpy = vi.fn();
+      globalThis.openModal = openModalSpy;
+      vi.stubGlobal('selectCloudSyncIntent', intentSpy);
+      act(() => document.getElementById('btn-landing-sign-in').click());
+      expect(openModalSpy).toHaveBeenCalledWith('modal-cloud-sync-setup');
+      expect(cloudSyncRepository.get('isCustomConfigOpen')).toBe(false);
+      expect(intentSpy).toHaveBeenCalledWith('connect');
+      vi.unstubAllGlobals();
+    });
+
     it('navigates back to welcome step when Escape is pressed on Step 2 and no modal is active', () => {
       act(() => showLandingStep('setup'));
       const card = document.getElementById('screen-connect-card');

@@ -1,15 +1,4 @@
-/**
- * 4-Point Unit Test Audit:
- * 1. Protected Behavior: Verifies TutorialOverlay renders the interactive spotlight popover,
- *    positions the focus ring around target elements, dispatches tutorial step actions, and renders
- *    the declarative Setup Wizard across Calendar Sync tabs, AI test connection badges, and completion summary.
- * 2. Regression Target: Catches missing __secretaryTutorialBridge registration, broken button wiring to
- *    TutorialController/SetupWizardController, missing custom-folder reset controls, or broken AI status badges.
- * 3. Coverage Overlap & Redundancy: Covers the React UI presentation layer replacing js/app-tutorial.js
- *    createElement/innerHTML builders; pure TutorialController/SetupWizardController logic stays covered in
- *    tests/unit/app-tutorial.test.js and tests/unit/app-calendar-sync.test.js.
- * 4. Production Code Footprint: Uses standard public React component exports and store reset helper only.
- */
+/** The tour's window: it points at the highlighted element and passes the buttons on to the controller. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
 import { render, act, cleanup } from '@testing-library/react';
@@ -17,74 +6,10 @@ import { TutorialOverlay } from '../../src/components/TutorialOverlay';
 import {
   registerTutorialTargetElement,
   resetTutorialStore,
-  setSetupWizardViewState,
   setTutorialOverlayState,
 } from '../../src/store/tutorialStore';
-import type { SetupWizardViewState } from '../../src/types/secretary';
 
-function buildWizardState(overrides: Partial<SetupWizardViewState> = {}): SetupWizardViewState {
-  return {
-    isOpen: true,
-    currentStep: 0,
-    stepTransitionKey: 1,
-    isTestingConnection: false,
-    testStatusMessage: '',
-    testStatusType: '',
-    isTestingCalendar: false,
-    calendarTestMessage: '',
-    calendarTestType: '',
-    languageOptions: [{ code: 'en', name: 'English', flag: '🇬🇧' }],
-    accentPresets: [{ color: '#4f46e5', name: 'Indigo' }],
-    providers: [
-      {
-        id: 'lmstudio',
-        name: 'LM Studio',
-        tag: 'Local • 100% Private',
-        descKey: 'setupWizard.providerLmStudioDesc',
-        linkUrl: 'https://lmstudio.ai',
-        endpoint: 'http://127.0.0.1:1234/v1',
-        model: 'qwen2.5-coder-7b-instruct',
-        apiKey: 'lm-studio',
-        icon: '🖥️',
-      },
-    ],
-    corporateCalendar: {
-      watchedName: 'Local Notes Folder',
-      watchedType: 'notes',
-      watchedMode: 'local',
-      watchedPath: '/Users/demo/Notes',
-      isWin: false,
-      localCmd: 'bash sync_local_calendar.sh',
-      linkedDisplay: 'none',
-      linkedText: '',
-      badgeText: '0 proposals',
-      badgeBg: 'var(--bg-tag)',
-      badgeColor: 'var(--text-muted)',
-    },
-    externalAgentNotice: 'Writing into Local Notes Folder',
-    externalAgentPrompt: 'Agent prompt instructions',
-    state: {
-      username: 'Alex',
-      language: 'en',
-      theme: 'system',
-      accent: '#4f46e5',
-      workStartTime: '08:30',
-      workEndTime: '18:30',
-      workingDays: [1, 2, 3, 4, 5],
-      defaultDuration: 30,
-      calendarFeedUrl: '',
-      activeCalendarGuideTab: 'outlook',
-      aiEnabled: true,
-      aiProvider: 'lmstudio',
-      aiEndpoint: 'http://127.0.0.1:1234/v1',
-      aiApiKey: 'lm-studio',
-      aiModel: 'qwen2.5-coder-7b-instruct',
-    },
-    ...overrides,
-  };
-}
-
-describe('React TutorialOverlay & SetupWizardModal', () => {
+describe('Tour window', () => {
   beforeEach(() => {
     resetTutorialStore();
     window.t = (k: string) => k;
@@ -96,19 +21,6 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
       scheduleIntroBlock: vi.fn(),
       openIntroBlock: vi.fn(),
     };
-    window.SetupWizardController = {
-      skip: vi.fn(),
-      next: vi.fn(),
-      prev: vi.fn(),
-      goToStep: vi.fn(),
-      finish: vi.fn(),
-      openCloudSignIn: vi.fn(),
-      selectCalendarGuide: vi.fn(),
-      openCalendarProviderPortal: vi.fn(),
-      resetWatchedFolderToDefault: vi.fn(),
-      testConnection: vi.fn(),
-      updateField: vi.fn(),
-    };
     render(React.createElement(TutorialOverlay));
   });
 
@@ -116,7 +28,6 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
     cleanup();
     resetTutorialStore();
     delete window.TutorialController;
-    delete window.SetupWizardController;
     delete window.t;
     vi.restoreAllMocks();
   });
@@ -146,7 +57,7 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
         steps: [
           { id: 'welcome', titleKey: 'tutorial.step1Title', textKey: 'tutorial.step1Text', selector: null, tab: null },
           { id: 'planner-tab', titleKey: 'tutorial.step2Title', textKey: 'tutorial.step2Text', selector: '#tab-planner', tab: 'planner' },
-          { id: 'create-block', titleKey: 'tutorial.createBlocTitle', textKey: 'tutorial.createBlocText', selector: null, tab: 'planner' },
+          { id: 'createBlock', titleKey: 'tutorial.createBlock.title', textKey: 'tutorial.createBlock.text', selector: null, tab: 'planner' },
         ],
       });
     });
@@ -168,7 +79,7 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
         steps: [
           { id: 'welcome', titleKey: 'tutorial.step1Title', textKey: 'tutorial.step1Text', selector: null, tab: null },
           { id: 'planner-tab', titleKey: 'tutorial.step2Title', textKey: 'tutorial.step2Text', selector: '#tab-planner', tab: 'planner' },
-          { id: 'create-block', titleKey: 'tutorial.createBlocTitle', textKey: 'tutorial.createBlocText', selector: null, tab: 'planner' },
+          { id: 'createBlock', titleKey: 'tutorial.createBlock.title', textKey: 'tutorial.createBlock.text', selector: null, tab: 'planner' },
         ],
       });
     });
@@ -181,64 +92,54 @@ describe('React TutorialOverlay & SetupWizardModal', () => {
     target.remove();
   });
 
-  it('renders Setup Wizard calendar guides, AI test badge states, and Step 4 completion actions declaratively', () => {
+  const showAt = (rect: { top: number; left: number; width: number; height: number }, opensMenu = false) => {
+    const target = document.createElement('button');
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(rect as DOMRect);
+    registerTutorialTargetElement('#target', target);
     act(() => {
-      setSetupWizardViewState(
-        buildWizardState({
-          currentStep: 2,
-          corporateCalendar: {
-            watchedName: 'My Custom Folder',
-            watchedType: 'custom',
-            watchedMode: 'local',
-            watchedPath: '/Custom/Notes',
-            isWin: false,
-            localCmd: 'bash custom.sh',
-            linkedDisplay: 'flex',
-            linkedText: 'My Custom Folder (2)',
-            badgeText: '2 active',
-            badgeBg: 'var(--accent)',
-            badgeColor: '#fff',
-          },
-          state: {
-            ...buildWizardState().state,
-            activeCalendarGuideTab: 'corporate',
-          },
-        })
-      );
+      setTutorialOverlayState({
+        isActive: true,
+        currentStep: 1,
+        positionTick: 1,
+        steps: [
+          { id: 'welcome', titleKey: 'a', textKey: 'b', selector: null, tab: null },
+          { id: 'x', titleKey: 'c', textKey: 'd', selector: '#target', tab: null, opensMenu },
+          { id: 'finish', titleKey: 'e', textKey: 'f', selector: null, tab: null },
+        ],
+      });
     });
+    return (document.querySelector('.tutorial-popover') as HTMLElement).style;
+  };
 
-    const overlay = document.getElementById('setup-wizard-overlay');
-    expect(overlay?.classList.contains('active')).toBe(true);
-    const resetBtn = document.getElementById('wizard-btn-reset-watched-folder');
-    expect(resetBtn).not.toBeNull();
-    resetBtn?.click();
-    expect(window.SetupWizardController?.resetWatchedFolderToDefault).toHaveBeenCalledTimes(1);
+  it('opens below a button, but in the corner when a menu opens there or the area is large', () => {
+    const button = { top: 20, left: 100, width: 120, height: 40 };
+    expect(showAt(button).top).toBe('72px');
+    const corner = `${window.innerHeight - 180 - 16}px`;
+    expect(showAt(button, true).top).toBe(corner);
+    expect(showAt({ ...button, top: window.innerHeight - 50 }, true).top).toBe('16px');
+    expect(showAt({ top: 0, left: 0, width: 700, height: window.innerHeight }).top).toBe(corner);
+  });
 
+  it('makes room in the corner when its button led to another screen', () => {
     act(() => {
-      setSetupWizardViewState(
-        buildWizardState({
-          currentStep: 3,
-          testStatusType: 'success',
-          testStatusMessage: 'Connected cleanly',
-        })
-      );
+      setTutorialOverlayState({
+        isActive: true,
+        currentStep: 0,
+        positionTick: 1,
+        steps: [{ id: 'calendar', titleKey: 'a', textKey: 'b', selector: '#gone', tab: null }],
+      });
     });
+    const popover = document.querySelector('.tutorial-popover') as HTMLElement;
+    expect(popover.className).not.toContain('centered');
+    expect(popover.style.right).toBe('16px');
+    expect(popover.style.bottom).toBe('16px');
+  });
 
-    const badge = document.body.querySelector('.setup-wizard-test-badge--success');
-    expect(badge?.textContent).toContain('Connected cleanly');
-
-    act(() => {
-      setSetupWizardViewState(
-        buildWizardState({
-          currentStep: 4,
-        })
-      );
-    });
-
-    const summaryCards = document.body.querySelectorAll('.setup-wizard-summary-card');
-    expect(summaryCards.length).toBe(4);
-    const startTourBtn = document.body.querySelector('.setup-wizard-btn-secondary') as HTMLButtonElement | null;
-    startTourBtn?.click();
-    expect(window.SetupWizardController?.finish).toHaveBeenCalledWith(true);
+  it('follows the highlighted part when the user scrolls', () => {
+    const rect = { top: 200, left: 100, width: 120, height: 40 };
+    showAt(rect);
+    rect.top = 120;
+    act(() => { document.body.dispatchEvent(new Event('scroll')); });
+    expect((document.querySelector('.tutorial-focus-ring') as HTMLElement).style.top).toBe('114px');
   });
 });

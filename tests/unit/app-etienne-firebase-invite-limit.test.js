@@ -31,8 +31,9 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
     localStorage.clear();
     globalThis.settings = {};
     window.FirebaseBridge = {
-      ensureAuth: async () => null,
-      checkInviteCode: async (code) => (code.trim().toUpperCase() === 'GOOD-CODE-1' ? { valid: true } : { valid: false, reason: 'not_found' }),
+      ensureAuth: async () => ({ uid: 'ben', isAnonymous: true }),
+      getVaultMeta: async () => null,
+      checkInviteCode: async (code) => (code.trim().toUpperCase().replaceAll(' ', '-') === 'GOOD-CODE-1' ? { valid: true } : { valid: false, reason: 'not_found' }),
     };
 
     document.body.innerHTML = '';
@@ -62,12 +63,23 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
     });
 
     it('knows no code itself: only the server decides', async () => {
-      const verify = (code) => window.FirebaseSyncService.verifyInviteCodeRemote(code);
-      expect(await verify('  good-code-1 ')).toBe(true);
-      for (const code of ['ETIENNE-BETA', 'SEC-INV-PRO99', 'ETN-VIP-2026', '']) expect(await verify(code)).toBe(false);
+      const check = (code) => window.FirebaseSyncService.checkInviteCode(code);
+      expect(await check('  good-code-1 ')).toBe('free');
+      for (const code of ['ETIENNE-BETA', 'SEC-INV-PRO99', 'ETN-VIP-2026', '']) expect(await check(code)).toBe('invalid');
       // Without an answer the code is neither right nor wrong
       window.FirebaseBridge.checkInviteCode = async () => ({ valid: false, error: new Error('offline') });
-      await expect(verify('GOOD-CODE-1')).rejects.toThrow();
+      await expect(check('GOOD-CODE-1')).rejects.toThrow();
+    });
+
+    it('tells a free code from one that already belongs to an account', async () => {
+      const check = () => window.FirebaseSyncService.checkInviteCode('GOOD-CODE-1');
+      window.FirebaseBridge.checkInviteCode = async () => ({ valid: true, owner: 'anna' });
+      expect(await check()).toBe('used');
+      // This account took it, but its vault was not created yet
+      window.FirebaseBridge.checkInviteCode = async () => ({ valid: true, owner: 'ben' });
+      expect(await check()).toBe('free');
+      window.FirebaseBridge.getVaultMeta = async () => ({ salt: 's' });
+      expect(await check()).toBe('used');
     });
 
     it('sets and retrieves valid invite code in localStorage and settings', () => {
@@ -108,17 +120,30 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
   });
 
   describe('UI Flow & Gating for Etienne Firebase', () => {
-    it('openManagedFirebaseSetupFromLanding routes to invite step when no invite code is present', () => {
+    it.each([null, 'GOOD-CODE-1'])('asks for the invite code only when an account is created (saved code: %s)', (code) => {
+      if (code) window.FirebaseSyncService.setInviteCode(code);
+      const shownStep = () => ['invite', 'intent', 'auth'].find((step) => document.getElementById(`sync-step-${step}`).style.display === 'block');
       act(() => window.openManagedFirebaseSetupFromLanding());
-      expect(document.getElementById('sync-step-invite').style.display).toBe('block');
-      expect(document.getElementById('sync-step-intent').style.display).toBe('none');
+      expect(shownStep()).toBe('intent');
+      act(() => window.selectCloudSyncIntent('connect'));
+      expect(shownStep()).toBe('auth');
+      act(() => window.navigateCloudSyncStepBack());
+      act(() => window.selectCloudSyncIntent('create'));
+      expect(shownStep()).toBe('invite');
+      act(() => window.navigateCloudSyncStepBack());
+      expect(shownStep()).toBe('intent');
+      act(() => window.openVaultSignInFromLanding());
+      expect(shownStep()).toBe('auth');
     });
 
-    it('openManagedFirebaseSetupFromLanding routes to intent step when valid invite code is present', () => {
-      window.FirebaseSyncService.setInviteCode('GOOD-CODE-1');
-      act(() => window.openManagedFirebaseSetupFromLanding());
-      expect(document.getElementById('sync-step-intent').style.display).toBe('block');
-      expect(document.getElementById('sync-step-invite').style.display).toBe('none');
+    it('says that a used code belongs to an account, so that its owner logs in', async () => {
+      window.FirebaseBridge.checkInviteCode = async () => ({ valid: true, owner: 'anna' });
+      act(() => window.selectCloudSyncIntent('create'));
+      fireEvent.change(document.getElementById('sync-invite-code-input'), { target: { value: 'GOOD-CODE-1' } });
+      globalThis.showToast = vi.fn();
+      await act(async () => fireEvent.click(document.getElementById('btn-submit-invite-code')));
+      expect(document.getElementById('sync-invite-error-text').textContent).toBe('sync.vaultCodeUsed');
+      expect(window.FirebaseSyncService.hasValidInviteCode()).toBe(false);
     });
 
     it('verifyAndApplyInviteCodeUI shows error alert and toast for invalid code', async () => {
@@ -136,10 +161,10 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
       expect(document.getElementById('sync-step-invite').style.display).toBe('block');
     });
 
-    it('verifyAndApplyInviteCodeUI unlocks vault and transitions to intent step for valid code', async () => {
+    it('verifyAndApplyInviteCodeUI unlocks vault and goes on to the new account, whose login is the code', async () => {
       act(() => window.setCloudSyncStep('invite'));
       const input = document.getElementById('sync-invite-code-input');
-      fireEvent.change(input, { target: { value: 'GOOD-CODE-1' } });
+      fireEvent.change(input, { target: { value: 'good code 1' } });
       const toastMock = vi.fn();
       globalThis.showToast = toastMock;
 
@@ -147,7 +172,10 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
 
       expect(window.FirebaseSyncService.hasValidInviteCode()).toBe(true);
       expect(toastMock).toHaveBeenCalledWith('sync.inviteCodeAccepted');
-      expect(document.getElementById('sync-step-intent').style.display).toBe('block');
+      expect(document.getElementById('sync-step-auth').style.display).toBe('block');
+      act(() => window.switchSyncSetupTab('guest'));
+      const code = document.getElementById('sync-setup-sync-code');
+      expect([code.value, code.readOnly]).toEqual(['GOOD-CODE-1', true]);
       expect(document.getElementById('sync-step-invite').style.display).toBe('none');
     });
 
@@ -189,12 +217,12 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
       expect(window.FirebaseSyncService.hasValidInviteCode()).toBe(true);
     });
 
-    it('submitCloudSyncSetup prevents authentication and redirects to invite step if code missing on Etienne Firebase', async () => {
+    it.each(['signup', 'guest'])('creates no account without an invite code (%s)', async (mode) => {
       const toastMock = vi.fn();
       globalThis.showToast = toastMock;
 
       // User somehow triggers submit without invite code on Etienne Firebase
-      await act(() => window.submitCloudSyncSetup({ mode: 'signin', email: 'test@example.com', accountPassword: 'password123', passphrase: 'a-very-long-master-passphrase' }));
+      await act(() => window.submitCloudSyncSetup({ mode, email: 'test@example.com', accountPassword: 'password123', passphrase: 'a-very-long-master-passphrase' }));
 
       expect(toastMock).toHaveBeenCalledWith('sync.inviteCodeRequired', true);
       expect(document.getElementById('sync-step-invite').style.display).toBe('block');

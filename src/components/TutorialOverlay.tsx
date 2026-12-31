@@ -2,16 +2,15 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
 import { resolveTutorialTargetRect, useTutorialStore } from '../store/tutorialStore';
+import { getTourLabels } from '../services/tourLabels';
 import { SetupWizardModal } from './SetupWizardModal';
 
 interface PopoverGeometry {
-  hasTarget: boolean;
   ringStyle: React.CSSProperties;
   popoverStyle: React.CSSProperties;
 }
 
 const DEFAULT_GEOMETRY: PopoverGeometry = {
-  hasTarget: false,
   ringStyle: { display: 'none' },
   popoverStyle: {},
 };
@@ -37,17 +36,22 @@ export function TutorialOverlay(): React.ReactElement | null {
     const rect = resolveTutorialTargetRect(step.selector);
 
     if (!rect) {
-      setGeometry(DEFAULT_GEOMETRY);
+      // The highlighted button may have led to another screen: the text makes room for it
+      setGeometry(step.selector ? { ...DEFAULT_GEOMETRY, popoverStyle: { right: '16px', bottom: '16px' } } : DEFAULT_GEOMETRY);
       return;
     }
 
     const padding = 6;
-    const targetHeight = Math.min(rect.height, Math.max(120, window.innerHeight * 0.45));
+    const isInCorner = step.opensMenu || rect.height > window.innerHeight * 0.5;
+    const targetHeight = Math.min(rect.height, window.innerHeight - rect.top - padding * 2);
     const popoverWidth = 340;
     const popoverHeight = popoverRef.current?.offsetHeight || 180;
 
     let top: number;
-    if (rect.top + targetHeight + popoverHeight + 20 < window.innerHeight) {
+    if (isInCorner) {
+      // Next to a large area there is no room, and next to a button its menu opens (upwards at the bottom of a phone)
+      top = rect.top > window.innerHeight / 2 ? 0 : window.innerHeight;
+    } else if (rect.top + targetHeight + popoverHeight + 20 < window.innerHeight) {
       top = rect.top + targetHeight + 12;
     } else if (rect.top - popoverHeight - 12 > 0) {
       top = rect.top - popoverHeight - 12;
@@ -55,12 +59,11 @@ export function TutorialOverlay(): React.ReactElement | null {
       top = Math.max(16, (window.innerHeight - popoverHeight) / 2);
     }
 
-    let left = rect.left + rect.width / 2 - popoverWidth / 2;
+    let left = isInCorner ? window.innerWidth : rect.left + rect.width / 2 - popoverWidth / 2;
     left = Math.max(16, Math.min(left, window.innerWidth - popoverWidth - 16));
     top = Math.max(16, Math.min(top, window.innerHeight - popoverHeight - 16));
 
     setGeometry({
-      hasTarget: true,
       ringStyle: {
         display: 'block',
         top: `${rect.top - padding}px`,
@@ -81,13 +84,25 @@ export function TutorialOverlay(): React.ReactElement | null {
 
   useEffect(() => {
     if (!tutorial.isActive) return;
+    // The highlighted part moves when the user scrolls, or uses the button it points at
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const measureAfterClick = (): void => {
+      clearTimeout(timer);
+      timer = setTimeout(measureGeometry, 250);
+    };
     window.addEventListener('resize', measureGeometry);
+    window.addEventListener('scroll', measureGeometry, true);
+    window.addEventListener('click', measureAfterClick, true);
     return () => {
+      clearTimeout(timer);
       window.removeEventListener('resize', measureGeometry);
+      window.removeEventListener('scroll', measureGeometry, true);
+      window.removeEventListener('click', measureAfterClick, true);
     };
   }, [tutorial.isActive, measureGeometry]);
 
   const ctrl = () => window.TutorialController;
+  const labels = getTourLabels(t);
   const totalSteps = tutorial.steps.length;
   const isFirst = tutorial.currentStep === 0;
   const isLast = totalSteps > 0 && tutorial.currentStep === totalSteps - 1;
@@ -101,15 +116,15 @@ export function TutorialOverlay(): React.ReactElement | null {
               <div className="tutorial-focus-ring" style={geometry.ringStyle} />
               <div
                 ref={popoverRef}
-                className={`tutorial-popover${!geometry.hasTarget ? ' tutorial-popover-centered' : ''}`}
-                style={geometry.hasTarget ? geometry.popoverStyle : undefined}
+                className={`tutorial-popover${step.selector ? '' : ' tutorial-popover-centered'}`}
+                style={geometry.popoverStyle}
                 role="dialog"
                 aria-modal={isLast || isFirst ? 'true' : undefined}
                 aria-labelledby="tutorial-popover-title"
               >
                 <div className="tutorial-popover-header">
                   <h4 id="tutorial-popover-title" className="tutorial-popover-title">
-                    {t(step.titleKey)}
+                    {t(step.titleKey, undefined, labels)}
                   </h4>
                   <button
                     type="button"
@@ -122,7 +137,7 @@ export function TutorialOverlay(): React.ReactElement | null {
                   </button>
                 </div>
 
-                <div className="tutorial-popover-body">{t(step.textKey)}</div>
+                <div className="tutorial-popover-body">{t(step.textKey, undefined, labels)}</div>
 
                 <div className="tutorial-popover-footer">
                   <div className="tutorial-dots-row">
@@ -155,7 +170,7 @@ export function TutorialOverlay(): React.ReactElement | null {
                       >
                         {t('tutorial.startBtn') || 'Start Tour'}
                       </button>
-                    ) : step.id === 'create-block' ? (
+                    ) : step.id === 'createBlock' ? (
                       <div className="tutorial-actions-right">
                         <button
                           type="button"
@@ -174,7 +189,7 @@ export function TutorialOverlay(): React.ReactElement | null {
                           {t('tutorial.scheduleBlockBtn')}
                         </button>
                       </div>
-                    ) : step.id === 'open-block' ? (
+                    ) : step.id === 'openBlock' ? (
                       <div className="tutorial-actions-right">
                         <button
                           type="button"

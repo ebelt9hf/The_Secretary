@@ -1,15 +1,18 @@
 import { bindLiveGlobals } from './liveGlobals';
 import { prefsAiStoreBridge } from '../store/prefsStore';
+import { navigateTab } from '../hooks/useAppUI';
 import { startScreenRepository } from '../store/ui/startScreenRepository';
 // Preferences screen: general, schedule, AI and calendar sync settings.
 // Replaces legacy `js/app-prefs.js`.
 import {
+  DEFAULT_PREFS_AI_PROVIDERS,
   getPasswordFieldInput,
   getPrefsPanelElement,
   patchPrefsForm,
   setActivePrefsTabStore,
   setCalendarGuideOpenStore,
   setCalendarGuideTabStore,
+  requestCalendarFeedsScrollStore,
   setCalendarSyncTabStore,
   setExternalAgentPromptStore,
   syncCalendarFeedsStore,
@@ -65,7 +68,6 @@ declare let plannerWorkingDays: number[];
 declare const rootHandle: { name?: string; path?: string } | null | undefined;
 declare const currentWorkspacePath: string | undefined;
 declare const SetupWizardController: {
-  providers?: PrefsAiProviderItem[];
   open: () => void;
 } | undefined;
 declare const StorageAPI: {
@@ -193,97 +195,10 @@ function prefsWorkingLanguageChanged(val: string): void {
 }
 winRec().prefsWorkingLanguageChanged = prefsWorkingLanguageChanged;
 
-const PREFS_AI_PROVIDERS: PrefsAiProviderItem[] = [
-  {
-    id: 'lmstudio',
-    name: 'LM Studio',
-    tag: 'Local • 100% Private',
-    descKey: 'setupWizard.providerLmStudioDesc',
-    linkUrl: 'https://lmstudio.ai',
-    endpoint: 'http://127.0.0.1:1234/v1',
-    model: 'qwen2.5-coder-7b-instruct',
-    apiKey: 'lm-studio',
-    icon: '🖥️'
-  },
-  {
-    id: 'ollama',
-    name: 'Ollama',
-    tag: 'Local • Open Source',
-    descKey: 'setupWizard.providerOllamaDesc',
-    linkUrl: 'https://ollama.com',
-    endpoint: 'http://127.0.0.1:11434/v1',
-    model: 'llama3.1',
-    apiKey: 'ollama',
-    icon: '🦙'
-  },
-  {
-    id: 'openai',
-    name: 'OpenAI',
-    tag: 'Cloud • GPT-4o',
-    descKey: 'setupWizard.providerOpenAiDesc',
-    linkUrl: 'https://platform.openai.com/api-keys',
-    endpoint: 'https://api.openai.com/v1',
-    model: 'gpt-4o',
-    apiKey: '',
-    icon: '🟢'
-  },
-  {
-    id: 'anthropic',
-    name: 'Anthropic',
-    tag: 'Cloud • Claude',
-    descKey: 'setupWizard.providerAnthropicDesc',
-    linkUrl: 'https://console.anthropic.com/settings/keys',
-    endpoint: 'https://api.anthropic.com/v1',
-    model: 'claude-3-5-sonnet-20241022',
-    apiKey: '',
-    icon: '🧠'
-  },
-  {
-    id: 'google',
-    name: 'Google Gemini',
-    tag: 'Cloud • Gemini 2.0',
-    descKey: 'setupWizard.providerGoogleDesc',
-    linkUrl: 'https://aistudio.google.com/app/apikey',
-    endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-    model: 'gemini-2.0-flash-exp',
-    apiKey: '',
-    icon: '✨'
-  },
-  {
-    id: 'groq',
-    name: 'Groq',
-    tag: 'Cloud • Ultra-Fast',
-    descKey: 'setupWizard.providerGroqDesc',
-    linkUrl: 'https://console.groq.com/keys',
-    endpoint: 'https://api.groq.com/openai/v1',
-    model: 'llama-3.3-70b-versatile',
-    apiKey: '',
-    icon: '⚡'
-  },
-  {
-    id: 'custom',
-    name: 'Custom / OpenRouter',
-    tag: 'Compatible API',
-    descKey: 'setupWizard.providerCustomDesc',
-    linkUrl: 'https://openrouter.ai/keys',
-    endpoint: 'https://openrouter.ai/api/v1',
-    model: 'openai/gpt-4o-mini',
-    apiKey: '',
-    icon: '🌐'
-  }
-];
-
-function getPrefsAiProviders(): PrefsAiProviderItem[] {
-  if (typeof SetupWizardController !== 'undefined' && Array.isArray(SetupWizardController.providers)) {
-    return SetupWizardController.providers;
-  }
-  return PREFS_AI_PROVIDERS;
-}
-
 function renderPrefsAiProviderCards(): void {
   const bridge = prefsAiStoreBridge;
   if (!bridge || typeof bridge.setProviders !== 'function') return;
-  const providers = getPrefsAiProviders();
+  const providers = DEFAULT_PREFS_AI_PROVIDERS;
   const currentProvider = (settings.ai && settings.ai.provider) || 'custom';
   bridge.setProviders(providers, currentProvider);
 }
@@ -294,8 +209,7 @@ function selectPrefsAiProvider(providerId: string): void {
   settings.ai.provider = providerId;
   patchPrefsForm({ aiProvider: providerId });
 
-  const providers = getPrefsAiProviders();
-  const found = providers.find(p => p.id === providerId);
+  const found = DEFAULT_PREFS_AI_PROVIDERS.find(p => p.id === providerId);
   if (found && prevProvider !== providerId) {
     if (found.endpoint) settings.ai.endpoint = found.endpoint;
     if (found.model) settings.ai.model = found.model;
@@ -313,8 +227,7 @@ function selectPrefsAiProvider(providerId: string): void {
 }
 
 function openAiProviderLink(providerId: string): void {
-  const providers = getPrefsAiProviders();
-  const found = providers.find(p => p.id === providerId);
+  const found = DEFAULT_PREFS_AI_PROVIDERS.find(p => p.id === providerId);
   if (found && found.linkUrl) {
     window.open(found.linkUrl, '_blank');
   }
@@ -766,6 +679,16 @@ async function copyExternalAgentPrompt(prompt = buildExternalAgentPrompt()): Pro
 }
 
 winRec().switchCalendarSyncTab = switchCalendarSyncTab;
+
+/** Shows where a calendar is connected, with the guide for Outlook, Google and Apple open. */
+function openCalendarSettings(): void {
+  navigateTab('prefs');
+  switchPrefsTab('schedule');
+  switchCalendarSyncTab('feeds');
+  toggleCalendarGuidePrefs(true);
+  requestCalendarFeedsScrollStore();
+}
+winRec().openCalendarSettings = openCalendarSettings;
 winRec().updateAiJsonSchemaDisplay = updateAiJsonSchemaDisplay;
 winRec().copyAiJsonSchema = copyAiJsonSchema;
 winRec().updateExternalAgentPromptDisplay = updateExternalAgentPromptDisplay;
@@ -946,8 +869,6 @@ export function installPrefsModule(): void {
     prefsUsernameChanged,
     prefsLanguageChanged,
     prefsWorkingLanguageChanged,
-    PREFS_AI_PROVIDERS,
-    getPrefsAiProviders,
     renderPrefsAiProviderCards,
     selectPrefsAiProvider,
     openAiProviderLink,

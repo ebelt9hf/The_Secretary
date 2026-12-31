@@ -666,6 +666,25 @@ button:focus-visible,
   margin-top: 0.15rem;
   align-items: stretch;
 }
+.landing-sign-in-link {
+  align-self: center;
+  background: transparent;
+  border: none;
+  color: var(--accent-text);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: var(--radius-xs);
+  transition: all var(--transition);
+}
+
+.landing-sign-in-link:hover {
+  background: var(--card-bg-alt);
+  color: var(--text);
+}
+
 .landing-storage-card {
   background: color-mix(in srgb, var(--text) 3%, var(--card-bg-alt));
   border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);

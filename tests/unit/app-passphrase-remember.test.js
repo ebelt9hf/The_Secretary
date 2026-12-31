@@ -89,7 +89,7 @@ describe('Passphrase Autofill & Remember Integration', () => {
       expect(form).not.toBeNull();
       expect(form.tagName.toLowerCase()).toBe('form');
 
-      const username = document.getElementById('sync-setup-username');
+      const username = document.getElementById('sync-setup-sync-code');
       expect(username).not.toBeNull();
       expect(username.getAttribute('autocomplete')).toBe('username');
 

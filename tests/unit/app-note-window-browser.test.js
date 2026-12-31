@@ -123,6 +123,27 @@ describe('Note Window in Browser Environment', () => {
     }).not.toThrow();
   });
 
+  it.each([
+    ['not in the demo', { isVirtual: true, name: 'Demo Workspace (Sandbox)' }, 0],
+    ['in a new folder', { name: 'New folder' }, 1],
+  ])('the setup wizard opens %s', async (_where, handle, times) => {
+    vi.useFakeTimers();
+    try {
+      window.rootHandle = handle;
+      window.settings = {};
+      window.SetupWizardController = { open: vi.fn() };
+      for (const name of ['ensureNoteStoragePaths', 'ensureTodosManifestFullyLoaded', 'hydrateMetadataFromManifestIncremental', 'indexCollaborativeData', 'migrateFavicons']) {
+        window[name] = vi.fn().mockResolvedValue(true);
+      }
+      window.queueBackgroundHydration();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(window.SetupWizardController.open).toHaveBeenCalledTimes(times);
+    } finally {
+      vi.useRealTimers();
+      delete window.SetupWizardController;
+    }
+  });
+
   it('applyHashState successfully mounts opener handle and opens note overlay', async () => {
     const mockRootHandle = {
       name: 'Demo Workspace',

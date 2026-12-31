@@ -15,6 +15,8 @@ import {
   linkWithPopup,
   linkWithCredential,
   EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
   unlink,
   getIdTokenResult,
   deleteUser
@@ -65,7 +67,8 @@ export const FirebaseBridge = {
 
   async ensureAuth() {
     if (!this.auth) return null;
-    if (this.currentUser) return this.currentUser;
+    // Firebase signs a device out itself, for example after a password change on another one
+    if (this.currentUser && this.auth.currentUser) return this.currentUser;
 
     return new Promise((resolve) => {
       const unsubscribe = onAuthStateChanged(this.auth, async (user) => {
@@ -172,6 +175,17 @@ export const FirebaseBridge = {
     await remove(ref(this.db, `users/${userId}`));
     await remove(ref(this.db, `members/${userId}`)).catch(() => {});
     return true;
+  },
+
+  /** Only right after signing in. */
+  async setLoginPassword(password) {
+    await updatePassword(this.getUser(), password);
+  },
+
+  async changeLoginPassword(email, oldPassword, newPassword) {
+    const { user } = await reauthenticateWithCredential(this.getUser(), EmailAuthProvider.credential(email, oldPassword));
+    await updatePassword(user, newPassword);
+    this.currentUser = user;
   },
 
   async sendPasswordReset(email) {
@@ -438,7 +452,8 @@ export const FirebaseBridge = {
         const val = snapshot.val();
         const isActive = val === true || (typeof val === 'object' && val !== null && val.active !== false) || (typeof val === 'string' && val.toLowerCase() === 'active');
         if (isActive) {
-          return { valid: true, code: normalized, data: val };
+          const owner = await Promise.race([get(ref(this.db, `invite_uses/${normalized}`)), timeoutPromise]);
+          return { valid: true, code: normalized, data: val, owner: owner.val() };
         }
       }
       return { valid: false, reason: 'not_found' };
@@ -459,6 +474,16 @@ export const FirebaseBridge = {
     await set(ref(this.db, `members/${userId}`), code).catch(() => {});
     const owner = await get(use).then((snapshot) => snapshot.val(), () => null);
     return owner === null || owner === userId;
+  },
+
+  /** The invite code that an account joined with, or null. */
+  async getMemberCode(userId, timeoutMs = 15000) {
+    if (!this.db || !userId) return null;
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('Network timeout reading the invite code')), timeoutMs);
+    });
+    const snapshot = await Promise.race([get(ref(this.db, `members/${userId}`)), timeoutPromise]);
+    return snapshot.val();
   },
 
   async getAllNotes(userId, timeoutMs = 25000) {
