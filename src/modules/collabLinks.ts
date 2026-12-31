@@ -1862,10 +1862,10 @@ async function updateCollaboratorInAllNotes(oldName: string, newName: string | n
           
           if (newName) {
             const regex = new RegExp(`@${oldNameRegexStr}(?![a-zA-Z0-9_])`, 'gi');
-            newText = newText.replace(regex, `@${newName}`);
+            newText = newText.replace(regex, () => `@${newName}`);
           } else {
             const regex = new RegExp(`@${oldNameRegexStr}(?![a-zA-Z0-9_])`, 'gi');
-            newText = newText.replace(regex, oldName);
+            newText = newText.replace(regex, () => oldName);
           }
           
           if (newText !== originalText) {

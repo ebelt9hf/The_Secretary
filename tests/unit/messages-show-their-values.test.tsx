@@ -4,11 +4,15 @@ import { render, act, cleanup } from '@testing-library/react';
 import { loadScriptsIntoGlobal } from '../helpers/load-globals.js';
 import { OmnibarModal } from '../../src/components/OmnibarUI';
 import { PlannerContextMenu } from '../../src/components/PlannerContextMenu';
+import { CollabOverlaysHost } from '../../src/components/collab/CollabOverlaysHost';
 import { PrefsPanel } from '../../src/components/prefs/PrefsPanel';
 import { resetOmnibarStore, setOmnibarSegmentedBarStore, syncOmnibarShellStore } from '../../src/store/omnibarStore';
 import { resetPlannerContextMenuStore } from '../../src/store/plannerContextMenuStore';
 import { prefsAiStoreBridge, resetPrefsStore } from '../../src/store/prefsStore';
 import { setPlannerEvents } from '../../src/store/domain/plannerDataStore';
+import { collabOverlaysStoreBridge, resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
+import { finalizeSaves } from '../../src/modules/fs';
+import { openMathFormulaEditor } from '../../src/modules/noteEditor/mathEditor';
 import { promptCancelOverlappingBlocs } from '../../src/modules/planner/outOfOffice';
 
 /**
@@ -28,6 +32,8 @@ describe('messages show their values', () => {
       'js/app-omnibar.js',
       'js/app-planner.js',
       'js/app-dailyreview.js',
+      'js/app-chat.js',
+      'js/app-fs.js',
     ]);
   });
 
@@ -44,6 +50,7 @@ describe('messages show their values', () => {
     resetOmnibarStore();
     resetPlannerContextMenuStore();
     resetPrefsStore();
+    resetCollabOverlaysStore();
     setPlannerEvents([]);
     vi.restoreAllMocks();
     document.body.innerHTML = '';
@@ -131,5 +138,81 @@ describe('messages show their values', () => {
     for (const chip of chips) expect(chip.title).toBe(`Set date to ${chip.textContent?.trim()}`);
     const time = document.querySelector('.omnibar-dt-time-pill') as HTMLElement;
     expect(time.title).toBe(`Set time to ${time.textContent?.trim()}`);
+  });
+
+  it('planner: what was undone, in the language of the app, also after a redo', () => {
+    g.appLanguage = 'de';
+    setPlannerEvents([call()]);
+    g.setPlannerEventDuration('call-1', 45);
+    g.undoPlannerAction();
+    expect(g.toast).toHaveBeenLastCalledWith('Rückgängig gemacht: Dauer ändern');
+    g.redoPlannerAction();
+    g.undoPlannerAction();
+    expect(g.toast).toHaveBeenLastCalledWith('Rückgängig gemacht: Dauer ändern');
+  });
+
+  it('workstream tags: the tag that a click removes', () => {
+    render(<CollabOverlaysHost />);
+    act(() => {
+      collabOverlaysStoreBridge.openAssignTagGroupModal({
+        topicName: 'API V2',
+        isEditMode: true,
+        initialTags: { group: 'Engineering', major: '', topic: '' },
+        getKnownTags: () => [],
+        evaluateSelection: () => ({
+          isAllEmpty: false,
+          isWildcardAll: false,
+          hierarchy: null,
+          notesCount: 0,
+          decisionsCount: 0,
+          tasksCount: 0,
+          totalCovered: 0,
+          previewNotes: [],
+          previewDecisions: [],
+          previewTasks: [],
+        }),
+        onSave: async () => true,
+      } as never);
+    });
+    const titles = [...document.querySelectorAll('#modal-assign-tag [title]')].map((el) => el.getAttribute('title'));
+    expect(titles).toContain('Click to remove Engineering');
+  });
+
+  it('chat: why copying failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Not allowed'));
+    g.AIChatController.messages = [{ role: 'assistant', content: 'Hello' }];
+    await g.AIChatController.copyMessageText(null, 0);
+    expect(g.toast).toHaveBeenLastCalledWith('Copy failed: Not allowed', true);
+  });
+
+  it('closing: why saving failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const write = Promise.reject(new Error('Disk full'));
+    g._activeWrites.add(write);
+    const update = vi.fn();
+    try {
+      await finalizeSaves({ update });
+    } finally {
+      g._activeWrites.delete(write);
+    }
+    expect(update).toHaveBeenCalledWith('Save failed: Disk full (1/1)', 100);
+  });
+
+  it('formula editor: the example keeps its braces', () => {
+    const editor = document.createElement('div');
+    document.body.appendChild(editor);
+    openMathFormulaEditor(null, editor);
+    const field = document.getElementById('math-editor-textarea') as HTMLTextAreaElement;
+    expect(field.placeholder).toContain('\\frac{a}{b}');
+  });
+
+  it('AI prompt: a note with formulas arrives unchanged', async () => {
+    vi.spyOn(g.LLMService, 'ensureReadyForCalls').mockReturnValue({});
+    const execute = vi.spyOn(g.LLMService, 'executeRequest').mockResolvedValue({ reply: '' });
+    await g.LLMService.generateNoteSummary({ title: 'Costs $& {content}', date: '2026-09-16' }, 'Energy: $$E = mc^2$$');
+    const prompt = (execute.mock.calls[0][0] as any).messages[1].content;
+    expect(prompt).toContain('Costs $& {content}');
+    expect(prompt).toContain('$$E = mc^2$$');
   });
 });

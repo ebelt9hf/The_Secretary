@@ -36,6 +36,7 @@ import { addPlannerEvents, setPlannerEvents, type EventDraft } from '../store/do
 import { addTodos } from '../store/domain/todosStore';
 import type { Draft } from '../types/draft';
 import { changeNote } from '../store/domain/notesStore';
+import { interpolate } from './i18n';
 
 interface LLMNoteRecord {
   readonly id?: string;
@@ -2254,10 +2255,7 @@ Mandatory JSON schema:
   "general_comment": "<p>The meeting aimed to discuss... <mark>The team expressed high satisfaction.</mark></p><ul><li>Review of outstanding tasks and actions</li><li>Evaluation of work progress</li></ul>"
 }`);
     const userPromptTemplate = (pack && pack.llm && pack.llm.activeNotePrompt) ? pack.llm.activeNotePrompt : `Here is the active note:\nTitle: {title}\nDate: {date}\nContent:\n{content}`;
-    const userPrompt = userPromptTemplate
-      .replace('{title}', safeNote.title || '')
-      .replace('{date}', safeNote.date || '')
-      .replace('{content}', trimmedNoteContent);
+    const userPrompt = interpolate(userPromptTemplate, { title: safeNote.title, date: safeNote.date, content: trimmedNoteContent });
 
     const extractedImages = await this.extractNoteImageUrls(safeNote, noteContent);
     let userMessageContent: LLMChatMessage['content'] = userPrompt;
@@ -2601,10 +2599,7 @@ ${seriesContext}
     const trimmedNoteContent = preparedNoteContent.slice(0, MAX_INPUT_CHARS);
     const startedAt = Date.now();
     const userPromptTemplate = (pack && pack.llm && pack.llm.activeNotePrompt) ? pack.llm.activeNotePrompt : `Here is the active note:\nTitle: {title}\nDate: {date}\nContent:\n{content}`;
-    const userPrompt = userPromptTemplate
-      .replace('{title}', (note && note.title) || '')
-      .replace('{date}', (note && note.date) || '')
-      .replace('{content}', trimmedNoteContent);
+    const userPrompt = interpolate(userPromptTemplate, { title: note?.title, date: note?.date, content: trimmedNoteContent });
 
     const extractedImages = await this.extractNoteImageUrls(note, noteContent);
     let userMessageContent: LLMChatMessage['content'] = userPrompt;
@@ -4024,7 +4019,7 @@ function stopActiveAiRequest(note: LLMNoteRecord | null | undefined = currentNot
   const activeRequest = getActiveAiRequest(note);
   if (!activeRequest || !activeRequest.controller) return;
 
-  activeRequest.thinkingMessage = llmText('llm.stopping', 'Stopping...');
+  activeRequest.thinkingMessage = llmText('chat.stopping', 'Stopping...');
   updateAiRequestControls(note);
   if (isSameAiNote(note)) {
     renderAiConversationLane(note);
@@ -8249,7 +8244,8 @@ function restoreOriginalImagesToProposal(originalHtml: string | null | undefined
     }
     if (chosenEntry) {
       usedImgs.add(chosenEntry.tag);
-      const replacedInner = figInner.replace(placeholderMatch[0], chosenEntry.tag);
+      const imageTag = chosenEntry.tag;
+      const replacedInner = figInner.replace(placeholderMatch[0], () => imageTag);
       return `<figure${figAttrs}>${replacedInner}</figure>`;
     }
     return figMatch;
@@ -8395,7 +8391,7 @@ function cleanRefactoredProposalHtml(html = '', currentUserName = '') {
   // Replace generic @User or @UserX placeholder mentions with the actual active username if set
   if (currentUserName && currentUserName.toLowerCase() !== 'me') {
     const userTag = `@${currentUserName.replace(/^@/, '')}`;
-    cleaned = cleaned.replace(/@User\b/gi, userTag);
+    cleaned = cleaned.replace(/@User\b/gi, () => userTag);
   }
 
   // Strip square bracketed urgency/importance tags (e.g. [Urgent], [High], [Medium], [Low], [ASAP], [Critical], [High Urgency], [Low Urgency])

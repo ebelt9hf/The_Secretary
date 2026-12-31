@@ -22,7 +22,7 @@ declare function t(key: string, params?: Record<string, unknown>): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function openTodoOverlay(todoId: string, opts?: Record<string, unknown>): Promise<void> | void;
 declare function savePlanner(): Promise<void>;
-declare function pushPlannerUndoState(desc?: string): void;
+declare function pushPlannerUndoState(desc: string): void;
 declare function setPlannerEventDuration(eventId: string, durationMins: number): void;
 declare function detectVideoCallUrl(evt: PlannerEventItem | null | undefined): string | null;
 
@@ -318,7 +318,7 @@ export function showPlannerEventContextMenu(e: MouseEvent, eventId: string): boo
       variant: 'danger',
       shortcut: '⌫',
       onSelect: () => {
-        pushPlannerUndoState('Delete event');
+        pushPlannerUndoState(t('planner.deleteEvent'));
         deletePlannerEvent(eventId);
       }
     });

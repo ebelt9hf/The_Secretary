@@ -69,6 +69,7 @@ export const batchProposalsPart = definePart({
     this.renderStep3ListBadges();
 
     const total = unreviewedNotes.length;
+    this.updateBatchProgress(0, total, 0, '');
 
     for (let i = 0; i < total; i++) {
       if (this.batchState.cancelled) break;

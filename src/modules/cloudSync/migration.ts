@@ -50,7 +50,7 @@ export const migrationPart = definePart({
       onProgress({
         stage: 'vault',
         percent: 20,
-        message: typeof t === 'function' ? t('sync.migrationProgressEncrypting') : 'Encrypting notes with AES-256-GCM…'
+        message: typeof t === 'function' ? t('sync.migrationProgressEncrypting', { current: 0, total: rawNotesList.length }) : 'Encrypting notes with AES-256-GCM…'
       });
     }
 
@@ -116,7 +116,9 @@ export const migrationPart = definePart({
             current: i + 1,
             total: totalNotes,
             percent: Math.min(70, pct),
-            message: (typeof t === 'function' ? t('sync.migrationProgressEncrypting') : 'Migrating notes…') + ` (${i + 1}/${totalNotes})`
+            message: typeof t === 'function'
+              ? t('sync.migrationProgressEncrypting', { current: i + 1, total: totalNotes })
+              : `Migrating notes… (${i + 1}/${totalNotes})`
           });
         }
         // Yield to event loop during large batch migrations

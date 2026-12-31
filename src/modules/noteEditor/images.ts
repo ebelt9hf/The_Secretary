@@ -154,7 +154,7 @@ export async function processAndExternalizeImages(html: string): Promise<string>
     }
 
     for (const item of replacements) {
-      updatedHtml = updatedHtml.replaceAll(item.fullTag, item.newTag);
+      updatedHtml = updatedHtml.replaceAll(item.fullTag, () => item.newTag);
     }
     return updatedHtml;
   } catch (e) {

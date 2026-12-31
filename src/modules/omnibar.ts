@@ -2792,7 +2792,7 @@ const OmnibarController = {
       
       // Append list item to note body
       if (mainHTML.includes('</ul>')) {
-        mainHTML = mainHTML.replace(/<\/ul>([^(<\/ul>)]*)$/, `${decisionItemHtml}</ul>$1`);
+        mainHTML = mainHTML.replace(/<\/ul>([^(<\/ul>)]*)$/, (_match, rest: string) => `${decisionItemHtml}</ul>${rest}`);
       } else {
         mainHTML += `\n<ul>${decisionItemHtml}</ul>`;
       }

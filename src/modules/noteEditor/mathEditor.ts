@@ -52,7 +52,8 @@ export function openMathFormulaEditor(targetNode: Element | null = null, editorE
   const modalTitle = typeof t === 'function' ? (t('editor.mathModalTitle') || 'LaTeX Formula') : 'LaTeX Formula';
   const typeInlineLabel = typeof t === 'function' ? (t('editor.mathTypeInline') || 'Inline ($...$)') : 'Inline ($...$)';
   const typeBlockLabel = typeof t === 'function' ? (t('editor.mathTypeBlock') || 'Display Block ($$...$$)') : 'Display Block ($$...$$)';
-  const placeholderText = typeof t === 'function' ? (t('editor.mathPlaceholder') || 'e.g. \\frac{a}{b}, x^2 + y^2 = z^2') : 'e.g. \\frac{a}{b}, x^2 + y^2 = z^2';
+  // The braces of the formula look like placeholders to t(), so it gets them back as values.
+  const placeholderText = typeof t === 'function' ? (t('editor.mathPlaceholder', { a: '{a}', b: '{b}' }) || 'e.g. \\frac{a}{b}, x^2 + y^2 = z^2') : 'e.g. \\frac{a}{b}, x^2 + y^2 = z^2';
   const insertLabel = _editingMathNode ? (typeof t === 'function' ? (t('editor.mathUpdate') || 'Update') : 'Update') : (typeof t === 'function' ? (t('editor.mathInsert') || 'Insert') : 'Insert');
   const cancelLabel = typeof t === 'function' ? (t('common.cancel') || 'Cancel') : 'Cancel';
   const previewLabel = typeof t === 'function' ? (t('editor.mathPreview') || 'Preview') : 'Preview';

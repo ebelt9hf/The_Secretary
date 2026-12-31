@@ -573,8 +573,7 @@ export function DailyReviewOverlay(): React.ReactElement {
                         id="dr-batch-progress-status"
                         style={{ fontWeight: 600, color: 'var(--text)' }}
                       >
-                        {view.batchProgressStatus ||
-                          t('dailyreview.batchProgress', 'Batch perfecting notes...')}
+                        {view.batchProgressStatus}
                       </span>
                       <button
                         type="button"
