@@ -1,5 +1,6 @@
 import React from 'react';
 import { getSupportedLanguages, useI18n } from '../../bridge/useI18n';
+import { isDesktopApp } from '../../services/platformGateway';
 import { useCloudSyncUiState } from '../../store/appChromeStore';
 import { openAppModal } from '../../store/modalStore';
 import { patchPrefsForm, useActivePrefsTab, usePrefsForm } from '../../store/prefsStore';
@@ -409,7 +410,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                   style={{
                     padding: '4px 10px',
                     fontSize: 'var(--font-size-small)',
-                    display: hasGoogle ? 'none' : 'inline-flex',
+                    display: hasGoogle || isDesktopApp() ? 'none' : 'inline-flex', // its window opens in the browser
                   }}
                 >
                   {t('sync.linkGoogleBtn', 'Link Google')}

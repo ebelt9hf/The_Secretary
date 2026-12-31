@@ -130,7 +130,6 @@ describe('CloudSyncModals & AccountModals React Modules', () => {
       syncCode: 'SEC-1',
       customConfigJson: '',
       isRemembered: false,
-      isNotShownAgain: false,
     }]]);
     expect(submitPasswordResetUI.mock.calls).toEqual([[{ email: 'reset@example.com' }]]);
     expect(submitLinkEmailUI.mock.calls).toEqual([[{ email: 'link@example.com', password: 'link-password' }]]);

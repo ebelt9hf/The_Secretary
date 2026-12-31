@@ -51,7 +51,8 @@ export interface CloudSetupDialogState extends DialogWithSecrets {
   isSubmitting: boolean;
   isRemembered: boolean;
   isPassphraseStorageAvailable: boolean;
-  isNotShownAgain: boolean;
+  /** The address that a login link was sent to. */
+  linkSentTo: string;
   /** For password managers. */
   username: string;
 }
@@ -82,7 +83,8 @@ export interface CloudSyncDialogsState {
 
 export type CloudSyncDialogName = keyof CloudSyncDialogsState;
 
-const DEFAULT_USERNAME = 'Secretary Vault';
+/** For password managers, while no account is known. */
+export const DEFAULT_USERNAME = 'Secretary Vault';
 
 export function createCloudSyncDialogsState(): CloudSyncDialogsState {
   return {
@@ -103,7 +105,7 @@ export function createCloudSyncDialogsState(): CloudSyncDialogsState {
       isSubmitting: false,
       isRemembered: false,
       isPassphraseStorageAvailable: true,
-      isNotShownAgain: false,
+      linkSentTo: '',
       username: DEFAULT_USERNAME,
     },
     unlock: {

@@ -20,6 +20,7 @@ export function CloudPasswordResetModal(): React.ReactElement {
         icon: <LockIcon size={18} />,
         title: t('sync.resetPasswordModalTitle', 'Reset Cloud Account Password'),
         titleI18n: 'sync.resetPasswordModalTitle',
+        titleStyle: { margin: 0 },
         onClose: () => closeAppModal('modal-cloud-password-reset'),
       }}
       description={t(

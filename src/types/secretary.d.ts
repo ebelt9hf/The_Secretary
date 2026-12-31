@@ -3775,11 +3775,11 @@ declare global {
       syncCode: string;
       customConfigJson: string;
       isRemembered: boolean;
-      isNotShownAgain: boolean;
     }) => void;
     switchSyncSetupTab?: (tab: string) => void;
-    submitCloudSyncGoogle?: (form: { passphrase: string; isRemembered: boolean }) => void;
-    submitCloudSyncMagicLink?: (form: { email: string; passphrase: string }) => void;
+    submitCloudSyncGoogle?: (form: { passphrase: string; isRemembered: boolean; isNewAccount: boolean }) => void;
+    setCloudSyncStep?: (step: string, options?: { tab?: 'signin' | 'signup' | 'link' | 'guest' }) => void;
+    submitCloudSyncMagicLink?: (form: { email: string }) => void;
     openPasswordResetFromSetupUI?: (email: string) => void;
     togglePassVisibility?: (inputId: string, btnEl?: HTMLElement | null) => void;
     regenerateSetupSyncCode?: () => void;

@@ -146,7 +146,7 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
       expect(window.FirebaseSyncService.hasValidInviteCode()).toBe(false);
     });
 
-    it('verifyAndApplyInviteCodeUI shows error alert and toast for invalid code', async () => {
+    it('verifyAndApplyInviteCodeUI shows an error for an invalid code', async () => {
       act(() => window.setCloudSyncStep('invite'));
       const input = document.getElementById('sync-invite-code-input');
       fireEvent.change(input, { target: { value: 'invalid-code-xyz' } });
@@ -157,7 +157,6 @@ describe('Etienne Firebase Invite Code Limit & Verification', () => {
 
       const alertEl = document.getElementById('sync-invite-error-alert');
       expect(alertEl.style.display).toBe('block');
-      expect(toastMock).toHaveBeenCalledWith('sync.invalidInviteCode', true);
       expect(document.getElementById('sync-step-invite').style.display).toBe('block');
     });
 

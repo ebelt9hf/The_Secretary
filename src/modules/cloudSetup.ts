@@ -311,13 +311,13 @@ gCloud._cloudSyncSubMode = 'connect';
 gCloud._cloudSyncCameFromConfig = false;
 
 export function clearCloudSyncDiagnosticError(): void {
-  updateCloudDialog('setup', { error: null });
+  updateCloudDialog('setup', { error: null, linkSentTo: '' });
 }
 winRec().clearCloudSyncDiagnosticError = clearCloudSyncDiagnosticError;
 
-/** @param {string} type 'auth', 'passphrase', 'loginRejected', 'codeUsed' or 'network' */
+/** @param {string} type A key of `ERROR_TEXTS` in CloudSyncSetupModal. Only 'other' and 'network' show `detail`. */
 export function showCloudSyncDiagnosticError(type: string, detail = ''): void {
-  updateCloudDialog('setup', { error: { type, detail } });
+  updateCloudDialog('setup', { error: { type, detail }, linkSentTo: '' });
 }
 winRec().showCloudSyncDiagnosticError = showCloudSyncDiagnosticError;
 
@@ -383,7 +383,6 @@ export async function verifyAndApplyInviteCodeUI({ inviteCode = '' }: { inviteCo
     if (result !== 'free') {
       const errorKey = result === 'used' ? 'sync.vaultCodeUsed' : 'sync.invalidInviteCode';
       updateCloudDialog('setup', { inviteCodeErrorKey: errorKey });
-      showToast?.(t(errorKey), true);
       return;
     }
 

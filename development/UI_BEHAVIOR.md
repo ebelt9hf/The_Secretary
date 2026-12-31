@@ -593,3 +593,8 @@ The texts take button and tab names from `src/services/tourLabels.ts`, so they m
 - **A code belongs to one account.** Entering a used code when creating an account says so and points to logging in.
 - **Changing the passphrase changes this login as well.** If that is interrupted, it is completed at the next unlock on the same device.
 - **Vaults that only one device can open** (made before this login existed) are offered a login after unlocking, once per start, and always before logging off.
+- **The login form asks only for what a login needs.** Password rules, strength and the warning about a lost passphrase belong to creating an account.
+- **A login problem is explained in the dialog, not in a message that disappears**, in the user's language and with the next step. If there already is an account, a button leads to the login and keeps what was typed. Closing Google's window is not an error.
+- **A new vault needs the confirmation that its passphrase is saved.** Changing the passphrase takes the confirmation back. A passphrase typed hidden while logging in is shown before it encrypts a new vault.
+- **A wrong passphrase after a correct login is asked for again**, without logging in anew.
+- **The desktop app does not offer Google or email links**, because both end in the browser. It says so, and how to log in instead.

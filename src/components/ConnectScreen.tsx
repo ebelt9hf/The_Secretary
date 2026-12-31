@@ -521,6 +521,18 @@ export function ConnectScreen(): React.ReactElement {
               <DownloadIcon size={15} />
               <span data-i18n="pwa.installApp">{t('pwa.installApp')}</span>
             </button>
+
+            <button
+              type="button"
+              className="landing-sign-in-link"
+              id="btn-landing-welcome-sign-in"
+              onClick={() => window.openVaultSignInFromLanding?.()}
+              title={t('landing.signInTooltip')}
+              data-i18n-title="landing.signInTooltip"
+              data-i18n="landing.signInLink"
+            >
+              {t('landing.signInLink')}
+            </button>
           </div>
 
           <div className="landing-kbd-hint">

@@ -78,7 +78,7 @@ describe('The setup dialog', () => {
     expect(visibleSteps()).toEqual([]);
     await act(async () => openModal('modal-cloud-sync-setup'));
     expect(visibleSteps()).toEqual(['intent']);
-    expect(byId('sync-active-backend-bar').style.display).toBe('flex');
+    expect(byId('sync-active-backend-bar').style.display).toBe('none'); // only for an own project
   });
 
   it('shows the form for an own project when it is asked for', async () => {
@@ -148,7 +148,6 @@ describe('Remembering the passphrase', () => {
     const box = byId('sync-unlock-remember-pass');
     expect(box.checked).toBe(isAvailable);
     expect(box.closest('label').style.display !== 'none').toBe(isAvailable);
-    expect(byId('btn-sync-unlock-save').style.display !== 'none').toBe(isAvailable);
   });
 });
 

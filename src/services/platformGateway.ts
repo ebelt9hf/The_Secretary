@@ -86,6 +86,10 @@ export function evaluateVaultPassphraseStrength(passphrase: string): {
   return getPlatformWindow()?.FirebaseSyncService?.evaluatePassphraseStrength?.(passphrase);
 }
 
+export function isDesktopApp(): boolean {
+  return Boolean(getPlatformWindow()?.AppBridge?.isElectron);
+}
+
 export function toggleWindowMaximizeIfElectron(): void {
   const bridge = getPlatformWindow()?.AppBridge;
   if (bridge?.isElectron) {
