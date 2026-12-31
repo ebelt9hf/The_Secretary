@@ -14,6 +14,8 @@
  *
  * Decoupled from normal application runtime execution to maintain clean separation of concerns.
  */
+import { duplicateKey, isDuplicateNote, redirectNoteLinks } from '../services/duplicateNotes';
+
 interface MigrationNoteEntry {
   readonly id: string;
   readonly path: string;
@@ -751,7 +753,7 @@ export const StorageMigration = {
   async reconcileLocalAndCloudVault(
     passphrase: string,
     strategy = 'merge_local_priority',
-    options: { backupDir?: string; [key: string]: unknown } = {},
+    options: { backupDir?: string; skipDuplicates?: boolean; [key: string]: unknown } = {},
     onProgress: MigrationProgressCallback | null = null,
   ): Promise<Record<string, unknown>> {
     const sync = typeof window !== 'undefined' ? smWin().FirebaseSyncService : undefined;
@@ -839,10 +841,14 @@ export const StorageMigration = {
     }
 
     const localNotesList = Array.from(localNoteMap.values());
+    const duplicates = options.skipDuplicates
+      ? await this._findNotesInVault(localNotesList, getLocalNoteContent, isLocalPriority)
+      : new Map<string, { id: string; path: string }>();
     for (const lNote of localNotesList) {
       const id = lNote.id;
+      if (duplicates.has(id)) continue;
       const remoteNote = await sync.getNote(id);
-      const localHtml = await getLocalNoteContent(lNote);
+      const localHtml = redirectNoteLinks(await getLocalNoteContent(lNote), duplicates);
       let parsed: MigrationParsedNote = {};
       if (localHtml && typeof parseNoteHTML === 'function') {
         try { parsed = parseNoteHTML(localHtml); } catch {}
@@ -892,7 +898,7 @@ export const StorageMigration = {
 
     // Reconcile Planner
     try {
-      const localPlanner = await readJSON<{ events?: Array<{ id?: string }> } | null>('planner.json', null);
+      const localPlanner = redirectNoteLinks(await readJSON<{ events?: Array<{ id?: string }> } | null>('planner.json', null), duplicates);
       const remotePlanner = await sync.getDoc<{ events?: Array<{ id?: string }> }>('planner', 'events');
       const localEvents = Array.isArray(localPlanner?.events) ? localPlanner.events : [];
       const remoteEvents = Array.isArray(remotePlanner?.events) ? remotePlanner.events : [];
@@ -917,7 +923,7 @@ export const StorageMigration = {
 
     // Reconcile Todos
     try {
-      const localTodos = await readJSON<Array<{ id?: string; text?: string }> | null>('todos/manifest.json', null);
+      const localTodos = redirectNoteLinks(await readJSON<Array<{ id?: string; text?: string }> | null>('todos/manifest.json', null), duplicates);
       const remoteTodos = await sync.getDoc<Array<{ id?: string; text?: string }>>('todos', 'manifest');
       const lTodos = Array.isArray(localTodos) ? localTodos : [];
       const rTodos = Array.isArray(remoteTodos) ? remoteTodos : [];
@@ -939,7 +945,7 @@ export const StorageMigration = {
 
     // Reconcile Colleagues
     try {
-      const localColleagues = await readJSON<{ colleagues?: Array<{ id?: string; name?: string }> } | Array<{ id?: string; name?: string }> | null>('colleagues.json', null);
+      const localColleagues = redirectNoteLinks(await readJSON<{ colleagues?: Array<{ id?: string; name?: string }> } | Array<{ id?: string; name?: string }> | null>('colleagues.json', null), duplicates);
       const remoteColleagues = await sync.getDoc<{ colleagues?: Array<{ id?: string; name?: string }> } | Array<{ id?: string; name?: string }>>('colleagues', 'database');
       const lColls = !Array.isArray(localColleagues) && Array.isArray(localColleagues?.colleagues)
         ? localColleagues.colleagues
@@ -971,7 +977,7 @@ export const StorageMigration = {
     // 6. Reconcile Topic Memories / Workstreams
     let localTopicData: MigrationTopicMemoriesData = { index: { topics: [] }, memories: [] };
     try {
-      localTopicData = storage?._collectTopicMemories ? await storage._collectTopicMemories(backupDir) : { index: { topics: [] }, memories: [] };
+      localTopicData = redirectNoteLinks(storage?._collectTopicMemories ? await storage._collectTopicMemories(backupDir) : { index: { topics: [] }, memories: [] }, duplicates);
       const remoteTopicIdx = await sync.getDoc<MigrationTopicIndex>('topic_memories', 'index');
 
       const localTopics = Array.isArray(localTopicData?.index?.topics) ? localTopicData.index.topics : [];
@@ -1058,7 +1064,11 @@ export const StorageMigration = {
     }
 
     const otherStores = await this._collectOtherStores();
-    await this._addOtherStoresToVault(otherStores);
+    await this._addOtherStoresToVault({ ...otherStores, chatHistory: redirectNoteLinks(otherStores.chatHistory, duplicates) });
+    if (duplicates.size > 0) {
+      const skipped = Object.fromEntries([...duplicates].map(([id, note]) => [sync._normalizeId(id), note.id]));
+      await sync.putDoc('migration', 'skipped_duplicates', { ...(await sync.getDoc<Record<string, string>>('migration', 'skipped_duplicates')), ...skipped });
+    }
 
     // Flush pending queue
     try {
@@ -1091,8 +1101,52 @@ export const StorageMigration = {
     return {
       success: true,
       strategy,
+      skippedDuplicates: duplicates.size,
       archive: archiveInfo
     };
+  },
+
+  /** The local notes that the vault has under another id, with the vault's note. */
+  async _findNotesInVault(
+    localNotes: readonly MigrationNoteEntry[],
+    readLocalNote: (note: MigrationNoteEntry) => Promise<string>,
+    isLocalPriority: boolean,
+  ): Promise<Map<string, { id: string; path: string }>> {
+    const duplicates = new Map<string, { id: string; path: string }>();
+    const sync = smWin().FirebaseSyncService;
+    if (!sync) return duplicates;
+    const localById = new Map(localNotes.map((note) => [sync._normalizeId(note.id), note]));
+    const vaultNotes = new Map<string, string[]>();
+    const vaultDates = new Set<string>();
+    for (const [id, note] of sync.state.manifestCache || []) {
+      if (note.deleted) continue;
+      const key = duplicateKey(note.title, note.date);
+      vaultNotes.set(key, [...(vaultNotes.get(key) || []), id]);
+      vaultDates.add(note.date || '');
+    }
+    for (const note of localNotes) {
+      if (note.date && !vaultDates.has(note.date)) continue;
+      const html = await readLocalNote(note);
+      if (!html) continue;
+      const parsed = parseNoteHTML(html);
+      const title = parsed.title || note.title || note.id;
+      const candidates = vaultNotes.get(duplicateKey(title, note.date || parsed.date)) || [];
+      if (candidates.length === 0 || (await sync.getNote(note.id))) continue; // the same id is not a duplicate, but another version
+      for (const id of candidates) {
+        const vaultNote = await sync.getNote(id);
+        const vaultHtml = vaultNote?.contentHtml || vaultNote?.html || '';
+        if (!vaultNote || !vaultHtml) continue;
+        // The merge is about to replace this one with the folder's version
+        const localVersion = localById.get(id);
+        if (isLocalPriority && localVersion && (await readLocalNote(localVersion)).trim() !== vaultHtml.trim()) continue;
+        const vaultParsed = parseNoteHTML(vaultHtml);
+        if (isDuplicateNote({ ...parsed, title }, { ...vaultParsed, title: vaultParsed.title || vaultNote.title })) {
+          duplicates.set(note.id, { id, path: vaultNote.path || `notes/${id}.html` });
+          break;
+        }
+      }
+    }
+    return duplicates;
   },
 
   async reconcileMigrationBackup(
@@ -1216,6 +1270,9 @@ export const StorageMigration = {
     const isDummy = (titleStr: string | undefined, id: string | undefined): boolean =>
       !titleStr || titleStr === id || titleStr === 'Untitled' || titleStr === 'Untitled Note' || /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(titleStr) || /^note[-_]/.test(titleStr);
 
+    // Notes that a merge left out, because the vault has them under another id
+    const skippedDuplicates = (await sync.getDoc<Record<string, string>>('migration', 'skipped_duplicates')) || {};
+
     const candidates = Array.from(noteMap.values());
     for (let i = 0; i < candidates.length; i++) {
       const item = candidates[i];
@@ -1224,6 +1281,7 @@ export const StorageMigration = {
       }
       const cleanId = sync._normalizeId(item.id || item.path);
       const vaultNote = await sync.getNote(cleanId);
+      if (!vaultNote && skippedDuplicates[cleanId] && (await sync.getNote(skippedDuplicates[cleanId]))) continue;
       const vaultHtml = vaultNote ? (vaultNote.contentHtml || vaultNote.html || '') : '';
       const backupHtml = await tryReadBackupHtml(item.path, item);
 

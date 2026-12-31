@@ -45,11 +45,13 @@ interface MigrationProgressStep {
 interface SyncConflictAnswer {
   cancelled: boolean;
   strategy?: string;
+  skipDuplicates?: boolean;
 }
 
 interface SyncConflictResolutionInput {
   strategy?: string;
   priority?: string;
+  skipDuplicates?: boolean;
 }
 
 interface SyncConflictInfo {
@@ -171,7 +173,7 @@ interface CloudStorageAPI {
     strategy: string,
     options?: Record<string, unknown>,
     onProgress?: (step: MigrationProgressStep) => void
-  ) => Promise<void>;
+  ) => Promise<{ skippedDuplicates?: number }>;
   migrateToFirebase: (
     pass: string,
     options?: Record<string, unknown>,
@@ -472,17 +474,18 @@ export function showSyncConflictModalUI(conflictInfo: SyncConflictInfo): Promise
     updateCloudDialog('conflict', {
       info: conflictInfo as unknown as StoreSyncConflictInfo,
       strategy: 'merge',
+      isSkippingDuplicates: false,
     });
     openAppModal('modal-sync-conflict-resolution');
   });
 }
 cloudWin().showSyncConflictModalUI = showSyncConflictModalUI;
 
-export function applySyncConflictResolutionUI({ strategy = 'merge', priority = 'local' }: SyncConflictResolutionInput = {}): void {
+export function applySyncConflictResolutionUI({ strategy = 'merge', priority = 'local', skipDuplicates = false }: SyncConflictResolutionInput = {}): void {
   const chosenStrategy = strategy === 'merge'
     ? (priority === 'remote' ? 'merge_remote_priority' : 'merge_local_priority')
     : strategy;
-  answerSyncConflict({ cancelled: false, strategy: chosenStrategy });
+  answerSyncConflict({ cancelled: false, strategy: chosenStrategy, skipDuplicates: skipDuplicates && strategy === 'merge' });
   closeAppModal('modal-sync-conflict-resolution');
 }
 cloudWin().applySyncConflictResolutionUI = applySyncConflictResolutionUI;
@@ -857,6 +860,9 @@ export async function confirmMovingFolderToVault(): Promise<boolean> {
   });
 }
 
+/** For the message after the merge. Another message would replace it. */
+let _skippedDuplicatesCount = 0;
+
 /**
  * After signing in or linking while a folder is open: merges its data into the vault and goes on
  * there, so that nothing disappears. Resolves to false if the user wants to stay on the folder.
@@ -882,11 +888,13 @@ export async function moveOpenWorkspaceToVault(pass: string): Promise<boolean> {
   if (!conflict?.hasConflict && !isFolderInUse) return true;
 
   let strategy = 'merge_local_priority';
+  let skipDuplicates = false;
   if (conflict?.hasConflict) {
     closeAppModal('modal-cloud-sync-setup');
     const resolution = await (cloudWin().showSyncConflictModalUI || showSyncConflictModalUI)(conflict);
     if (!resolution || resolution.cancelled) return false;
     strategy = resolution.strategy || 'merge_local_priority';
+    skipDuplicates = Boolean(resolution.skipDuplicates);
   } else {
     closeAppModal('modal-cloud-sync-setup');
     if (!(await confirmMovingFolderToVault())) {
@@ -895,9 +903,12 @@ export async function moveOpenWorkspaceToVault(pass: string): Promise<boolean> {
     }
   }
   const progressDialog = (cloudWin().showMigrationProgressDialog || showMigrationProgressDialog)(t('sync.reconcileProgressTitle'), t('sync.migrationProgressCollecting'));
-  const merge = (): Promise<void> => cloudWin().StorageAPI.reconcileLocalAndCloudVault(pass, strategy, {}, (prog) => {
-    progressDialog.update(prog.message, prog.percent);
-  });
+  const merge = async (): Promise<void> => {
+    const result = await cloudWin().StorageAPI.reconcileLocalAndCloudVault(pass, strategy, { skipDuplicates }, (prog) => {
+      progressDialog.update(prog.message, prog.percent);
+    });
+    _skippedDuplicatesCount = result?.skippedDuplicates || 0;
+  };
   try {
     if (hasWorkspaceFolder()) await changeWorkspaceStorage(merge);
     else await merge();
@@ -984,6 +995,10 @@ export async function finalizeCloudSyncSessionUI({
   if (typeof updateCloudSyncUI === 'function') updateCloudSyncUI();
   if (typeof renderBoard === 'function') renderBoard();
 
+  if (_skippedDuplicatesCount > 0) {
+    toastMessage = `${toastMessage} ${t('sync.duplicatesSkipped', { count: _skippedDuplicatesCount })}`.trim();
+    _skippedDuplicatesCount = 0;
+  }
   if (toastMessage) {
     if (typeof showToast === 'function') {
       showToast(toastMessage);

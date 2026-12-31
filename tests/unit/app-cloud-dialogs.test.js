@@ -190,11 +190,13 @@ describe('Closing a dialog that something waits for', () => {
     [['priority-remote'], 'merge_remote_priority'],
     [['strategy-radio-overwrite-cloud'], 'overwrite_cloud'],
     [['strategy-radio-overwrite-local'], 'overwrite_local'],
-  ])('with "Apply" passes on the choice (%s)', async (clicks, strategy) => {
+    [['sync-conflict-skip-duplicates'], 'merge_local_priority', true],
+    [['sync-conflict-skip-duplicates', 'strategy-radio-overwrite-cloud'], 'overwrite_cloud'],
+  ])('with "Apply" passes on the choice (%s)', async (clicks, strategy, skipDuplicates = false) => {
     let answer;
     await act(async () => { answer = showSyncConflictModalUI(conflict); });
     for (const id of clicks) fireEvent.click(byId(id));
     await act(async () => fireEvent.click(byId('btn-submit-sync-conflict')));
-    expect(await answer).toEqual({ cancelled: false, strategy });
+    expect(await answer).toEqual({ cancelled: false, strategy, skipDuplicates });
   });
 });
