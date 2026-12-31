@@ -148,13 +148,11 @@ export function PlannerContextMenu(): React.ReactElement | null {
               <div className="planner-ctx-group-title">{item.title}</div>
               <div className="planner-ctx-pill-row">
                 {item.durations.map((mins) => {
-                  const tooltip = item.tooltipTemplate
-                    ? item.tooltipTemplate.replace('{minutes}', String(mins))
-                    : t(
-                        'planner.setDurationMinutesTooltip',
-                        'Set block duration to {minutes} minutes',
-                        { minutes: mins },
-                      );
+                  const tooltip = t(
+                    'planner.setDurationMinutesTooltip',
+                    'Set block duration to {minutes} minutes',
+                    { minutes: mins },
+                  );
                   return (
                     <button
                       key={`${item.id}-${mins}`}

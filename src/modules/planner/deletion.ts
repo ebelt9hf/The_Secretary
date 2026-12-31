@@ -38,7 +38,7 @@ declare function saveManifest(opts?: Record<string, unknown>): Promise<void>;
 declare function closeNoteOverlay(opts?: unknown): Promise<void> | void;
 declare function pruneUnusedAutoCreatedColleagues(): boolean;
 declare function savePlanner(): Promise<void>;
-declare function pushPlannerUndoState(desc?: string): void;
+declare function pushPlannerUndoState(desc: string): void;
 
 // Every event left once a whole series is removed. In a call or work series, only prep linked to a removed event goes too.
 function _withoutPlannerSeries(recurrenceId: string): PlannerEventItem[] {
@@ -61,7 +61,7 @@ export async function deletePlannerSeries(recurrenceId: string): Promise<void> {
     : confirm(confirmMsg);
   if (!confirmed) return;
 
-  pushPlannerUndoState('Delete series');
+  pushPlannerUndoState(t('planner.undoDeleteSeries'));
   setPlannerEvents(_withoutPlannerSeries(recurrenceId));
   closePlannerSeriesModal();
   await savePlanner();

@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, act, cleanup } from '@testing-library/react';
 import { PlannerContextMenu } from '../../src/components/PlannerContextMenu';
+import { interpolate } from '../../src/modules/i18n';
 import {
   closePlannerContextMenuStore,
   openPlannerContextMenuStore,
@@ -38,7 +39,7 @@ describe('PlannerContextMenu React Component', () => {
         typeof fallbackOrVars === 'object' &&
         typeof fallbackOrVars.fallback === 'string'
       ) {
-        return fallbackOrVars.fallback;
+        return interpolate(fallbackOrVars.fallback, fallbackOrVars);
       }
       return key;
     };
@@ -71,7 +72,6 @@ describe('PlannerContextMenu React Component', () => {
             id: 'dur',
             title: 'Set Duration',
             durations: [15, 30, 60],
-            tooltipTemplate: 'Set block duration to {minutes} minutes',
             onSelectDuration,
           },
           { kind: 'separator', id: 'sep-1' },
@@ -133,7 +133,6 @@ describe('PlannerContextMenu React Component', () => {
             id: 'dur',
             title: 'Set Duration',
             durations: [15, 45],
-            tooltipTemplate: 'Set block duration to {minutes} minutes',
             onSelectDuration,
           },
         ],

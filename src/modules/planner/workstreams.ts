@@ -159,9 +159,9 @@ export function _detectPlannerEventWorkstreamChips(
       const ruleSummary = typeof formatSelectionGroupForTooltip === 'function'
         ? formatSelectionGroupForTooltip(wsDetail.matchedRule)
         : (typeof formatTagGroupSummary === 'function' ? formatTagGroupSummary(wsDetail.matchedRule) : '');
-      const template = (typeof t === 'function' && t('editor.workstreamMatchedSelectionGroup'))
-        || 'Matched by selection group: {group} (change tags to modify)';
-      tooltip = template.replace('{group}', ruleSummary || ws);
+      const group = ruleSummary || ws;
+      tooltip = (typeof t === 'function' && t('editor.workstreamMatchedSelectionGroup', { group }))
+        || `Matched by selection group: ${group} (change tags to modify)`;
     } else if (isAuto) {
       tooltip = (typeof t === 'function' && t('editor.workstreamDetectedTooltip'))
         || 'Workstream hit by tag selection';

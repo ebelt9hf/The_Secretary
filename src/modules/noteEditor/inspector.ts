@@ -288,7 +288,7 @@ export async function linkifyInspectorUnlinkedMention(notePath: string): Promise
       const regex = new RegExp(`(^|[^[\\w])(${escapeReg(currentNote.title)})(?=[^\\]\\w]|$)`, 'i');
       for (const tNode of textNodes) {
         if (tNode.nodeValue && regex.test(tNode.nodeValue)) {
-          tNode.nodeValue = tNode.nodeValue.replace(regex, `$1[[${currentNote.title}]]`);
+          tNode.nodeValue = tNode.nodeValue.replace(regex, (_match, before: string) => `${before}[[${currentNote.title}]]`);
           modified = true;
           break;
         }

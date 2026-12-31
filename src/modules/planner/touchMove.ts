@@ -14,7 +14,7 @@ declare const plannerEvents: PlannerEventItem[];
 declare let currentPlannerWeekStart: Date | null;
 declare let plannerDisplayDateOverride: string[] | null | undefined;
 declare function t(key: string): string;
-declare function pushPlannerUndoState(desc?: string): void;
+declare function pushPlannerUndoState(desc: string): void;
 
 const HOLD_MS = 400;
 const SLOP_PX = 10; // a finger is never quite still
@@ -204,7 +204,7 @@ function drop(): void {
     setTimeout(() => showPlannerEventContextMenu(menu, last.eventId), 0);
   } else if (last.box === 'delete') {
     returnToStart(last);
-    pushPlannerUndoState('Delete event');
+    pushPlannerUndoState(t('planner.deleteEvent'));
     void deletePlannerEvent(last.eventId);
   } else if (last.box === 'cancel' || !last.target) {
     returnToStart(last);

@@ -1464,7 +1464,7 @@ const AIChatController = {
       return true;
     } catch (err) {
       console.error('Could not copy message text', err);
-      toast(t('common.copyFailed') || 'Copy failed.', true);
+      toast(t('common.copyFailed', { message: err instanceof Error ? err.message : String(err) }) || 'Copy failed.', true);
       return false;
     }
   },
@@ -5014,7 +5014,7 @@ ${noteSection}`;
       toast(t('common.copied') || 'Copied to clipboard.');
     } catch (err) {
       console.error('Could not copy message text', err);
-      toast(t('common.copyFailed') || 'Copy failed.', true);
+      toast(t('common.copyFailed', { message: err instanceof Error ? err.message : String(err) }) || 'Copy failed.', true);
     }
   },
 

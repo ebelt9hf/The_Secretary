@@ -189,8 +189,8 @@ export const calendarStepPart = definePart({
     // Warn if the note date differs from block date and align it
     const noteEntry = (typeof manifest !== 'undefined' ? manifest : []).find(n => n.id === noteId);
     if (noteEntry && event.date && noteEntry.date !== event.date) {
-      const warningMsg = (t('dailyreview.assocModalDateWarning') || "The note's date will be updated to match the block date ({date}). Do you want to continue?")
-        .replace('{date}', event.date);
+      const warningMsg = t('dailyreview.assocModalDateWarning', { date: event.date })
+        || `The note's date will be updated to match the block date (${event.date}). Do you want to continue?`;
       const confirmed = await showConfirmDialog(warningMsg, {
         confirmLabel: t('dailyreview.assocModalConfirmBtn') || 'Associate note',
       });
@@ -212,7 +212,7 @@ export const calendarStepPart = definePart({
         await StorageAPI.writeNoteContent(noteEntry.path, updatedHTML);
         upsertManifest({ ...noteEntry, date: event.date, modified: new Date().toISOString() });
         await saveManifest({ force: true });
-        toast((t('dailyreview.assocModalDateAdjusted') || 'Note date updated to {date}.').replace('{date}', event.date));
+        toast(t('dailyreview.assocModalDateAdjusted', { date: event.date }) || `Note date updated to ${event.date}.`);
       } catch (err) {
         console.error('Failed to update note date:', err);
       }

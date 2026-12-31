@@ -13,7 +13,7 @@ declare function t(key: string, params?: Record<string, unknown>): string;
 declare function escH(s: string): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function savePlanner(): Promise<void>;
-declare function pushPlannerUndoState(desc?: string): void;
+declare function pushPlannerUndoState(desc: string): void;
 
 export let _plannerCloneState: { sourceEvent: PlannerEventItem; ghostEl: HTMLElement; durationMins: number; offsetY?: number } | null = null;  // { sourceEvent, ghostEl, durationMins } for clone-drag
 
@@ -29,7 +29,7 @@ function detachPlannerEventCopy(copy: EventDraft<PlannerEventItem>): void {
 export function duplicatePlannerEventById(id: string) {
   const evt = plannerEvents.find(e => e.id === id);
   if (!evt) return;
-  pushPlannerUndoState('Duplicate event');
+  pushPlannerUndoState(t('planner.quickDuplicate'));
   const clone = JSON.parse(JSON.stringify(evt)) as EventDraft<PlannerEventItem>;
   clone.id = 'evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
   detachPlannerEventCopy(clone);
@@ -41,7 +41,7 @@ export function duplicatePlannerEventById(id: string) {
   addPlannerEvents(clone);
   savePlanner();
   renderPlanner();
-  toast(t('planner.quickDuplicate') || 'Event duplicated');
+  toast(t('planner.eventDuplicated') || 'Event duplicated');
 }
 plWin().duplicatePlannerEventById = duplicatePlannerEventById;
 

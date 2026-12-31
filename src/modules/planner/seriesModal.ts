@@ -620,8 +620,8 @@ export async function savePlannerSeriesFromModal(recurrenceId: string, values: P
   }
   renderPlanner();
 
-  const toastMsg = (t('planner.seriesUpdatedToast') || 'Recurring series updated across {count} session(s)')
-    .replace('{count}', String(updatedCount));
+  const toastMsg = t('planner.seriesUpdatedToast', { count: updatedCount })
+    || `Recurring series updated across ${updatedCount} session(s)`;
   toast(toastMsg);
 }
 plWin().savePlannerSeriesFromModal = savePlannerSeriesFromModal;

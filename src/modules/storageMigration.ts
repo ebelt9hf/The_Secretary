@@ -543,7 +543,7 @@ export const StorageMigration = {
       onProgress({
         stage: 'encrypting',
         percent: 15,
-        message: typeof t === 'function' ? t('sync.migrationProgressEncrypting') : 'Encrypting notes with AES-256-GCM…'
+        message: typeof t === 'function' ? t('sync.migrationProgressEncrypting', { current: 0, total: notesToMigrate.length }) : 'Encrypting notes with AES-256-GCM…'
       });
     }
 

@@ -69,6 +69,7 @@ export const batchProposalsPart = definePart({
     this.renderStep3ListBadges();
 
     const total = unreviewedNotes.length;
+    this.updateBatchProgress(0, total, 0, '');
 
     for (let i = 0; i < total; i++) {
       if (this.batchState.cancelled) break;
@@ -207,8 +208,9 @@ export const batchProposalsPart = definePart({
   updateBatchProgress(currentIndex: number, totalCount: number, stepPct: number, statusText: string): void {
     const total = Math.max(1, totalCount || 1);
     const overallPct = Math.min(100, Math.round(((currentIndex + (Math.max(0, Math.min(100, stepPct || 0)) / 100)) / total) * 100));
-    const template = (typeof t === 'function' && t('dailyreview.batchProgress')) || 'Converting notes to Perfect Notes... ({current}/{total})';
-    const countStr = template.replace('{current}', String(Math.min(currentIndex + 1, total))).replace('{total}', String(total));
+    const current = Math.min(currentIndex + 1, total);
+    const countStr = (typeof t === 'function' && t('dailyreview.batchProgress', { current, total }))
+      || `Converting notes to Perfect Notes... (${current}/${total})`;
     this.setView({
       batchProgressPercent: overallPct,
       batchProgressStatus: statusText ? `${countStr} — ${statusText}` : countStr

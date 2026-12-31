@@ -16,7 +16,7 @@ declare function formatLocalDateValue(date: Date): string;
 declare function parseLocalDateValue(dateStr: string): Date | null;
 declare function cleanTaskTitleText(title: string): string;
 declare function savePlanner(): Promise<void>;
-declare function pushPlannerUndoState(desc?: string): void;
+declare function pushPlannerUndoState(desc: string): void;
 declare function recordPlannerSeriesMoveException(evt: PlannerEventItem | null | undefined, prevDate: string, newDate: string): void;
 
 // Add off-hours dim zones and unplanned-time indicators for each day column
@@ -214,7 +214,7 @@ export function movePlannerEventTo(eventId: string | undefined, dateStr: string,
   const prevDate = evt.date;
   const prevStartMin = timeToMinutes(evt.startTime);
 
-  pushPlannerUndoState('Reschedule event');
+  pushPlannerUndoState(t('planner.undoMove'));
 
   changePlannerEvent(evt, { date: dateStr, startTime: minutesToTime(startMin), endTime: newEndTimeStr });
 
