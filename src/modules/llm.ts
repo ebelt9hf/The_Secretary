@@ -36,6 +36,7 @@ import { addPlannerEvents, setPlannerEvents, type EventDraft } from '../store/do
 import { addTodos } from '../store/domain/todosStore';
 import type { Draft } from '../types/draft';
 import { changeNote } from '../store/domain/notesStore';
+import { interpolate } from './i18n';
 
 interface LLMNoteRecord {
   readonly id?: string;
@@ -148,8 +149,9 @@ interface LLMChatMessage {
 interface LLMFormattedPayload {
   model: string;
   messages: Array<{ role: string; content: unknown }>;
-  temperature: number;
+  temperature?: number;
   max_tokens?: number;
+  max_completion_tokens?: number;
   system?: string;
   reasoning?: { effort: string };
 }
@@ -550,7 +552,7 @@ async function scanLocalModelsFromUI(form: AiConnectionFormValues = {}): Promise
       if (aiBridge && typeof aiBridge.setDiscoveredModels === 'function') {
         aiBridge.setDiscoveredModels(res.models);
       }
-      if (typeof toast === 'function') toast((t('setupWizard.modelsDiscovered') || 'Discovered {n} models.').replace('{n}', String(res.models.length)));
+      if (typeof toast === 'function') toast(t('setupWizard.modelsDiscovered', { n: res.models.length }) || `Discovered ${res.models.length} models.`);
     }
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err || '');
@@ -725,7 +727,7 @@ const _defaultLLMService = {
         headers['x-api-key'] = apiKey;
       }
       headers['anthropic-version'] = '2023-06-01';
-      headers['dangerously-allow-developer-user-headers'] = 'true';
+      headers['anthropic-dangerous-direct-browser-access'] = 'true'; // without it, the browser blocks the reply
     } else {
       if (apiKey) {
         headers['Authorization'] = `Bearer ${apiKey}`;
@@ -830,9 +832,8 @@ const _defaultLLMService = {
     if (isAnthropic) {
       const payload: LLMFormattedPayload = {
         model,
-        messages: finalMessages,
-        temperature: temperature !== undefined ? temperature : 0.7,
-        max_tokens: maxTokens || 4000
+        messages: finalMessages, // no temperature: current Claude models refuse it
+        max_tokens: maxTokens || 16000 // includes the model's thinking
       };
       if (systemContent) {
         payload.system = systemContent;
@@ -848,11 +849,14 @@ const _defaultLLMService = {
 
       const payload: LLMFormattedPayload = {
         model,
-        messages: standardMessages,
-        temperature: temperature !== undefined ? temperature : 0.7
+        messages: standardMessages
       };
-      if (maxTokens) {
-        payload.max_tokens = maxTokens;
+      if (String(provider || '').toLowerCase() === 'openai') {
+        // Current OpenAI models refuse temperature and max_tokens
+        if (maxTokens) payload.max_completion_tokens = maxTokens;
+      } else {
+        payload.temperature = temperature !== undefined ? temperature : 0.7;
+        if (maxTokens) payload.max_tokens = maxTokens;
       }
       return payload;
     }
@@ -2251,10 +2255,7 @@ Mandatory JSON schema:
   "general_comment": "<p>The meeting aimed to discuss... <mark>The team expressed high satisfaction.</mark></p><ul><li>Review of outstanding tasks and actions</li><li>Evaluation of work progress</li></ul>"
 }`);
     const userPromptTemplate = (pack && pack.llm && pack.llm.activeNotePrompt) ? pack.llm.activeNotePrompt : `Here is the active note:\nTitle: {title}\nDate: {date}\nContent:\n{content}`;
-    const userPrompt = userPromptTemplate
-      .replace('{title}', safeNote.title || '')
-      .replace('{date}', safeNote.date || '')
-      .replace('{content}', trimmedNoteContent);
+    const userPrompt = interpolate(userPromptTemplate, { title: safeNote.title, date: safeNote.date, content: trimmedNoteContent });
 
     const extractedImages = await this.extractNoteImageUrls(safeNote, noteContent);
     let userMessageContent: LLMChatMessage['content'] = userPrompt;
@@ -2598,10 +2599,7 @@ ${seriesContext}
     const trimmedNoteContent = preparedNoteContent.slice(0, MAX_INPUT_CHARS);
     const startedAt = Date.now();
     const userPromptTemplate = (pack && pack.llm && pack.llm.activeNotePrompt) ? pack.llm.activeNotePrompt : `Here is the active note:\nTitle: {title}\nDate: {date}\nContent:\n{content}`;
-    const userPrompt = userPromptTemplate
-      .replace('{title}', (note && note.title) || '')
-      .replace('{date}', (note && note.date) || '')
-      .replace('{content}', trimmedNoteContent);
+    const userPrompt = interpolate(userPromptTemplate, { title: note?.title, date: note?.date, content: trimmedNoteContent });
 
     const extractedImages = await this.extractNoteImageUrls(note, noteContent);
     let userMessageContent: LLMChatMessage['content'] = userPrompt;
@@ -2904,7 +2902,9 @@ RÈGLES IMPORTANTES :
     const endpointRaw = formEndpoint || aiSettings.endpoint || defaultEndpoint;
     const endpoint = this.normalizeEndpoint(endpointRaw, provider);
     const model = formModel || aiSettings.model || defaultModel;
-    const apiKey = formApiKey !== undefined && formApiKey !== '' ? formApiKey : (aiSettings.apiKey || '');
+    // The saved key belongs to the saved provider and must not be sent to another one
+    const isSavedProvider = provider === String(aiSettings.provider || 'custom').toLowerCase();
+    const apiKey = formApiKey || (isSavedProvider ? aiSettings.apiKey : '') || '';
 
     const cfg: LLMConfig = { provider, endpoint, model, apiKey };
 
@@ -2927,7 +2927,7 @@ RÈGLES IMPORTANTES :
         options: {
           overrideConfig: cfg,
           temperature: 0,
-          maxTokens: 100,
+          maxTokens: 1024, // models that think first need room for it
           timeoutMs,
           maxFastRetries: 0,
           maxSlowDownRetries: 0
@@ -4019,7 +4019,7 @@ function stopActiveAiRequest(note: LLMNoteRecord | null | undefined = currentNot
   const activeRequest = getActiveAiRequest(note);
   if (!activeRequest || !activeRequest.controller) return;
 
-  activeRequest.thinkingMessage = llmText('llm.stopping', 'Stopping...');
+  activeRequest.thinkingMessage = llmText('chat.stopping', 'Stopping...');
   updateAiRequestControls(note);
   if (isSameAiNote(note)) {
     renderAiConversationLane(note);
@@ -5580,7 +5580,7 @@ async function sendAiConversationReply(explicitMessage = ''): Promise<void> {
       }
     }
     renderAiErrorPanel(errorMsg);
-    toast(isTokenLimit ? errorMsg : llmText('llm.replyFailed', 'LLM reply failed: {message}').replace('{message}', errMsg), true);
+    toast(isTokenLimit ? errorMsg : llmText('llm.replyFailed', `LLM reply failed: ${errMsg}`, { message: errMsg }), true);
   } finally {
     clearActiveAiRequest(note);
     if (isSameAiNote(note)) {
@@ -5617,7 +5617,7 @@ async function retryLastAiAction(note: LLMNoteRecord | null | undefined = curren
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err || '');
     console.error('Retry last AI action failed', err);
-    toast(llmText('llm.retryFailed', 'Retry failed: {message}').replace('{message}', errMsg), true);
+    toast(llmText('llm.retryFailed', `Retry failed: ${errMsg}`, { message: errMsg }), true);
   }
 }
 
@@ -5930,7 +5930,7 @@ function applyAiSuggestion(index: number, note: LLMNoteRecord | null | undefined
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err || '');
     console.error('Apply AI suggestion failed', err);
-    toast(llmText('llm.couldNotApplySuggestion', 'Could not apply suggestion: {message}').replace('{message}', errMsg), true);
+    toast(llmText('llm.couldNotApplySuggestion', `Could not apply suggestion: ${errMsg}`, { message: errMsg }), true);
     return false;
   }
 }
@@ -6060,7 +6060,7 @@ async function testLocalLLMConnection({ provider, endpoint, model, apiKey }: AiC
       });
     }
 
-    toast(llmText('llm.localReachableMs', 'Local LLM reachable ({ms} ms).').replace('{ms}', String(result.elapsedMs)));
+    toast(llmText('llm.localReachableMs', `Local LLM reachable (${result.elapsedMs} ms).`, { ms: result.elapsedMs }));
   } catch (err) {
     const errMeta = (err && typeof err === 'object') ? (err as Partial<LLMErrorWithMeta>) : undefined;
     const errorMsg = (errMeta && errMeta.message) ? errMeta.message : String(err);
@@ -6093,7 +6093,7 @@ async function testLocalLLMConnection({ provider, endpoint, model, apiKey }: AiC
       });
     }
 
-    toast(llmText('llm.localTestFailedMessage', 'Local LLM test failed: {message}').replace('{message}', errorMsg), true);
+    toast(llmText('llm.localTestFailedMessage', `Local LLM test failed: ${errorMsg}`, { message: errorMsg }), true);
   }
 }
 
@@ -8244,7 +8244,8 @@ function restoreOriginalImagesToProposal(originalHtml: string | null | undefined
     }
     if (chosenEntry) {
       usedImgs.add(chosenEntry.tag);
-      const replacedInner = figInner.replace(placeholderMatch[0], chosenEntry.tag);
+      const imageTag = chosenEntry.tag;
+      const replacedInner = figInner.replace(placeholderMatch[0], () => imageTag);
       return `<figure${figAttrs}>${replacedInner}</figure>`;
     }
     return figMatch;
@@ -8390,7 +8391,7 @@ function cleanRefactoredProposalHtml(html = '', currentUserName = '') {
   // Replace generic @User or @UserX placeholder mentions with the actual active username if set
   if (currentUserName && currentUserName.toLowerCase() !== 'me') {
     const userTag = `@${currentUserName.replace(/^@/, '')}`;
-    cleaned = cleaned.replace(/@User\b/gi, userTag);
+    cleaned = cleaned.replace(/@User\b/gi, () => userTag);
   }
 
   // Strip square bracketed urgency/importance tags (e.g. [Urgent], [High], [Medium], [Low], [ASAP], [Critical], [High Urgency], [Low Urgency])

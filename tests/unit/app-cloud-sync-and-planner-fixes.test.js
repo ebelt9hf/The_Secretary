@@ -148,18 +148,12 @@ describe('Cloud Sync, Planner Note Resolution, and UI Fixes', () => {
     const { unmount } = render(React.createElement(CloudSyncModals));
     try {
       const remPass = document.getElementById('sync-setup-remember-pass');
-      const dontShow = document.getElementById('sync-setup-dont-show-again');
       expect(remPass).not.toBeNull();
-      expect(dontShow).not.toBeNull();
 
       const remLabel = remPass.closest('label');
-      const dontLabel = dontShow.closest('label');
       expect(remLabel?.style.display).toBe('inline-flex');
       expect(remLabel?.style.alignItems).toBe('center');
       expect(remLabel?.style.gap).toBe('8px');
-      expect(dontLabel?.style.display).toBe('inline-flex');
-      expect(dontLabel?.style.alignItems).toBe('center');
-      expect(dontLabel?.style.gap).toBe('8px');
     } finally {
       unmount();
       cleanup();

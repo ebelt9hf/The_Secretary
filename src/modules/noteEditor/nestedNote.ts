@@ -54,7 +54,7 @@ export async function openNestedNote(path: string): Promise<void> {
     if (parsed.images) {
       const parsedImages = parsed.images;
       Object.keys(parsedImages).forEach(tok => {
-        finalHTML = finalHTML.replaceAll(tok, parsedImages[tok]);
+        finalHTML = finalHTML.replaceAll(tok, () => parsedImages[tok]);
       });
     }
     finalHTML = await resolveNoteImages(finalHTML);

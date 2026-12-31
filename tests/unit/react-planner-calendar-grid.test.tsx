@@ -6,6 +6,7 @@ import {
   plannerStoreBridge,
   resetPlannerStore,
 } from '../../src/store/plannerStore';
+import { resetTutorialStore, resolveTutorialTargetRect, setTutorialCreateBlockTarget } from '../../src/store/tutorialStore';
 import type { PlannerGridState } from '../../src/types/secretary';
 
 /**
@@ -389,5 +390,50 @@ describe('PlannerCalendarGrid React Component', () => {
     expect(draftBtns.length).toBe(2);
     fireEvent.click(draftBtns[1]);
     expect(dismissPlannerProposal).toHaveBeenCalledWith('draft-1');
+  });
+
+  it("gives the tour the circle that starts today's review", () => {
+    const at = (left: number) => ({ top: 0, left, width: 10, height: 10 }) as DOMRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return at(this === document.querySelectorAll('.planner-header-reviewed')[1] ? 60 : 50);
+    });
+    render(<PlannerPanel />);
+    const day = (dateNum: number, isToday: boolean) => ({
+      dateStr: `2026-10-0${dateNum}`, dayName: 'Mon', dateNum, isToday, isReviewed: false, isFuture: false, hasGapBefore: false,
+      plannedH: '0', availableH: '0', percentage: 0, hue: 0, scoreCls: '', isCoveredByOoo: false,
+      oooHeaders: [], offHoursZones: [], unplannedSlots: [], events: [],
+    });
+    act(() => {
+      plannerStoreBridge.syncGrid?.({ weekTitle: { mode: 'single', text: 'Oct' }, days: [day(5, false), day(6, true)] } as unknown as PlannerGridState);
+    });
+    expect(resolveTutorialTargetRect('.planner-header-reviewed')?.left).toBe(60);
+  });
+
+  it('highlights the time of the tour block exactly, and plans the block with a click', () => {
+    const scheduleIntroBlock = vi.fn();
+    vi.stubGlobal('TutorialController', { scheduleIntroBlock });
+    window.handlePlannerEmptyMouseDown = vi.fn();
+    render(<PlannerPanel />);
+    const day = (dateStr: string) => ({
+      dateStr, dayName: 'Mon', dateNum: 5, isToday: false, isReviewed: false, isFuture: true, hasGapBefore: false,
+      plannedH: '0', availableH: '8', percentage: 0, hue: 0, scoreCls: '', isCoveredByOoo: false,
+      oooHeaders: [], offHoursZones: [], unplannedSlots: [], events: [],
+    });
+    act(() => {
+      plannerStoreBridge.syncGrid?.({ weekTitle: { mode: 'single', text: 'Oct 5' }, days: [day('2026-10-05'), day('2026-10-06')] } as unknown as PlannerGridState);
+      setTutorialCreateBlockTarget({ date: '2026-10-06', startTime: '10:15', endTime: '10:30' });
+    });
+
+    const targets = document.querySelectorAll<HTMLElement>('.tutorial-target-slot');
+    expect(targets).toHaveLength(1);
+    const halfHour = Array.from(document.querySelectorAll<HTMLElement>('.planner-empty-slot')).find((el) => el.title.includes('10:00'));
+    const pxPerMinute = parseFloat(halfHour!.style.top) / 600;
+    expect(parseFloat(targets[0].style.top)).toBeCloseTo(615 * pxPerMinute);
+    fireEvent.mouseDown(targets[0]);
+    fireEvent.click(targets[0]);
+    expect(scheduleIntroBlock).toHaveBeenCalledTimes(1);
+    expect(window.handlePlannerEmptyMouseDown).not.toHaveBeenCalled();
+    act(() => resetTutorialStore());
+    vi.unstubAllGlobals();
   });
 });

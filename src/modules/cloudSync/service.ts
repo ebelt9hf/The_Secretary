@@ -13,6 +13,7 @@ import type { removalPart } from './removal';
 import type { statusPart } from './status';
 import type { unsentEditsPart } from './unsentEdits';
 import type { uploadPart } from './upload';
+import type { vaultLoginPart } from './vaultLogin';
 import type { vaultMetaPart } from './vaultMeta';
 import type { vaultPart } from './vault';
 
@@ -26,6 +27,7 @@ export interface CloudSync extends
   Part<typeof conflictsPart>,
   Part<typeof appVersionPart>,
   Part<typeof passphrasePart>,
+  Part<typeof vaultLoginPart>,
   Part<typeof vaultMetaPart>,
   Part<typeof vaultPart>,
   Part<typeof encryptionPart>,

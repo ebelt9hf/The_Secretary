@@ -1,5 +1,6 @@
 import { _getGlobalScope } from './scope';
 import { definePart } from './service';
+import { isVaultLoginEmail } from './vaultLogin';
 import type { FirebaseConfigShape, FirebaseSettingsShape, FirebaseBridgeApi } from './types';
 
 declare const VaultIDBStorage: typeof import('../vaultIdb').VaultIDBStorage;
@@ -73,19 +74,9 @@ export const connectionPart = definePart({
     return cfg.projectId === 'secretary-98cdd' || (!cfg.projectId && !customCfg);
   },
 
-  /** Only the server knows the invite codes. Throws if it cannot be asked. */
-  async verifyInviteCodeRemote(rawCode: string): Promise<boolean> {
-    if (!rawCode.trim()) return false;
-    await this.ensureBridgeInitialized();
-    const result = await this._getBridge()?.checkInviteCode?.(rawCode);
-    if (result?.valid) return true;
-    if (result?.reason === 'not_found') return false;
-    throw new Error('The invite code could not be checked');
-  },
-
   /** Call only with a code that the server accepted. */
   setInviteCode(rawCode: string): boolean {
-    const normalized = rawCode.trim().toUpperCase().replace(/[\s_]+/g, '-');
+    const normalized = this.normalizeVaultCode(rawCode);
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('secretary_etienne_invite_code', normalized);
@@ -235,7 +226,7 @@ export const connectionPart = definePart({
         if (user && user.uid) {
           this._authUid = user.uid;
           this.state.userId = user.uid;
-          this.state.userEmail = user.email || null;
+          this.state.userEmail = isVaultLoginEmail(user.email) ? null : user.email || null;
           this.state.isAnonymous = !!user.isAnonymous;
         }
       }

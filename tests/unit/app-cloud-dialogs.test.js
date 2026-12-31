@@ -78,7 +78,7 @@ describe('The setup dialog', () => {
     expect(visibleSteps()).toEqual([]);
     await act(async () => openModal('modal-cloud-sync-setup'));
     expect(visibleSteps()).toEqual(['intent']);
-    expect(byId('sync-active-backend-bar').style.display).toBe('flex');
+    expect(byId('sync-active-backend-bar').style.display).toBe('none'); // only for an own project
   });
 
   it('shows the form for an own project when it is asked for', async () => {
@@ -148,7 +148,6 @@ describe('Remembering the passphrase', () => {
     const box = byId('sync-unlock-remember-pass');
     expect(box.checked).toBe(isAvailable);
     expect(box.closest('label').style.display !== 'none').toBe(isAvailable);
-    expect(byId('btn-sync-unlock-save').style.display !== 'none').toBe(isAvailable);
   });
 });
 
@@ -190,11 +189,13 @@ describe('Closing a dialog that something waits for', () => {
     [['priority-remote'], 'merge_remote_priority'],
     [['strategy-radio-overwrite-cloud'], 'overwrite_cloud'],
     [['strategy-radio-overwrite-local'], 'overwrite_local'],
-  ])('with "Apply" passes on the choice (%s)', async (clicks, strategy) => {
+    [['sync-conflict-skip-duplicates'], 'merge_local_priority', true],
+    [['sync-conflict-skip-duplicates', 'strategy-radio-overwrite-cloud'], 'overwrite_cloud'],
+  ])('with "Apply" passes on the choice (%s)', async (clicks, strategy, skipDuplicates = false) => {
     let answer;
     await act(async () => { answer = showSyncConflictModalUI(conflict); });
     for (const id of clicks) fireEvent.click(byId(id));
     await act(async () => fireEvent.click(byId('btn-submit-sync-conflict')));
-    expect(await answer).toEqual({ cancelled: false, strategy });
+    expect(await answer).toEqual({ cancelled: false, strategy, skipDuplicates });
   });
 });

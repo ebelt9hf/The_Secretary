@@ -410,7 +410,7 @@ export function renderAiSuggestions(parsedData: Record<string, any> | null | und
     corrections.forEach(c => {
       if (c.target && c.replacement && c.target !== c.replacement) {
         const escaped = c.target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        updatedText = updatedText.replace(new RegExp(escaped, 'g'), c.replacement);
+        updatedText = updatedText.replace(new RegExp(escaped, 'g'), () => c.replacement);
       }
     });
 

@@ -3,7 +3,7 @@ import { useI18n } from '../../bridge/useI18n';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 import type { PlannerMoreDropdownPayload } from '../../types/secretary';
 import { openPlannerShortcutsModalStore } from '../../store/plannerDialogsStore';
-import { DownloadIcon, UploadIcon } from '../ui/Icons';
+import { CalendarIcon, DownloadIcon, UploadIcon } from '../ui/Icons';
 
 interface PlannerMoreDropdownProps {
   dropdown: PlannerMoreDropdownPayload & { requestId: number };
@@ -78,6 +78,24 @@ export function PlannerMoreDropdown({
         zIndex: 10000,
       }}
     >
+      <button
+        type="button"
+        role="menuitem"
+        id="planner-more-connect-calendar"
+        className="planner-more-menu-item"
+        title={t('planner.connectCalendarTooltip')}
+        onClick={(event) => {
+          event.stopPropagation();
+          onClose();
+          window.openCalendarSettings?.();
+        }}
+      >
+        <span className="planner-more-menu-icon">
+          <CalendarIcon size={15} />
+        </span>
+        <span>{t('planner.connectCalendar')}</span>
+      </button>
+
       <button
         type="button"
         role="menuitem"

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { getRegisteredModalElement } from '../store/modalStore';
 
 const FOCUSABLE =
@@ -11,23 +11,26 @@ function getFocusable(root: HTMLElement): HTMLElement[] {
 }
 
 /**
- * Keeps keyboard focus inside the `.modal` panel of the overlay `slotId` while `isOpen`:
- * moves focus into the panel on open (unless something inside already has it), wraps Tab / Shift+Tab
+ * Keeps keyboard focus inside a panel while `isOpen`. `target` is the panel itself, or the slot id of an
+ * overlay with a `.modal` panel. Moves focus into the panel on open, to `[data-autofocus]` or else the first
+ * element (unless something inside already has it), wraps Tab / Shift+Tab
  * at the edges, and restores focus to the previously focused element on close.
  * `isOpen = undefined` disables the trap.
  */
-export function useFocusTrap(slotId: string, isOpen: boolean | undefined): void {
+export function useFocusTrap(target: string | RefObject<HTMLElement | null>, isOpen: boolean | undefined): void {
   useEffect(() => {
     if (!isOpen) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
     const getPanel = (): HTMLElement | null =>
-      getRegisteredModalElement(slotId)?.querySelector<HTMLElement>('.modal') ?? null;
+      typeof target === 'string'
+        ? (getRegisteredModalElement(target)?.querySelector<HTMLElement>('.modal') ?? null)
+        : target.current;
 
     const focusTimer = window.setTimeout(() => {
       const panel = getPanel();
       if (!panel || panel.contains(document.activeElement)) return;
-      (getFocusable(panel)[0] ?? panel).focus();
+      (panel.querySelector<HTMLElement>('[data-autofocus]') ?? getFocusable(panel)[0] ?? panel).focus();
     }, 0);
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -60,5 +63,5 @@ export function useFocusTrap(slotId: string, isOpen: boolean | undefined): void 
       document.removeEventListener('keydown', onKeyDown);
       if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus();
     };
-  }, [slotId, isOpen]);
+  }, [target, isOpen]);
 }

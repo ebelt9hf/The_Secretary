@@ -1,6 +1,7 @@
 import { installPlannerTouchMove } from '../../modules/planner/touchMove';
+import { parseTimeToMinutes } from '../../services/dateTime';
 import { isPhone } from '../../services/touch';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import {
   clearPlannerSwipeAnimStore,
@@ -15,8 +16,7 @@ import {
 } from '../../store/plannerStore';
 import {
   getTutorialTargetRefRegistrar,
-  registerTutorialTargetElement,
-  useTutorialCreateBlockTargetDate,
+  useTutorialCreateBlockTarget,
   useTutorialOpenBlockTargetActive,
 } from '../../store/tutorialStore';
 import type { PlannerGridDay, PlannerGridEventItem, PlannerGridState } from '../../types/secretary';
@@ -75,48 +75,17 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
   const swipeAnim = usePlannerSwipeAnim();
   const scrollRequest = usePlannerScrollRequest();
   const focusEventRequest = usePlannerFocusEventRequest();
-  const tutorialCreateBlockTargetDate = useTutorialCreateBlockTargetDate();
+  const tutorialCreateBlockTarget = useTutorialCreateBlockTarget();
   const tutorialOpenBlockTargetActive = useTutorialOpenBlockTargetActive();
   const dissolvingEventIds = useDissolvingPlannerEventIds();
 
   const dayColRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const eventCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const tutorialTargetSlotRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => (gridRef.current ? installPlannerTouchMove(gridRef.current) : undefined), []);
 
   const days = grid.days || [];
-  const tutorialTargetDayStr =
-    tutorialCreateBlockTargetDate !== null
-      ? (days.find((d) => d.dateStr === tutorialCreateBlockTargetDate)?.dateStr ??
-        days.find((d) => d.isToday)?.dateStr ??
-        days[0]?.dateStr ??
-        null)
-      : null;
-  const hasIntroTutorialCard =
-    tutorialOpenBlockTargetActive &&
-    days.some((d) => d.events.some((ev) => !ev.isProposed && ev.id === 'evt-intro-tutorial'));
-  const firstAnyRegularEventId =
-    days.flatMap((d) => d.events).find((ev) => !ev.isProposed)?.id ?? null;
-  const firstRegularEventId =
-    tutorialOpenBlockTargetActive && !hasIntroTutorialCard ? firstAnyRegularEventId : null;
-
-  useLayoutEffect(() => {
-    registerTutorialTargetElement(
-      '.planner-empty-slot.tutorial-target-slot',
-      tutorialTargetDayStr ? tutorialTargetSlotRef.current : null,
-    );
-    registerTutorialTargetElement(
-      '.planner-event-card',
-      firstAnyRegularEventId ? (eventCardRefs.current[firstAnyRegularEventId] ?? null) : null,
-    );
-    return () => {
-      registerTutorialTargetElement('.planner-empty-slot.tutorial-target-slot', null);
-      registerTutorialTargetElement('.planner-event-card', null);
-    };
-  }, [tutorialTargetDayStr, firstAnyRegularEventId, days]);
-
   useEffect(() => {
     if (!scrollRequest?.focusDateStr) return;
     const frameId = requestAnimationFrame(() => {
@@ -186,6 +155,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
           </button>
         ) : day.isReviewed || !day.isFuture ? (
           <button
+            ref={day.isToday ? getTutorialTargetRefRegistrar('.planner-header-reviewed') : undefined}
             type="button"
             className={`planner-header-reviewed${day.isReviewed ? '' : ' unreviewed'}`}
             onClick={(e) => {
@@ -453,10 +423,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
-          if (
-            tutorialOpenBlockTargetActive &&
-            (item.id === 'evt-intro-tutorial' || (!hasIntroTutorialCard && item.id === firstRegularEventId))
-          ) {
+          if (tutorialOpenBlockTargetActive && item.id === 'evt-intro-tutorial') {
             void window.TutorialController?.openIntroBlock?.();
             return;
           }
@@ -465,10 +432,7 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
         }}
         onDoubleClick={(e) => {
           e.stopPropagation();
-          if (
-            tutorialOpenBlockTargetActive &&
-            (item.id === 'evt-intro-tutorial' || (!hasIntroTutorialCard && item.id === firstRegularEventId))
-          ) {
+          if (tutorialOpenBlockTargetActive && item.id === 'evt-intro-tutorial') {
             void window.TutorialController?.openIntroBlock?.();
             return;
           }
@@ -706,42 +670,38 @@ export function PlannerCalendarGrid({ grid }: PlannerCalendarGridProps): React.R
               }
             }}
           >
-            {EMPTY_SLOTS.map((slot) => {
-              const isTutorialTargetSlot =
-                tutorialTargetDayStr !== null &&
-                day.dateStr === tutorialTargetDayStr &&
-                slot.startTime === '09:00';
-              return (
-                <div
-                  key={`slot-${day.dateStr}-${slot.timeCursor}`}
-                  ref={isTutorialTargetSlot ? tutorialTargetSlotRef : undefined}
-                  className={
-                    isTutorialTargetSlot
-                      ? 'planner-empty-slot tutorial-target-slot'
-                      : 'planner-empty-slot'
-                  }
-                  style={{ top: `${slot.topPx}px`, height: `${slot.heightPx}px` }}
-                  onMouseDown={(e) => {
-                    if (isTutorialTargetSlot) return;
-                    window.handlePlannerEmptyMouseDown?.(e, day.dateStr, slot.timeCursor);
-                  }}
-                  onClick={
-                    isTutorialTargetSlot
-                      ? (e) => {
-                          e.stopPropagation();
-                          e.preventDefault();
-                          void window.TutorialController?.scheduleIntroBlock?.();
-                        }
-                      : undefined
-                  }
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    window.showPlannerEmptyContextMenu?.(e, day.dateStr, slot.startTime, slot.endTime);
-                  }}
-                  title={t('planner.planTimeSlot', 'Schedule at {time}', { time: slot.startTime })}
-                />
-              );
-            })}
+            {EMPTY_SLOTS.map((slot) => (
+              <div
+                key={`slot-${day.dateStr}-${slot.timeCursor}`}
+                className="planner-empty-slot"
+                style={{ top: `${slot.topPx}px`, height: `${slot.heightPx}px` }}
+                onMouseDown={(e) => {
+                  window.handlePlannerEmptyMouseDown?.(e, day.dateStr, slot.timeCursor);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  window.showPlannerEmptyContextMenu?.(e, day.dateStr, slot.startTime, slot.endTime);
+                }}
+                title={t('planner.planTimeSlot', 'Schedule at {time}', { time: slot.startTime })}
+              />
+            ))}
+
+            {tutorialCreateBlockTarget?.date === day.dateStr ? (
+              <div
+                ref={getTutorialTargetRefRegistrar('.planner-empty-slot.tutorial-target-slot')}
+                className="planner-empty-slot tutorial-target-slot"
+                style={{
+                  top: `${parseTimeToMinutes(tutorialCreateBlockTarget.startTime) * PX_PER_MIN}px`,
+                  height: `${EMPTY_SLOT_DURATION_MINS * PX_PER_MIN}px`,
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void window.TutorialController?.scheduleIntroBlock?.();
+                }}
+                title={t('planner.planTimeSlot', 'Schedule at {time}', { time: tutorialCreateBlockTarget.startTime })}
+              />
+            ) : null}
 
             {day.offHoursZones.map((zone, idx) => (
               <div

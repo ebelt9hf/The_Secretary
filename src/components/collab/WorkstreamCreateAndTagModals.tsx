@@ -259,6 +259,8 @@ function WorkstreamTagSelector({
     setIsOpen(false);
   };
 
+  const tagName = (tag: string): string => (tag === '*' ? t('workstream.wildcardLabel', '* (all content)') : tag);
+
   const trimmedQuery = query.trim();
   const hasExactKnown =
     trimmedQuery.toLowerCase() === value.toLowerCase() ||
@@ -282,8 +284,8 @@ function WorkstreamTagSelector({
             className={`tag-pill ${value === '*' ? 'extra-tag' : palette.css}`}
             icon={renderTagTypeIcon(type, value === '*', 11)}
             label={value}
-            tooltip={t('common.clickToRemoveTag', 'Remove tag')}
-            removeTooltip={t('common.clickToRemoveTag', 'Remove tag')}
+            tooltip={t('common.clickToRemoveTag', 'Remove {tag}', { tag: tagName(value) })}
+            removeTooltip={t('common.clickToRemoveTag', 'Remove {tag}', { tag: tagName(value) })}
             removeClassName="rm"
             onRemove={() => {
               onChange('');
@@ -350,7 +352,7 @@ function WorkstreamTagSelector({
                   type="button"
                   className="tag-suggest-chip assigned"
                   style={{ background: 'var(--accent)', color: 'var(--text-on-accent)' }}
-                  title={t('common.clickToRemoveTag', 'Remove tag')}
+                  title={t('common.clickToRemoveTag', 'Remove {tag}', { tag: tagName(value) })}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     onChange('');
@@ -358,7 +360,7 @@ function WorkstreamTagSelector({
                   }}
                 >
                   <CheckIcon size={11} />
-                  <span>{value === '*' ? t('workstream.wildcardLabel', '* (all content)') : value}</span>
+                  <span>{tagName(value)}</span>
                 </button>
               </div>
             </div>
@@ -385,13 +387,13 @@ function WorkstreamTagSelector({
                   fontWeight: opt.isCoOccurring ? 700 : undefined,
                   opacity: opt.isCoOccurring ? 1 : undefined,
                 }}
-                title={t('common.clickToAddTag', 'Add tag')}
+                title={t('common.clickToAddTag', 'Add {tag}', { tag: tagName(opt.tag) })}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   selectTag(opt.tag);
                 }}
               >
-                {opt.tag === '*' ? t('workstream.wildcardLabel', '* (all content)') : opt.tag}
+                {tagName(opt.tag)}
               </button>
             )}
           />
@@ -401,7 +403,7 @@ function WorkstreamTagSelector({
               type="button"
               className="tag-suggest-chip suggestion"
               style={{ marginTop: '6px', background: 'var(--accent)', color: '#fff' }}
-              title={t('common.clickToAddTag', 'Add tag')}
+              title={t('common.clickToAddTag', 'Add {tag}', { tag: trimmedQuery })}
               onMouseDown={(e) => {
                 e.preventDefault();
                 selectTag(trimmedQuery);

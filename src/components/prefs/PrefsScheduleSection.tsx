@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { appLocale } from '../../services/dateNames';
 import type { CalendarExternalStatus, CalendarGuideTabId, CalendarSyncTabId } from '../../types/secretary';
@@ -10,6 +10,7 @@ import {
   useActivePrefsTab,
   useCalendarExternalStatus,
   useCalendarSyncPrefsState,
+  useCalendarFeedsScrollRequest,
   useCalendarSyncTab,
   useExternalAgentPrompt,
   usePrefsForm,
@@ -395,12 +396,20 @@ export function PrefsScheduleSection(): React.ReactElement {
   const { t } = useI18n();
   const { feeds, guideOpen, guideTab, pendingProposalsCount } = useCalendarSyncPrefsState();
   const syncTab = useCalendarSyncTab();
+  const scrollRequest = useCalendarFeedsScrollRequest();
+  const syncMethodsRef = useRef<HTMLDivElement | null>(null);
   const status = useCalendarExternalStatus();
   const agentPrompt = useExternalAgentPrompt();
   const [feedName, setFeedName] = useState('');
   const [feedUrl, setFeedUrl] = useState('');
   const activeTab = useActivePrefsTab();
   const form = usePrefsForm();
+
+  useEffect(() => {
+    if (!scrollRequest) return;
+    const frameId = requestAnimationFrame(() => syncMethodsRef.current?.scrollIntoView?.({ block: 'start' }));
+    return () => cancelAnimationFrame(frameId);
+  }, [scrollRequest]);
 
   const changeWorkTime = (values: { workStartTime?: string; workEndTime?: string }): void => {
     patchPrefsForm(values);
@@ -628,6 +637,7 @@ export function PrefsScheduleSection(): React.ReactElement {
 
         {/* Method Selector Tabs */}
         <div
+          ref={syncMethodsRef}
           className="prefs-sync-methods-bar"
           style={{
             display: 'flex',

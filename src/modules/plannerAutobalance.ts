@@ -119,7 +119,7 @@ declare const currentNote: { id?: string } | null | undefined;
 declare const _plannerSidePriorityFilter: string;
 declare const _plannerSideSearchQuery: string;
 declare const _plannerUndoStack: Array<{ description: string; events: PlannerEventItem[] }>;
-declare const _plannerRedoStack: Array<{ events: PlannerEventItem[] }>;
+declare const _plannerRedoStack: Array<{ description: string; events: PlannerEventItem[] }>;
 declare const _plannerCategoryFilters: Set<string>;
 declare const StateBus: { emit: (topic: string, payload?: unknown) => void };
 declare const TaskGraphEngine: { isBlocked: (todoId: string) => boolean };
@@ -387,7 +387,7 @@ const PlannerScheduler = {
 
   async applyAssignments(assignments: PlannerSimulatedAssignment[], targetDates: string[] = []): Promise<number> {
     if (!assignments || !assignments.length) return 0;
-    pushPlannerUndoState('Auto-balance schedule');
+    pushPlannerUndoState(t('planner.autoBalanceTitle'));
 
     const newEvents: PlannerEventItem[] = assignments.map(item => {
       const todo = item.todo;
@@ -605,7 +605,7 @@ function duplicatePlannerSelectedEvent(): void {
   if (!selectedPlannerEventId) return;
   const evt = plannerEvents.find(e => e.id === selectedPlannerEventId);
   if (!evt) return;
-  pushPlannerUndoState('Duplicate event');
+  pushPlannerUndoState(t('planner.quickDuplicate'));
   const clone = JSON.parse(JSON.stringify(evt)) as EventDraft<PlannerEventItem>;
   clone.id = 'evt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
   clone.title = t('planner.copyTitle', { title: clone.title || t('planner.event') });
@@ -632,7 +632,7 @@ function nudgePlannerSelectedEventTime(deltaMins: number): void {
   if (!selectedPlannerEventId) return;
   const evt = plannerEvents.find(e => e.id === selectedPlannerEventId);
   if (!evt) return;
-  pushPlannerUndoState('Nudge time');
+  pushPlannerUndoState(t('planner.undoMove'));
   const rawStart = timeToMinutes(evt.startTime);
   const startMins = isNaN(rawStart) ? 540 : rawStart; // 0 is midnight, not a missing time
   const rawEnd = timeToMinutes(evt.endTime) || 1440;
@@ -692,7 +692,7 @@ function shiftPlannerSelectedEventDay(daysOffset: number): void {
   if (!selectedPlannerEventId) return;
   const evt = plannerEvents.find(e => e.id === selectedPlannerEventId);
   if (!evt) return;
-  pushPlannerUndoState('Shift day');
+  pushPlannerUndoState(t('planner.undoMove'));
   const prevDate = evt.date;
   const d = parseLocalDateValue(evt.date);
   if (!d) return;
@@ -739,7 +739,7 @@ function deletePlannerEventWithDissolve(eventId: string): void {
     addDissolvingPlannerEventId(eventId);
     setTimeout(() => {
       removeDissolvingPlannerEventId(eventId);
-      pushPlannerUndoState('Delete event');
+      pushPlannerUndoState(t('planner.deleteEvent'));
       recordRecurrenceException();
       setPlannerEvents(plannerEvents.filter(e => e.id !== eventId && !isPrepOfDeleted(e)));
       if (typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId === eventId) selectedPlannerEventId = null;
@@ -748,7 +748,7 @@ function deletePlannerEventWithDissolve(eventId: string): void {
       toast(t('planner.eventDeleted') || 'Event deleted');
     }, 220);
   } else {
-    pushPlannerUndoState('Delete event');
+    pushPlannerUndoState(t('planner.deleteEvent'));
     recordRecurrenceException();
     setPlannerEvents(plannerEvents.filter(e => e.id !== eventId && !isPrepOfDeleted(e)));
     if (typeof selectedPlannerEventId !== 'undefined' && selectedPlannerEventId === eventId) selectedPlannerEventId = null;
@@ -757,7 +757,7 @@ function deletePlannerEventWithDissolve(eventId: string): void {
   }
 }
 
-function pushPlannerUndoState(actionDescription = 'Planner change'): void {
+function pushPlannerUndoState(actionDescription: string): void {
   if (_plannerUndoStack.length >= 30) _plannerUndoStack.shift();
   _plannerUndoStack.push({
     description: actionDescription,
@@ -771,14 +771,15 @@ function undoPlannerAction(): void {
     toast(t('planner.nothingToUndo') || 'Nothing to undo');
     return;
   }
+  const prev = _plannerUndoStack.pop()!;
   _plannerRedoStack.push({
+    description: prev.description,
     events: JSON.parse(JSON.stringify(plannerEvents || [])) as PlannerEventItem[]
   });
-  const prev = _plannerUndoStack.pop()!;
   setPlannerEvents(prev.events);
   void savePlanner();
   renderPlanner();
-  toast((t('planner.undoneAction') || 'Undone: {action}').replace('{action}', prev.description));
+  toast(t('planner.undoneAction', { action: prev.description }) || `Undone: ${prev.description}`);
 }
 
 function redoPlannerAction(): void {
@@ -786,11 +787,11 @@ function redoPlannerAction(): void {
     toast(t('planner.nothingToRedo') || 'Nothing to redo');
     return;
   }
+  const next = _plannerRedoStack.pop()!;
   _plannerUndoStack.push({
-    description: t('planner.shortcutRedo'),
+    description: next.description,
     events: JSON.parse(JSON.stringify(plannerEvents || [])) as PlannerEventItem[]
   });
-  const next = _plannerRedoStack.pop()!;
   setPlannerEvents(next.events);
   void savePlanner();
   renderPlanner();
@@ -807,19 +808,19 @@ function detectVideoCallUrl(event: PlannerEventItem | null | undefined): string 
 function setPlannerEventDuration(eventId: string, durationMins: number): void {
   const evt = plannerEvents.find(e => e.id === eventId);
   if (!evt) return;
-  pushPlannerUndoState('Change duration');
+  pushPlannerUndoState(t('planner.undoDuration'));
   const startMin = timeToMinutes(evt.startTime);
   const endMin = Math.min(1440, startMin + durationMins);
   changePlannerEvent(evt, { endTime: minutesToTime(endMin) });
   void savePlanner();
   renderPlanner();
-  toast((t('planner.durationUpdated') || 'Duration set to {mins}m').replace('{mins}', String(durationMins)));
+  toast(t('planner.durationUpdated', { mins: durationMins }) || `Duration set to ${durationMins}m`);
 }
 
 function setPlannerEventType(eventId: string, newType: string): void {
   const evt = plannerEvents.find(e => e.id === eventId);
   if (!evt) return;
-  pushPlannerUndoState('Change event type');
+  pushPlannerUndoState(t('planner.undoType'));
   changePlannerEvent(evt, { type: newType });
   void savePlanner();
   renderPlanner();
@@ -1202,7 +1203,7 @@ function importPlannerICS(): void {
         let importedCount = 0;
         let skippedCount = 0;
 
-        pushPlannerUndoState('Import ICS');
+        pushPlannerUndoState(t('planner.undoImport'));
 
         parsedEvents.forEach(newEvent => {
           const isDuplicate = events.some(existing =>
@@ -1226,16 +1227,12 @@ function importPlannerICS(): void {
           renderPlanner();
         }
 
-        const msgTemplate = t('planner.icsImportedCount') || 'Imported {count} event(s) into Planner ({skipped} duplicates skipped)';
-        const msg = msgTemplate
-          .replace('{count}', String(importedCount))
-          .replace('{skipped}', String(skippedCount));
-        toast(msg);
+        toast(t('planner.icsImportedCount', { count: importedCount, skipped: skippedCount })
+          || `Imported ${importedCount} event(s) into Planner (${skippedCount} duplicates skipped)`);
       } catch (err: unknown) {
         console.error('Failed to import ICS:', err);
-        const errTemplate = t('planner.icsImportFailed') || 'Failed to import ICS file: {error}';
-        const msg = err instanceof Error ? err.message : String(err ?? '');
-        toast(errTemplate.replace('{error}', msg), true);
+        const error = err instanceof Error ? err.message : String(err ?? '');
+        toast(t('planner.icsImportFailed', { error }) || `Failed to import ICS file: ${error}`, true);
       }
     };
     reader.readAsText(file);

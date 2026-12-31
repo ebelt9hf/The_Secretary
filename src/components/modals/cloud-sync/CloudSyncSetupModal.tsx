@@ -1,10 +1,9 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../bridge/useI18n';
 import {
   AlertTriangleIcon,
   ChevronLeftIcon,
   ClockIcon,
-  CloudIcon,
   CloudLockIcon,
   CopyIcon,
   LayersIcon,
@@ -14,7 +13,7 @@ import {
 } from '../../ui/Icons';
 import { ModalHeader } from '../../ui/ModalPrimitives';
 import { Modal } from '../../ui/Modal';
-import { generateDefaultVaultPassphrase } from '../../../services/platformGateway';
+import { generateDefaultVaultPassphrase, isDesktopApp } from '../../../services/platformGateway';
 import {
   getCloudDialogElementRef,
   updateCloudSyncDialog,
@@ -29,7 +28,6 @@ import {
   RememberPassphraseCheckbox,
   SecretField,
   useSecretField,
-  VaultUsernameField,
   type SecretFieldState,
 } from './SecretField';
 
@@ -42,7 +40,7 @@ function getHeading({ step, subMode }: CloudSetupDialogState): { title: Text; de
       title: ['sync.inviteStepTitle', "Etienne's Cloud Vault - Invite Code Required"],
       desc: [
         'sync.inviteStepDesc',
-        "Access to Etienne's Managed Cloud Vault is limited to invited users. Enter your invite code below, or connect your own free Google Firebase project.",
+        "You need it to create your account. The cloud vault is still limited to invited people.",
       ],
     };
   }
@@ -67,7 +65,7 @@ function getHeading({ step, subMode }: CloudSetupDialogState): { title: Text; de
   if (step === 'auth') {
     return subMode === 'connect'
       ? {
-          title: ['sync.connectStepTitle', 'Connect Existing Account'],
+          title: ['sync.connectStepTitle', 'Log In'],
           desc: ['sync.connectStepDesc', 'Sign in or link an existing encrypted vault to sync your notes.'],
         }
       : {
@@ -115,18 +113,18 @@ const TAB_TEXTS: Record<CloudSetupTab, { passphraseHint: Text; submit: Text; sub
       'sync.passphraseLinkHelp',
       'Enter the master passphrase configured on your other device to decrypt your notes.',
     ],
-    submit: ['sync.linkVaultBtn', 'Link & Sync Notes'],
-    submitTooltip: ['sync.linkVaultBtnTooltip', 'Connect to existing vault'],
+    submit: ['sync.signInAndSyncBtn', 'Sign In & Sync'],
+    submitTooltip: ['sync.methodSyncCodeTooltip', 'Log in with your invite code or vault ID and your passphrase'],
   },
   guest: {
     passphraseHint: [
       'sync.passphraseHint',
       'Minimum 10 characters. Required to decrypt notes on other devices.',
     ],
-    submit: ['sync.enableSyncBtn', 'Enable Sync'],
+    submit: ['sync.createAccountAndSyncBtn', 'Create Account & Sync'],
     submitTooltip: [
-      'sync.enableSyncBtnTooltip',
-      'Initialize zero-knowledge encryption and enable sync',
+      'sync.createAccountAndSyncBtnTooltip',
+      'Create account and initialize zero-knowledge encrypted vault',
     ],
   },
 };
@@ -135,9 +133,35 @@ const TAB_TEXTS: Record<CloudSetupTab, { passphraseHint: Text; submit: Text; sub
 const ERROR_TEXTS: Record<string, readonly [titleKey: string, descKey: string]> = {
   auth: ['sync.errorAuthTitle', 'sync.errorAuthDesc'],
   passphrase: ['sync.errorPassphraseTitle', 'sync.errorPassphraseDesc'],
-  syncCode: ['sync.errorSyncCodeTitle', 'sync.errorSyncCodeDesc'],
+  loginRejected: ['sync.errorSyncCodeTitle', 'sync.vaultLoginRejected'],
+  codeUsed: ['sync.errorSyncCodeTitle', 'sync.vaultCodeUsed'],
+  emailUsed: ['sync.errorSyncCodeTitle', 'sync.emailUsed'],
+  vaultExists: ['sync.errorSyncCodeTitle', 'sync.vaultExists'],
+  tooManyAttempts: ['sync.errorSyncCodeTitle', 'sync.tooManyAttempts'],
+  popupBlocked: ['sync.errorSyncCodeTitle', 'sync.popupBlocked'],
+  linkExpired: ['sync.errorSyncCodeTitle', 'sync.linkExpired'],
   network: ['sync.errorNetworkTitle', 'sync.errorNetworkDesc'],
+  other: ['sync.errorSyncCodeTitle', ''],
 };
+
+/** Errors after which the user should log in. */
+const LOGIN_INSTEAD: Record<string, CloudSetupTab> = { codeUsed: 'link', emailUsed: 'signin', vaultExists: 'signin' };
+
+const LINK_STYLE: React.CSSProperties = {
+  background: 'none',
+  border: 'none',
+  padding: 0,
+  fontSize: 'var(--font-size-caption)',
+  color: 'var(--accent-text)',
+  cursor: 'pointer',
+  textDecoration: 'underline',
+};
+
+/** From an account that already exists back to its login, with what the user has typed. */
+function logInInstead(tab: CloudSetupTab, code = ''): void {
+  window.setCloudSyncStep?.('connect', { tab });
+  if (tab === 'link') updateCloudSyncDialog('setup', { syncCode: code });
+}
 
 const showIf = (isVisible: boolean, display: string): React.CSSProperties => ({
   display: isVisible ? display : 'none',
@@ -184,10 +208,36 @@ export function CloudSyncSetupModal(): React.ReactElement {
   const isEmailTab = tab === 'signin' || tab === 'signup';
   const isNewVaultTab = tab === 'signup' || tab === 'guest';
   const isConnecting = dialog.subMode === 'connect';
+  const passphrasePlaceholder = isNewVaultTab ? 'sync.passphrasePlaceholder' : 'sync.passphraseEnterPlaceholder';
   const strength = ratePassphrase(passphrase.value);
   const crackTime = rateCrackTime(passphrase.value);
   const [errorTitleKey, errorDescKey] = ERROR_TEXTS[error?.type || 'auth'] || ERROR_TEXTS.auth;
-  const errorDesc = t(errorDescKey);
+  const errorDesc = errorDescKey ? t(errorDescKey) : error?.detail;
+  const loginInsteadTab = error ? LOGIN_INSTEAD[error.type] : undefined;
+  // Its windows open in the browser, from where no login comes back
+  const isDesktop = isDesktopApp();
+
+  // Another passphrase, or another dialog, needs a new confirmation
+  const [savedPassphrase, setSavedPassphrase] = useState<string | null>(null);
+  const [isSavedMissing, setSavedMissing] = useState(false);
+  const isPassphraseSaved = Boolean(passphrase.value) && savedPassphrase === passphrase.value;
+  const savedCheckbox = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    setSavedPassphrase(null);
+    setSavedMissing(false);
+  }, [dialog.closeCount, dialog.tabSwitches]);
+  /** Nobody can restore the passphrase of a new vault, so it must be saved first. */
+  const canGoOn = (): boolean => {
+    if (!isNewVaultTab || isPassphraseSaved) return true;
+    setSavedMissing(true);
+    savedCheckbox.current?.focus();
+    return false;
+  };
+
+  const alertBox = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (error || dialog.linkSentTo) alertBox.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error, dialog.linkSentTo]);
   const tabStyle = (value: CloudSetupTab, isVisible: boolean): React.CSSProperties => ({
     display: isVisible ? 'inline-block' : 'none',
     padding: '6px 12px',
@@ -203,6 +253,10 @@ export function CloudSyncSetupModal(): React.ReactElement {
     : backend.projectId
       ? `Custom (${backend.projectId})`
       : t('sync.customFirebaseActive', 'Custom Project');
+  // In this app's cloud the invite code is the login, in an own Firebase project a generated ID
+  const isManaged = backend.invite !== null;
+  const isInviteCodeShown = isManaged && tab === 'guest';
+  const codeLabel: Text = isManaged ? ['sync.inviteCodeLabel', 'Invite Code'] : ['sync.syncCodeLabel', 'Vault ID'];
   const checkInviteCode = () => window.verifyAndApplyInviteCodeUI?.({ inviteCode: dialog.inviteCode });
 
   return (
@@ -251,6 +305,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
         title={t(...heading.title)}
         titleId="sync-setup-modal-title"
         titleI18n={heading.title[0]}
+        titleStyle={{ margin: 0 }}
         onClose={() => closeAppModal('modal-cloud-sync-setup')}
       />
 
@@ -258,7 +313,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
       <div
         id="sync-active-backend-bar"
         style={{
-          ...showIf(step !== null && step !== 'config', 'flex'),
+          ...showIf(backend.isCustom && step !== null && step !== 'config', 'flex'),
           justifyContent: 'space-between',
           alignItems: 'center',
           padding: '5px 10px',
@@ -280,36 +335,6 @@ export function CloudSyncSetupModal(): React.ReactElement {
           >
             {backendName}
           </strong>
-          <span
-            id="sync-invite-verified-badge"
-            style={{
-              ...showIf(backend.invite === 'verified', 'inline-block'),
-              fontSize: 'var(--font-size-micro)',
-              padding: '1px 6px',
-              borderRadius: 'var(--radius-md)',
-              background: 'rgba(16,185,129,0.15)',
-              color: 'var(--color-success-text)',
-              fontWeight: 600,
-            }}
-            data-i18n="sync.inviteVerifiedBadge"
-          >
-            {t('sync.inviteVerifiedBadge', 'Invite Verified')}
-          </span>
-          <span
-            id="sync-invite-required-badge"
-            style={{
-              ...showIf(backend.invite === 'required', 'inline-block'),
-              fontSize: 'var(--font-size-micro)',
-              padding: '1px 6px',
-              borderRadius: 'var(--radius-md)',
-              background: 'rgba(245,158,11,0.15)',
-              color: 'var(--color-warning-text)',
-              fontWeight: 600,
-            }}
-            data-i18n="sync.inviteRequiredBadge"
-          >
-            {t('sync.inviteRequiredBadge', 'Invite Required')}
-          </span>
         </span>
         <button
           type="button"
@@ -340,49 +365,12 @@ export function CloudSyncSetupModal(): React.ReactElement {
 
       {/* STEP 0: Etienne's Firebase Invite Code View */}
       <div id="sync-step-invite" className="sync-step-view" style={showIf(step === 'invite', 'block')}>
-        <div
-          style={{
-            margin: '0 0 14px 0',
-            padding: '12px 14px',
-            borderRadius: 'var(--radius-md)',
-            background: 'color-mix(in srgb, var(--accent) 7%, var(--card-bg))',
-            border: '1px solid color-mix(in srgb, var(--accent) 22%, transparent)',
-            fontSize: 'var(--font-size-small)',
-            lineHeight: 1.45,
-            color: 'var(--text)',
-          }}
-        >
-          <div
-            style={{
-              fontWeight: 700,
-              color: 'var(--accent-text)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              marginBottom: '4px',
-            }}
-          >
-            <CloudIcon size={16} />
-            <span data-i18n="sync.inviteCalloutTitle">
-              {t('sync.inviteCalloutTitle', 'Limited Access · Invite Code Required')}
-            </span>
-          </div>
-          <div
-            style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
-            data-i18n="sync.inviteCalloutDesc"
-          >
-            {t(
-              'sync.inviteCalloutDesc',
-              "To prevent server overload during early access, Etienne's cloud infrastructure requires an invite code. Anyone can still use cloud sync by connecting their own free Firebase project.",
-            )}
-          </div>
-        </div>
-
         {/* In-Modal Invite Error Box */}
         <div
           id="sync-invite-error-alert"
+          role="alert"
           style={{
-            ...showIf(dialog.isInviteCodeWrong, 'block'),
+            ...showIf(dialog.inviteCodeErrorKey !== null, 'block'),
             marginBottom: '12px',
             padding: '8px 12px',
             borderRadius: 'var(--radius-md)',
@@ -392,12 +380,21 @@ export function CloudSyncSetupModal(): React.ReactElement {
             color: 'var(--color-danger-text)',
           }}
         >
-          <span id="sync-invite-error-text" data-i18n="sync.invalidInviteCode">
-            {t(
-              'sync.invalidInviteCode',
-              'Invalid invite code. Please verify your code or connect your own free Firebase project.',
-            )}
+          <span id="sync-invite-error-text">
+            {dialog.inviteCodeErrorKey && t(dialog.inviteCodeErrorKey)}
           </span>
+          <button
+            type="button"
+            id="btn-invite-login-instead"
+            className="btn btn-secondary"
+            onClick={() => logInInstead('link', dialog.inviteCode)}
+            style={{ ...showIf(dialog.inviteCodeErrorKey === 'sync.vaultCodeUsed', 'flex'), marginTop: '6px' }}
+            title={t('sync.intentExistingTooltip')}
+            data-i18n-title="sync.intentExistingTooltip"
+            data-i18n="sync.loginInsteadBtn"
+          >
+            {t('sync.loginInsteadBtn')}
+          </button>
         </div>
 
         <div className="form-field" style={{ marginBottom: '14px' }}>
@@ -456,23 +453,9 @@ export function CloudSyncSetupModal(): React.ReactElement {
               data-i18n-title="sync.verifyInviteTooltip"
               data-i18n="sync.verifyInviteBtn"
             >
-              {t('sync.verifyInviteBtn', 'Unlock Vault')}
+              {t('sync.verifyInviteBtn', 'Continue')}
             </button>
           </div>
-          <small
-            style={{
-              color: 'var(--text-muted)',
-              fontSize: 'var(--font-size-caption)',
-              marginTop: '3px',
-              display: 'block',
-            }}
-            data-i18n="sync.inviteCodeHelp"
-          >
-            {t(
-              'sync.inviteCodeHelp',
-              'Have an invite code from Etienne? Enter it to get immediate cloud synchronization access.',
-            )}
-          </small>
         </div>
 
         <div
@@ -875,7 +858,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 }}
                 data-i18n="sync.intentExistingTitle"
               >
-                {t('sync.intentExistingTitle', 'Connect to Existing Account')}
+                {t('sync.intentExistingTitle', 'Log In')}
               </h3>
               <p
                 style={{
@@ -904,12 +887,12 @@ export function CloudSyncSetupModal(): React.ReactElement {
               }}
               title={t(
                 'sync.intentExistingTooltip',
-                'Sign in with email, Google, or pairing sync code',
+                'Log in with email, Google, or your code and passphrase',
               )}
               data-i18n-title="sync.intentExistingTooltip"
               data-i18n="sync.intentExistingBtn"
             >
-              {t('sync.intentExistingBtn', 'Connect Existing Account →')}
+              {t('sync.intentExistingBtn', 'Log In')}
             </button>
           </div>
 
@@ -1036,6 +1019,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
+            if (!canGoOn()) return;
             window.submitCloudSyncSetup?.({
               mode: tab,
               email,
@@ -1044,17 +1028,10 @@ export function CloudSyncSetupModal(): React.ReactElement {
               syncCode: dialog.syncCode,
               customConfigJson: configJson,
               isRemembered: dialog.isRemembered,
-              isNotShownAgain: dialog.isNotShownAgain,
             });
           }}
           style={{ margin: 0 }}
         >
-          <VaultUsernameField
-            id="sync-setup-username"
-            username={dialog.username}
-            disabled={isEmailTab}
-          />
-
           {/* Method Selector Pills / Tabs */}
           <div
             id="sync-method-selector-wrap"
@@ -1105,11 +1082,11 @@ export function CloudSyncSetupModal(): React.ReactElement {
               data-i18n="sync.methodSyncCode"
               title={t(
                 'sync.methodSyncCodeTooltip',
-                'Pair with an existing device using a Sync Code and Master Passphrase',
+                'Log in with your invite code or vault ID and your passphrase',
               )}
               data-i18n-title="sync.methodSyncCodeTooltip"
             >
-              {t('sync.methodSyncCode', 'Link with Sync Code')}
+              {t('sync.methodSyncCode', 'Code & Passphrase')}
             </button>
             <button
               type="button"
@@ -1120,7 +1097,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
               data-i18n="sync.methodPassphraseOnly"
               title={t(
                 'sync.methodPassphraseOnlyTooltip',
-                'Create an anonymous vault with zero personal information',
+                'Create an account without an email address: your code and passphrase are the login',
               )}
               data-i18n-title="sync.methodPassphraseOnlyTooltip"
             >
@@ -1132,6 +1109,8 @@ export function CloudSyncSetupModal(): React.ReactElement {
           <div
             id="sync-connect-error-alert"
             className="sync-error-alert-box"
+            role="alert"
+            ref={alertBox}
             style={{
               ...showIf(error !== null, 'block'),
               marginBottom: '12px',
@@ -1172,45 +1151,40 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   id="sync-connect-error-recovery"
                   style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
                 >
-                  {error && error.type !== 'passphrase' && error.detail !== errorDesc && error.detail}
+                  {error?.type === 'network' && error.detail}
                 </div>
+                <button
+                  type="button"
+                  id="btn-sync-login-instead"
+                  className="btn btn-secondary"
+                  onClick={() => loginInsteadTab && logInInstead(loginInsteadTab, dialog.inviteCode)}
+                  style={{ ...showIf(Boolean(loginInsteadTab), 'inline-flex'), marginTop: '6px' }}
+                  title={t('sync.intentExistingTooltip')}
+                  data-i18n-title="sync.intentExistingTooltip"
+                  data-i18n="sync.loginInsteadBtn"
+                >
+                  {t('sync.loginInsteadBtn')}
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Cloud Login Security Notice */}
+          {/* Stays visible, unlike a toast: the user goes to their mailbox and comes back */}
           <div
-            className="cloud-security-advisory"
+            id="sync-setup-link-sent"
+            role="status"
             style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '8px',
-              padding: '8px 12px',
+              ...showIf(isEmailTab && Boolean(dialog.linkSentTo), 'block'),
               marginBottom: '12px',
+              padding: '10px 12px',
               borderRadius: 'var(--radius-md)',
-              background: 'rgba(245, 158, 11, 0.08)',
-              border: '1px solid rgba(245, 158, 11, 0.25)',
+              fontSize: 'var(--font-size-small)',
+              background: 'rgba(16, 185, 129, 0.08)',
+              border: '1px solid rgba(16, 185, 129, 0.3)',
               color: 'var(--text)',
-              fontSize: 'var(--font-size-caption)',
-              lineHeight: 1.45,
             }}
           >
-            <span
-              style={{
-                color: 'var(--color-warning-text)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                marginTop: '2px',
-              }}
-            >
-              <ShieldIcon size={14} />
-            </span>
-            <span data-i18n="sync.localEnvMachineWarning">
-              {t(
-                'sync.localEnvMachineWarning',
-                'The local environment should only be used on machines that you know and trust.',
-              )}
-            </span>
+            {dialog.linkSentTo && t('sync.magicLinkSentToast', undefined, { email: dialog.linkSentTo })}
           </div>
 
           {/* Email & Account Password Fields */}
@@ -1218,17 +1192,19 @@ export function CloudSyncSetupModal(): React.ReactElement {
             id="sync-setup-auth-fields"
             style={{ ...showIf(isEmailTab, 'block'), marginBottom: '12px' }}
           >
-            <div id="sync-setup-google-container" style={{ marginBottom: '12px' }}>
+            <div id="sync-setup-google-container" style={{ ...showIf(!isDesktop, 'block'), marginBottom: '12px' }}>
               <button
                 type="button"
                 className="btn btn-secondary sync-social-btn"
                 id="btn-sync-google"
-                onClick={() =>
+                onClick={() => {
+                  if (!canGoOn()) return;
                   window.submitCloudSyncGoogle?.({
                     passphrase: passphrase.value,
                     isRemembered: dialog.isRemembered,
-                  })
-                }
+                    isNewAccount: isNewVaultTab,
+                  });
+                }}
                 style={{
                   width: '100%',
                   display: 'flex',
@@ -1326,54 +1302,6 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 >
                   {t('sync.accountPasswordLabel', 'Account Password')}
                 </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    type="button"
-                    id="btn-sync-send-magic-link"
-                    onClick={() =>
-                      window.submitCloudSyncMagicLink?.({ email, passphrase: passphrase.value })
-                    }
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      padding: 0,
-                      fontSize: 'var(--font-size-caption)',
-                      color: 'var(--accent-text)',
-                      cursor: 'pointer',
-                      textDecoration: 'underline',
-                    }}
-                    data-i18n="sync.sendMagicLinkBtn"
-                    title={t(
-                      'sync.sendMagicLinkTooltip',
-                      'Send a passwordless sign-in link to your email',
-                    )}
-                    data-i18n-title="sync.sendMagicLinkTooltip"
-                  >
-                    {t('sync.sendMagicLinkBtn', 'Email Magic Link')}
-                  </button>
-                  <a
-                    href="#reset-password"
-                    id="sync-setup-forgot-pass-link"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      window.openPasswordResetFromSetupUI?.(email);
-                    }}
-                    style={{
-                      ...showIf(tab === 'signin', 'inline'),
-                      fontSize: 'var(--font-size-caption)',
-                      color: 'var(--accent-text)',
-                      textDecoration: 'none',
-                    }}
-                    data-i18n="sync.forgotPasswordLink"
-                    title={t(
-                      'sync.forgotPasswordTooltip',
-                      'Send a password reset link to your email',
-                    )}
-                    data-i18n-title="sync.forgotPasswordTooltip"
-                  >
-                    {t('sync.forgotPasswordLink', 'Forgot password?')}
-                  </a>
-                </div>
               </div>
               <SecretField
                 field={accountPassword}
@@ -1394,7 +1322,7 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   color: 'var(--text-muted)',
                   fontSize: 'var(--font-size-caption)',
                   marginTop: '2px',
-                  display: 'block',
+                  ...showIf(tab === 'signup', 'block'),
                 }}
                 data-i18n="sync.accountPasswordHelp"
               >
@@ -1402,6 +1330,53 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   'sync.accountPasswordHelp',
                   'Minimum 6 characters for Firebase cloud authentication.',
                 )}
+              </small>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 16px', marginTop: '6px' }}>
+                  <button
+                    type="button"
+                    id="btn-sync-send-magic-link"
+                    onClick={() =>
+                      window.submitCloudSyncMagicLink?.({ email })
+                    }
+                    style={{ ...LINK_STYLE, ...showIf(!isDesktop, 'inline') }}
+                    data-i18n="sync.sendMagicLinkBtn"
+                    title={t(
+                      'sync.sendMagicLinkTooltip',
+                      'Send a passwordless sign-in link to your email',
+                    )}
+                    data-i18n-title="sync.sendMagicLinkTooltip"
+                  >
+                    {t('sync.sendMagicLinkBtn', 'Email Magic Link')}
+                  </button>
+                  <a
+                    href="#reset-password"
+                    id="sync-setup-forgot-pass-link"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      window.openPasswordResetFromSetupUI?.(email);
+                    }}
+                    style={{ ...LINK_STYLE, ...showIf(tab === 'signin', 'inline') }}
+                    data-i18n="sync.forgotPasswordLink"
+                    title={t(
+                      'sync.forgotPasswordTooltip',
+                      'Send a password reset link to your email',
+                    )}
+                    data-i18n-title="sync.forgotPasswordTooltip"
+                  >
+                    {t('sync.forgotPasswordLink', 'Forgot password?')}
+                  </a>
+                </div>
+              <small
+                id="sync-setup-desktop-hint"
+                style={{
+                  ...showIf(isDesktop, 'block'),
+                  color: 'var(--text-muted)',
+                  fontSize: 'var(--font-size-caption)',
+                  marginTop: '4px',
+                }}
+                data-i18n="sync.desktopLoginHint"
+              >
+                {t('sync.desktopLoginHint')}
               </small>
             </div>
           </div>
@@ -1412,17 +1387,22 @@ export function CloudSyncSetupModal(): React.ReactElement {
             className="form-field"
             style={{ ...showIf(!isEmailTab, 'block'), marginBottom: '10px' }}
           >
-            <label htmlFor="sync-setup-sync-code" data-i18n="sync.syncCodeLabel">
-              {t('sync.syncCodeLabel', 'Sync Code (Pairing Key)')}
+            <label htmlFor="sync-setup-sync-code" data-i18n={codeLabel[0]}>
+              {t(...codeLabel)}
             </label>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <input
                 id="sync-setup-sync-code"
-                name="sync-code"
+                name="username"
                 type="text"
-                value={dialog.syncCode}
+                autoComplete="username"
+                autoCapitalize="characters"
+                spellCheck={false}
+                disabled={isEmailTab}
+                readOnly={isInviteCodeShown}
+                value={isInviteCodeShown ? dialog.inviteCode : dialog.syncCode}
                 onChange={(e) => updateCloudSyncDialog('setup', { syncCode: e.target.value })}
-                placeholder={t('sync.syncCodePlaceholder', 'e.g. SEC-8B4K-9D2F')}
+                placeholder={isManaged ? t('sync.inviteCodePlaceholder') : t('sync.syncCodePlaceholder', 'e.g. SEC-8B4K-9D2F')}
                 className="prefs-input"
                 style={{
                   flex: 1,
@@ -1432,19 +1412,19 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 }}
                 title={t(
                   'sync.syncCodeTooltip',
-                  'Unique pairing code shared across your devices',
+                  'Together with your passphrase, this code is your login',
                 )}
                 data-i18n-title="sync.syncCodeTooltip"
-                data-i18n-placeholder="sync.syncCodePlaceholder"
+                data-i18n-placeholder={isManaged ? 'sync.inviteCodePlaceholder' : 'sync.syncCodePlaceholder'}
               />
               <button
                 type="button"
                 className="btn btn-secondary"
                 id="btn-sync-setup-regen"
                 onClick={() => window.regenerateSetupSyncCode?.()}
-                title={t('sync.regenerateCodeTooltip', 'Generate a new random sync code')}
+                title={t('sync.regenerateCodeTooltip', 'Generate a new random vault ID')}
                 data-i18n-title="sync.regenerateCodeTooltip"
-                style={{ ...showIf(isNewVaultTab, 'inline-flex'), padding: '6px 9px' }}
+                style={{ ...showIf(isNewVaultTab && !isManaged, 'inline-flex'), padding: '6px 9px' }}
               >
                 <RefreshIcon size={14} />
               </button>
@@ -1453,9 +1433,9 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 className="btn btn-secondary"
                 id="btn-sync-setup-copy"
                 onClick={() => window.copySetupSyncCode?.()}
-                title={t('sync.copyCodeTooltip', 'Copy the sync code to your clipboard')}
+                title={t('sync.copyCodeTooltip', 'Copy the code to your clipboard')}
                 data-i18n-title="sync.copyCodeTooltip"
-                style={{ padding: '6px 9px' }}
+                style={{ ...showIf(isNewVaultTab, 'inline-flex'), padding: '6px 9px' }}
               >
                 <CopyIcon size={14} />
               </button>
@@ -1473,11 +1453,11 @@ export function CloudSyncSetupModal(): React.ReactElement {
               {tab === 'link'
                 ? t(
                     'sync.tabLinkVaultTooltip',
-                    'Connect to an existing vault using a sync code and passphrase',
+                    'Enter the invite code you created the account with, or the vault ID that the app gave you.',
                   )
                 : t(
                     'sync.syncCodeHelp',
-                    'Enter this Sync Code and your Master Passphrase on any other computer to synchronize your notes.',
+                    'Keep this code. With it and your passphrase you log in on any device.',
                   )}
             </small>
           </div>
@@ -1509,12 +1489,12 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   background: strength.background,
                   color: strength.color,
                   border: `1px solid ${strength.border}`,
-                  display: 'inline-flex',
+                  ...showIf(isNewVaultTab, 'inline-flex'),
                   alignItems: 'center',
                   gap: '4px',
                 }}
               >
-                {t(strength.textKey).replace('{count}', String(strength.length))}
+                {t(strength.textKey, undefined, { count: strength.length })}
               </span>
             </div>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -1522,9 +1502,9 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 field={passphrase}
                 id="sync-setup-passphrase"
                 name="password"
-                autoComplete="new-password"
+                autoComplete={isNewVaultTab ? 'new-password' : 'current-password'}
                 wrapperStyle={{ flex: 1 }}
-                placeholder={t('sync.passphrasePlaceholder', 'Enter master passphrase...')}
+                placeholder={t(passphrasePlaceholder)}
                 inputStyle={{
                   fontFamily: 'monospace',
                   fontSize: 'var(--font-size-small)',
@@ -1532,12 +1512,9 @@ export function CloudSyncSetupModal(): React.ReactElement {
                 }}
                 minLength={10}
                 required
-                title={t(
-                  'sync.passphrasePlaceholder',
-                  'Enter a master passphrase for encryption',
-                )}
-                i18nTitle="sync.passphrasePlaceholder"
-                i18nPlaceholder="sync.passphrasePlaceholder"
+                title={t(passphrasePlaceholder)}
+                i18nTitle={passphrasePlaceholder}
+                i18nPlaceholder={passphrasePlaceholder}
                 toggleButtonId="btn-sync-setup-pass-visibility"
                 toggleTitle={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
               />
@@ -1642,52 +1619,11 @@ export function CloudSyncSetupModal(): React.ReactElement {
               >
                 {t(
                   'sync.passphraseUnrecoverableDesc',
-                  'If you forget your passphrase, your data CANNOT be recovered by anyone. There is no reset email and no backdoor. Save your Master Passphrase and Sync Code in a secure place.',
+                  'If you forget your passphrase, your data CANNOT be recovered by anyone. There is no reset email and no backdoor. Save your passphrase and your login in a secure place.',
                 )}
               </div>
             </div>
 
-            {/* Security & Encryption Clarity Notice */}
-            <div
-              id="sync-setup-pass-clarity-card"
-              style={{
-                ...showIf(!isNewVaultTab, 'block'),
-                marginTop: '6px',
-                padding: '6px 10px',
-                borderRadius: 'var(--radius-sm)',
-                background: 'rgba(16, 185, 129, 0.08)',
-                border: '1px solid rgba(16, 185, 129, 0.2)',
-                fontSize: 'var(--font-size-caption)',
-                lineHeight: 1.35,
-                color: 'var(--text)',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontWeight: 600,
-                  color: 'var(--color-success-text)',
-                  marginBottom: '2px',
-                }}
-              >
-                <ShieldIcon size={13} />
-                <span data-i18n="sync.passphraseClarityTitle">
-                  {t('sync.passphraseClarityTitle', 'All Data Encrypted With This Key')}
-                </span>
-              </div>
-              <div
-                id="sync-setup-pass-clarity-text"
-                data-i18n="sync.passphraseClarityNotice"
-                style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-micro)' }}
-              >
-                {t(
-                  'sync.passphraseClarityNotice',
-                  'All your notes, titles, tags, and content are encrypted locally on your device with this passphrase using AES-256-GCM before syncing. It is never sent to the cloud. A longer passphrase provides exponentially stronger protection against brute-force attacks — longer means significantly better security.',
-                )}
-              </div>
-            </div>
             <small
               id="sync-setup-pass-hint"
               style={{
@@ -1711,27 +1647,47 @@ export function CloudSyncSetupModal(): React.ReactElement {
               size="15px"
               labelStyle={{ fontSize: 'var(--font-size-small)', margin: 0 }}
             />
-            <label
+            <span
+              className="cloud-security-advisory"
               style={{
                 display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                color: 'var(--text-muted)',
+                fontSize: 'var(--font-size-caption)',
+              }}
+            >
+              <ShieldIcon size={14} />
+              <span data-i18n="sync.localEnvMachineWarning">
+                {t('sync.localEnvMachineWarning', 'Only use this on computers that you know and trust.')}
+              </span>
+            </span>
+            <label
+              style={{
+                ...showIf(isNewVaultTab, 'inline-flex'),
                 alignItems: 'center',
                 gap: '8px',
                 cursor: 'pointer',
                 fontSize: 'var(--font-size-small)',
                 fontWeight: 'normal',
                 textTransform: 'none',
-                color: 'var(--text-muted)',
                 margin: 0,
               }}
-              title={t('sync.dontShowAgain', 'Do not show this onboarding dialog on startup')}
-              data-i18n-title="sync.dontShowAgain"
+              title={t('sync.savedPassphraseCheck')}
+              data-i18n-title="sync.savedPassphraseCheck"
             >
               <input
-                id="sync-setup-dont-show-again"
-                name="sync-setup-dont-show-again"
+                id="sync-setup-saved-pass"
+                name="sync-setup-saved-pass"
                 type="checkbox"
-                checked={dialog.isNotShownAgain}
-                onChange={(e) => updateCloudSyncDialog('setup', { isNotShownAgain: e.target.checked })}
+                ref={savedCheckbox}
+                checked={isPassphraseSaved}
+                aria-invalid={isSavedMissing}
+                aria-describedby="sync-setup-saved-pass-error"
+                onChange={(e) => {
+                  setSavedPassphrase(e.target.checked ? passphrase.value : null);
+                  setSavedMissing(false);
+                }}
                 style={{
                   width: '15px',
                   height: '15px',
@@ -1739,15 +1695,20 @@ export function CloudSyncSetupModal(): React.ReactElement {
                   flexShrink: 0,
                   accentColor: 'var(--accent)',
                 }}
-                title={t(
-                  'sync.dontShowAgain',
-                  'Do not show this onboarding dialog on startup',
-                )}
               />
-              <span data-i18n="sync.dontShowAgain">
-                {t('sync.dontShowAgain', 'Do not show this onboarding dialog on startup')}
-              </span>
+              <span data-i18n="sync.savedPassphraseCheck">{t('sync.savedPassphraseCheck')}</span>
             </label>
+            <span
+              id="sync-setup-saved-pass-error"
+              role="alert"
+              style={{
+                ...showIf(isSavedMissing && isNewVaultTab, 'block'),
+                color: 'var(--color-danger-text)',
+                fontSize: 'var(--font-size-caption)',
+              }}
+            >
+              {isSavedMissing && t('sync.savedPassphraseRequired')}
+            </span>
           </div>
 
           <div
@@ -1761,18 +1722,16 @@ export function CloudSyncSetupModal(): React.ReactElement {
           >
             <button
               type="button"
-              className="btn"
-              onClick={() => window.saveCloudSyncPromptDismissal?.()}
-              data-i18n="sync.keepLocalOnly"
-              data-i18n-title="sync.keepLocalOnlyTooltip"
-              title={t(
-                'sync.keepLocalOnlyTooltip',
-                'Dismiss setup and continue storing notes in local files',
-              )}
+              id="btn-sync-login-own-project"
+              onClick={() => window.openCustomFirebaseConfigFromIntent?.()}
+              style={{ ...LINK_STYLE, ...showIf(isConnecting && !backend.isCustom, 'inline'), textAlign: 'left' }}
+              data-i18n="sync.ownProjectLoginBtn"
+              data-i18n-title="sync.customFirebaseTooltip"
+              title={t('sync.customFirebaseTooltip', 'Connect your own free Google Firebase project')}
             >
-              {t('sync.keepLocalOnly', 'Keep Local Only')}
+              {t('sync.ownProjectLoginBtn')}
             </button>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto' }}>
               <button
                 type="button"
                 className="btn btn-secondary"

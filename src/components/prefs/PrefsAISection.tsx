@@ -371,7 +371,8 @@ export function PrefsAISection(): React.ReactElement {
                   title={t(
                     'setupWizard.selectDiscoveredModelTooltip',
                     'Use discovered model {model}',
-                  ).replace('{model}', modelName)}
+                    { model: modelName },
+                  )}
                   style={{
                     display: 'block',
                     width: '100%',
@@ -460,10 +461,7 @@ export function PrefsAISection(): React.ReactElement {
             {aiTestState.status === 'success' && (
               <>
                 <CheckIcon size={12} style={{ marginRight: '4px' }} />
-                {t('llm.connectionOkMs', 'OK in {ms} ms').replace(
-                  '{ms}',
-                  String(aiTestState.elapsedMs ?? 0),
-                )}
+                {t('llm.connectionOkMs', 'OK in {ms} ms', { ms: aiTestState.elapsedMs ?? 0 })}
               </>
             )}
             {aiTestState.status === 'error' && (

@@ -91,7 +91,9 @@ export function PrefsSystemSection({
       ? `${t('sync.accountSignedInAs', 'Signed in as')}: ${user.email}`
       : user?.isAnonymous
         ? t('sync.accountGuestSession', 'Guest / Anonymous Session')
-        : t('sync.accountNotSignedIn', 'Not Signed In')
+        : user?.isVaultLogin
+          ? `${t('sync.accountSignedInAs', 'Signed in as')}: ${cloudSync.syncCode || t('sync.authMethodPassphraseTitle')}`
+          : t('sync.accountNotSignedIn', 'Not Signed In')
     : 'Not Signed In';
 
   const accountSignInBtnText = user?.email
@@ -112,9 +114,9 @@ export function PrefsSystemSection({
       ].join(' · ')
     : '0 notes cached';
 
-  const syncCodeValue = cloudSync
-    ? cloudSync.syncCode || t('sync.syncCodeNotSet', 'Not Generated Yet')
-    : '';
+  // Generated IDs start like this, all others are invite codes
+  const codeLabelKey = cloudSync?.syncCode?.startsWith('SEC-') ? 'sync.syncCodeLabel' : 'sync.inviteCodeLabel';
+  const canAddLogin = isFirebase && Boolean(user?.isAnonymous) && Boolean(cloudSync?.vaultUnlocked);
 
   return (
     <>
@@ -405,7 +407,7 @@ export function PrefsSystemSection({
                       </span>
                       {': '}
                       <strong id="prefs-storage-folder-path" style={{ color: 'var(--text)' }}>
-                        {cloudSync?.syncCode || 'SEC-PAIRING'}
+                        {user?.email || cloudSync?.syncCode || t('sync.authMethodPassphraseTitle')}
                       </strong>
                     </>
                   ) : (
@@ -493,6 +495,17 @@ export function PrefsSystemSection({
               </span>
             </div>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }} id="prefs-sync-account-actions">
+              {canAddLogin && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  id="btn-prefs-add-vault-login"
+                  onClick={() => window.setUpVaultLoginUI?.()}
+                  title={t('sync.addLoginTitle')}
+                >
+                  {t('sync.addLoginBtn')}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn"
@@ -523,7 +536,7 @@ export function PrefsSystemSection({
                 type="button"
                 className="btn btn-secondary"
                 id="btn-prefs-sync-signout"
-                style={cloudSync ? { display: user && (user.email || user.isAnonymous) ? 'inline-flex' : 'none' } : undefined}
+                style={cloudSync ? { display: user && (user.email || user.isAnonymous || user.isVaultLogin) ? 'inline-flex' : 'none' } : undefined}
                 onClick={() => window.handleLogOffUI?.()}
                 title={t('sync.accountSignOutTooltip', 'Sign out from your cloud account on this device')}
                 data-i18n-title="sync.accountSignOutTooltip"
@@ -658,7 +671,7 @@ export function PrefsSystemSection({
         <SettingRow
           id="prefs-sync-code-row"
           style={{
-            display: cloudSync ? 'flex' : undefined,
+            display: isFirebase && cloudSync?.syncCode ? 'flex' : 'none',
             flexDirection: 'column',
             alignItems: 'flex-start',
             gap: '8px',
@@ -666,7 +679,7 @@ export function PrefsSystemSection({
           }}
           hint={t(
             'sync.syncCodeHelp',
-            'Enter this Sync Code and your Master Passphrase on any other computer to synchronize your notes.',
+            'Keep this code. With it and your passphrase you log in on any device.',
           )}
           hintI18n="sync.syncCodeHelp"
           hintStyle={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-small)', marginTop: 0 }}
@@ -684,9 +697,9 @@ export function PrefsSystemSection({
               className="prefs-label"
               htmlFor="prefs-sync-code-input"
               style={{ minWidth: 'auto', width: 'auto' }}
-              data-i18n="sync.syncCodeLabel"
+              data-i18n={codeLabelKey}
             >
-              {t('sync.syncCodeLabel', 'Sync Code (Pairing Key)')}
+              {t(codeLabelKey)}
             </label>
             <span
               id="prefs-sync-code-badge"
@@ -701,7 +714,7 @@ export function PrefsSystemSection({
                 whiteSpace: 'nowrap',
               }}
             >
-              {t('prefs.cloudPairing', 'Cloud pairing')}
+              {t('prefs.cloudPairing', 'Your login')}
             </span>
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', width: '100%' }}>
@@ -711,7 +724,7 @@ export function PrefsSystemSection({
               type="text"
               className="prefs-input"
               readOnly
-              value={syncCodeValue}
+              value={cloudSync?.syncCode || ''}
               style={{
                 flex: 1,
                 fontFamily: 'monospace',
@@ -719,8 +732,7 @@ export function PrefsSystemSection({
                 letterSpacing: '1px',
                 background: 'var(--card-bg-alt)',
               }}
-              placeholder="SEC-XXXX-YYYY"
-              title={t('sync.syncCodeTooltip', 'Unique pairing code shared across your devices')}
+              title={t('sync.syncCodeTooltip', 'Together with your passphrase, this code is your login')}
               data-i18n-title="sync.syncCodeTooltip"
             />
             <button
@@ -728,7 +740,7 @@ export function PrefsSystemSection({
               className="btn btn-secondary"
               id="btn-copy-sync-code"
               onClick={() => window.copySyncCodeUI?.()}
-              title={t('sync.copyCodeTooltip', 'Copy the sync code to your clipboard')}
+              title={t('sync.copyCodeTooltip', 'Copy the code to your clipboard')}
               data-i18n-title="sync.copyCodeTooltip"
               data-i18n="sync.copyCodeBtn"
             >

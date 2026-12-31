@@ -337,7 +337,7 @@ describe('Firebase Cloud Sync & Local Workspace Conflict Resolution', () => {
     // Apply resolution
     fireEvent.click(document.getElementById('btn-submit-sync-conflict'));
     const resolution = await modalPromise;
-    expect(resolution).toEqual({ cancelled: false, strategy: 'merge_local_priority' });
+    expect(resolution).toEqual({ cancelled: false, strategy: 'merge_local_priority', skipDuplicates: false });
   });
 
   it('cancels conflict resolution modal cleanly when cancel is clicked', async () => {

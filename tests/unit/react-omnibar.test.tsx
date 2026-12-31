@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { OmnibarModal } from '../../src/components/OmnibarUI';
+import { interpolate } from '../../src/modules/i18n';
 import {
   hideOmnibarResultsStore,
   resetOmnibarStore,
@@ -41,7 +42,7 @@ describe('React Omnibar UI (src/components/OmnibarUI.tsx)', () => {
     resetOmnibarStore();
 
     window.t = (key: string, vars?: Record<string, string | number> | string) => {
-      if (typeof vars === 'object' && vars && typeof vars.fallback === 'string') return vars.fallback;
+      if (typeof vars === 'object' && vars && typeof vars.fallback === 'string') return interpolate(vars.fallback, vars);
       if (typeof vars === 'string') return vars;
       return key;
     };

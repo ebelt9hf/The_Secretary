@@ -406,7 +406,7 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
     expect(window.FirebaseSyncService.getSyncCode()).toBe('uIdMixedCase12345');
   });
 
-  it('links to an existing vault using Sync Code and decrypts remote notes', async () => {
+  it('opens the vault of another device and reads its notes', async () => {
     const remoteVaultMeta = (await setupLegacyVault('primary-passphrase')).vaultMeta;
     const remoteKey = (await window.CryptoEngine.verifyPassphrase('primary-passphrase', remoteVaultMeta)).key;
 
@@ -430,34 +430,21 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
       init: () => true,
       ensureAuth: async () => ({ uid: 'SEC-PAIR-1111' }),
       getVaultMeta: async (code) => mockCloud[code]?.vaultMeta || null,
-      getAllNotes: async (code) => mockCloud[code]?.notes || [],
+      getNote: async (code, id) => mockCloud[code]?.notes.find((note) => note.id === id) || null,
       listenVault: (code, cb) => () => {}
     };
 
-    // Attempt link with invalid sync code
-    await expect(window.FirebaseSyncService.linkExistingVault('UNKNOWN-CODE', 'primary-passphrase'))
-      .rejects.toThrow();
-
-    // Attempt link with wrong password
-    await expect(window.FirebaseSyncService.linkExistingVault('SEC-PAIR-1111', 'wrong-passphrase'))
-      .rejects.toThrow();
-
-    // Successful link
-    const result = await window.FirebaseSyncService.linkExistingVault('SEC-PAIR-1111', 'primary-passphrase');
-    expect(result.linkedCount).toBe(1);
-    expect(result.syncCode).toBe('SEC-PAIR-1111');
+    const sync = window.FirebaseSyncService;
+    expect(await sync.unlockVault('wrong-passphrase', remoteVaultMeta)).toBe(false);
+    expect(await sync.unlockVault('primary-passphrase', remoteVaultMeta)).toBe(true);
     expect(window.FirebaseSyncService.state.isUnlocked).toBe(true);
-
-    const manifest = window.FirebaseSyncService.getManifest();
-    expect(manifest.length).toBe(1);
-    expect(manifest[0].title).toBe('Shared Note A');
 
     const noteA = await window.FirebaseSyncService.getNote('sharedNoteA');
     expect(noteA.title).toBe('Shared Note A');
     expect(noteA.contentHtml).toBe('<p>Synchronized from Device 1</p>');
   });
 
-  it('links vault with mixed-case UID and tolerates copy-pasted passphrases with newlines/whitespace', async () => {
+  it('tolerates copy-pasted passphrases with newlines/whitespace', async () => {
     const rawPassphrase = 'secret-multi-device-passphrase-2026';
     const remoteVaultMeta = (await setupLegacyVault(rawPassphrase)).vaultMeta;
     const remoteKey = (await window.CryptoEngine.verifyPassphrase(rawPassphrase, remoteVaultMeta)).key;
@@ -480,16 +467,13 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
       init: () => true,
       ensureAuth: async () => ({ uid: mixedCaseUid }),
       getVaultMeta: async (code) => mockCloud[code]?.vaultMeta || null,
-      getAllNotes: async (code) => mockCloud[code]?.notes || [],
+      getNote: async (code, id) => mockCloud[code]?.notes.find((note) => note.id === id) || null,
       listenVault: (code, cb) => () => {}
     };
 
     // User copy-pastes passphrase with leading/trailing newlines, tabs, and spaces
     const dirtyPastedPassphrase = `\r\n\t  ${rawPassphrase}\n  `;
-    const result = await window.FirebaseSyncService.linkExistingVault(mixedCaseUid, dirtyPastedPassphrase);
-
-    expect(result.syncCode).toBe(mixedCaseUid);
-    expect(result.linkedCount).toBe(1);
+    expect(await window.FirebaseSyncService.unlockVault(dirtyPastedPassphrase, remoteVaultMeta)).toBe(true);
     expect(window.FirebaseSyncService.state.isUnlocked).toBe(true);
 
     const note = await window.FirebaseSyncService.getNote('cloudNoteUid1');
@@ -734,10 +718,6 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
       await expect(window.FirebaseSyncService.setupVault('password-1234567890'))
         .rejects.toThrow();
 
-      // Attempt link
-      await expect(window.FirebaseSyncService.linkExistingVault('SEC-TEST-0000', 'password-1234567890'))
-        .rejects.toThrow();
-
       // Attempt unlock
       await expect(window.FirebaseSyncService.unlockVault('password-1234567890', { salt: 'abc' }))
         .rejects.toThrow();
@@ -799,7 +779,7 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
       expect(window.FirebaseSyncService.validateSchemaCompatibility({ schemaVersion: 99 })).toBe(false);
     });
 
-    it('declines linking an existing vault if the remote vault has a newer schema version', async () => {
+    it('does not open a vault if the remote vault has a newer schema version', async () => {
       const futureMeta = {
         salt: 'abc123salt',
         canary: 'encryptedCanary',
@@ -815,7 +795,7 @@ describe('FirebaseSyncService Engine (js/app-firebase-sync.js)', () => {
       };
 
       await expect(
-        window.FirebaseSyncService.linkExistingVault('SEC-FUTR-9999', 'correct-passphrase-123')
+        window.FirebaseSyncService.unlockVault('correct-passphrase-123', futureMeta)
       ).rejects.toThrow(/schema/i);
     });
   });

@@ -160,7 +160,7 @@ describe('Signing in with a password', () => {
     await submit('signup');
     expect(cloudMeta).toBe(meta);
     expect(settings.storageEngine).toBe('filesystem');
-    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('already has a cloud vault'), true);
+    expect(window.__secretaryCloudSyncDialogs.get('setup').error.type).toBe('vaultExists');
   });
 });
 
@@ -175,6 +175,27 @@ describe('Signing up with a folder open', () => {
     expect(files.has('planner.json')).toBe(!isAgreed);
     expect(Boolean(cloudMeta)).toBe(isAgreed);
     expect(StorageAPI.getStorageEngine()).toBe(isAgreed ? 'firebase' : 'filesystem');
+  });
+});
+
+describe('Logging in with a password', () => {
+  it('asks again for a wrong passphrase instead of failing', async () => {
+    const meta = await giveAccountVault();
+    type('a-wrong-passphrase');
+    const loggedIn = submit('signin');
+    await unlockInDialog(PASS);
+    await loggedIn;
+    expect(cloudMeta).toBe(meta);
+    expect(sync.state.isUnlocked).toBe(true);
+    expect(settings.storageEngine).toBe('firebase');
+  });
+
+  it('shows the passphrase before it encrypts a new vault, because a typing mistake could not be undone', async () => {
+    showPromptDialog.mockImplementation(async (_text, value) => `${value}-corrected`);
+    type(PASS);
+    await submit('signin');
+    expect(showPromptDialog).toHaveBeenCalledWith(t('sync.newPassphrasePrompt'), PASS, expect.anything());
+    expect(await sync.unlockVault(`${PASS}-corrected`, cloudMeta)).toBe(true);
   });
 });
 

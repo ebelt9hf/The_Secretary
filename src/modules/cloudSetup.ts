@@ -17,12 +17,12 @@ interface FirebaseAuthUser {
   uid?: string | null;
   email?: string | null;
   isAnonymous?: boolean;
+  isVaultLogin?: boolean;
   linkedProviders?: CloudSyncLinkedProvider[];
 }
 
 interface FirebaseSyncServiceLike {
   state?: { engine?: string; isUnlocked?: boolean };
-  getSyncCode?: () => string | null | undefined;
   generateSyncCode?: () => string;
   isPassphraseStorageAvailable?: () => Promise<boolean>;
   getStatus?: () => { status?: string; engine?: string; error?: { type?: string } | null; notesCount?: number };
@@ -31,7 +31,8 @@ interface FirebaseSyncServiceLike {
   getCustomFirebaseConfig?: () => { projectId?: string } | null;
   isEtienneFirebase?: () => boolean;
   hasValidInviteCode?: () => boolean;
-  verifyInviteCodeRemote?: (code: string) => Promise<boolean>;
+  checkInviteCode?: (code: string) => Promise<'free' | 'used' | 'invalid'>;
+  getVaultCode?: () => string | null;
   setInviteCode?: (code: string) => void;
   getInviteCode?: () => string;
   requiresInviteCode?: () => boolean;
@@ -118,7 +119,7 @@ export const CLOUD_DIALOGS_WITH_SECRETS: Record<string, 'setup' | 'unlock' | 'ro
 
 /** `openModal` calls this for every dialog that it opens. */
 export function prepareCloudDialog(id: string): void {
-  const username = () => getSyncService()?.getSyncCode?.() || 'Secretary Vault';
+  const username = () => getSyncService()?.getVaultCode?.() || getSyncService()?.getAuthUser?.()?.email || 'Secretary Vault';
   if (id === 'modal-cloud-sync-setup') {
     (globalThis as CloudGlobal)._cloudSyncCameFromConfig = false;
     setCloudSyncValue('isCustomConfigOpen', false);
@@ -127,7 +128,7 @@ export function prepareCloudDialog(id: string): void {
     const { syncCode, isSyncCodeForLinking } = getCloudDialog('setup');
     if (!syncCode || isSyncCodeForLinking) {
       const sync = getSyncService();
-      updateCloudDialog('setup', { syncCode: sync?.getSyncCode?.() || sync?.generateSyncCode?.() || '', isSyncCodeForLinking: false });
+      updateCloudDialog('setup', { syncCode: sync?.generateSyncCode?.() || '', isSyncCodeForLinking: false });
     }
     updateCloudDialog('setup', { username: username() });
     checkPassphraseStorage('setup');
@@ -193,14 +194,6 @@ export function openCloudSyncModalOrPrefs(): void {
 }
 window.openCloudSyncModalOrPrefs = openCloudSyncModalOrPrefs;
 
-/** The code of the open vault, also while it is locked. */
-export function getCurrentSyncCode(user?: FirebaseAuthUser | null): string | null {
-  const sync = getSyncService();
-  const syncCode = (typeof sync?.getSyncCode === 'function' && sync.getSyncCode())
-    || (typeof settings !== 'undefined' && settings?.vaultId);
-  return syncCode || user?.uid || null;
-}
-
 export function updateCloudSyncUI(statusObj?: {
   status?: string;
   engine?: string;
@@ -219,7 +212,7 @@ export function updateCloudSyncUI(statusObj?: {
     ? sync.getAuthUser()
     : null;
 
-  const syncCode = getCurrentSyncCode(user);
+  const syncCode = sync?.getVaultCode?.() || null;
 
   const vaultUnlocked = !!sync?.state?.isUnlocked;
   const lockedPlaceholder = vaultUnlocked
@@ -244,6 +237,7 @@ export function updateCloudSyncUI(statusObj?: {
         uid: user.uid || null,
         email: user.email || null,
         isAnonymous: !!user.isAnonymous,
+        isVaultLogin: !!user.isVaultLogin,
         linkedProviders: Array.isArray(user.linkedProviders) ? user.linkedProviders : []
       } : null,
       username: (typeof settings !== 'undefined' && settings?.username) || '',
@@ -317,13 +311,13 @@ gCloud._cloudSyncSubMode = 'connect';
 gCloud._cloudSyncCameFromConfig = false;
 
 export function clearCloudSyncDiagnosticError(): void {
-  updateCloudDialog('setup', { error: null });
+  updateCloudDialog('setup', { error: null, linkSentTo: '' });
 }
 winRec().clearCloudSyncDiagnosticError = clearCloudSyncDiagnosticError;
 
-/** @param {string} type 'auth', 'passphrase', 'syncCode' or 'network' */
+/** @param {string} type A key of `ERROR_TEXTS` in CloudSyncSetupModal. Only 'other' and 'network' show `detail`. */
 export function showCloudSyncDiagnosticError(type: string, detail = ''): void {
-  updateCloudDialog('setup', { error: { type, detail } });
+  updateCloudDialog('setup', { error: { type, detail }, linkSentTo: '' });
 }
 winRec().showCloudSyncDiagnosticError = showCloudSyncDiagnosticError;
 
@@ -360,13 +354,13 @@ export function setCloudSyncStep(
   updateCloudDialog('setup', {
     step: targetStep as CloudSyncDialogsState['setup']['step'],
     subMode: g._cloudSyncSubMode ?? null,
-    canGoBack: targetStep === 'auth' || (targetStep !== 'config' && Boolean(g._cloudSyncCameFromConfig)),
+    canGoBack: targetStep === 'auth' || targetStep === 'invite' || (targetStep !== 'config' && Boolean(g._cloudSyncCameFromConfig)),
     backend: getCloudBackend(),
   });
 
   if (targetStep === 'invite') {
     const inviteCode = getCloudDialog('setup').inviteCode || getSyncService()?.getInviteCode?.() || '';
-    updateCloudDialog('setup', { inviteCode, isInviteCodeWrong: false });
+    updateCloudDialog('setup', { inviteCode, inviteCodeErrorKey: null });
     focusCloudDialogElement('sync-invite-code-input', 100);
   } else if (targetStep === 'config') {
     g._cloudSyncCameFromConfig = true;
@@ -384,24 +378,22 @@ export async function verifyAndApplyInviteCodeUI({ inviteCode = '' }: { inviteCo
   const sync = getSyncService();
 
   try {
-    const isValid = await sync?.verifyInviteCodeRemote?.(code);
+    const result = (await sync?.checkInviteCode?.(code)) ?? 'invalid';
 
-    if (!isValid) {
-      updateCloudDialog('setup', { isInviteCodeWrong: true });
-      if (typeof showToast === 'function') {
-        showToast(typeof t === 'function' ? t('sync.invalidInviteCode') : 'Invalid invite code. Please verify your code or connect your own free Firebase project.', true);
-      }
+    if (result !== 'free') {
+      const errorKey = result === 'used' ? 'sync.vaultCodeUsed' : 'sync.invalidInviteCode';
+      updateCloudDialog('setup', { inviteCodeErrorKey: errorKey });
       return;
     }
 
-    updateCloudDialog('setup', { isInviteCodeWrong: false });
     sync?.setInviteCode?.(code);
+    updateCloudDialog('setup', { inviteCodeErrorKey: null, inviteCode: sync?.getInviteCode?.() || code });
     if (typeof updateCustomFirebaseStatusUI === 'function') updateCustomFirebaseStatusUI();
     if (typeof showToast === 'function') {
       showToast(typeof t === 'function' ? t('sync.inviteCodeAccepted') : "Invite code accepted! Access to Etienne's Cloud Vault unlocked.");
     }
     const g = globalThis as CloudGlobal;
-    const nextStep = g._cloudSyncSubMode || 'intent';
+    const nextStep = g._cloudSyncSubMode || 'create';
     g._cloudSyncSubMode = null;
     setCloudSyncStep(nextStep);
   } catch (e) {
@@ -414,7 +406,8 @@ export async function verifyAndApplyInviteCodeUI({ inviteCode = '' }: { inviteCo
 winRec().verifyAndApplyInviteCodeUI = verifyAndApplyInviteCodeUI;
 
 export function selectCloudSyncIntent(intent: 'connect' | 'create'): void {
-  if (getSyncService()?.requiresInviteCode?.()) {
+  // The step also asks the server whether the code is still free. Signing in needs none.
+  if (intent === 'create' && getSyncService()?.isEtienneFirebase?.()) {
     setCloudSyncStep('invite', { subMode: intent });
     return;
   }
@@ -431,9 +424,7 @@ export function navigateCloudSyncStepBack(): void {
       setCloudSyncStep('config');
     }
   } else if (g._cloudSyncCurrentStep === 'invite') {
-    if (g._cloudSyncCameFromConfig) {
-      setCloudSyncStep('config');
-    }
+    setCloudSyncStep('intent');
   }
 }
 winRec().navigateCloudSyncStepBack = navigateCloudSyncStepBack;
@@ -542,7 +533,8 @@ export function regenerateSetupSyncCode(): void {
 winRec().regenerateSetupSyncCode = regenerateSetupSyncCode;
 
 export function copySetupSyncCode(): void {
-  const code = String(getCloudDialog('setup').syncCode || '').trim();
+  const { tab, backend, inviteCode, syncCode } = getCloudDialog('setup');
+  const code = (tab === 'guest' && backend.invite ? inviteCode : syncCode).trim();
   if (!code) return;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(code).catch(() => _fallbackCopyText(code));
@@ -556,7 +548,7 @@ export function copySetupSyncCode(): void {
 winRec().copySetupSyncCode = copySetupSyncCode;
 
 export function copySyncCodeUI(): void {
-  const syncCode = getCurrentSyncCode(getSyncService()?.getAuthUser?.());
+  const syncCode = getSyncService()?.getVaultCode?.();
   if (!syncCode) {
     if (typeof showToast === 'function') {
       showToast(typeof t === 'function' ? t('sync.syncCodeNotSet') : 'No Sync Code found', true);
@@ -610,7 +602,6 @@ export function installCloudSetupModule(): void {
     onCloudDialogClosed,
     checkPassphraseStorage,
     openCloudSyncModalOrPrefs,
-    getCurrentSyncCode,
     updateCloudSyncUI,
     renderAppVersionBanner,
     dismissAppVersionBanner,

@@ -75,10 +75,6 @@ describe('Passphrase Autofill & Remember Integration', () => {
       expect(submitBtn).not.toBeNull();
       expect(submitBtn.type).toBe('submit');
 
-      const saveBtn = document.getElementById('btn-sync-unlock-save');
-      expect(saveBtn).not.toBeNull();
-      expect(saveBtn.getAttribute('title')).toBeDefined();
-
       const rememberCb = document.getElementById('sync-unlock-remember-pass');
       expect(rememberCb).not.toBeNull();
       expect(rememberCb.type).toBe('checkbox');
@@ -89,14 +85,14 @@ describe('Passphrase Autofill & Remember Integration', () => {
       expect(form).not.toBeNull();
       expect(form.tagName.toLowerCase()).toBe('form');
 
-      const username = document.getElementById('sync-setup-username');
+      const username = document.getElementById('sync-setup-sync-code');
       expect(username).not.toBeNull();
       expect(username.getAttribute('autocomplete')).toBe('username');
 
       const pass = document.getElementById('sync-setup-passphrase');
       expect(pass).not.toBeNull();
       expect(pass.getAttribute('name')).toBe('password');
-      expect(pass.getAttribute('autocomplete')).toBe('new-password');
+      expect(pass.getAttribute('autocomplete')).toBe('current-password');
 
       const submitBtn = document.getElementById('btn-submit-cloud-sync');
       expect(submitBtn).not.toBeNull();
@@ -145,13 +141,13 @@ describe('Passphrase Autofill & Remember Integration', () => {
     let keychain;
     let api;
     const isRememberedInPrefs = () => cloudSyncRepository.get('isPassphraseRemembered');
-    const unlockInDialog = async (passphrase, { isRemembered, buttonId = 'btn-sync-unlock-submit' }) => {
+    const unlockInDialog = async (passphrase, { isRemembered }) => {
       const box = document.getElementById('sync-unlock-remember-pass');
       if (box.checked !== isRemembered) fireEvent.click(box);
       fireEvent.change(document.getElementById('sync-unlock-passphrase'), { target: { value: passphrase } });
       const submit = vi.spyOn(window, 'submitCloudSyncUnlock');
       await act(async () => {
-        document.getElementById(buttonId).click();
+        document.getElementById('btn-sync-unlock-submit').click();
         await submit.mock.results[0].value; // it saves the passphrase after unlocking
       });
       submit.mockRestore();
@@ -259,19 +255,6 @@ describe('Passphrase Autofill & Remember Integration', () => {
       expect(window.settings.rememberPassphrase).toBe(false);
     });
 
-    it('Save & Unlock saves even when checkbox is unchecked', async () => {
-      const testPass = 'unlock-explicit-save-passphrase-1234';
-      const { vaultMeta } = await window.FirebaseSyncService.setupVault(testPass);
-      window.FirebaseSyncService.state.vaultMeta = vaultMeta;
-      window.FirebaseSyncService.lockVault();
-      keychain.value = null;
-
-      await unlockInDialog(testPass, { isRemembered: false, buttonId: 'btn-sync-unlock-save' });
-
-      expect(keychain.value).toBe(testPass);
-      expect(window.settings.rememberPassphrase).toBe(true);
-    });
-
     it('unchecking in Settings clears keychain and setting', async () => {
       await window.FirebaseSyncService.savePassphraseLocally('settings-toggle-passphrase-1234');
       await act(() => window.toggleRememberPassphraseUI(false));
@@ -332,10 +315,8 @@ describe('Passphrase Autofill & Remember Integration', () => {
       delete window.electronAPI;
       await act(async () => window.openModal('modal-cloud-sync-unlock'));
       const remCb = document.getElementById('sync-unlock-remember-pass');
-      const saveBtn = document.getElementById('btn-sync-unlock-save');
       const label = remCb.closest('label');
       expect(label.style.display).not.toBe('none');
-      expect(saveBtn.style.display).not.toBe('none');
     });
   });
 });

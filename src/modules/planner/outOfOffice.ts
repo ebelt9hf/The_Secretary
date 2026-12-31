@@ -40,11 +40,10 @@ export async function promptCancelOverlappingBlocs(oooEvent: PlannerEventItem): 
   );
   if (!overlapping.length) return;
 
-  const msgTemplate = t('planner.oooRemoveOverlappingConfirm') ||
-    'This OOO period covers {count} event(s) across {days} day(s). Would you like to remove them all?';
-  const msg = msgTemplate
-    .replace('{count}', String(overlapping.length))
-    .replace('{days}', String(dates.length));
+  const count = overlapping.length;
+  const days = dates.length;
+  const msg = t('planner.oooRemoveOverlappingConfirm', { count, days }) ||
+    `This OOO period covers ${count} event(s) across ${days} day(s). Would you like to remove them all?`;
 
   const confirmed = await showConfirmDialog(msg, {
     title: t('planner.oooRemoveOverlappingTitle') || 'Remove overlapping events?',
@@ -57,6 +56,5 @@ export async function promptCancelOverlappingBlocs(oooEvent: PlannerEventItem): 
   setPlannerEvents(plannerEvents.filter(e => !toRemove.has(e.id)));
   await savePlanner();
   renderPlanner();
-  const toastTemplate = t('planner.oooOverlappingRemovedToast') || '{count} event(s) removed.';
-  toast(toastTemplate.replace('{count}', String(overlapping.length)));
+  toast(t('planner.oooOverlappingRemovedToast', { count }) || `${count} event(s) removed.`);
 }

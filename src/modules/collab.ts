@@ -6767,7 +6767,7 @@ async function openScheduleMeetingModal(suggestion: WorkstreamSuggestedMeeting |
     topicName,
     todayStr,
     tomorrowStr,
-    initialTitle: suggestion?.title || `Point : ${topicName}`,
+    initialTitle: suggestion?.title || topicName,
     initialDate: tomorrowStr,
     initialStartMins,
     initialDurationMins: durationMins,

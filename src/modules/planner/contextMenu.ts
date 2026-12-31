@@ -22,7 +22,7 @@ declare function t(key: string, params?: Record<string, unknown>): string;
 declare function toast(msg: string, isError?: boolean): void;
 declare function openTodoOverlay(todoId: string, opts?: Record<string, unknown>): Promise<void> | void;
 declare function savePlanner(): Promise<void>;
-declare function pushPlannerUndoState(desc?: string): void;
+declare function pushPlannerUndoState(desc: string): void;
 declare function setPlannerEventDuration(eventId: string, durationMins: number): void;
 declare function detectVideoCallUrl(evt: PlannerEventItem | null | undefined): string | null;
 
@@ -179,7 +179,6 @@ export function showPlannerEventContextMenu(e: MouseEvent, eventId: string): boo
       id: 'duration-row',
       title: t('planner.setDuration') || 'Set Duration',
       durations: [15, 30, 45, 60, 120],
-      tooltipTemplate: t('planner.setDurationMinutesTooltip') || 'Set block duration to {minutes} minutes',
       onSelectDuration: (mins: number) => {
         setPlannerEventDuration(eventId, mins);
       }
@@ -190,9 +189,8 @@ export function showPlannerEventContextMenu(e: MouseEvent, eventId: string): boo
       const prepStart = minutesToTime(Math.max(0, startMins - 30));
       const hasPrepBefore = plannerEvents.some(ev => ev.type === 'prep' && ev.prepForEventId === event.id && timeToMinutes(ev.startTime) < timeToMinutes(event.startTime));
       if (!hasPrepBefore) {
-        const prepBeforeLabel = (t('planner.planPrepRange') || 'Plan Prep ({start} - {end})')
-          .replace('{start}', prepStart)
-          .replace('{end}', event.startTime || '');
+        const prepBeforeLabel = t('planner.planPrepRange', { start: prepStart, end: event.startTime || '' })
+          || `Plan Prep (${prepStart} - ${event.startTime || ''})`;
         items.push({
           kind: 'action',
           id: 'prep-before',
@@ -265,7 +263,7 @@ export function showPlannerEventContextMenu(e: MouseEvent, eventId: string): boo
       items.push({
         kind: 'action',
         id: 'paste-event',
-        label: (t('planner.pasteEventHere') || 'Paste "{title}" here').replace('{title}', _plannerClipboard.title || 'Event'),
+        label: t('planner.pasteEventHere', { title: _plannerClipboard.title || 'Event' }) || `Paste "${_plannerClipboard.title || 'Event'}" here`,
         tooltip: t('planner.pasteEventTooltip') || 'Paste the copied calendar block at this time slot',
         icon: 'copy',
         shortcut: '⌘V',
@@ -320,7 +318,7 @@ export function showPlannerEventContextMenu(e: MouseEvent, eventId: string): boo
       variant: 'danger',
       shortcut: '⌫',
       onSelect: () => {
-        pushPlannerUndoState('Delete event');
+        pushPlannerUndoState(t('planner.deleteEvent'));
         deletePlannerEvent(eventId);
       }
     });
@@ -392,7 +390,7 @@ export function showPlannerEmptyContextMenu(e: MouseEvent, dateStr: string, star
       items.push({
         kind: 'action',
         id: 'empty-paste',
-        label: (t('planner.pasteEventHere') || 'Paste "{title}" here').replace('{title}', _plannerClipboard.title || 'Event'),
+        label: t('planner.pasteEventHere', { title: _plannerClipboard.title || 'Event' }) || `Paste "${_plannerClipboard.title || 'Event'}" here`,
         tooltip: t('planner.pasteEventTooltip') || 'Paste the copied calendar block at this time slot',
         icon: 'copy',
         onSelect: () => _pastePlannerEvent(dateStr, startTime)

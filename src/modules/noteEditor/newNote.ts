@@ -76,7 +76,7 @@ export async function createNewNote(): Promise<void> {
   let mainHTML = md ? mdToPreviewHTML(md) : '<p></p>';
   for (const token in _imgTokenMap) {
     if (Object.prototype.hasOwnProperty.call(_imgTokenMap, token) && mainHTML.includes(token)) {
-      mainHTML = mainHTML.replaceAll(token, _imgTokenMap[token]);
+      mainHTML = mainHTML.replaceAll(token, () => _imgTokenMap[token]);
     }
   }
   mainHTML = await processAndExternalizeImages(mainHTML);

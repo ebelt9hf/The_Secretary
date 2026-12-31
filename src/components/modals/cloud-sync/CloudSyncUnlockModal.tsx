@@ -4,6 +4,7 @@ import { LockIcon } from '../../ui/Icons';
 import { DialogButton } from '../../ui/ConfirmModal';
 import { FormModal } from '../../ui/FormModal';
 import {
+  DEFAULT_USERNAME,
   getCloudDialogElementRef,
   updateCloudSyncDialog,
   useCloudSyncDialog,
@@ -27,6 +28,7 @@ export function CloudSyncUnlockModal(): React.ReactElement {
         icon: <LockIcon size={18} />,
         title: t('sync.unlockTitle', 'Unlock Encrypted Vault'),
         titleI18n: 'sync.unlockTitle',
+        titleStyle: { margin: 0 },
         onClose: () => window.cancelCloudSyncUnlock?.(),
         closeTitle: t(
           'sync.switchWorkspaceTooltip',
@@ -53,15 +55,6 @@ export function CloudSyncUnlockModal(): React.ReactElement {
             onClick={() => window.cancelCloudSyncUnlock?.()}
           />
           <DialogButton
-            id="btn-sync-unlock-save"
-            labelKey="sync.saveAndUnlockBtn"
-            label="Save & Unlock"
-            tooltipKey="sync.saveAndUnlockTooltip"
-            tooltip="Unlock and remember passphrase on this device"
-            onClick={() => unlock(true)}
-            style={dialog.isPassphraseStorageAvailable ? undefined : { display: 'none' }}
-          />
-          <DialogButton
             variant="primary"
             type="submit"
             id="btn-sync-unlock-submit"
@@ -74,6 +67,11 @@ export function CloudSyncUnlockModal(): React.ReactElement {
       }
     >
       <VaultUsernameField id="sync-unlock-username" username={dialog.username} />
+      {dialog.username !== DEFAULT_USERNAME && (
+        <p id="sync-unlock-account" style={{ margin: '0 0 12px 0', fontSize: 'var(--font-size-small)' }}>
+          {t('sync.accountSignedInAs')} <strong>{dialog.username}</strong>
+        </p>
+      )}
       <div className="form-field" style={{ marginBottom: '14px' }}>
         <label htmlFor="sync-unlock-passphrase" data-i18n="sync.masterPasswordLabel">
           {t('sync.masterPasswordLabel', 'Master Passphrase')}
@@ -84,10 +82,10 @@ export function CloudSyncUnlockModal(): React.ReactElement {
           name="password"
           inputRef={getCloudDialogElementRef('sync-unlock-passphrase')}
           autoComplete="current-password"
-          placeholder={t('sync.passphrasePlaceholder', 'Enter passphrase...')}
-          title={t('sync.passphrasePlaceholder', 'Enter your master passphrase to decrypt notes')}
-          i18nTitle="sync.passphrasePlaceholder"
-          i18nPlaceholder="sync.passphrasePlaceholder"
+          placeholder={t('sync.passphraseEnterPlaceholder', 'Enter passphrase...')}
+          title={t('sync.passphraseEnterPlaceholder', 'Enter your master passphrase to decrypt notes')}
+          i18nTitle="sync.passphraseEnterPlaceholder"
+          i18nPlaceholder="sync.passphraseEnterPlaceholder"
           toggleTitle={t('common.togglePasswordVisibility', 'Toggle passphrase visibility')}
         />
         <span
@@ -101,6 +99,12 @@ export function CloudSyncUnlockModal(): React.ReactElement {
         >
           {dialog.error}
         </span>
+        <small
+          style={{ display: 'block', marginTop: '4px', color: 'var(--text-muted)', fontSize: 'var(--font-size-caption)' }}
+          data-i18n="sync.unlockForgotHint"
+        >
+          {t('sync.unlockForgotHint')}
+        </small>
         <RememberPassphraseCheckbox
           id="sync-unlock-remember-pass"
           isRemembered={dialog.isRemembered}

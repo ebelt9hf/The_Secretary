@@ -1,5 +1,6 @@
 import React from 'react';
 import { getSupportedLanguages, useI18n } from '../../bridge/useI18n';
+import { isDesktopApp } from '../../services/platformGateway';
 import { useCloudSyncUiState } from '../../store/appChromeStore';
 import { openAppModal } from '../../store/modalStore';
 import { patchPrefsForm, useActivePrefsTab, usePrefsForm } from '../../store/prefsStore';
@@ -66,7 +67,9 @@ export function PrefsGeneralSection(): React.ReactElement {
         ? user.email
         : user?.isAnonymous
           ? t('sync.accountGuestSession', 'Guest / Anonymous')
-          : t('sync.authStatusNotLinked', 'Not Linked')
+          : user?.isVaultLogin
+            ? cloudSync.syncCode || ''
+            : t('sync.authStatusNotLinked', 'Not Linked')
       : t('sync.folderStoringDesc', 'Notes and tasks stored locally')
     : 'user@example.com';
 
@@ -76,6 +79,8 @@ export function PrefsGeneralSection(): React.ReactElement {
       : ''
     : 'UID: user-123456';
 
+  // Changing the passphrase also changes this login, which other sign-in methods would get in the way of
+  const otherMethodDisplay = user?.isVaultLogin ? 'none' : 'flex';
   const passphraseRowDisplay = cloudSync ? (isFirebase ? 'flex' : 'none') : 'flex';
   const passphraseBadgeText = cloudSync
     ? cloudSync.vaultUnlocked
@@ -315,7 +320,7 @@ export function PrefsGeneralSection(): React.ReactElement {
             <div
               id="auth-method-row-google"
               style={{
-                display: 'flex',
+                display: otherMethodDisplay,
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 width: '100%',
@@ -405,7 +410,7 @@ export function PrefsGeneralSection(): React.ReactElement {
                   style={{
                     padding: '4px 10px',
                     fontSize: 'var(--font-size-small)',
-                    display: hasGoogle ? 'none' : 'inline-flex',
+                    display: hasGoogle || isDesktopApp() ? 'none' : 'inline-flex', // its window opens in the browser
                   }}
                 >
                   {t('sync.linkGoogleBtn', 'Link Google')}
@@ -417,7 +422,7 @@ export function PrefsGeneralSection(): React.ReactElement {
             <div
               id="auth-method-row-email"
               style={{
-                display: 'flex',
+                display: otherMethodDisplay,
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 width: '100%',
@@ -535,7 +540,7 @@ export function PrefsGeneralSection(): React.ReactElement {
             <div
               id="auth-method-row-magic"
               style={{
-                display: 'flex',
+                display: otherMethodDisplay,
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 width: '100%',

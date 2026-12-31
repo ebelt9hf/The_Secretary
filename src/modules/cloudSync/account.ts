@@ -1,5 +1,6 @@
 import { _getGlobalScope } from './scope';
 import { definePart } from './service';
+import { isVaultLoginEmail } from './vaultLogin';
 import type { FirebaseConfigShape, FirebaseVaultMeta, FirebaseSettingsShape, FirebaseAuthUser } from './types';
 
 declare const VaultIDBStorage: typeof import('../vaultIdb').VaultIDBStorage;
@@ -9,15 +10,20 @@ declare function saveFolderSettingsDebounced(): void;
 /** Signing in and out, and the data of each account on this device. */
 export const accountPart = definePart({
   // ── Email / Password & User Auth API ──
-  getAuthUser(): { uid: string | null; email: string | null; isAnonymous: boolean; linkedProviders: string[] } {
+  getAuthUser(): { uid: string | null; email: string | null; isAnonymous: boolean; isVaultLogin: boolean; linkedProviders: string[] } {
     const bridge = this._getBridge();
     const bridgeUser = bridge?.getUser?.();
     const providers = (bridge?.getLinkedProviders?.()) || [];
+    const isVaultLogin = providers.some((provider) => isVaultLoginEmail((provider as { email?: string })?.email))
+      || isVaultLoginEmail(bridgeUser?.email);
+    // The address of a vault login is made up, so nobody should see it or get mail there
+    const email = (bridgeUser && bridgeUser.email) || this.state.userEmail || null;
     return {
       uid: (bridgeUser && bridgeUser.uid) || (this.state.userId !== 'default_user' ? this.state.userId : null),
-      email: (bridgeUser && bridgeUser.email) || this.state.userEmail || null,
+      email: isVaultLoginEmail(email) ? null : email,
       isAnonymous: bridgeUser ? !!bridgeUser.isAnonymous : !!this.state.isAnonymous,
-      linkedProviders: providers
+      isVaultLogin,
+      linkedProviders: providers.filter((provider) => !isVaultLoginEmail((provider as { email?: string })?.email))
     };
   },
 
@@ -30,7 +36,7 @@ export const accountPart = definePart({
     const user = await bridge.linkGoogle();
     if (user && user.uid) {
       this.state.userId = user.uid;
-      this.state.userEmail = user.email || this.state.userEmail;
+      this.state.userEmail = isVaultLoginEmail(user.email) ? null : user.email || this.state.userEmail;
       this.state.isAnonymous = false;
       if (VaultIDBStorage.getAccount()?.userId === user.uid) VaultIDBStorage.useAccount(user.uid, { isOwnData: true });
       this._notifyStatus();
@@ -112,7 +118,7 @@ export const accountPart = definePart({
     }
     this._authUid = user.uid;
     this.state.userId = user.uid;
-    this.state.userEmail = user.email || email;
+    this.state.userEmail = isVaultLoginEmail(user.email) ? null : user.email || email;
     this.state.isAnonymous = false;
     if (this.state.isUnlocked) this.listenRemoteVault();
     this._notifyStatus();
@@ -137,14 +143,14 @@ export const accountPart = definePart({
   /**
    * Call before key data or copies of this device are used: each account has its own, and they stay
    * when another one signs in. `cloudMeta` is the key data that the cloud has for the account,
-   * undefined if that is not known. `linkedCode` is the vault that a guest links to.
+   * undefined if that is not known.
    */
   async _openAccountData(
     cloudMeta?: FirebaseVaultMeta | null,
-    { isNewVault = false, linkedCode = null }: { isNewVault?: boolean; linkedCode?: string | null } = {},
+    { isNewVault = false }: { isNewVault?: boolean } = {},
   ): Promise<void> {
     const isGuest = this.state.isAnonymous || !this._authUid;
-    const userId = isGuest && linkedCode ? linkedCode : this._authUid;
+    const userId = this._authUid;
     const owner = VaultIDBStorage.getAccount();
     if (!userId || owner?.userId === userId) return;
 
@@ -152,7 +158,7 @@ export const accountPart = definePart({
     const hasVaultData = Boolean(ownMeta) || (await VaultIDBStorage.getPendingWAL()).length > 0;
     const vaultId = (typeof settings !== 'undefined' && settings?.vaultId) || '';
     let isOwnData = false;
-    if (isGuest && !linkedCode && !isNewVault) {
+    if (isGuest && !isNewVault) {
       // Firebase signs visitors in anonymously. They do not have a vault yet, so this device's is a guest's or an account's.
       if (owner) return;
       isOwnData = !hasVaultData || vaultId === userId || vaultId.startsWith('SEC-');
@@ -163,7 +169,7 @@ export const accountPart = definePart({
     } else if (!VaultIDBStorage.hasAccount(userId)) {
       const isSameVault = Boolean(ownMeta) && cloudMeta?.canaryCiphertext === ownMeta?.canaryCiphertext;
       if (!owner) {
-        const isSameSession = !isNewVault && !linkedCode && !this._hasSignedIn;
+        const isSameSession = !isNewVault && !this._hasSignedIn;
         const isFormerGuest = !isNewVault && cloudMeta === null && vaultId.startsWith('SEC-');
         isOwnData = !hasVaultData || vaultId === userId || isSameVault || isSameSession || isFormerGuest;
       } else if (owner.isGuest && !isNewVault) {
@@ -180,7 +186,7 @@ export const accountPart = definePart({
       await this._closeAccountData();
     }
     VaultIDBStorage.useAccount(userId, { isGuest, isOwnData });
-    if (!linkedCode) this.state.userId = userId;
+    this.state.userId = userId;
   },
 
   async _closeAccountData(): Promise<void> {

@@ -1,7 +1,8 @@
 import React from 'react';
 import { useI18n } from '../bridge/useI18n';
 import { navigateTab } from '../hooks/useAppUI';
-import { MessageSquareIcon, SettingsIcon } from './ui/Icons';
+import { DEFAULT_PREFS_AI_PROVIDERS } from '../store/prefsStore';
+import { CloudIcon, MessageSquareIcon, SettingsIcon } from './ui/Icons';
 
 /** Keeps `{code}` in the translated sentence, so that withCode can replace it. */
 const KEEP_CODE = { code: '{code}' };
@@ -18,7 +19,10 @@ function withCode(sentence: string, code: string): React.ReactNode {
   );
 }
 
-/** Explains how to set up a local AI model; shown wherever a chat needs one. */
+/** The providers that need nothing but a key. */
+const CLOUD_PROVIDERS = DEFAULT_PREFS_AI_PROVIDERS.filter((p) => ['openai', 'anthropic', 'google', 'groq'].includes(p.id));
+
+/** Explains how to connect a cloud provider or a local AI model; shown wherever a chat needs one. */
 export function ChatOnboarding(): React.ReactElement {
   const { t } = useI18n();
   return (
@@ -29,9 +33,40 @@ export function ChatOnboarding(): React.ReactElement {
       <p>
         {t(
           'chat.onboardingIntro',
-          'Local LLM features are currently disabled. You can easily enable a local LLM from the settings panel to chat, fetch contexts, and orchestrate planner events.',
+          'The AI assistant is not connected yet. Use a cloud provider, or run a model on your own computer.',
         )}
       </p>
+
+      <div className="chat-onboarding-steps" id="chat-onboarding-cloud">
+        <h3>
+          <CloudIcon size={14} /> {t('chat.cloudTitle')}
+        </h3>
+        <ol>
+          <li>
+            {t('chat.cloudKey')}
+            <div className="chat-onboarding-providers">
+              {CLOUD_PROVIDERS.map((provider) => (
+                <button
+                  key={provider.id}
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => window.openAiProviderLink?.(provider.id)}
+                  title={t('chat.cloudProviderTooltip', undefined, { provider: provider.name })}
+                >
+                  {provider.name}
+                </button>
+              ))}
+            </div>
+          </li>
+          <li>
+            {t('chat.cloudPaste', undefined, {
+              settings: t('chat.goToPreferences', 'Go to Preferences'),
+              test: t('setupWizard.testConnectionBtn', 'Test Connection'),
+            })}
+          </li>
+        </ol>
+        <p>{t('chat.cloudPrivacy')}</p>
+      </div>
 
       <div className="chat-onboarding-steps">
         <h3>

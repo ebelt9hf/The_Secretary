@@ -17,7 +17,7 @@ import {
 /** Cloud Sync Conflict & Smart Reconciliation Modal * */
 export function SyncConflictResolutionModal(): React.ReactElement {
   const { t } = useI18n();
-  const { info, strategy, priority } = useCloudSyncDialog('conflict');
+  const { info, strategy, priority, isSkippingDuplicates } = useCloudSyncDialog('conflict');
   const notes = t('sync.conflictBadgeNotes', 'Notes');
   const todos = t('sync.conflictBadgeTodos', 'Todos');
   const events = t('sync.conflictBadgeEvents', 'Events');
@@ -227,6 +227,22 @@ export function SyncConflictResolutionModal(): React.ReactElement {
                   {t('sync.priorityRemoteLabel', 'Prioritize Cloud Vault')}
                 </span>
               </label>
+              <label
+                className="sync-conflict-sub-pill"
+                title={t('sync.skipDuplicatesTooltip')}
+                data-i18n-title="sync.skipDuplicatesTooltip"
+              >
+                <input
+                  id="sync-conflict-skip-duplicates"
+                  type="checkbox"
+                  checked={isSkippingDuplicates}
+                  onChange={(e) =>
+                    updateCloudSyncDialog('conflict', { isSkippingDuplicates: e.target.checked })
+                  }
+                  title={t('sync.skipDuplicatesTooltip')}
+                />
+                <span data-i18n="sync.skipDuplicatesLabel">{t('sync.skipDuplicatesLabel')}</span>
+              </label>
             </div>
           </div>
         </label>
@@ -331,7 +347,7 @@ export function SyncConflictResolutionModal(): React.ReactElement {
           type="button"
           className="btn btn-primary"
           id="btn-submit-sync-conflict"
-          onClick={() => window.applySyncConflictResolutionUI?.({ strategy, priority })}
+          onClick={() => window.applySyncConflictResolutionUI?.({ strategy, priority, skipDuplicates: isSkippingDuplicates })}
           data-i18n="sync.applyResolutionBtn"
           data-i18n-title="sync.applyResolutionBtnTooltip"
           title={t(

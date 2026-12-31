@@ -731,6 +731,8 @@ export interface CloudSyncUserSnapshot {
   uid?: string | null;
   email?: string | null;
   isAnonymous?: boolean;
+  /** Signs in with a code and the passphrase, see cloudSync/vaultLogin.ts. */
+  isVaultLogin?: boolean;
   linkedProviders?: CloudSyncLinkedProvider[];
 }
 
@@ -3299,7 +3301,6 @@ export interface PlannerContextMenuDurationRowItem {
   id: string;
   title: string;
   durations: number[];
-  tooltipTemplate?: string;
   onSelectDuration: (minutes: number) => void;
 }
 
@@ -3674,6 +3675,7 @@ declare global {
     resumeSavedFolder?: () => Promise<void> | void;
     selectPrefsAiProvider?: (providerId: string) => void;
     openAiProviderLink?: (providerId: string) => void;
+    openCalendarSettings?: () => void;
     openCalendarProviderPortal?: (provider: 'outlook' | 'google' | 'apple' | string) => void;
     toggleCalendarFeedFromPrefs?: (feedId: string, enabled: boolean) => void;
     syncCalendarFeedFromPrefs?: (feedId: string) => void;
@@ -3728,6 +3730,8 @@ declare global {
     changeStorageEngineUI?: (val: string) => void;
     triggerSyncNowUI?: () => void;
     copySyncCodeUI?: () => void;
+    offerVaultLogin?: (options?: { isLoggingOff?: boolean }) => Promise<boolean>;
+    setUpVaultLoginUI?: () => Promise<boolean>;
     copyPassphraseUI?: () => void;
     toggleRememberPassphraseUI?: (checked: boolean) => void;
     reconcileMigrationBackupUI?: () => void;
@@ -3770,11 +3774,11 @@ declare global {
       syncCode: string;
       customConfigJson: string;
       isRemembered: boolean;
-      isNotShownAgain: boolean;
     }) => void;
     switchSyncSetupTab?: (tab: string) => void;
-    submitCloudSyncGoogle?: (form: { passphrase: string; isRemembered: boolean }) => void;
-    submitCloudSyncMagicLink?: (form: { email: string; passphrase: string }) => void;
+    submitCloudSyncGoogle?: (form: { passphrase: string; isRemembered: boolean; isNewAccount: boolean }) => void;
+    setCloudSyncStep?: (step: string, options?: { tab?: 'signin' | 'signup' | 'link' | 'guest' }) => void;
+    submitCloudSyncMagicLink?: (form: { email: string }) => void;
     openPasswordResetFromSetupUI?: (email: string) => void;
     togglePassVisibility?: (inputId: string, btnEl?: HTMLElement | null) => void;
     regenerateSetupSyncCode?: () => void;
@@ -3782,7 +3786,7 @@ declare global {
     copySetupPassphrase?: (passphrase: string) => void;
     cancelSyncConflictModalUI?: () => void;
     selectConflictStrategyUI?: (strategy: string) => void;
-    applySyncConflictResolutionUI?: (choice: { strategy: string; priority: string }) => void;
+    applySyncConflictResolutionUI?: (choice: { strategy: string; priority: string; skipDuplicates: boolean }) => void;
     submitPasswordResetUI?: (form: { email: string }) => void;
     submitLinkEmailUI?: (form: { email: string; password: string }) => void;
     submitCloudSyncUnlock?: (form: { passphrase: string; isRemembered?: boolean }) => void;
@@ -3919,6 +3923,7 @@ declare global {
     changeLandingLanguage?: (langCode: string) => void;
     startDemoWorkspaceFromLanding?: () => Promise<void> | void;
     openManagedFirebaseSetupFromLanding?: () => void;
+    openVaultSignInFromLanding?: () => void;
     getSupportedLanguages?: () => Array<{ code: string; label: string }>;
     updateLandingVersionBanner?: () => void;
     isLocalFolderOptionAvailable?: () => boolean;
@@ -3981,33 +3986,21 @@ declare global {
       next?: () => void;
       prev?: () => void;
       goToStep?: (index: number) => void;
-      finish?: (startTour?: boolean) => void;
+      finish?: (then?: 'tour' | 'note') => void;
       updateField?: (field: string, value: unknown) => void;
       onLanguageChange?: (newLang: string) => void;
       onThemeChange?: (newTheme: string) => void;
       onAccentChange?: (newColor: string) => void;
       toggleWorkingDay?: (day: number) => void;
-      toggleAi?: (enabled: boolean) => void;
-      selectProvider?: (providerId: string) => void;
-      openProviderLink?: (providerId: string) => void;
-      testConnection?: () => void | Promise<void>;
-      selectCalendarGuide?: (tabId: string) => void;
-      openCalendarProviderPortal?: (providerId: string) => void;
-      testCalendarFeed?: () => void | Promise<void>;
-      openCloudSignIn?: () => void;
-      downloadSyncScript?: () => void;
-      placeSyncScriptInWatchedFolder?: () => void | Promise<void>;
-      resetWatchedFolderToDefault?: () => void;
-      setPlatformOverride?: (platform: string) => void;
-      handleCustomFolderPathInput?: (val: string) => void;
-      connectCorporateFolder?: () => void | Promise<void>;
-      selectCorporateFile?: () => void;
-      handleCorporateFileInput?: (event: unknown) => void | Promise<void>;
-      disconnectCorporateFolder?: () => void;
-      copyCorporateCmd?: () => void;
-      copyAgentPrompt?: () => void;
     };
   }
+}
+
+/** A time in the planner that the tour points at. */
+export interface TutorialBlockSlot {
+  date: string;
+  startTime: string;
+  endTime: string;
 }
 
 export interface TutorialStepDescriptor {
@@ -4016,6 +4009,8 @@ export interface TutorialStepDescriptor {
   textKey: string;
   selector: string | null;
   tab: string | null;
+  /** The highlighted button opens a menu or window, which the text must not cover. */
+  opensMenu?: boolean;
 }
 
 export interface TutorialOverlayState {
@@ -4023,32 +4018,6 @@ export interface TutorialOverlayState {
   currentStep: number;
   positionTick: number;
   steps: TutorialStepDescriptor[];
-}
-
-export interface SetupWizardProviderOption {
-  id: string;
-  name: string;
-  tag: string;
-  descKey: string;
-  linkUrl: string;
-  endpoint: string;
-  model: string;
-  apiKey: string;
-  icon: string;
-}
-
-export interface SetupWizardCorporateCalendarState {
-  watchedName: string;
-  watchedType: 'notes' | 'custom' | string;
-  watchedMode: string;
-  watchedPath: string;
-  isWin: boolean;
-  localCmd: string;
-  linkedDisplay: 'flex' | 'none';
-  linkedText: string;
-  badgeText: string;
-  badgeBg: string;
-  badgeColor: string;
 }
 
 export interface SetupWizardFormState {
@@ -4060,31 +4029,14 @@ export interface SetupWizardFormState {
   workEndTime: string;
   workingDays: number[];
   defaultDuration: number;
-  calendarFeedUrl: string;
-  activeCalendarGuideTab: 'outlook' | 'google' | 'apple' | 'corporate' | 'agent' | string;
-  aiEnabled: boolean;
-  aiProvider: string;
-  aiEndpoint: string;
-  aiApiKey: string;
-  aiModel: string;
 }
 
 export interface SetupWizardViewState {
   isOpen: boolean;
   currentStep: number;
   stepTransitionKey: number;
-  isTestingConnection: boolean;
-  testStatusMessage: string;
-  testStatusType: 'success' | 'error' | 'testing' | '';
-  isTestingCalendar: boolean;
-  calendarTestMessage: string;
-  calendarTestType: 'success' | 'error' | 'testing' | '';
   languageOptions: Array<{ code: string; name: string; flag: string }>;
   accentPresets: Array<{ color: string; name: string }>;
-  providers: SetupWizardProviderOption[];
-  corporateCalendar: SetupWizardCorporateCalendarState;
-  externalAgentNotice: string;
-  externalAgentPrompt: string;
   state: SetupWizardFormState;
 }
 

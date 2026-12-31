@@ -65,13 +65,13 @@ describe('Firebase Multi-Step Progressive Setup & Diagnostic UI', () => {
       expect(document.getElementById('sync-setup-modal-desc').dataset.i18n).toBe('sync.configStepDesc');
     });
 
-    it('switches to intent step (Step 2) with backend bar visible', () => {
+    it('switches to intent step (Step 2), without naming the managed project', () => {
       act(() => window.setCloudSyncStep('intent'));
 
       expect(document.getElementById('sync-step-config').style.display).toBe('none');
       expect(document.getElementById('sync-step-intent').style.display).toBe('block');
       expect(document.getElementById('sync-step-auth').style.display).toBe('none');
-      expect(document.getElementById('sync-active-backend-bar').style.display).toBe('flex');
+      expect(document.getElementById('sync-active-backend-bar').style.display).toBe('none');
       expect(document.getElementById('sync-setup-modal-title').dataset.i18n).toBe('sync.intentStepTitle');
       expect(document.getElementById('sync-setup-modal-desc').dataset.i18n).toBe('sync.intentStepDesc');
     });
@@ -93,7 +93,6 @@ describe('Firebase Multi-Step Progressive Setup & Diagnostic UI', () => {
       // Cards
       expect(document.getElementById('sync-crack-time-display').style.display).toBe('none');
       expect(document.getElementById('sync-passphrase-unrecoverable-card').style.display).toBe('none');
-      expect(document.getElementById('sync-setup-pass-clarity-card').style.display).toBe('block');
 
       expect(document.getElementById('sync-setup-modal-title').dataset.i18n).toBe('sync.connectStepTitle');
       expect(document.getElementById('sync-setup-modal-desc').dataset.i18n).toBe('sync.connectStepDesc');
@@ -116,7 +115,6 @@ describe('Firebase Multi-Step Progressive Setup & Diagnostic UI', () => {
       // Cards
       expect(document.getElementById('sync-crack-time-display').style.display).toBe('flex');
       expect(document.getElementById('sync-passphrase-unrecoverable-card').style.display).toBe('block');
-      expect(document.getElementById('sync-setup-pass-clarity-card').style.display).toBe('none');
 
       expect(document.getElementById('sync-setup-modal-title').dataset.i18n).toBe('sync.createStepTitle');
       expect(document.getElementById('sync-setup-modal-desc').dataset.i18n).toBe('sync.createStepDesc');
@@ -165,7 +163,7 @@ describe('Firebase Multi-Step Progressive Setup & Diagnostic UI', () => {
       expect(descEl.textContent).toBe('sync.errorPassphraseDesc');
     });
 
-    it('shows authentication failure diagnostic alert with detail', () => {
+    it('shows authentication failure diagnostic alert without the technical message', () => {
       act(() => window.showCloudSyncDiagnosticError('auth', 'Firebase: Error (auth/invalid-credential).'));
 
       const alertEl = document.getElementById('sync-connect-error-alert');
@@ -174,17 +172,18 @@ describe('Firebase Multi-Step Progressive Setup & Diagnostic UI', () => {
 
       expect(alertEl.style.display).toBe('block');
       expect(titleEl.textContent).toBe('sync.errorAuthTitle');
-      expect(recoveryEl.textContent).toBe('Firebase: Error (auth/invalid-credential).');
+      expect(recoveryEl.textContent).toBe(''); // the description says it in the user's language
     });
 
-    it('shows sync code not found diagnostic alert', () => {
-      act(() => window.showCloudSyncDiagnosticError('syncCode'));
+    it('says why a login with a code was refused', () => {
+      act(() => window.showCloudSyncDiagnosticError('loginRejected'));
 
       const alertEl = document.getElementById('sync-connect-error-alert');
       const titleEl = document.getElementById('sync-connect-error-title');
 
       expect(alertEl.style.display).toBe('block');
       expect(titleEl.textContent).toBe('sync.errorSyncCodeTitle');
+      expect(document.getElementById('sync-connect-error-desc').textContent).toBe('sync.vaultLoginRejected');
     });
 
     it('clears diagnostic error alert cleanly', () => {
@@ -302,15 +301,6 @@ describe('Firebase Multi-Step Progressive Setup & Diagnostic UI', () => {
   });
 
   describe('Landing Page Openers', () => {
-    it('openManagedFirebaseSetupFromLanding routes to invite step when no invite code exists', () => {
-      window.FirebaseSyncService.clearInviteCode();
-      act(() => window.openManagedFirebaseSetupFromLanding());
-
-      expect(document.getElementById('sync-step-invite').style.display).toBe('block');
-      expect(document.getElementById('sync-step-intent').style.display).toBe('none');
-      expect(document.getElementById('sync-step-config').style.display).toBe('none');
-    });
-
     it('openManagedFirebaseSetupFromLanding opens modal directly to intent step when valid invite code exists', () => {
       window.FirebaseSyncService.setInviteCode('GOOD-CODE-1');
       act(() => window.openManagedFirebaseSetupFromLanding());

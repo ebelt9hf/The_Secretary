@@ -106,6 +106,7 @@ export function TopbarNav(): React.ReactElement {
         style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
       >
         <span
+          ref={getTutorialTargetRefRegistrar('.topbar-title')}
           className="topbar-title"
           onClick={() => window.OmnibarController?.open()}
           style={{ cursor: 'pointer' }}

@@ -294,7 +294,7 @@ export async function finalizeSaves(progress?: { update?: (msg: string, pct: num
   const total = _activeWrites.size;
   if (total === 0) return;
   const w = host();
-  const t = typeof w.t === 'function' ? w.t : (k: string) => k;
+  const t: (key: string, params?: Record<string, unknown>) => string = typeof w.t === 'function' ? w.t : (k) => k;
 
   let completed = 0;
   const promises = Array.from(_activeWrites).map((p) =>
@@ -312,7 +312,7 @@ export async function finalizeSaves(progress?: { update?: (msg: string, pct: num
         completed++;
         if (progress && typeof progress.update === 'function') {
           progress.update(
-            `${t('common.saveFailed') || 'Save failed'} (${completed}/${total})`,
+            `${t('common.saveFailed', { message: err instanceof Error ? err.message : String(err) }) || 'Save failed'} (${completed}/${total})`,
             Math.round((completed / total) * 100),
           );
         }
