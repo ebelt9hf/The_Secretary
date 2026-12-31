@@ -354,8 +354,8 @@ describe('Note Editor Workstream, Main Block & Refactor Locking', () => {
     const { act, unmount } = mountNoteEditorOverlayForTest({ withOverlaysHost: true });
     try {
       installOverlayModule();
-      globalThis.t = (k) => {
-        if (k === 'editor.workstreamMatchedSelectionGroup') return 'Matched by selection group: {group} (change tags to modify)';
+      globalThis.t = (k, params) => {
+        if (k === 'editor.workstreamMatchedSelectionGroup') return `Matched by selection group: ${params.group} (change tags to modify)`;
         if (k === 'editor.workstreamManualTooltip') return 'Manually assigned workstream (click ✕ to remove)';
         if (k === 'editor.groupLabel') return 'Group';
         if (k === 'editor.majorLabel') return 'Major';

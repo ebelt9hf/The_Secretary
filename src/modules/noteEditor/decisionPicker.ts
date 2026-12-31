@@ -46,12 +46,12 @@ window.linkDecisionAction = async function(notePath: string, decisionText: strin
 
   if (actionType === 'replace') {
     await updateDecisionStatusInFile(notePath, decisionText, 'superseded');
-    const template = t('editor.supersedesText') || '(remplace: "{value}")';
-    const insertText = `!decision:active "${decisionText}" ${template.replace('{value}', decisionText)}`;
+    const relation = t('editor.supersedesText', { value: decisionText }) || `(remplace: "${decisionText}")`;
+    const insertText = `!decision:active "${decisionText}" ${relation}`;
     insertAtCursor(ta, insertText);
   } else if (actionType === 'reference') {
-    const template = t('editor.referencesText') || '(référence: "{value}")';
-    const insertText = `!decision:active "${decisionText}" ${template.replace('{value}', decisionText)}`;
+    const relation = t('editor.referencesText', { value: decisionText }) || `(référence: "${decisionText}")`;
+    const insertText = `!decision:active "${decisionText}" ${relation}`;
     insertAtCursor(ta, insertText);
   }
 

@@ -551,7 +551,7 @@ async function scanLocalModelsFromUI(form: AiConnectionFormValues = {}): Promise
       if (aiBridge && typeof aiBridge.setDiscoveredModels === 'function') {
         aiBridge.setDiscoveredModels(res.models);
       }
-      if (typeof toast === 'function') toast((t('setupWizard.modelsDiscovered') || 'Discovered {n} models.').replace('{n}', String(res.models.length)));
+      if (typeof toast === 'function') toast(t('setupWizard.modelsDiscovered', { n: res.models.length }) || `Discovered ${res.models.length} models.`);
     }
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err || '');
@@ -5585,7 +5585,7 @@ async function sendAiConversationReply(explicitMessage = ''): Promise<void> {
       }
     }
     renderAiErrorPanel(errorMsg);
-    toast(isTokenLimit ? errorMsg : llmText('llm.replyFailed', 'LLM reply failed: {message}').replace('{message}', errMsg), true);
+    toast(isTokenLimit ? errorMsg : llmText('llm.replyFailed', `LLM reply failed: ${errMsg}`, { message: errMsg }), true);
   } finally {
     clearActiveAiRequest(note);
     if (isSameAiNote(note)) {
@@ -5622,7 +5622,7 @@ async function retryLastAiAction(note: LLMNoteRecord | null | undefined = curren
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err || '');
     console.error('Retry last AI action failed', err);
-    toast(llmText('llm.retryFailed', 'Retry failed: {message}').replace('{message}', errMsg), true);
+    toast(llmText('llm.retryFailed', `Retry failed: ${errMsg}`, { message: errMsg }), true);
   }
 }
 
@@ -5935,7 +5935,7 @@ function applyAiSuggestion(index: number, note: LLMNoteRecord | null | undefined
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err || '');
     console.error('Apply AI suggestion failed', err);
-    toast(llmText('llm.couldNotApplySuggestion', 'Could not apply suggestion: {message}').replace('{message}', errMsg), true);
+    toast(llmText('llm.couldNotApplySuggestion', `Could not apply suggestion: ${errMsg}`, { message: errMsg }), true);
     return false;
   }
 }
@@ -6065,7 +6065,7 @@ async function testLocalLLMConnection({ provider, endpoint, model, apiKey }: AiC
       });
     }
 
-    toast(llmText('llm.localReachableMs', 'Local LLM reachable ({ms} ms).').replace('{ms}', String(result.elapsedMs)));
+    toast(llmText('llm.localReachableMs', `Local LLM reachable (${result.elapsedMs} ms).`, { ms: result.elapsedMs }));
   } catch (err) {
     const errMeta = (err && typeof err === 'object') ? (err as Partial<LLMErrorWithMeta>) : undefined;
     const errorMsg = (errMeta && errMeta.message) ? errMeta.message : String(err);
@@ -6098,7 +6098,7 @@ async function testLocalLLMConnection({ provider, endpoint, model, apiKey }: AiC
       });
     }
 
-    toast(llmText('llm.localTestFailedMessage', 'Local LLM test failed: {message}').replace('{message}', errorMsg), true);
+    toast(llmText('llm.localTestFailedMessage', `Local LLM test failed: ${errorMsg}`, { message: errorMsg }), true);
   }
 }
 

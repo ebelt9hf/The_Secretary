@@ -3301,7 +3301,6 @@ export interface PlannerContextMenuDurationRowItem {
   id: string;
   title: string;
   durations: number[];
-  tooltipTemplate?: string;
   onSelectDuration: (minutes: number) => void;
 }
 

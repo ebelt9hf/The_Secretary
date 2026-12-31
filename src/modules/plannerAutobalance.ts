@@ -778,7 +778,7 @@ function undoPlannerAction(): void {
   setPlannerEvents(prev.events);
   void savePlanner();
   renderPlanner();
-  toast((t('planner.undoneAction') || 'Undone: {action}').replace('{action}', prev.description));
+  toast(t('planner.undoneAction', { action: prev.description }) || `Undone: ${prev.description}`);
 }
 
 function redoPlannerAction(): void {
@@ -813,7 +813,7 @@ function setPlannerEventDuration(eventId: string, durationMins: number): void {
   changePlannerEvent(evt, { endTime: minutesToTime(endMin) });
   void savePlanner();
   renderPlanner();
-  toast((t('planner.durationUpdated') || 'Duration set to {mins}m').replace('{mins}', String(durationMins)));
+  toast(t('planner.durationUpdated', { mins: durationMins }) || `Duration set to ${durationMins}m`);
 }
 
 function setPlannerEventType(eventId: string, newType: string): void {
@@ -1226,16 +1226,12 @@ function importPlannerICS(): void {
           renderPlanner();
         }
 
-        const msgTemplate = t('planner.icsImportedCount') || 'Imported {count} event(s) into Planner ({skipped} duplicates skipped)';
-        const msg = msgTemplate
-          .replace('{count}', String(importedCount))
-          .replace('{skipped}', String(skippedCount));
-        toast(msg);
+        toast(t('planner.icsImportedCount', { count: importedCount, skipped: skippedCount })
+          || `Imported ${importedCount} event(s) into Planner (${skippedCount} duplicates skipped)`);
       } catch (err: unknown) {
         console.error('Failed to import ICS:', err);
-        const errTemplate = t('planner.icsImportFailed') || 'Failed to import ICS file: {error}';
-        const msg = err instanceof Error ? err.message : String(err ?? '');
-        toast(errTemplate.replace('{error}', msg), true);
+        const error = err instanceof Error ? err.message : String(err ?? '');
+        toast(t('planner.icsImportFailed', { error }) || `Failed to import ICS file: ${error}`, true);
       }
     };
     reader.readAsText(file);

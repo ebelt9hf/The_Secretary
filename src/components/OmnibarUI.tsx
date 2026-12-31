@@ -160,7 +160,7 @@ function OmnibarDateTimePopover({
         <button
           type="button"
           className={`omnibar-dt-chip${segmented.date === 'today' ? ' active' : ''}`}
-          title={t('omnibar.selectDateTooltip', 'Set date to {date}').replace('{date}', todayLabel)}
+          title={t('omnibar.selectDateTooltip', 'Set date to {date}', { date: todayLabel })}
           onClick={(e) => {
             e.stopPropagation();
             window.OmnibarController?.setDateTimeDate?.('today');
@@ -171,7 +171,7 @@ function OmnibarDateTimePopover({
         <button
           type="button"
           className={`omnibar-dt-chip${segmented.date === 'tomorrow' ? ' active' : ''}`}
-          title={t('omnibar.selectDateTooltip', 'Set date to {date}').replace('{date}', tomorrowLabel)}
+          title={t('omnibar.selectDateTooltip', 'Set date to {date}', { date: tomorrowLabel })}
           onClick={(e) => {
             e.stopPropagation();
             window.OmnibarController?.setDateTimeDate?.('tomorrow');
@@ -202,7 +202,7 @@ function OmnibarDateTimePopover({
             key={qt}
             type="button"
             className={`omnibar-dt-time-pill${segmented.time === qt ? ' active' : ''}`}
-            title={t('omnibar.selectTimeTooltip', 'Set time to {time}').replace('{time}', qt)}
+            title={t('omnibar.selectTimeTooltip', 'Set time to {time}', { time: qt })}
             onClick={(e) => {
               e.stopPropagation();
               window.OmnibarController?.setDateTimeTime?.(qt);

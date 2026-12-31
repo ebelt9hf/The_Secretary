@@ -786,7 +786,7 @@ const OmnibarController = {
     ];
 
     // 6. Always include Stash Quick Capture Option at the end
-    const stashActionText = (t('omnibar.actionCaptureStash') || 'Capture in Stash: "{query}"').replace('{query}', query);
+    const stashActionText = t('omnibar.actionCaptureStash', { query }) || `Capture in Stash: "${query}"`;
     items.push({
       type: 'stash',
       id: 'action-stash',
