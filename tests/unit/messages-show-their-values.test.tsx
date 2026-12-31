@@ -11,6 +11,7 @@ import { resetPlannerContextMenuStore } from '../../src/store/plannerContextMenu
 import { prefsAiStoreBridge, resetPrefsStore } from '../../src/store/prefsStore';
 import { setPlannerEvents } from '../../src/store/domain/plannerDataStore';
 import { collabOverlaysStoreBridge, resetCollabOverlaysStore } from '../../src/store/collabOverlaysStore';
+import { sendMagicLinkForCurrentAccountUI } from '../../src/modules/cloudAccount';
 import { finalizeSaves } from '../../src/modules/fs';
 import { openMathFormulaEditor } from '../../src/modules/noteEditor/mathEditor';
 import { promptCancelOverlappingBlocs } from '../../src/modules/planner/outOfOffice';
@@ -214,5 +215,17 @@ describe('messages show their values', () => {
     const prompt = (execute.mock.calls[0][0] as any).messages[1].content;
     expect(prompt).toContain('Costs $& {content}');
     expect(prompt).toContain('$$E = mc^2$$');
+  });
+
+  it('account: the address that gets the login link', async () => {
+    g.showToast = vi.fn();
+    g.FirebaseSyncService = {
+      getAuthUser: () => ({ email: 'someone@example.com' }),
+      sendSignInLink: vi.fn().mockResolvedValue(undefined),
+    };
+    await sendMagicLinkForCurrentAccountUI();
+    expect(g.showToast.mock.lastCall[0]).toContain('someone@example.com');
+    delete g.FirebaseSyncService;
+    delete g.showToast;
   });
 });

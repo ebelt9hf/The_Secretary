@@ -1624,7 +1624,7 @@ export async function sendMagicLinkForCurrentAccountUI(): Promise<void> {
   try {
     await cloudWin().FirebaseSyncService.sendSignInLink(user.email);
     if (typeof showToast === 'function') {
-      showToast(typeof t === 'function' ? t('sync.magicLinkSentToast') : 'Sign-in link sent to your email inbox!');
+      showToast(typeof t === 'function' ? t('sync.magicLinkSentToast', { email: user.email }) : 'Sign-in link sent to your email inbox!');
     }
   } catch (err: unknown) {
     console.error('Failed to send magic link:', err);
