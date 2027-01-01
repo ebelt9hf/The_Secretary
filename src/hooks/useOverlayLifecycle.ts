@@ -39,7 +39,11 @@ export function useOverlayLifecycle(
       overlay.removeEventListener('click', onOverlayClick);
     };
   }, [slotId, isOpen, onClose]);
-  useEscapeToClose(() => {
-    if (getRegisteredModalElement(slotId)) onClose();
-  }, Boolean(isOpen));
+  useEscapeToClose(
+    () => {
+      if (getRegisteredModalElement(slotId)) onClose();
+    },
+    Boolean(isOpen),
+    () => getRegisteredModalElement(slotId)?.ownerDocument ?? document,
+  );
 }

@@ -2,11 +2,14 @@
  * Tab switching, responsive layout, and draggable windows.
  * Replaces legacy `js/app-shell.js`.
  */
+import { editorDocument, forEachNoteSession } from '../services/noteSessions';
 import { resetUndo } from './noteEditor/undo';
 import { getConnectScreenElement } from '../store/appChromeStore';
 import { getDrElement } from '../store/dailyReviewStore';
 import { hasActiveDialog } from '../store/dialogStore';
 import { getActiveRegisteredModals, requestCloseModalOverlay } from '../store/modalStore';
+import { isInOwnWindow } from '../services/dialogWindows';
+import { getMatrixPickerOverlayElement, getTodoEditOverlayElement } from '../store/todosOverlaysStore';
 import {
   getMainEditorElement,
   getNoteEditOverlayElement,
@@ -103,7 +106,7 @@ type ShellWindow = Window & {
   cleanHtmlBeforeSave?: (html: string) => string;
   showToast?: (msg: string, isError?: boolean) => void;
   toast?: (msg: string, isError?: boolean) => void;
-  __secretaryEscapeStack?: Array<{ isOnTop: () => boolean }>;
+  __secretaryEscapeStack?: Array<{ isOnTop: () => boolean; getDocument?: () => Document; close?: () => void }>;
   makeDraggable?: typeof makeDraggable;
 };
 
@@ -318,14 +321,21 @@ export function queueResponsiveRefresh(): void {
   }, 120);
 }
 
+/** Looks for changes that came from outside, in every open note. */
 export async function refreshOpenNoteIfChanged(reason = 'focus'): Promise<void> {
+  const g = globalThis as ShellGlobal;
+  const now = Date.now();
+  if (now - (g._lastFocusedNoteRefreshAt || 0) < 1000) return;
+  await forEachNoteSession(() => refreshNoteIfChanged(reason));
+}
+
+async function refreshNoteIfChanged(reason: string): Promise<void> {
   const isStorageReady = Boolean(rootHandle || (typeof StorageAPI !== 'undefined' && typeof StorageAPI.getStorageEngine === 'function' && StorageAPI.getStorageEngine() === 'firebase'));
   if (!currentNote?.path || !isStorageReady) return;
 
   const g = globalThis as ShellGlobal;
   const w = (typeof window !== 'undefined' ? window : {}) as ShellWindow;
   const now = Date.now();
-  if (now - (g._lastFocusedNoteRefreshAt || 0) < 1000) return;
   g._lastFocusedNoteRefreshAt = now;
 
   const selfSavedAt = (typeof _lastNoteSelfSavedAt !== 'undefined' ? _lastNoteSelfSavedAt : 0) ||
@@ -393,7 +403,7 @@ export async function refreshOpenNoteIfChanged(reason = 'focus'): Promise<void> 
           extra_tags: parsed.extra_tags || [],
         });
         if (typeof populateTagEditor === 'function') {
-          const activeEl = document.activeElement;
+          const activeEl = editorDocument().activeElement;
           const isFocusingTags = activeEl && activeEl.closest && activeEl.closest('.tags-editor');
           if (!isFocusingTags) {
             populateTagEditor('editor-group', currentNote.group_tags, 'group');
@@ -500,7 +510,9 @@ document.addEventListener('keydown', (e: KeyboardEvent) => {
   }
   if (e.key === 'Escape') {
     if (e.defaultPrevented) return;
-    const reactOverlay = (window as ShellWindow).__secretaryEscapeStack?.at(-1); // see useEscapeToClose.ts
+    // See useEscapeToClose.ts. A dialog in its own window has its own Escape (dialogWindows.ts).
+    const reactOverlay = (window as ShellWindow).__secretaryEscapeStack
+      ?.filter((item) => (item.getDocument?.() ?? document) === document).at(-1);
     if (reactOverlay?.isOnTop()) return;
     if (reactOverlay) e.preventDefault(); // it is below the one that closes now
     if (typeof getAiActionState === 'function' && getAiActionState() === 'refactoring' && typeof RefactorModalController !== 'undefined' && RefactorModalController) {
@@ -510,16 +522,16 @@ document.addEventListener('keydown', (e: KeyboardEvent) => {
     // They close themselves. React also crashes if the nodes of its dialogs are removed.
     if (hasActiveDialog()) return;
     if (isNestedNoteVisible()) { closeNestedNoteOverlay(); return; }
-    if (overlaysRepository.get('todoMatrixPicker')) {
+    if (overlaysRepository.get('todoMatrixPicker') && !isInOwnWindow(getMatrixPickerOverlayElement())) {
       if (typeof closeSingleTodoMatrixPicker === 'function') closeSingleTodoMatrixPicker();
       return;
     }
-    if (overlaysRepository.get('todoEdit')) {
+    if (overlaysRepository.get('todoEdit') && !isInOwnWindow(getTodoEditOverlayElement())) {
       if (typeof requestCloseTodoOverlay === 'function') requestCloseTodoOverlay();
       else if (typeof closeTodoOverlay === 'function') closeTodoOverlay();
       return;
     }
-    const activeModals = getActiveRegisteredModals();
+    const activeModals = getActiveRegisteredModals().filter((modal) => !isInOwnWindow(modal));
     const topModal = activeModals[activeModals.length - 1];
     if (topModal) {
       void requestCloseModalOverlay(topModal);

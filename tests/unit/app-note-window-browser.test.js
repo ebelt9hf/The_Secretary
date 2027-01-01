@@ -62,6 +62,8 @@ describe('Note Window in Browser Environment', () => {
   });
 
   it('AppBridge.noteWindow.open preserves window.opener in browser mode (no "noopener")', () => {
+    // Where notes cannot share the running app (see canShareNoteWindows)
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false });
     const openSpy = vi.fn();
     window.open = openSpy;
     window.location.href = 'http://localhost:5173/app.html#tab=planner';

@@ -53,7 +53,7 @@ describe('SystemDialogHost & dialogStore', () => {
   });
 
   it('offers choices, resolves with the chosen value, and with null when cancelled', async () => {
-    const { container, getByText, queryByText } = render(<SystemDialogHost />);
+    const { baseElement: container, getByText, queryByText } = render(<SystemDialogHost />);
     const choices = [
       { value: 'keep', label: 'Keep', description: 'Stays here' },
       { value: 'delete', label: 'Delete', isDanger: true },
@@ -84,7 +84,7 @@ describe('SystemDialogHost & dialogStore', () => {
   });
 
   it('resolves confirm dialog true/false via buttons, Escape, Enter, backdrop, and applies isDanger + custom labels', async () => {
-    const { container } = render(<SystemDialogHost />);
+    const { baseElement: container } = render(<SystemDialogHost />);
     const bridge = dialogApi;
 
     // 1. OK button + isDanger + custom labels/tooltips
@@ -160,7 +160,7 @@ describe('SystemDialogHost & dialogStore', () => {
   });
 
   it('handles prompt dialog default value, edited Save/Enter, and Cancel/Escape/backdrop -> null', async () => {
-    const { container } = render(<SystemDialogHost />);
+    const { baseElement: container } = render(<SystemDialogHost />);
     const bridge = dialogApi;
 
     // 1. Default value + edit + Save click
@@ -222,7 +222,7 @@ describe('SystemDialogHost & dialogStore', () => {
   });
 
   it('handles alert dialog with zIndex and settles on OK, Escape, Enter, and backdrop', async () => {
-    const { container } = render(<SystemDialogHost />);
+    const { baseElement: container } = render(<SystemDialogHost />);
     const bridge = dialogApi;
 
     let p!: Promise<void>;
@@ -267,7 +267,7 @@ describe('SystemDialogHost & dialogStore', () => {
   });
 
   it('queues concurrent dialogs in FIFO order without dropping subsequent requests', async () => {
-    const { container } = render(<SystemDialogHost />);
+    const { baseElement: container } = render(<SystemDialogHost />);
     const bridge = dialogApi;
 
     let p1!: Promise<boolean>;
@@ -296,7 +296,7 @@ describe('SystemDialogHost & dialogStore', () => {
   });
 
   it('handles unsavedChanges dialog via Keep/Discard/Save buttons, Escape, Enter, backdrop, and custom labels', async () => {
-    const { container } = render(<SystemDialogHost />);
+    const { baseElement: container } = render(<SystemDialogHost />);
     const bridge = dialogApi;
 
     // 1. Custom labels & Discard button

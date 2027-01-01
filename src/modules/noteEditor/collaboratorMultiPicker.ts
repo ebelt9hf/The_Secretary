@@ -240,8 +240,8 @@ export function populateCollaboratorMultiPicker(
     if (!dropdown) {
       dropdown = document.createElement('div');
       dropdown.className = 'tag-suggest-dropdown';
-      document.body.appendChild(dropdown);
     }
+    if (!dropdown.isConnected || dropdown.ownerDocument !== el.ownerDocument) el.ownerDocument.body.appendChild(dropdown);
     dropdown.innerHTML = '';
 
     const header = document.createElement('div');
@@ -340,7 +340,7 @@ export function populateCollaboratorMultiPicker(
 
     const rect = el.getBoundingClientRect();
     const dropdownHeight = dropdown.offsetHeight || 180;
-    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceBelow = (el.ownerDocument.defaultView || window).innerHeight - rect.bottom;
     if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
       dropdown.style.top = `${rect.top - dropdownHeight - 4}px`;
     } else {

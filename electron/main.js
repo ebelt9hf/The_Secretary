@@ -160,17 +160,7 @@ let isAppCloseConfirmed = false;
 // Store active note windows by noteId or path to enforce single window instance per note
 const openNoteWindows = new Map();
 
-function discardNoteWindowPool() {
-  for (const poolWin of [...noteWindowPool, prewarmingNoteWindow]) {
-    if (poolWin && !poolWin.isDestroyed()) {
-      try { poolWin.destroy(); } catch (e) {}
-    }
-  }
-  noteWindowPool = [];
-}
-
 function closeAllAuxiliaryWindows() {
-  discardNoteWindowPool();
 
   for (const [k, noteWin] of openNoteWindows.entries()) {
     if (noteWin && !noteWin.isDestroyed()) {
@@ -343,21 +333,25 @@ ipcMain.handle('set-workspace-path', async (event, folderPath, { isTemporary = f
   const isMainWindow = BrowserWindow.fromWebContents(event.sender) === mainWindow;
   if (resolved !== currentWorkspacePath || (isMainWindow && isReopened)) {
     if (!isMainWindow) return null; // it would move all windows to another workspace
-    discardNoteWindowPool();
     workspaceAccess.startNext(event.sender);
     if (isTemporary) currentWorkspacePath = resolved;
     else saveWorkspacePathConfig(resolved);
-    isChangingWorkspace = false;
-    setTimeout(prewarmNoteWindow, 800);
   }
   workspaceAccess.join(event.sender);
   return { path: resolved, name: path.basename(resolved) };
 });
 
+const isBlankPage = (win) => /^(about:blank)?$/.test(win.webContents.getURL());
+
 /** Resolves to the windows that could not save. They stay open. */
 function saveAndCloseOtherWindows() {
-  discardNoteWindowPool();
-  const others = BrowserWindow.getAllWindows().filter(win => !win.isDestroyed() && win !== mainWindow);
+  const others = [];
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.isDestroyed() || win === mainWindow) continue;
+    // Notes and dialogs in their own window are part of the main window, which has already saved them
+    if (isBlankPage(win)) win.close();
+    else others.push(win);
+  }
   return saveAndCloseWindows(others, 20000, { sendToCloud: true });
 }
 
@@ -374,10 +368,8 @@ function bringToFront(win) {
 ipcMain.handle('close-other-windows', async (event) => {
   if (!isAuthorizedSender(event.sender)) throw new Error('Unauthorized sender');
   if (BrowserWindow.fromWebContents(event.sender) !== mainWindow) return true;
-  isChangingWorkspace = true;
   const [unsavedWin] = await saveAndCloseOtherWindows();
   if (unsavedWin) {
-    isChangingWorkspace = false;
     bringToFront(unsavedWin);
     return false;
   }
@@ -792,23 +784,13 @@ ipcMain.on('set-progress-bar', (event, { progress, options } = {}) => {
   applyWindowProgressBar(win, progress, options);
 });
 
-// Multi-Window Note Handlers & Pre-warmed Window Pool
-let noteWindowPool = [];
-let prewarmingNoteWindow = null; // loading, not in the pool yet
-let isChangingWorkspace = false; // a window prepared now would open the workspace that is being left
+// Note windows that load the whole app, such as from the daily review. The others share the one of the main
+// window (src/services/noteWindows.ts), so none is prepared in advance.
 
 function checkAllWindowsClosed() {
   if (isQuitting) return;
-  const nonPoolWindows = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && !noteWindowPool.includes(w));
-  if (nonPoolWindows.length === 0) {
-    for (const poolWin of noteWindowPool) {
-      if (poolWin && !poolWin.isDestroyed()) {
-        try {
-          poolWin.destroy();
-        } catch (e) {}
-      }
-    }
-    noteWindowPool = [];
+  const openWindows = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed());
+  if (openWindows.length === 0) {
     openNoteWindows.clear();
     if (!isMac) {
       isQuitting = true;
@@ -862,79 +844,6 @@ function getNextNoteWindowBounds(sourceWin) {
   }
 }
 
-function prewarmNoteWindow() {
-  if (isQuitting || prewarmingNoteWindow || isChangingWorkspace) return;
-  noteWindowPool = noteWindowPool.filter(w => w && !w.isDestroyed());
-  const nonPoolWindows = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && !noteWindowPool.includes(w));
-  if (nonPoolWindows.length === 0) return;
-  if (noteWindowPool.length >= 1) return;
-
-  try {
-    const frameOpts = getWindowFrameOptions();
-    const preWin = new BrowserWindow({
-      width: 1100,
-      height: 750,
-      minWidth: 700,
-      minHeight: 500,
-      title: 'Secretary Note',
-      icon: appIconPath,
-      show: false,
-      autoHideMenuBar: true,
-      backgroundColor: getWindowBackgroundColor(),
-      ...frameOpts,
-      webPreferences: {
-        preload: path.join(__dirname, 'preload.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true
-      }
-    });
-
-    prewarmingNoteWindow = preWin;
-    setupWindowOpenHandler(preWin);
-    applyWindowAppDetails(preWin, process.platform, appIconPath);
-
-    const cleanupAndRetry = () => {
-      prewarmingNoteWindow = null;
-      noteWindowPool = noteWindowPool.filter(w => w !== preWin && !w.isDestroyed());
-      untrackNoteWindow(preWin);
-      try { preWin.destroy(); } catch (e) {}
-      if (!isQuitting) {
-        const remaining = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && !noteWindowPool.includes(w));
-        if (remaining.length > 0) {
-          setTimeout(prewarmNoteWindow, 1000);
-        }
-      }
-    };
-
-    preWin.webContents.on('did-fail-load', cleanupAndRetry);
-    preWin.webContents.on('render-process-gone', cleanupAndRetry);
-    preWin.on('unresponsive', cleanupAndRetry);
-
-    const baseUrl = isDev
-      ? 'http://localhost:5173/note-window.html#preloaded=true'
-      : 'app://secretary/note-window.html#preloaded=true';
-    preWin.loadURL(baseUrl);
-
-    preWin.once('ready-to-show', () => {
-      prewarmingNoteWindow = null;
-      if (!preWin.isDestroyed() && !preWin.isVisible()) {
-        noteWindowPool.push(preWin);
-      }
-    });
-
-    preWin.once('closed', () => {
-      prewarmingNoteWindow = null;
-      noteWindowPool = noteWindowPool.filter(w => w !== preWin && !w.isDestroyed());
-      untrackNoteWindow(preWin);
-      checkAllWindowsClosed();
-    });
-  } catch (e) {
-    prewarmingNoteWindow = null;
-    console.warn('[Secretary Main] Failed to prewarm note window:', e);
-  }
-}
-
 function attachNoteWinLifecycle(win) {
   if (!win || win.isDestroyed() || win._hasNoteLifecycle) return;
   win._hasNoteLifecycle = true;
@@ -942,24 +851,17 @@ function attachNoteWinLifecycle(win) {
   saveBeforeClosing(win, 10000, () => isQuitting);
   win.on('closed', () => {
     untrackNoteWindow(win);
-    noteWindowPool = noteWindowPool.filter(w => w !== win && !w.isDestroyed());
     checkAllWindowsClosed();
-    if (!isQuitting) {
-      setTimeout(prewarmNoteWindow, 300);
-    }
   });
   win.webContents.on('render-process-gone', () => {
     untrackNoteWindow(win);
-    noteWindowPool = noteWindowPool.filter(w => w !== win && !w.isDestroyed());
   });
   win.on('unresponsive', () => {
     untrackNoteWindow(win);
-    noteWindowPool = noteWindowPool.filter(w => w !== win && !w.isDestroyed());
   });
 }
 
 function openNoteWindowInstance({ noteId, path: notePath, sourceWin } = {}) {
-  isChangingWorkspace = false; // the change was cancelled, as the workspace is still in use
   const normPath = normalizeNotePath(notePath);
   const cleanNoteId = noteId && typeof noteId === 'string' ? noteId.replace(/\\/g, '/').trim() : null;
   const windowKey = cleanNoteId || normPath;
@@ -1003,62 +905,42 @@ function openNoteWindowInstance({ noteId, path: notePath, sourceWin } = {}) {
     : `app://secretary/note-window.html#${hashQuery}`;
 
   const winBounds = getNextNoteWindowBounds(sourceWin || mainWindow || BrowserWindow.getFocusedWindow());
-  noteWindowPool = noteWindowPool.filter(w => w && !w.isDestroyed());
-  let noteWin = noteWindowPool.pop();
-
-  if (noteWin && !noteWin.isDestroyed()) {
-    try { noteWin.setBounds(winBounds); } catch (e) {}
-    attachNoteWinLifecycle(noteWin);
-    trackNoteWindow(noteWin, noteId, normPath);
-
-    const dispatchOpen = () => {
-      if (!noteWin.isDestroyed()) {
-        noteWin.webContents.send('open-note', { noteId, path: normPath });
-        // Fallback display timer if renderer did not send note-window-ready within 450ms
-        setTimeout(() => {
-          if (!noteWin.isDestroyed() && !noteWin.isVisible()) {
-            noteWin.show();
-            if (isMac) {
-              try { app.focus({ steal: true }); } catch (e) {}
-            }
-            noteWin.focus();
-          }
-        }, 450);
-      }
-    };
-
-    if (noteWin.webContents.isLoading()) {
-      noteWin.webContents.once('did-finish-load', dispatchOpen);
-    } else {
-      dispatchOpen();
+  const frameOpts = getWindowFrameOptions();
+  const noteWin = new BrowserWindow({
+    ...winBounds,
+    minWidth: 700,
+    minHeight: 500,
+    title: 'Secretary Note',
+    icon: appIconPath,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: getWindowBackgroundColor(),
+    ...frameOpts,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
     }
-  } else {
-    const frameOpts = getWindowFrameOptions();
-    noteWin = new BrowserWindow({
-      ...winBounds,
-      minWidth: 700,
-      minHeight: 500,
-      title: 'Secretary Note',
-      icon: appIconPath,
-      show: false,
-      autoHideMenuBar: true,
-      backgroundColor: getWindowBackgroundColor(),
-      ...frameOpts,
-      webPreferences: {
-        preload: path.join(__dirname, 'preload.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true
+  });
+
+  setupWindowOpenHandler(noteWin);
+  applyWindowAppDetails(noteWin, process.platform, appIconPath);
+  attachNoteWinLifecycle(noteWin);
+
+  noteWin.loadURL(targetUrl);
+  // Fallback reveal in case ready-to-show is delayed
+  const showFallbackTimer = setTimeout(() => {
+    if (!noteWin.isDestroyed() && !noteWin.isVisible()) {
+      noteWin.show();
+      if (isMac) {
+        try { app.focus({ steal: true }); } catch (e) {}
       }
-    });
-
-    setupWindowOpenHandler(noteWin);
-    applyWindowAppDetails(noteWin, process.platform, appIconPath);
-    attachNoteWinLifecycle(noteWin);
-
-    noteWin.loadURL(targetUrl);
-    // Fallback reveal in case ready-to-show is delayed
-    const showFallbackTimer = setTimeout(() => {
+      noteWin.focus();
+    }
+  }, 750);
+  noteWin.once('ready-to-show', () => {
+    setTimeout(() => {
       if (!noteWin.isDestroyed() && !noteWin.isVisible()) {
         noteWin.show();
         if (isMac) {
@@ -1066,28 +948,13 @@ function openNoteWindowInstance({ noteId, path: notePath, sourceWin } = {}) {
         }
         noteWin.focus();
       }
-    }, 750);
-    noteWin.once('ready-to-show', () => {
-      setTimeout(() => {
-        if (!noteWin.isDestroyed() && !noteWin.isVisible()) {
-          noteWin.show();
-          if (isMac) {
-            try { app.focus({ steal: true }); } catch (e) {}
-          }
-          noteWin.focus();
-        }
-      }, 100);
-    });
-    noteWin.once('closed', () => {
-      clearTimeout(showFallbackTimer);
-    });
-  }
+    }, 100);
+  });
+  noteWin.once('closed', () => {
+    clearTimeout(showFallbackTimer);
+  });
 
   trackNoteWindow(noteWin, noteId, normPath);
-
-  if (!isQuitting) {
-    setTimeout(prewarmNoteWindow, 200);
-  }
 
   return noteWin;
 }
@@ -1096,7 +963,6 @@ ipcMain.on('note-window-ready', (event) => {
   if (!isAuthorizedSender(event.sender)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win && !win.isDestroyed()) {
-    if (noteWindowPool.includes(win)) return;
     if (!win.isVisible()) {
       win.show();
     }
@@ -1559,18 +1425,30 @@ function setupWindowOpenHandler(win) {
     if (isExternalUrl(url)) shell.openExternal(url);
   });
 
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url, frameName = '' }) => {
     const isBlankPage = url === 'about:blank'; // the image preview
     if (!isBlankPage && !isAppUrl(url, isDev)) {
       if (isExternalUrl(url)) shell.openExternal(url);
       return { action: 'deny' };
     }
+    // A dialog in its own window (src/services/dialogWindows.ts) has no room for the window buttons: it
+    // gets a normal title bar, and the size it asks for.
+    if (isBlankPage && frameName.startsWith('secretary-dialog-')) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          icon: appIconPath,
+          autoHideMenuBar: true,
+          backgroundColor: getWindowBackgroundColor(),
+          webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+        }
+      };
+    }
     const frameOpts = getWindowFrameOptions();
     return {
       action: 'allow',
       overrideBrowserWindowOptions: {
-        width: 1100,
-        height: 750,
+        ...(frameName.startsWith('secretary-note-') ? getNextNoteWindowBounds(win) : { width: 1100, height: 750 }),
         minWidth: 700,
         minHeight: 500,
         title: 'Secretary',
@@ -1592,23 +1470,21 @@ function setupWindowOpenHandler(win) {
 app.whenReady().then(() => {
   // Automatically authorize media (microphone) and notifications for local application windows
   if (session && session.defaultSession) {
+    // 'clipboard-sanitized-write' is what the copy buttons need
+    const allowed = ['media', 'notifications', 'accessibility-events', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen'];
+    // Notes and dialogs in their own window have an empty address, but the origin of the app that opened them
+    const isAppPage = (webContents) => Boolean(webContents) && (
+      isAppUrl(webContents.getURL(), isDev) ||
+      (/^(about:blank)?$/.test(webContents.getURL()) && isAppUrl(webContents.mainFrame?.origin, isDev))
+    );
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      const isInternal = Boolean(webContents) && isAppUrl(webContents.getURL(), isDev);
-      const allowed = ['media', 'notifications', 'accessibility-events', 'clipboard-read', 'fullscreen'];
-      if (isInternal && allowed.includes(permission)) {
-        return callback(true);
-      }
-      callback(false);
+      callback(isAppPage(webContents) && allowed.includes(permission));
     });
-
-    session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
-      const isInternal = Boolean(webContents) && isAppUrl(webContents.getURL(), isDev);
-      const allowed = ['media', 'notifications', 'accessibility-events', 'clipboard-read', 'fullscreen'];
-      return isInternal && allowed.includes(permission);
-    });
+    session.defaultSession.setPermissionCheckHandler((webContents, permission) =>
+      isAppPage(webContents) && allowed.includes(permission));
   }
 
-  // Update background colors of pooled pre-warmed windows when theme changes
+  // Update the background colors of the windows when the theme changes
   nativeTheme.on('updated', () => {
     const bg = getWindowBackgroundColor();
     const overlayOpts = getTitleBarOverlayOptions();
@@ -1658,13 +1534,14 @@ app.whenReady().then(() => {
   });
 
   createWindow();
-  setTimeout(prewarmNoteWindow, 800);
 
   try {
     const omniShortcut = isMac ? 'Command+Shift+Space' : 'Control+Shift+Space';
     globalShortcut.register(omniShortcut, () => {
       const activeWindows = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && w.isVisible());
-      const targetWin = BrowserWindow.getFocusedWindow() || (activeWindows.length > 0 ? activeWindows[0] : mainWindow);
+      const focused = BrowserWindow.getFocusedWindow() || activeWindows[0];
+      // Notes and dialogs in their own window are part of the main one, which shows the search
+      const targetWin = focused && !isBlankPage(focused) ? focused : mainWindow;
       if (targetWin && !targetWin.isDestroyed()) {
         if (targetWin.isMinimized()) targetWin.restore();
         targetWin.show();
@@ -1682,12 +1559,11 @@ app.whenReady().then(() => {
 
   app.on('activate', () => {
     isQuitting = false;
-    const nonPoolWindows = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && !noteWindowPool.includes(w));
-    if (nonPoolWindows.length === 0) {
+    const openWindows = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed());
+    if (openWindows.length === 0) {
       createWindow();
-      setTimeout(prewarmNoteWindow, 800);
     } else {
-      const targetWin = BrowserWindow.getFocusedWindow() || nonPoolWindows[0];
+      const targetWin = BrowserWindow.getFocusedWindow() || openWindows[0];
       if (targetWin && !targetWin.isDestroyed()) {
         if (targetWin.isMinimized()) targetWin.restore();
         if (!targetWin.isVisible()) targetWin.show();

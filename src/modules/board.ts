@@ -1,4 +1,6 @@
 // ── Secretary: Notes Board ──
+import { getClipboard } from '../services/dialogWindows';
+import { withOpenNote } from '../services/noteWindows';
 import { isPhone } from '../services/touch';
 import { EVENT, STOP, onAction } from '../services/inlineActions';
 import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
@@ -440,11 +442,10 @@ async function deleteNoteFromCard(path: string): Promise<void> {
 
     // Close overlay if open for this note
     try {
-      const curP = currentNote?.path ? currentNote.path.replace(/\\/g, '/') : null;
-      if (curP && (curP === targetPath || currentNote?.id === meta.id)) {
+      await withOpenNote({ id: meta.id, path: targetPath }, async () => {
         await closeNoteOverlay();
         setCurrentNote(null);
-      }
+      });
     } catch(e) {}
 
     broadcastSync({ type: 'NOTE_DELETED', noteId: deletedNoteId, path: targetPath });
@@ -494,8 +495,8 @@ async function copyNoteTagsToClipboard(path: string): Promise<void> {
     if ((parsed.topic_tags||[]).length) parts.push(`${t('axis.topics')}: ` + parsed.topic_tags!.join(', '));
     if ((parsed.extra_tags||[]).length) parts.push(`${t('editor.extra')}: ` + parsed.extra_tags!.join(', '));
     const txt = parts.join(' | ') || '';
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(txt);
+    if (getClipboard()?.writeText) {
+      await getClipboard().writeText(txt);
       toast(t('common.copyTagsSuccess'));
     } else {
       await showPromptDialog(t('prompt.copyTags'), txt);

@@ -1,10 +1,12 @@
 import React from 'react';
+import { getInspectorPanelElement } from '../../store/noteEditorHostStore';
+import { useNoteBinder } from '../../services/noteSessions';
 import { useI18n } from '../../bridge/useI18n';
 import { registerOverlayAiButton, useIsFloatingChatOpen } from '../../store/appChromeStore';
 import { toggleWindowMaximizeIfElectron } from '../../services/platformGateway';
 import { noteEditorRepository } from '../../store/ui/noteEditorRepository';
 import type { ContextMenuItem } from '../ui/ContextMenu';
-import { CheckSquareIcon, ChevronDownIcon, ClockIcon, LinkIcon, ScaleIcon, ShareIcon, SparklesIcon, TrashIcon } from '../ui/Icons';
+import { ExternalLinkIcon, CheckSquareIcon, ChevronDownIcon, ClockIcon, LinkIcon, ScaleIcon, ShareIcon, SparklesIcon, TrashIcon } from '../ui/Icons';
 import { MoreMenu } from '../ui/MoreMenu';
 import { isPhone } from '../../services/touch';
 
@@ -29,7 +31,7 @@ function NoteMoreMenu({ isDeleteVisible }: { isDeleteVisible: boolean }): React.
     ({ id, label, icon, closeBeforeSelect: true, onSelect });
   const openPanel = (tab: string) => (): void => {
     window.switchInspectorTab?.(tab);
-    if (document.getElementById('overlay-right-panel')?.classList.contains('collapsed')) window.toggleNoteInspectorCollapsed?.();
+    if (getInspectorPanelElement()?.classList.contains('collapsed')) window.toggleNoteInspectorCollapsed?.();
   };
   const items: ContextMenuItem[] = [
     item('links', t('editor.inspectorTabA', 'Linked Notes'), <LinkIcon size={18} />, openPanel('A')),
@@ -155,6 +157,7 @@ function SaveIndicator({ hidden }: { hidden: boolean }): React.ReactElement {
  * Top header bar of the Note Editor Overlay (`#overlay-header`).
  */
 export function NoteEditorHeader(): React.ReactElement {
+  const bind = useNoteBinder();
   const { t } = useI18n();
   const isViewMode = noteEditorRepository.useValue('isViewMode');
   const isRefactorLocked = noteEditorRepository.useValue('isRefactorLocked');
@@ -240,7 +243,7 @@ export function NoteEditorHeader(): React.ReactElement {
               Secretary
             </span>
             <button
-              ref={registerOverlayAiButton}
+              ref={bind(registerOverlayAiButton)}
               type="button"
               id="btn-overlay-ai"
               className={`topbar-ai-btn${isFloatingChatOpen ? ' active' : ''}`}
@@ -417,21 +420,7 @@ export function NoteEditorHeader(): React.ReactElement {
             onClick={() => window.openNoteInNewWindow?.()}
             title={t('editor.openInNewWindowTooltip', 'Open in new window')}
           >
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-              <polyline points="15 3 21 3 21 9" />
-              <line x1="10" y1="14" x2="21" y2="3" />
-            </svg>
+            <ExternalLinkIcon size={15} />
           </HeaderIconButton>
 
           <NoteMoreMenu isDeleteVisible={isDeleteVisible} />

@@ -41,7 +41,7 @@ export function useRichTextEditor(): RichTextEditorAdapter {
   const execCommand = useCallback((command: string, value?: string) => {
     if (typeof document === 'undefined' || !elementRef.current) return false;
     elementRef.current.focus();
-    return document.execCommand(command, false, value);
+    return elementRef.current.ownerDocument.execCommand(command, false, value);
   }, []);
 
   return { ref, getElement, getHtml, setHtml, focus, execCommand };

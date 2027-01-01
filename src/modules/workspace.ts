@@ -1,3 +1,4 @@
+import { getClipboard } from '../services/dialogWindows';
 import {
   appChromeStoreBridge,
   getLandingStepSetupElement,
@@ -1020,8 +1021,8 @@ let _urlCopiedTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function copyWebAppUrl(): void {
   const url = window.location.href.split('#')[0];
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(url).then(() => {
+  if (getClipboard()?.writeText) {
+    getClipboard().writeText(url).then(() => {
       startScreenRepository.set('isUrlCopied', true);
       if (_urlCopiedTimer) clearTimeout(_urlCopiedTimer);
       _urlCopiedTimer = setTimeout(() => startScreenRepository.set('isUrlCopied', false), 2500);

@@ -25,6 +25,7 @@ import {
   type TodoEditorStatus,
 } from '../../store/todosOverlaysStore';
 import { TodoOverlayHost } from './TodoOverlayHost';
+import { DialogWindowButton } from '../ui/DialogHost';
 
 const STATUS_OPTIONS: Array<{
   status: TodoEditorStatus;
@@ -188,6 +189,10 @@ export function TodoEditOverlay(): React.ReactElement | null {
       }}
       ariaLabelledBy="todo-edit-title"
       onBackdropClick={() => window.closeTodoOverlay?.()}
+      isOpen={isOpen}
+      canOpenWindow
+      windowTitle={s.title}
+      onRequestClose={() => window.askAndCloseTodoOverlay?.()}
     >
       <OverlayPanel
         className={busy ? 'todo-overlay-panel overlay-busy' : 'todo-overlay-panel'}
@@ -228,6 +233,7 @@ export function TodoEditOverlay(): React.ReactElement | null {
             {busy ? t('common.saveIndicatorSaving', 'Saving...') : ''}
           </span>
         </div>
+        <DialogWindowButton disabled={busy} />
         <button
           type="button"
           className="overlay-close-btn"

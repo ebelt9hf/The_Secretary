@@ -12,6 +12,7 @@ import { CheckIcon, CloseIcon, CodeIcon, DocIcon, EyeIcon, PlusIcon, UserIcon, U
 import { SearchableCombobox } from '../ui/SearchableCombobox';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 import { registerContainerElement } from '../../store/noteEditorHostStore';
+import { DialogWindowButton } from '../ui/DialogHost';
 
 export function TeamAssignModal({
   modal,
@@ -497,6 +498,7 @@ export function AssociateNoteModal({
               {t('workstream.associateNote', '+ Associate Note')}: &quot;{modal.topicName}&quot;
             </span>
           </h3>
+          <DialogWindowButton iconSize={16} />
           <button
             type="button"
             className="btn-icon"
@@ -856,6 +858,7 @@ export function WorkstreamScratchpadModal({
             </div>
           </div>
 
+          <DialogWindowButton iconSize={16} />
           <button
             type="button"
             className="btn-icon"

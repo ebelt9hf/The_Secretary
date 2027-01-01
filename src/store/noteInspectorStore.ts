@@ -1,5 +1,5 @@
 import { isPhone } from '../services/touch';
-import { createExternalStore } from './createExternalStore';
+import { createNoteStore } from './createExternalStore';
 import type { NoteInspectorBridgeApi, NoteInspectorState } from '../types/secretary';
 
 const DEFAULT_INSPECTOR_STATE: NoteInspectorState = {
@@ -29,7 +29,7 @@ const DEFAULT_INSPECTOR_STATE: NoteInspectorState = {
   knownCollaborators: [],
 };
 
-const store = createExternalStore<NoteInspectorState>({ ...DEFAULT_INSPECTOR_STATE });
+const store = createNoteStore<NoteInspectorState>(() => ({ ...DEFAULT_INSPECTOR_STATE }));
 
 export function setNoteInspectorState(next: NoteInspectorState): void {
   const prevTabsVisible = store.getState().tabsVisible;

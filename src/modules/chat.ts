@@ -1,3 +1,4 @@
+import { getClipboard } from '../services/dialogWindows';
 import { SELF, STOP, onAction } from '../services/inlineActions';
 import { sanitizeAiHtml } from '../services/htmlSanitizer';
 import { appLocale } from '../services/dateNames';
@@ -1448,7 +1449,7 @@ const AIChatController = {
     if (!msg) return false;
 
     try {
-      await navigator.clipboard.writeText(msg.content || '');
+      await getClipboard().writeText(msg.content || '');
       
       if (btn) {
         btn.textContent = '✓ ' + (t('common.copied') || 'Copied');
@@ -5005,7 +5006,7 @@ ${noteSection}`;
     const msg = this.noteMessages[idx];
     if (!msg) return;
     try {
-      await navigator.clipboard.writeText(msg.content || '');
+      await getClipboard().writeText(msg.content || '');
       if (btn) {
         btn.textContent = '✓ ' + (t('common.copied') || 'Copied');
         btn.style.color = 'var(--success, #10b981)';

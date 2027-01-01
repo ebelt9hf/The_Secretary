@@ -27,6 +27,7 @@ import { PickerList } from '../ui/SearchableCombobox';
 import { TabBar, type TabBarItem } from '../ui/TabBar';
 import { TagChip } from '../ui/TagChip';
 import { CollabModalBackdrop } from './CollabModals';
+import { DialogWindowButton } from '../ui/DialogHost';
 
 type TagDimension = 'group' | 'major' | 'topic';
 
@@ -242,8 +243,9 @@ function WorkstreamTagSelector({
         setIsOpen(false);
       }
     };
-    document.addEventListener('mousedown', onDocMouseDown);
-    return () => document.removeEventListener('mousedown', onDocMouseDown);
+    const doc = rootRef.current?.ownerDocument ?? document;
+    doc.addEventListener('mousedown', onDocMouseDown);
+    return () => doc.removeEventListener('mousedown', onDocMouseDown);
   }, [isOpen]);
 
   const suggestions = useMemo(() => {
@@ -508,6 +510,7 @@ export function CreateWorkstreamModal({
           <BriefcaseIcon size={18} />
           <span>{t('workstream.createModalTitle', 'Create New Workstream')}</span>
         </h3>
+        <DialogWindowButton iconSize={16} />
         <button
           type="button"
           className="btn-icon"
@@ -1054,6 +1057,7 @@ export function AssignTagGroupModal({
               : t('workstream.addSelectionGroup', '+ New Selection Group')}
           </span>
         </h3>
+        <DialogWindowButton iconSize={16} />
         <button
           type="button"
           className="btn-icon"

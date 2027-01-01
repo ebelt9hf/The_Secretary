@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { DialogHost } from '../ui/DialogHost';
 
 export interface TodoOverlayHostProps {
   id: string;
@@ -8,6 +8,12 @@ export interface TodoOverlayHostProps {
   style: React.CSSProperties;
   ariaLabelledBy: string;
   onBackdropClick: () => void;
+  isOpen: boolean;
+  /** Offers the button that moves the dialog into its own window. */
+  canOpenWindow?: boolean;
+  windowTitle?: string;
+  /** Closing that window, by default the same as a click on the backdrop. */
+  onRequestClose?: () => unknown;
   children: React.ReactNode;
 }
 
@@ -23,12 +29,17 @@ export function TodoOverlayHost({
   style,
   ariaLabelledBy,
   onBackdropClick,
+  isOpen,
+  canOpenWindow = false,
+  windowTitle,
+  onRequestClose = onBackdropClick,
   children,
-}: TodoOverlayHostProps): React.ReactPortal | null {
+}: TodoOverlayHostProps): React.ReactElement | null {
   const panelMouseDownRef = useRef(false);
   if (typeof document === 'undefined' || !document.body) return null;
 
-  return createPortal(
+  return (
+    <DialogHost id={id} isOpen={isOpen} canOpenWindow={canOpenWindow} title={windowTitle} onRequestClose={onRequestClose}>
     <div
       ref={hostRef}
       id={id}
@@ -47,7 +58,7 @@ export function TodoOverlayHost({
       }}
     >
       {children}
-    </div>,
-    document.body,
+    </div>
+    </DialogHost>
   );
 }

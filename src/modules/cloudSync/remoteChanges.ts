@@ -1,3 +1,4 @@
+import { getAllNoteSessions, runInNoteSession } from '../../services/noteSessions';
 import { _getGlobalScope, _emitFirebaseSyncEvent } from './scope';
 import { definePart } from './service';
 import type { FirebaseNoteRecord, FirebaseDocRecord, FirebaseBridgeApi } from './types';
@@ -232,9 +233,11 @@ export const remoteChangesPart = definePart({
   /** Lets the app show what other devices changed, as if another window had saved it. */
   async _showRemoteNotes(noteIds: string[]): Promise<void> {
     const scope = _getGlobalScope();
-    const openNote = typeof currentNote !== 'undefined' ? currentNote : null;
     for (const noteId of noteIds) {
       const record = this.state.localCache.get(noteId);
+      const openNote = getAllNoteSessions()
+        .map((session) => runInNoteSession(session, () => (typeof currentNote !== 'undefined' ? currentNote : null)))
+        .find((note) => note && this._normalizeId(note.path || note.id) === noteId) ?? null;
       const isOpen = Boolean(openNote) && this._normalizeId(openNote!.path || openNote!.id) === noteId;
       const path = (isOpen && openNote!.path) || this.state.manifestCache.get(noteId)?.path || `notes/${noteId}.html`;
       scope.StorageAPI?.invalidateNoteCache?.(path);

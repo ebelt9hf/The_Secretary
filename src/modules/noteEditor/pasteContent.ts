@@ -1,4 +1,5 @@
 // Inserts pasted text where the caret is, and copies tasks and decisions as a whole.
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { removeTypedMarker } from './lists';
 import { closestMarker } from './noteMarkers';
 import { hasContent, isBlockNode } from './selectedText';
@@ -10,7 +11,7 @@ const isBlock = (node: Node | null | undefined): boolean => isBlockNode(node) ||
 const isList = (node: Node | null | undefined): boolean => /^(UL|OL)$/.test((node as Element | null)?.tagName || '');
 
 function caretAt(node: Node, offset: number): void {
-  window.getSelection()?.collapse(node, offset);
+  editorWindow().getSelection()?.collapse(node, offset);
 }
 
 function makeBlock(tag: string, nodes: Node[] = []): HTMLElement {
@@ -55,7 +56,7 @@ function addToItem(li: HTMLElement, nodes: Node[]): void {
 function pasteIntoItem(li: HTMLElement, items: HTMLElement[], range: Range): void {
   items.forEach(removeTypedMarker);
   const subLists = Array.from(li.children).filter(isList);
-  const tailRange = document.createRange();
+  const tailRange = editorDocument().createRange();
   tailRange.setStart(range.startContainer, range.startOffset);
   if (subLists[0]) tailRange.setEndBefore(subLists[0]);
   else tailRange.setEnd(li, li.childNodes.length);
@@ -91,7 +92,7 @@ function putCaretAtMark(mark: Text): void {
 }
 
 function pasteIntoBlock(block: HTMLElement, blocks: HTMLElement[], range: Range): void {
-  const tailRange = document.createRange();
+  const tailRange = editorDocument().createRange();
   tailRange.selectNodeContents(block);
   tailRange.setStart(range.startContainer, range.startOffset);
   const tail = Array.from(tailRange.extractContents().childNodes).filter(hasContent);
@@ -126,9 +127,9 @@ function pasteIntoBlock(block: HTMLElement, blocks: HTMLElement[], range: Range)
 
 /** Inserts cleaned HTML at the caret, in place of the selected text. */
 export function pasteHtml(editorEl: HTMLElement, html: string): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection?.rangeCount || !editorEl.contains(selection.getRangeAt(0).commonAncestorContainer)) {
-    document.execCommand('insertHTML', false, html);
+    editorDocument().execCommand('insertHTML', false, html);
     return;
   }
   const holder = document.createElement('div');
@@ -138,11 +139,11 @@ export function pasteHtml(editorEl: HTMLElement, html: string): void {
     // A task or decision is one line of text
     holder.querySelectorAll('p, li, td, th, h1, h2, h3, br, blockquote, pre').forEach(el => el.before(' '));
     const text = (holder.textContent || '').replace(/\s+/g, ' ').trim();
-    document.execCommand('insertText', false, text);
+    editorDocument().execCommand('insertText', false, text);
     return;
   }
   if (!Array.from(holder.childNodes).some(isBlock)) {
-    document.execCommand('insertHTML', false, html);
+    editorDocument().execCommand('insertHTML', false, html);
     return;
   }
 
@@ -150,12 +151,12 @@ export function pasteHtml(editorEl: HTMLElement, html: string): void {
   const [first] = blocks;
   if (!first) return;
   if (blocks.length === 1 && /^(P|DIV)$/.test(first.tagName)) {
-    document.execCommand('insertHTML', false, first.innerHTML);
+    editorDocument().execCommand('insertHTML', false, first.innerHTML);
     return;
   }
 
   saveUndoState(editorEl);
-  if (!selection.isCollapsed) document.execCommand('delete', false);
+  if (!selection.isCollapsed) editorDocument().execCommand('delete', false);
   const range = selection.getRangeAt(0);
   const element = range.startContainer.nodeType === Node.ELEMENT_NODE ? (range.startContainer as Element) : range.startContainer.parentElement;
   const place = element?.closest<HTMLElement>('li, p, div, h1, h2, h3, h4, h5, h6, blockquote, td, th, pre') || null;
@@ -171,7 +172,7 @@ export function pasteHtml(editorEl: HTMLElement, html: string): void {
       last.after(below);
       caretAt(below, 0);
     } else {
-      const end = document.createRange();
+      const end = editorDocument().createRange();
       end.selectNodeContents(last);
       end.collapse(false);
       selection.removeAllRanges();
@@ -180,7 +181,7 @@ export function pasteHtml(editorEl: HTMLElement, html: string): void {
     return;
   }
   if (blocks.length === 1 && /^H[1-6]$/.test(first.tagName) && hasContent(place)) {
-    document.execCommand('insertHTML', false, first.innerHTML);
+    editorDocument().execCommand('insertHTML', false, first.innerHTML);
     return;
   }
   if (place.tagName === 'LI') pasteIntoItem(place, toItems(blocks), range);
@@ -189,23 +190,23 @@ export function pasteHtml(editorEl: HTMLElement, html: string): void {
 
 /** Inserts plain text. Each line becomes an item in a list, and a space in a task or decision. */
 export function pasteText(editorEl: HTMLElement, text: string): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   const node = selection?.rangeCount ? selection.getRangeAt(0).startContainer : null;
   const element = node?.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element | null);
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
   if (closestMarker(node)) {
-    document.execCommand('insertText', false, lines.map(line => line.trim()).filter(Boolean).join(' '));
+    editorDocument().execCommand('insertText', false, lines.map(line => line.trim()).filter(Boolean).join(' '));
   } else if (lines.length > 1 && element && editorEl.contains(element) && !element.closest('pre')) {
     const place = element.closest('li, td, th')?.tagName;
     if (place === 'TD' || place === 'TH') {
-      document.execCommand('insertText', false, lines.join('\n'));
+      editorDocument().execCommand('insertText', false, lines.join('\n'));
       return;
     }
     const kept = place === 'LI' ? lines.filter((line, i) => i === 0 || line.trim()) : lines;
     const toHtml = (line: string): string => escH(place === 'LI' ? line.trim() : line).replace(/^\s+/, spaces => '\u00A0'.repeat(spaces.length));
     pasteHtml(editorEl, kept.map(line => `<p>${toHtml(line) || (place === 'LI' ? '' : '<br>')}</p>`).join(''));
   } else {
-    document.execCommand('insertText', false, lines.length > 1 ? text : lines[0]);
+    editorDocument().execCommand('insertText', false, lines.length > 1 ? text : lines[0]);
   }
 }
 
@@ -216,7 +217,7 @@ const KEPT_AROUND = 'ul, ol, table, thead, tbody, tr, b, strong, i, em, u, s, ma
  * Without them, the copy would be no task. Returns true if the selection was copied here.
  */
 export function copyWithMarkers(e: ClipboardEvent, editorEl: HTMLElement): boolean {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!e.clipboardData || !selection?.rangeCount || selection.isCollapsed || editorEl.querySelector('.editor-img-selected')) return false;
   const range = selection.getRangeAt(0);
   if (!editorEl.contains(range.commonAncestorContainer) || closestMarker(range.commonAncestorContainer)) return false;

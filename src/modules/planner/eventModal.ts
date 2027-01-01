@@ -1,4 +1,5 @@
 // The dialog that creates or changes an event.
+import { closeDialogWindow, hasDialogWindow } from '../../services/dialogWindows';
 import type { PlannerEventFormValues } from '../../types/secretary';
 import { deleteLinkedPrepSession } from './deletion';
 import { removePlannerCreatePreview, syncPlannerModalCreationPreview } from './dragCreate';
@@ -111,6 +112,10 @@ export function sanitizePlannerInputText(val: unknown): string {
 }
 
 export function openPlanEventModal(prefill: Partial<PlannerEventItem> = {}): void {
+  if (hasDialogWindow('planner-event')) {
+    void closeDialogWindow('planner-event').then((isClosed) => { if (isClosed) openPlanEventModal(prefill); });
+    return;
+  }
   plGlobal()._customRecurrenceDates = [];
   const isDraft = Boolean(prefill._isDraft || prefill._proposalSource === 'Draft' || (prefill._proposalId && getPlannerProposals().some(p => p.id === prefill._proposalId && (p.isDraft || p.source === 'Draft'))));
   const winPlannerEvents = typeof window !== 'undefined' && Array.isArray(plWin().plannerEvents) ? plWin().plannerEvents : undefined;

@@ -1,4 +1,5 @@
 // Changes the urgency and the person of a task within the text.
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { changeTodo } from '../../store/domain/todosStore';
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 import type { OverlayTodoRecord } from './types';
@@ -125,28 +126,28 @@ export function showInlineCollaboratorSelector(pill: Element): void {
     dropdown.appendChild(btn);
   });
   
-  document.body.appendChild(dropdown);
+  editorDocument().body.appendChild(dropdown);
 
   // On the side with more room, and never larger than that room
   const rect = pill.getBoundingClientRect();
-  const below = window.innerHeight - rect.bottom - 8;
+  const below = editorWindow().innerHeight - rect.bottom - 8;
   const above = rect.top - 8;
   const isBelow = below >= Math.min(dropdown.offsetHeight, above);
   dropdown.style.maxHeight = `${Math.max(80, isBelow ? below : above)}px`;
   dropdown.style.overflowY = 'auto';
   const top = isBelow ? rect.bottom : rect.top - dropdown.offsetHeight;
-  const left = Math.max(8, Math.min(rect.left, window.innerWidth - dropdown.offsetWidth - 8));
-  dropdown.style.top = `${window.scrollY + top}px`;
-  dropdown.style.left = `${window.scrollX + left}px`;
+  const left = Math.max(8, Math.min(rect.left, editorWindow().innerWidth - dropdown.offsetWidth - 8));
+  dropdown.style.top = `${editorWindow().scrollY + top}px`;
+  dropdown.style.left = `${editorWindow().scrollX + left}px`;
   
   const dismiss = (ev: MouseEvent) => {
     if (!dropdown.contains(ev.target as Node | null)) {
       if (_activeInlineCollabSelector === dropdown) _activeInlineCollabSelector = null;
       dropdown.remove();
-      document.removeEventListener('click', dismiss, true);
+      editorDocument().removeEventListener('click', dismiss, true);
     }
   };
   setTimeout(() => {
-    document.addEventListener('click', dismiss, true);
+    editorDocument().addEventListener('click', dismiss, true);
   }, 0);
 }

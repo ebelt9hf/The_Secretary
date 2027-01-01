@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { registerPasswordFieldInput } from '../../store/prefsStore';
+import { DialogWindowButton } from './DialogHost';
 import { CloseIcon, EyeIcon, EyeOffIcon } from './Icons';
 
 export interface ModalCloseButtonProps {
@@ -115,6 +116,7 @@ export function ModalHeader({
           </p>
         )}
       </div>
+      <DialogWindowButton />
       {onClose && (
         <ModalCloseButton
           id={closeId}

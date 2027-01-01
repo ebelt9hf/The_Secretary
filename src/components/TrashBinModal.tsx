@@ -83,6 +83,7 @@ export function TrashBinModal(): React.ReactElement {
   return (
     <Modal
       slotId="modal-trash-bin"
+      windowButton="header"
       isOpen={isOpen}
       onClose={handleClose}
       size="lg"

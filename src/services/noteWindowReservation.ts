@@ -4,6 +4,8 @@
  * at the click, and AppBridge.noteWindow.open loads the note into it.
  */
 
+import { getActiveWindow, windowFeatures } from './dialogWindows';
+
 declare const rootHandle: { isDemo?: boolean } | null | undefined;
 declare const activeTab: string | undefined;
 
@@ -19,12 +21,9 @@ const isMacSafari = (): boolean => {
 export const isMacSafariWebApp = (): boolean =>
   isMacSafari() && typeof window.matchMedia === 'function' && Boolean(window.matchMedia('(display-mode: standalone)')?.matches);
 
-/** With a size, Safari opens a window of its own and not a tab. */
-export function noteWindowFeatures(): string {
-  const width = Math.min(1100, window.screen?.availWidth || 1100);
-  const height = Math.min(850, window.screen?.availHeight || 850);
-  return `popup,width=${width},height=${height},left=${(window.screenX || 0) + 40},top=${(window.screenY || 0) + 40}`;
-}
+let openedCount = 0;
+/** Each window a little lower, so that none hides the one before. */
+export const noteWindowFeatures = (): string => windowFeatures(1100, 850, 40 + (openedCount++ % 8) * 26);
 
 function opensNotesInOwnWindow(): boolean {
   if (!isMacSafariWebApp()) return false;
@@ -40,7 +39,7 @@ function opensNotesInOwnWindow(): boolean {
 export async function withNoteWindow<T>(openNote: () => Promise<T>, { isRequested = false } = {}): Promise<T> {
   let own: Window | null = null;
   if (!reservedWindow && (isRequested ? isMacSafari() : opensNotesInOwnWindow())) {
-    own = window.open('', '_blank', noteWindowFeatures());
+    own = getActiveWindow().open('', '_blank', noteWindowFeatures()); // the window that was clicked may open one
     reservedWindow = own;
   }
   try {

@@ -838,7 +838,8 @@ body.focused-note-mode #screen-main.active {
   overflow: hidden !important;
 }
 body.focused-note-mode:has(#screen-main.active) #note-edit-overlay,
-body.is-electron.focused-note-mode #note-edit-overlay {
+body.is-electron.focused-note-mode #note-edit-overlay,
+body.note-window #note-edit-overlay {
   display: flex !important;
   position: fixed !important;
   inset: 0 !important;
@@ -1315,6 +1316,7 @@ body.focused-note-mode #screen-connect p.connect-note-hint {
 }
 
 .dialog-message {
+  white-space: pre-line;
   font-size: var(--font-size-ui);
   line-height: 1.5;
   font-weight: 500;
@@ -2083,3 +2085,84 @@ body.focused-note-mode #screen-connect p.connect-note-hint {
   letter-spacing: -0.5px;
 }
 
+
+/* ═══ Dialog in its own window (src/services/dialogWindows.ts) ═══ */
+.dialog-host,
+.note-host {
+  display: contents;
+}
+.dialog-window-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all var(--transition, 0.15s ease);
+}
+.dialog-window-btn:hover {
+  background: var(--card-bg-alt);
+  border-color: var(--card-border);
+  color: var(--text);
+}
+.todo-dark-header .dialog-window-btn {
+  color: rgba(255, 255, 255, 0.75);
+}
+.todo-dark-header .dialog-window-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: transparent;
+  color: #ffffff;
+}
+.dialog-window-btn--corner {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+}
+.modal:has(> .dialog-window-btn--corner) {
+  position: relative;
+}
+/* Next to the round close button */
+#planner-dynamic-modal .dialog-window-btn--corner {
+  top: 19px;
+  right: 54px;
+}
+body.dialog-window,
+body.note-window {
+  --app-vh: 100vh;
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--surface-raised);
+}
+/* The dialog fills the window instead of floating over a dimmed page. With `!important`, the
+   earliest layer wins, so this is stronger than the styles of each dialog. */
+@layer reset {
+  body.dialog-window > .dialog-host--own > * {
+    padding: 0 !important;
+    align-items: stretch !important;
+    background: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    animation: none !important;
+  }
+  body.dialog-window > .dialog-host--own > * > :first-child {
+    width: 100% !important;
+    max-width: none !important;
+    height: 100vh !important;
+    max-height: none !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    animation: none !important;
+    resize: none !important;
+  }
+}

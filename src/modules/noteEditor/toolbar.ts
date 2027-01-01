@@ -1,4 +1,5 @@
 // The toolbar: which formats are active, and its two menus.
+import { editorDocument, editorWindow, listenInNoteDocuments } from '../../services/noteSessions';
 import {
   getContainerElement, getFormatAaButtonElement, getFormatAaPopoverElement, getInsertItemsButtonElement,
   getInsertItemsPopoverElement, getMainEditorElement, getSummaryEditorElement,
@@ -28,7 +29,7 @@ export function _clearToolbarFormatStates(): void {
 
 /** The formats at the selection in the editor `ta`, or null if the selection is not in it. */
 export function getActiveFormats(ta: HTMLElement): Partial<Record<NoteEditorFormatKey, boolean>> | null {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   const anchorNode = selection?.anchorNode || null;
   const focusNode = selection?.focusNode || null;
   const inEditor = !!(selection && selection.rangeCount > 0 && anchorNode && focusNode && ta.contains(anchorNode) && ta.contains(focusNode));
@@ -49,11 +50,11 @@ export function getActiveFormats(ta: HTMLElement): Partial<Record<NoteEditorForm
   const anchorMark = _isNodeWithinSelector(anchorNode, ta, 'mark');
   const focusMark = _isNodeWithinSelector(focusNode, ta, 'mark');
 
-  const hasQueryCmd = typeof document.queryCommandState === 'function';
-  const isBold = isCollapsed ? ((hasQueryCmd && document.queryCommandState('bold')) || anchorBold) : (anchorBold && focusBold);
-  const isItalic = isCollapsed ? ((hasQueryCmd && document.queryCommandState('italic')) || anchorItalic) : (anchorItalic && focusItalic);
-  const isUnderline = isCollapsed ? ((hasQueryCmd && document.queryCommandState('underline')) || anchorUnderline) : (anchorUnderline && focusUnderline);
-  const isStrike = isCollapsed ? ((hasQueryCmd && document.queryCommandState('strikeThrough')) || anchorStrike) : (anchorStrike && focusStrike);
+  const hasQueryCmd = typeof editorDocument().queryCommandState === 'function';
+  const isBold = isCollapsed ? ((hasQueryCmd && editorDocument().queryCommandState('bold')) || anchorBold) : (anchorBold && focusBold);
+  const isItalic = isCollapsed ? ((hasQueryCmd && editorDocument().queryCommandState('italic')) || anchorItalic) : (anchorItalic && focusItalic);
+  const isUnderline = isCollapsed ? ((hasQueryCmd && editorDocument().queryCommandState('underline')) || anchorUnderline) : (anchorUnderline && focusUnderline);
+  const isStrike = isCollapsed ? ((hasQueryCmd && editorDocument().queryCommandState('strikeThrough')) || anchorStrike) : (anchorStrike && focusStrike);
 
 
   // 2. Traverse up from anchor to check container tags
@@ -178,7 +179,7 @@ export function toggleInsertItemsPopover(event?: Event): void {
   // Position popover directly below the 'Insert' button
   const rect = btn.getBoundingClientRect();
   const popoverWidth = 270;
-  const left = Math.min(window.innerWidth - popoverWidth - 12, Math.max(12, rect.left));
+  const left = Math.min(editorWindow().innerWidth - popoverWidth - 12, Math.max(12, rect.left));
   setNoteEditorUI('insertPopover', { top: rect.bottom + 6, left });
 
   if (window.PopoverManager) {
@@ -208,8 +209,8 @@ export function updateToolbarForFocusedElement(focusedEl: Element | null): void 
   setNoteEditorUI('isSummaryFocused', !!focusedEl && focusedEl.id === 'edit-summary');
 }
 
-document.addEventListener('selectionchange', () => {
-  const selection = window.getSelection();
+listenInNoteDocuments('selectionchange', () => {
+  const selection = editorWindow().getSelection();
   const anchorNode = selection?.anchorNode || null;
   const ta = getMainEditorElement();
   const summary = getSummaryEditorElement();
@@ -258,7 +259,7 @@ document.addEventListener('selectionchange', () => {
     }
   } else {
     // Selection outside any editor
-    const activeEl = document.activeElement;
+    const activeEl = editorDocument().activeElement;
     if (!_floatingFormatToolbar || (!_floatingFormatToolbar.contains(activeEl) && !_floatingFormatToolbar.contains(anchorNode))) {
       hideFloatingFormatToolbar();
     }

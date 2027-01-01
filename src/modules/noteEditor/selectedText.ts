@@ -1,4 +1,6 @@
 // The selected text and its lines, and the formats that apply to exactly this text.
+import { isElement } from '../../services/nodes';
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 
 const BLOCKS = /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|UL|OL|TABLE|THEAD|TBODY|TFOOT|TR|TD|TH|PRE|HR)$/;
 const ONLY_BLOCKS_INSIDE = /^(UL|OL|TABLE|THEAD|TBODY|TFOOT|TR)$/;
@@ -49,7 +51,7 @@ function collectLines(container: HTMLElement, lines: TextLine[]): void {
 }
 
 export function rangeOfLine(line: TextLine): Range {
-  const range = document.createRange();
+  const range = editorDocument().createRange();
   if (line.nodes.length) {
     range.setStartBefore(line.nodes[0]);
     range.setEndAfter(line.nodes[line.nodes.length - 1]);
@@ -89,7 +91,7 @@ function textsInRange(editorEl: HTMLElement, range: Range): Text[] {
   };
   const host = hostOf(range.commonAncestorContainer);
   const texts: Text[] = [];
-  const walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT);
+  const walker = editorDocument().createTreeWalker(editorEl, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const text = walker.currentNode as Text;
     if (!text.length || !range.intersectsNode(text) || hostOf(text) !== host) continue;
@@ -125,10 +127,10 @@ function cutTexts(editorEl: HTMLElement, range: Range): Text[] {
 }
 
 function selectTexts(texts: Text[]): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   const last = texts[texts.length - 1];
   if (!selection || !last) return;
-  const range = document.createRange();
+  const range = editorDocument().createRange();
   range.setStart(texts[0], 0);
   range.setEnd(last, last.length);
   selection.removeAllRanges();
@@ -142,12 +144,12 @@ function unwrap(el: Element): void {
 /** Removes the format around the text only: the parts before and after it keep the format. */
 function removeAround(editorEl: HTMLElement, text: Text | HTMLImageElement, selector: string): void {
   for (let el = closestIn(editorEl, text, selector); el; el = closestIn(editorEl, text, selector)) {
-    const rest = document.createRange();
+    const rest = editorDocument().createRange();
     rest.setStartAfter(text);
     rest.setEndAfter(el);
     const after = rest.extractContents();
     if (after.textContent || after.querySelector('img, br')) el.after(after);
-    const own = document.createRange();
+    const own = editorDocument().createRange();
     own.setStartBefore(text);
     own.setEndAfter(el);
     const middle = own.extractContents();
@@ -171,7 +173,7 @@ export function addFormat(editorEl: HTMLElement, range: Range, selector: string,
   const texts = cutTexts(editorEl, range);
   const selected = new Set<Node>(texts);
   const onlySelected = (el: Element): boolean => {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const walker = editorDocument().createTreeWalker(el, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) if ((walker.currentNode as Text).length && !selected.has(walker.currentNode)) return false;
     return true;
   };
@@ -202,7 +204,7 @@ export function addFormat(editorEl: HTMLElement, range: Range, selector: string,
     group[0].before(el);
     el.append(...group);
     el.querySelectorAll(selector).forEach(inner => { if (!inner.closest('[contenteditable="false"]')) unwrap(inner); });
-    const isSame = (node: Node | null): node is HTMLElement => node instanceof HTMLElement && node.tagName === el.tagName && !el.attributes.length && !node.attributes.length;
+    const isSame = (node: Node | null): node is HTMLElement => isElement(node) && node.tagName === el.tagName && !el.attributes.length && !node.attributes.length;
     if (isSame(el.previousSibling)) {
       el.prepend(...Array.from(el.previousSibling.childNodes));
       el.previousSibling.remove();
@@ -217,7 +219,7 @@ export function addFormat(editorEl: HTMLElement, range: Range, selector: string,
 
 /** Ends the format at the caret, so that the text typed next has none. In the middle, the rest keeps it. */
 export function leaveFormat(el: Element): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection?.rangeCount || !el.parentNode) return;
   const rest = selection.getRangeAt(0).cloneRange();
   if (!el.contains(rest.endContainer)) return;
@@ -234,9 +236,9 @@ export function leaveFormat(el: Element): void {
 
 /** Puts the focus into the editor, but keeps the caret where it is, also within a task or decision. */
 export function focusEditor(editorEl: HTMLElement): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-  if (!editorEl.contains(document.activeElement) || !range || !editorEl.contains(range.commonAncestorContainer)) editorEl.focus();
+  if (!editorEl.contains(editorDocument().activeElement) || !range || !editorEl.contains(range.commonAncestorContainer)) editorEl.focus();
   if (selection && range && editorEl.contains(range.commonAncestorContainer)) {
     const now = selection.rangeCount ? selection.getRangeAt(0) : null;
     if (now && now.startContainer === range.startContainer && now.startOffset === range.startOffset

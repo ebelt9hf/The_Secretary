@@ -1,4 +1,5 @@
 // Deleting events, series and their notes.
+import { withOpenNote } from '../../services/noteWindows';
 import { changePlannerEvent, setPlannerEvents } from '../../store/domain/plannerDataStore';
 import type { PlannerDeleteConfirmResult, PlannerScopeChoice } from '../../types/secretary';
 import { closePlannerContextMenu } from './contextMenu';
@@ -102,9 +103,9 @@ export async function _deletePlannerNotesById(noteIds: string[] = []): Promise<n
 
   if (deletedCount > 0) {
     await saveManifest({ force: true });
-    if (currentNote && uniqueIds.includes(String(currentNote.id || '').trim())) {
+    for (const id of uniqueIds) {
       try {
-        await closeNoteOverlay();
+        await withOpenNote({ id }, () => closeNoteOverlay());
       } catch (err) {
         console.warn('Failed to close deleted note overlay', err);
       }

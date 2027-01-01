@@ -1,3 +1,5 @@
+import { findNoteWindow, withOpenNote } from '../services/noteWindows';
+import { editorDocument, forEachNoteSession, getAllNoteSessions, getMainNoteSession, getNoteSession, getOwnNoteSessions, isInNoteWindow, runInNoteSession } from '../services/noteSessions';
 import { resetUndo } from './noteEditor/undo';
 import { bindLiveGlobals } from './liveGlobals';
 import {
@@ -140,9 +142,38 @@ declare function refreshTodoViews(): void;
 
 // Sync between the windows and tabs of the app.
 
+let _mainRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Note windows share this app, so no message reaches them or comes from them. */
+function updateOwnWindows({ type, noteId, path }: SyncMessagePayload): void {
+  if (getOwnNoteSessions().length === 0) return;
+  const session = getNoteSession();
+  const others = getAllNoteSessions().filter((other) => other !== session);
+  for (const other of others) {
+    runInNoteSession(other, () => {
+      if (!currentNote) return;
+      const isSame = Boolean((noteId && currentNote.id === noteId) || (path && currentNote.path === path));
+      if (type === 'NOTE_SAVED' && isSame) void reloadSavedNote(path);
+      if (type === 'NOTE_DELETED' && isSame) void closeNoteOverlay({ skipSave: true, forceCloseAll: true });
+      if (type === 'DECISIONS_UPDATED' || type === 'TODOS_UPDATED') renderInspectorPanel().catch(() => {});
+      if (type === 'PLANNER_UPDATED' && currentNote.id) _renderPlannerBlocksForNote(currentNote.id);
+    });
+  }
+  if (!isInNoteWindow() || _mainRefreshTimer) return;
+  _mainRefreshTimer = setTimeout(() => {
+    _mainRefreshTimer = null;
+    runInNoteSession(getMainNoteSession(), () => {
+      renderBoard();
+      if (activeTab === 'planner') renderPlanner();
+      if (activeTab === 'team' || activeTab === 'decisions') renderTeamPanel();
+    });
+  }, 300);
+}
+
 // ═══ Cross-window sync ═══
 export function broadcastSync(msg: SyncMessagePayload): void {
   if (!msg || typeof msg !== 'object') return;
+  updateOwnWindows(msg);
   const msgId = msg.msgId || (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9));
   let safePayload: SyncMessagePayload;
   try {
@@ -255,6 +286,109 @@ export function scheduleSyncRefresh({
 let _unsubscribeElectronSync: (() => void) | null = null;
 export const _processedSyncMsgIds = new Set<string>();
 
+/** Another window or device saved the open note. */
+async function reloadSavedNote(path?: string): Promise<void> {
+  if (!currentNote) return;
+  const winRec = window as unknown as Record<string, unknown>;
+  const globalRec = globalThis as unknown as Record<string, unknown>;
+  const now = Date.now();
+  const selfSavedAt = (typeof _lastNoteSelfSavedAt !== 'undefined' ? _lastNoteSelfSavedAt : 0) ||
+                      (typeof winRec._lastNoteSelfSavedAt === 'number' ? winRec._lastNoteSelfSavedAt : 0) ||
+                      (typeof globalRec._lastNoteSelfSavedAt === 'number' ? globalRec._lastNoteSelfSavedAt : 0);
+  if (now - selfSavedAt < 3000) return;
+
+  const isViewMode =
+    getOverlayPanelElement()?.classList.contains('overlay-view-mode') ??
+    Boolean(noteEditorRepository.get('isViewMode'));
+  const cleanHtmlFn = typeof winRec.cleanHtmlBeforeSave === 'function'
+    ? (winRec.cleanHtmlBeforeSave as (s: string) => string)
+    : null;
+  if (isViewMode) {
+    try {
+      const targetPath = path || currentNote.path || '';
+      const html = await StorageAPI.readNoteContent(targetPath);
+      const parsed = parseNoteHTML(html);
+      setCurrentNote({ ...currentNote, originalHTML: html, ...parsed });
+      noteEditorRepository.set('title', currentNote.title || '');
+      noteEditorRepository.set('date', currentNote.date || '');
+      const sumEl = getSummaryEditorElement();
+      if (sumEl) {
+        sumEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
+        if (typeof renderLatexInElement === 'function') renderLatexInElement(sumEl);
+        resetUndo(sumEl);
+      }
+      const ta = getMainEditorElement();
+      if (ta) {
+        let cleanHTML = parsed.mainHTML || '<p><br></p>';
+        if (typeof resolveNoteImages === 'function') {
+          cleanHTML = await resolveNoteImages(cleanHTML, { whileScrolling: true });
+        }
+        if (cleanHtmlFn) {
+          cleanHTML = cleanHtmlFn(cleanHTML);
+        }
+        ta.innerHTML = cleanHTML;
+        if (typeof renderLatexInElement === 'function') renderLatexInElement(ta);
+        resetUndo(ta);
+      }
+      const activeEl = editorDocument().activeElement;
+      const isFocusingTags = activeEl && activeEl.closest && activeEl.closest('.tags-editor');
+      if (!isFocusingTags && typeof populateTagEditor === 'function') {
+        populateTagEditor('editor-group', currentNote.group_tags, 'group');
+        populateTagEditor('editor-major', currentNote.major_topic_tags, 'major');
+        populateTagEditor('editor-topic', currentNote.topic_tags, 'topic');
+        populateTagEditor('editor-extra', currentNote.extra_tags, 'extra');
+      }
+      syncPreview();
+      if (_isFocusedMode || isInNoteWindow()) {
+        editorDocument().title = (currentNote.title || t('common.untitled')) + ' — ' + t('app.name');
+      }
+      if (typeof renderInspectorPanel === 'function') renderInspectorPanel().catch(() => {});
+      if (typeof syncImageStrip === 'function') syncImageStrip();
+    } catch(err) { console.warn('Sync reload failed', err); }
+  } else {
+    try {
+      const targetPath = path || currentNote.path || '';
+      const html = await StorageAPI.readNoteContent(targetPath);
+      if (html) {
+        const normDisk = (html || '').replace(/\r\n/g, '\n').trim();
+        const normCurrent = (currentNote.originalHTML || '').replace(/\r\n/g, '\n').trim();
+        if (normDisk === normCurrent) return;
+
+        const parsed = parseNoteHTML(html);
+        const cleanFn = cleanHtmlFn || ((s: string) => String(s || '').trim());
+        const diskMainHTML = cleanFn(parsed.mainHTML || '').trim();
+        const currentMainHTML = cleanFn(currentNote.mainHTML || '').trim();
+        const diskTitle = (parsed.title || '').trim();
+        const currentTitle = (currentNote.title || '').trim();
+
+        if (diskMainHTML === currentMainHTML && diskTitle === currentTitle) {
+          // Only tags or metadata changed on disk
+          changeNote(currentNote, {
+            originalHTML: html,
+            group_tags: parsed.group_tags || [],
+            major_topic_tags: parsed.major_topic_tags || [],
+            topic_tags: parsed.topic_tags || [],
+            extra_tags: parsed.extra_tags || [],
+          });
+          if (typeof populateTagEditor === 'function') {
+            const activeEl = editorDocument().activeElement;
+            const isFocusingTags = activeEl && activeEl.closest && activeEl.closest('.tags-editor');
+            if (!isFocusingTags) {
+              populateTagEditor('editor-group', currentNote.group_tags, 'group');
+              populateTagEditor('editor-major', currentNote.major_topic_tags, 'major');
+              populateTagEditor('editor-topic', currentNote.topic_tags, 'topic');
+              populateTagEditor('editor-extra', currentNote.extra_tags, 'extra');
+            }
+          }
+          return;
+        }
+      }
+    } catch (err) {}
+
+    noteEditorRepository.set('isReloadBannerVisible', true);
+  }
+}
+
 export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promise<void> {
   const { type, senderId, noteId, path, modified: _modified, msgId, isInitialCreate } = e.data || {};
   if (senderId === _windowId) return; // ignore own messages
@@ -275,11 +409,12 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
   const globalRec = (typeof globalThis !== 'undefined' ? globalThis : {}) as unknown as Record<string, unknown>;
 
   if (type === 'NOTE_SAVED') {
-    const isCurrentNote = Boolean((noteId && currentNote?.id === noteId) || (path && currentNote?.path === path));
-    const openedAt = (typeof _lastNoteOpenedAt !== 'undefined' ? _lastNoteOpenedAt : 0) ||
+    const session = findNoteWindow({ id: noteId, path }) ?? getNoteSession();
+    const isCurrentNote = runInNoteSession(session, () => Boolean((noteId && currentNote?.id === noteId) || (path && currentNote?.path === path)));
+    const openedAt = runInNoteSession(session, () => (typeof _lastNoteOpenedAt !== 'undefined' ? _lastNoteOpenedAt : 0)) ||
                      (typeof winRec._lastNoteOpenedAt === 'number' ? winRec._lastNoteOpenedAt : 0) ||
                      (typeof globalRec._lastNoteOpenedAt === 'number' ? globalRec._lastNoteOpenedAt : 0);
-    if (isCurrentNote && currentNote && (isInitialCreate || (Date.now() - openedAt < 5000))) {
+    if (isCurrentNote && (isInitialCreate || (Date.now() - openedAt < 5000))) {
       return;
     }
     const existingMeta = (path && typeof metadataByPath !== 'undefined' && metadataByPath ? metadataByPath.get(path) : null) ||
@@ -299,104 +434,7 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
     scheduleSyncRefresh({ manifest: true, filters: true, changedNote: existingMeta || { path, noteId } });
     try { await updateNoteInCollabIndex(path); } catch(err) {}
     
-    if (isCurrentNote && currentNote) {
-      const now = Date.now();
-      const selfSavedAt = (typeof _lastNoteSelfSavedAt !== 'undefined' ? _lastNoteSelfSavedAt : 0) ||
-                          (typeof winRec._lastNoteSelfSavedAt === 'number' ? winRec._lastNoteSelfSavedAt : 0) ||
-                          (typeof globalRec._lastNoteSelfSavedAt === 'number' ? globalRec._lastNoteSelfSavedAt : 0);
-      if (now - selfSavedAt < 3000) return;
-
-      const isViewMode =
-        getOverlayPanelElement()?.classList.contains('overlay-view-mode') ??
-        Boolean(noteEditorRepository.get('isViewMode'));
-      const cleanHtmlFn = typeof winRec.cleanHtmlBeforeSave === 'function'
-        ? (winRec.cleanHtmlBeforeSave as (s: string) => string)
-        : null;
-      if (isViewMode) {
-        try {
-          const targetPath = path || currentNote.path || '';
-          const html = await StorageAPI.readNoteContent(targetPath);
-          const parsed = parseNoteHTML(html);
-          setCurrentNote({ ...currentNote, originalHTML: html, ...parsed });
-          noteEditorRepository.set('title', currentNote.title || '');
-          noteEditorRepository.set('date', currentNote.date || '');
-          const sumEl = getSummaryEditorElement();
-          if (sumEl) {
-            sumEl.innerHTML = await resolveNoteImages(currentNote.summary || '<p><br></p>');
-            if (typeof renderLatexInElement === 'function') renderLatexInElement(sumEl);
-            resetUndo(sumEl);
-          }
-          const ta = getMainEditorElement();
-          if (ta) {
-            let cleanHTML = parsed.mainHTML || '<p><br></p>';
-            if (typeof resolveNoteImages === 'function') {
-              cleanHTML = await resolveNoteImages(cleanHTML, { whileScrolling: true });
-            }
-            if (cleanHtmlFn) {
-              cleanHTML = cleanHtmlFn(cleanHTML);
-            }
-            ta.innerHTML = cleanHTML;
-            if (typeof renderLatexInElement === 'function') renderLatexInElement(ta);
-            resetUndo(ta);
-          }
-          const activeEl = document.activeElement;
-          const isFocusingTags = activeEl && activeEl.closest && activeEl.closest('.tags-editor');
-          if (!isFocusingTags && typeof populateTagEditor === 'function') {
-            populateTagEditor('editor-group', currentNote.group_tags, 'group');
-            populateTagEditor('editor-major', currentNote.major_topic_tags, 'major');
-            populateTagEditor('editor-topic', currentNote.topic_tags, 'topic');
-            populateTagEditor('editor-extra', currentNote.extra_tags, 'extra');
-          }
-          syncPreview();
-          if (_isFocusedMode) {
-            document.title = (currentNote.title || t('common.untitled')) + ' — ' + t('app.name');
-          }
-          if (typeof renderInspectorPanel === 'function') renderInspectorPanel().catch(() => {});
-          if (typeof syncImageStrip === 'function') syncImageStrip();
-        } catch(err) { console.warn('Sync reload failed', err); }
-      } else {
-        try {
-          const targetPath = path || currentNote.path || '';
-          const html = await StorageAPI.readNoteContent(targetPath);
-          if (html) {
-            const normDisk = (html || '').replace(/\r\n/g, '\n').trim();
-            const normCurrent = (currentNote.originalHTML || '').replace(/\r\n/g, '\n').trim();
-            if (normDisk === normCurrent) return;
-
-            const parsed = parseNoteHTML(html);
-            const cleanFn = cleanHtmlFn || ((s: string) => String(s || '').trim());
-            const diskMainHTML = cleanFn(parsed.mainHTML || '').trim();
-            const currentMainHTML = cleanFn(currentNote.mainHTML || '').trim();
-            const diskTitle = (parsed.title || '').trim();
-            const currentTitle = (currentNote.title || '').trim();
-
-            if (diskMainHTML === currentMainHTML && diskTitle === currentTitle) {
-              // Only tags or metadata changed on disk
-              changeNote(currentNote, {
-                originalHTML: html,
-                group_tags: parsed.group_tags || [],
-                major_topic_tags: parsed.major_topic_tags || [],
-                topic_tags: parsed.topic_tags || [],
-                extra_tags: parsed.extra_tags || [],
-              });
-              if (typeof populateTagEditor === 'function') {
-                const activeEl = document.activeElement;
-                const isFocusingTags = activeEl && activeEl.closest && activeEl.closest('.tags-editor');
-                if (!isFocusingTags) {
-                  populateTagEditor('editor-group', currentNote.group_tags, 'group');
-                  populateTagEditor('editor-major', currentNote.major_topic_tags, 'major');
-                  populateTagEditor('editor-topic', currentNote.topic_tags, 'topic');
-                  populateTagEditor('editor-extra', currentNote.extra_tags, 'extra');
-                }
-              }
-              return;
-            }
-          }
-        } catch (err) {}
-
-        noteEditorRepository.set('isReloadBannerVisible', true);
-      }
-    }
+    if (isCurrentNote) await runInNoteSession(session, () => reloadSavedNote(path));
   }
 
   if (type === 'NOTE_DELETED') {
@@ -461,11 +499,10 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
     if (chatCtrl && typeof chatCtrl.pruneNote === 'function') {
       chatCtrl.pruneNote(path, noteId);
     }
-    const isCurrentNote = (noteId && currentNote?.id === noteId) || (path && currentNote?.path === path);
-    if (isCurrentNote) {
+    void withOpenNote({ id: noteId, path }, () => {
       closeNoteOverlay({ skipSave: true, forceCloseAll: true });
       toast(t('common.thisNoteDeletedElsewhere'));
-    }
+    });
   }
 
   if (type === 'TODO_DELETED') {
@@ -529,6 +566,9 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
   }
 
   if (type === 'PLANNER_UPDATED' || type === 'PLANNER_PROPOSALS_UPDATED') {
+    for (const session of getOwnNoteSessions()) {
+      runInNoteSession(session, () => { if (currentNote?.id) _renderPlannerBlocksForNote(currentNote.id); });
+    }
     if (_isFocusedMode && currentNote?.id && typeof _renderPlannerBlocksForNote === 'function') {
       _renderPlannerBlocksForNote(currentNote.id);
     } else {
@@ -557,7 +597,7 @@ export async function handleSyncMessage(e: { data?: SyncMessagePayload }): Promi
   if (type === 'DECISIONS_UPDATED') {
     if (typeof rebuildCollaborativeAggregates === 'function') rebuildCollaborativeAggregates();
     if ((activeTab === 'team' || activeTab === 'decisions') && typeof renderTeamPanel === 'function') renderTeamPanel();
-    if (typeof renderInspectorPanel === 'function' && currentNote) renderInspectorPanel().catch(() => {});
+    void forEachNoteSession(() => { if (currentNote) renderInspectorPanel().catch(() => {}); });
   }
 
   if (type === 'COLLEAGUES_UPDATED') {

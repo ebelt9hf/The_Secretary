@@ -1,4 +1,6 @@
 // Headings, quotes, code blocks, lines and tables: what applies to whole lines of the text.
+import { isTextNode } from '../../services/nodes';
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { leaveList } from './lists';
 import { closestMarker } from './noteMarkers';
 import { hasContent, isBlockNode, rangeOfLine, selectedLines, type TextLine } from './selectedText';
@@ -6,7 +8,7 @@ import { hasContent, isBlockNode, rangeOfLine, selectedLines, type TextLine } fr
 const LINE_BLOCK = /^(P|DIV|H[1-6]|BLOCKQUOTE|PRE)$/;
 
 function currentRange(editorEl: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
   return range && editorEl.contains(range.commonAncestorContainer) ? range : null;
 }
@@ -21,14 +23,14 @@ function rememberTexts(range: Range): () => boolean {
   const { startContainer, startOffset, endContainer, endOffset } = range;
   return () => {
     if (startContainer.nodeType !== Node.TEXT_NODE || endContainer.nodeType !== Node.TEXT_NODE || !startContainer.isConnected || !endContainer.isConnected) return false;
-    window.getSelection()?.setBaseAndExtent(startContainer, startOffset, endContainer, endOffset);
+    editorWindow().getSelection()?.setBaseAndExtent(startContainer, startOffset, endContainer, endOffset);
     return true;
   };
 }
 
 function putCaretAtEnd(el: Node): void {
-  const selection = window.getSelection();
-  const range = document.createRange();
+  const selection = editorWindow().getSelection();
+  const range = editorDocument().createRange();
   range.selectNodeContents(el);
   // An empty line only has a line break: the caret goes before it
   range.collapse(!(el.textContent || ''));
@@ -155,7 +157,7 @@ export function toggleCodeBlock(editorEl: HTMLElement): void {
     pre.after(p);
   }
   blocks.forEach(block => block.remove());
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (code.firstChild) selection?.collapse(code.firstChild, text.length);
 }
 
@@ -173,7 +175,7 @@ export function splitLineAround(block: HTMLElement): void {
 /** Inserts a line or table below the selected text. With the caret in a paragraph, the text is divided there. */
 export function insertBlockHtml(editorEl: HTMLElement, html: string): void {
   const range = currentRange(editorEl);
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!range || !selection) return;
   const lines = selectedLines(editorEl, range);
   const line = lines[lines.length - 1];
@@ -187,7 +189,7 @@ export function insertBlockHtml(editorEl: HTMLElement, html: string): void {
     const { container } = line;
     container.after(block);
     if (container.tagName === 'P') {
-      const rest = document.createRange();
+      const rest = editorDocument().createRange();
       rest.selectNodeContents(container);
       rest.setStart(range.endContainer, range.endOffset);
       const text = rest.cloneContents();
@@ -206,7 +208,7 @@ export function insertBlockHtml(editorEl: HTMLElement, html: string): void {
   }
   if (block.parentElement?.closest('li, td, th')) {
     if (block.classList.contains('note-math-block')) {
-      const place = block.nextSibling instanceof Text ? block.nextSibling : document.createTextNode('\u200B');
+      const place = isTextNode(block.nextSibling) ? block.nextSibling : document.createTextNode('\u200B');
       if (!place.isConnected) block.after(place);
       selection.collapse(place, place.data === '\u200B' ? 1 : 0);
     } else {
@@ -222,11 +224,11 @@ export function insertBlockHtml(editorEl: HTMLElement, html: string): void {
 
 /** Enter in a code block: a new line, or a paragraph below the block after an empty last line. */
 export function breakLineInCode(pre: HTMLElement): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection?.rangeCount) return;
   const range = selection.getRangeAt(0);
   range.deleteContents();
-  const before = document.createRange();
+  const before = editorDocument().createRange();
   before.selectNodeContents(pre);
   before.setEnd(range.startContainer, range.startOffset);
   const offset = before.toString().length;
@@ -248,11 +250,11 @@ export function breakLineInCode(pre: HTMLElement): void {
 
 /** Puts pasted text into a code block as it is. */
 export function insertTextInCode(pre: HTMLElement, text: string): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection?.rangeCount || !text) return;
   const range = selection.getRangeAt(0);
   range.deleteContents();
-  const before = document.createRange();
+  const before = editorDocument().createRange();
   before.selectNodeContents(pre);
   before.setEnd(range.startContainer, range.startOffset);
   const offset = before.toString().length;

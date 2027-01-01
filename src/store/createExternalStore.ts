@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { perNote, useNoteSession } from '../services/noteSessions';
 
 export interface ExternalStore<T extends object> {
   getState: () => T;
@@ -58,6 +59,44 @@ export function createExternalStore<T extends object>(initialState: T): External
     patchState,
     subscribe,
     useStore,
+    useSelector,
+  };
+}
+
+/** The same for what belongs to an open note: each one has a state of its own (see noteSessions.ts). */
+export function createNoteStore<T extends object>(createInitialState: () => T): ExternalStore<T> {
+  const states = perNote(createInitialState);
+  const listeners = new Set<() => void>();
+
+  const getState = (): T => states.get();
+
+  const setState = (updater: T | ((prev: T) => T)): void => {
+    const prev = getState();
+    const next = typeof updater === 'function' ? (updater as (prev: T) => T)(prev) : updater;
+    if (Object.is(next, prev)) return;
+    states.set(next);
+    for (const listener of listeners) listener();
+  };
+
+  const subscribe = (listener: () => void): (() => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  };
+
+  const useSelector = <S,>(selector: (state: T) => S): S => {
+    const session = useNoteSession();
+    const read = (): S => selector(states.get(session));
+    return useSyncExternalStore(subscribe, read, read);
+  };
+
+  return {
+    getState,
+    setState,
+    patchState: (partial) => setState((prev) => ({ ...prev, ...partial })),
+    subscribe,
+    useStore: () => useSelector((state) => state),
     useSelector,
   };
 }

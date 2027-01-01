@@ -1,4 +1,6 @@
 /** Adds pictures to a note: the toolbar button, paste and drag and drop all end up here. */
+import { isElement, isImage, isTextNode } from '../../services/nodes';
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 
 type EditorElement = HTMLElement & { value?: string };
@@ -43,7 +45,7 @@ export function isRichEditor(editor: HTMLElement | null): boolean {
 
 /** A copy of the caret or selection in the editor. It stays correct while the text around it changes. */
 export function rangeInEditor(editor: HTMLElement | null): Range | null {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!editor || !selection?.rangeCount || !editor.contains(selection.anchorNode)) return null;
   return selection.getRangeAt(0).cloneRange();
 }
@@ -54,7 +56,7 @@ function caretMovedSince(saved: Range | null, editor: HTMLElement): boolean {
 }
 
 function setCaret(range: Range): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   selection?.removeAllRanges();
   selection?.addRange(range);
 }
@@ -62,7 +64,7 @@ function setCaret(range: Range): void {
 /** Enter and typing then go on behind the picture, and not where the caret was before. */
 export function placeCaretAfterImage(img: HTMLImageElement, editor: HTMLElement | null): void {
   if (!editor?.isContentEditable || !editor.contains(img)) return;
-  const range = document.createRange();
+  const range = editorDocument().createRange();
   range.setStartAfter(img.closest('.note-image-figure') || img);
   range.collapse(true);
   setCaret(range);
@@ -71,7 +73,7 @@ export function placeCaretAfterImage(img: HTMLImageElement, editor: HTMLElement 
 /** Captions and fixed parts, such as mentions, stay whole: the picture goes behind them. */
 function leaveFixedParts(range: Range, editor: HTMLElement): Range {
   const node = range.startContainer;
-  const element = node instanceof Element ? node : node.parentElement;
+  const element = isElement(node) ? node : node.parentElement;
   const fixed = element?.closest('.note-image-figure, [contenteditable="false"]');
   if (fixed && fixed !== editor && editor.contains(fixed)) {
     range.setStartAfter(fixed);
@@ -81,7 +83,7 @@ function leaveFixedParts(range: Range, editor: HTMLElement): Range {
 }
 
 function rangeAtPoint(x: number, y: number, editor: HTMLElement): Range | null {
-  const doc = document as Document & {
+  const doc = editorDocument() as Document & {
     caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
   };
   let range: Range | null = null;
@@ -90,7 +92,7 @@ function rangeAtPoint(x: number, y: number, editor: HTMLElement): Range | null {
   } else {
     const position = doc.caretPositionFromPoint?.(x, y);
     if (position) {
-      range = document.createRange();
+      range = editorDocument().createRange();
       range.setStart(position.offsetNode, position.offset);
     }
   }
@@ -98,8 +100,8 @@ function rangeAtPoint(x: number, y: number, editor: HTMLElement): Range | null {
   range.collapse(true);
   // Right of the text of an item with sub-items, Chrome answers with the start of that text
   const node = range.startContainer;
-  if (node instanceof Text) {
-    const text = document.createRange();
+  if (isTextNode(node)) {
+    const text = editorDocument().createRange();
     text.selectNodeContents(node);
     const lastLine = [...text.getClientRects()].pop();
     if (lastLine && x >= lastLine.right && y >= lastLine.top && y <= lastLine.bottom) {
@@ -206,7 +208,7 @@ function insertAtRange(node: HTMLElement, range: Range): void {
   range.insertNode(node);
   // Before the sub-items of a list, a normal space takes no room: typed text would land in the first sub-item
   let next = space.nextSibling;
-  while (next instanceof Text && !next.data.trim()) next = next.nextSibling;
+  while (isTextNode(next) && !next.data.trim()) next = next.nextSibling;
   if (next && /^(UL|OL)$/.test(next.nodeName)) space.data = '\u00a0';
   range.setStartAfter(space);
   range.collapse(true);
@@ -280,7 +282,7 @@ async function storeAndInsert(
   if (!added) return;
 
   if (last && !caretMoved) {
-    const range = document.createRange();
+    const range = editorDocument().createRange();
     range.setStartAfter(last.nextSibling || last);
     range.collapse(true);
     if (editor.isContentEditable) editor.focus({ preventScroll: true });
@@ -328,14 +330,14 @@ function showDropMarker(range: Range | null): void {
   if (!rect.height) {
     const node = range.startContainer;
     const child = node.childNodes[range.startOffset];
-    const element = child instanceof Element ? child : node instanceof Element ? node : node.parentElement;
+    const element = isElement(child) ? child : isElement(node) ? node : node.parentElement;
     if (!element) return;
     rect = element.getBoundingClientRect();
   }
   if (!dropMarker) {
     dropMarker = document.createElement('div');
     dropMarker.className = 'editor-drop-marker';
-    document.body.appendChild(dropMarker);
+    editorDocument().body.appendChild(dropMarker);
   }
   dropMarker.style.left = `${rect.left}px`;
   dropMarker.style.top = `${rect.top}px`;
@@ -344,7 +346,7 @@ function showDropMarker(range: Range | null): void {
 
 function handleDragStart(e: DragEvent): void {
   const target = e.target;
-  draggedImage = target instanceof HTMLImageElement ? target : null;
+  draggedImage = isImage(target) ? target : null;
   if (!draggedImage) return;
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'all'; // by default a picture may only be copied
   hideImageActiveOverlay();

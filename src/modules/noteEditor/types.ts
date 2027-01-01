@@ -368,17 +368,6 @@ declare global {
     _savedAssetDataUrls?: Map<string, string>;
     _restoreRecoveredNotesModalOnClose?: boolean;
     _collabReturnContext?: Record<string, unknown> | null;
-    _inspectorPaneResizeState?: {
-      active?: boolean;
-      startX?: number;
-      startWidth?: number;
-      moved?: boolean;
-      dragging?: boolean;
-      mainRect?: DOMRect | null;
-      panel?: HTMLElement | null;
-      handle?: HTMLElement | null;
-      bound?: boolean;
-    };
     _lastLLMSuggestions?: unknown;
     _lastLLMProposalStates?: unknown;
   }

@@ -1,4 +1,5 @@
 // The old menu of the editor. A right click opens the menu of the system.
+import { editorDocument } from '../../services/noteSessions';
 
 let _editorContextMenu: HTMLElement | null = null;
 
@@ -7,9 +8,9 @@ export function closeEditorContextMenu(): void {
     _editorContextMenu.remove();
     _editorContextMenu = null;
   }
-  document.removeEventListener('click', _dismissEditorContextMenu);
-  document.removeEventListener('mousedown', _dismissEditorContextMenu);
-  document.removeEventListener('keydown', _escEditorContextMenu);
+  editorDocument().removeEventListener('click', _dismissEditorContextMenu);
+  editorDocument().removeEventListener('mousedown', _dismissEditorContextMenu);
+  editorDocument().removeEventListener('keydown', _escEditorContextMenu);
 }
 
 export function _dismissEditorContextMenu(e: MouseEvent): void {

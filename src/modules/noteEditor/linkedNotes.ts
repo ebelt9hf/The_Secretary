@@ -1,4 +1,5 @@
 // Notes that belong together, and linking one in the text.
+import { editorWindow, listenInNoteDocuments, perNote } from '../../services/noteSessions';
 import { linkNotePickerStoreBridge } from '../../store/linkNotePickerStore';
 import { getLinkNoteButtonElement, getMainEditorElement } from '../../store/noteEditorHostStore';
 import type { RetroNoteEntry } from '../../types/secretary';
@@ -106,11 +107,11 @@ export function openLinkNotePicker(anchorBtn: HTMLElement | null, options: Recor
 }
 
 /** Where the caret was in the text, because the search field of the picker takes it away. */
-let _lastTextRange: Range | null = null;
-document.addEventListener('selectionchange', () => {
-  const selection = window.getSelection();
+const lastText = perNote(() => ({ range: null as Range | null }));
+listenInNoteDocuments('selectionchange', () => {
+  const selection = editorWindow().getSelection();
   const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
-  if (range && getMainEditorElement()?.contains(range.commonAncestorContainer)) _lastTextRange = range.cloneRange();
+  if (range && getMainEditorElement()?.contains(range.commonAncestorContainer)) lastText.get().range = range.cloneRange();
 });
 
 export function insertLinkedNoteWikiLink(note: RetroNoteEntry | OverlayNoteRecord): void {
@@ -123,9 +124,9 @@ export function insertLinkedNoteWikiLink(note: RetroNoteEntry | OverlayNoteRecor
   }
 
   const isInText = (range: Range | null): range is Range => !!range && ta.contains(range.commonAncestorContainer);
-  const selectionNow = window.getSelection();
+  const selectionNow = editorWindow().getSelection();
   const now = selectionNow?.rangeCount ? selectionNow.getRangeAt(0).cloneRange() : null;
-  const place = isInText(now) ? now : _lastTextRange;
+  const place = isInText(now) ? now : lastText.get().range;
   ta.focus();
 
   const linkHtml = `<a href="#" class="note-link wiki-link" data-note-id="${escA(note.id || '')}" data-note-path="${escA(note.path || '')}" title="${escA(typeof t === 'function' ? t('editor.openNoteLinkTooltip') || 'Open note' : 'Open note')}: ${escA(note.title || '')}">📝 ${escH(note.title || 'Untitled')}</a>&nbsp;`;
@@ -144,7 +145,7 @@ export function insertLinkedNoteWikiLink(note: RetroNoteEntry | OverlayNoteRecor
       p.append(template.content);
       ta.appendChild(p);
     }
-    window.getSelection()?.collapse(space, space.length);
+    editorWindow().getSelection()?.collapse(space, space.length);
   } else {
     const textArea = ta as unknown as HTMLTextAreaElement;
     const linkText = `[[${note.title || ''}]] `;

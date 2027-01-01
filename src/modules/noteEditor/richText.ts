@@ -1,4 +1,5 @@
 // The formats that the toolbar and the menus apply to the text.
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 import { scheduleAutoSave } from './autosave';
 import { _getEditorSelectionRange, _isRangeWithText, cleanHeaderFormatting, getSelectionTagNode } from './inlineFormat';
@@ -24,7 +25,7 @@ export function insertTextIntoNoteEditor(text: string): void {
 
   if (ta.contentEditable === 'true') {
     ta.focus();
-    document.execCommand('insertHTML', false, `<p>${escH(text)}</p>`);
+    editorDocument().execCommand('insertHTML', false, `<p>${escH(text)}</p>`);
   } else {
     const taArea = ta as unknown as HTMLTextAreaElement;
     const start = taArea.selectionStart || taArea.value.length;
@@ -67,8 +68,8 @@ function toggleSelectedFormat(editorEl: HTMLElement, range: Range, cmd: string):
   // It would also remove the checkboxes of selected items
   const hasCheckbox = Array.from(editorEl.querySelectorAll('li')).some(li => range.intersectsNode(li) && li.querySelector('input'));
   if (command && !hasCheckbox && !(cmd === 'bold' && inHeading)) {
-    document.execCommand(command, false);
-    if (!isDone()) document.execCommand(command, false);
+    editorDocument().execCommand(command, false);
+    if (!isDone()) editorDocument().execCommand(command, false);
   }
   if (isDone()) return;
   if (wanted) addFormat(editorEl, now(), selector, () => document.createElement(tag));
@@ -82,7 +83,7 @@ function toggleFormatAtCaret(tag: string): void {
     leaveFormat(el);
     return;
   }
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection?.rangeCount) return;
   const added = document.createElement(tag);
   added.textContent = '\u200B';
@@ -109,7 +110,7 @@ async function editLink(editorEl: HTMLElement): Promise<void> {
     link.setAttribute('href', url);
   } else {
     editorEl.focus();
-    const selection = window.getSelection();
+    const selection = editorWindow().getSelection();
     if (range && selection && editorEl.contains(range.commonAncestorContainer)) {
       selection.removeAllRanges();
       selection.addRange(range);
@@ -134,7 +135,7 @@ async function editLink(editorEl: HTMLElement): Promise<void> {
 function clearFormats(editorEl: HTMLElement): void {
   const range = _getEditorSelectionRange(editorEl);
   if (range && _isRangeWithText(range)) {
-    document.execCommand('removeFormat', false);
+    editorDocument().execCommand('removeFormat', false);
     const formats = 'b, strong, i, em, u, s, strike, del, mark, code, font';
     removeFormat(editorEl, _getEditorSelectionRange(editorEl) || range, formats);
   }
@@ -175,7 +176,7 @@ export async function formatRichTextInEditor(editorEl: HTMLElement | null, cmd: 
   if (cmd in INLINE_FORMATS) {
     const { tag, command } = INLINE_FORMATS[cmd];
     if (range && _isRangeWithText(range)) toggleSelectedFormat(editorEl, range, cmd);
-    else if (command) document.execCommand(command, false);
+    else if (command) editorDocument().execCommand(command, false);
     else toggleFormatAtCaret(tag);
     editorEl.dispatchEvent(new Event('input', { bubbles: true }));
     updateToolbarActiveStates();
@@ -219,9 +220,9 @@ export async function formatRichTextInEditor(editorEl: HTMLElement | null, cmd: 
 window.focusAndSelectElementContents = function(el: HTMLElement | null): void {
   if (!el) return;
   el.focus();
-  const range = document.createRange();
+  const range = editorDocument().createRange();
   range.selectNodeContents(el);
-  const sel = window.getSelection();
+  const sel = editorWindow().getSelection();
   if (sel) {
     sel.removeAllRanges();
     sel.addRange(range);

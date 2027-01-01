@@ -1,3 +1,6 @@
+import { getClipboard } from '../services/dialogWindows';
+import { isElement } from '../services/nodes';
+import { editorDocument, editorWindow, listenInNoteDocuments, perNote } from '../services/noteSessions';
 import { bindLiveGlobals } from './liveGlobals';
 import { noteEditorOverlaysStoreBridge } from '../store/noteEditorOverlaysStore';
 import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
@@ -83,12 +86,12 @@ function insertAtCursor(textarea: HTMLTextAreaElement, text: string): void {
 
 function _resolveActiveNoteEditor(e?: Event | null): NoteEditorElement | null {
   const ct = e?.currentTarget as NoteEditorElement | Window | Document | null | undefined;
-  if (ct && ct !== window && ct !== document && ct instanceof HTMLElement) {
+  if (ct && ct !== window && ct !== document && isElement(ct)) {
     if (ct.isContentEditable || ct.getAttribute?.('contenteditable') === 'true' || ct.id === 'edit-textarea' || ct.id === 'edit-summary' || ct.id === 'nn-content' || ct.tagName === 'TEXTAREA') {
       return ct;
     }
   }
-  const active = document.activeElement;
+  const active = editorDocument().activeElement;
   if (active) {
     const direct = active.closest?.<NoteEditorElement>('#edit-summary, #nn-content, #edit-textarea, [contenteditable="true"], textarea');
     if (direct) return direct;
@@ -99,7 +102,7 @@ function _resolveActiveNoteEditor(e?: Event | null): NoteEditorElement | null {
     if (direct) return direct;
   }
   const summaryEl = getSummaryEditorElement();
-  if (summaryEl && document.activeElement === summaryEl) return summaryEl;
+  if (summaryEl && editorDocument().activeElement === summaryEl) return summaryEl;
   return getMainEditorElement() || (getContainerElement('nn-content') as NoteEditorElement | null) || summaryEl;
 }
 
@@ -195,7 +198,7 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
     const htmlItem = items.find(i => i.type === 'text/html');
     const textItem = items.find(i => i.type === 'text/plain');
 
-    const selLive = window.getSelection();
+    const selLive = editorWindow().getSelection();
     const codeBlock = selLive?.anchorNode ? (selLive.anchorNode.nodeType === Node.TEXT_NODE ? selLive.anchorNode.parentElement : selLive.anchorNode as Element)?.closest<HTMLElement>('pre') : null;
     if (codeBlock && rootEditor.contains(codeBlock) && textItem) {
       textItem.getAsString((text: string) => {
@@ -211,7 +214,7 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
         return;
       }
       const lines = Array.from(table.rows).map(row => Array.from(row.cells).map(cell => (cell.textContent || '').trim()).join(' | '));
-      document.execCommand('insertHTML', false, lines.map(escH).join('<br>'));
+      editorDocument().execCommand('insertHTML', false, lines.map(escH).join('<br>'));
       rootEditor.dispatchEvent(new Event('input', { bubbles: true }));
     };
 
@@ -251,19 +254,19 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
           let url = mdLink[2];
           if (/^www\./i.test(url)) url = 'https://' + url;
           const anchorHtml = `<a href="${escA(url)}" target="_blank" rel="noopener noreferrer">${escH(mdLink[1])}</a>`;
-          document.execCommand('insertHTML', false, anchorHtml);
+          editorDocument().execCommand('insertHTML', false, anchorHtml);
         } else if (isUrl) {
           let url = trimmed;
           if (/^www\./i.test(url)) url = 'https://' + url;
-          const selection = window.getSelection();
+          const selection = editorWindow().getSelection();
           const hasSelection = selection && selection.rangeCount > 0 && !selection.isCollapsed && rootEditor.contains(selection.anchorNode);
           if (hasSelection) {
             const selectedText = selection.toString();
             const anchorHtml = `<a href="${escA(url)}" target="_blank" rel="noopener noreferrer">${escH(selectedText || url)}</a>`;
-            document.execCommand('insertHTML', false, anchorHtml);
+            editorDocument().execCommand('insertHTML', false, anchorHtml);
           } else {
             const anchorHtml = `<a href="${escA(url)}" target="_blank" rel="noopener noreferrer">${escH(url)}</a>`;
-            document.execCommand('insertHTML', false, anchorHtml);
+            editorDocument().execCommand('insertHTML', false, anchorHtml);
           }
         } else {
           pasteText(rootEditor, text);
@@ -279,7 +282,7 @@ function handleImagePaste(e: ClipboardEvent & { _secretaryPasteHandled?: boolean
     const htmlItem = items.find(i => i.type === 'text/html');
     if (htmlItem && typeof turndownService !== 'undefined') {
       e.preventDefault();
-      const targetTa = e.target instanceof HTMLTextAreaElement ? e.target : null;
+      const targetTa = (e.target as Element | null)?.tagName === 'TEXTAREA' ? (e.target as HTMLTextAreaElement) : null;
       htmlItem.getAsString((html: string) => {
         let md: string;
         try { md = turndownService.turndown(html); }
@@ -297,25 +300,27 @@ function handleImageDrop(e: DragEvent): void {
   if (e.dataTransfer) dropImages(e, _resolveActiveNoteEditor(e));
 }
 
-let _activeEditorImage: HTMLImageElement | null = null;
-let _imageOverlayRepositionFn: (() => void) | null = null;
-let _activeImageResizeObserver: ResizeObserver | null = null;
+/** The selected picture of each open note. */
+const selectedImages = perNote(() => ({
+  image: null as HTMLImageElement | null,
+  reposition: null as (() => void) | null,
+  resizeObserver: null as ResizeObserver | null,
+}));
 
 function hideImageActiveOverlay(): void {
   const overlaysBridge = noteEditorOverlaysStoreBridge;
   overlaysBridge?.hideImageOverlay?.();
-  if (_imageOverlayRepositionFn) {
-    if (typeof window !== 'undefined') window.removeEventListener('resize', _imageOverlayRepositionFn);
-    if (typeof document !== 'undefined') document.removeEventListener('scroll', _imageOverlayRepositionFn, true);
-    _imageOverlayRepositionFn = null;
+  const selected = selectedImages.get();
+  if (selected.reposition) {
+    editorWindow().removeEventListener('resize', selected.reposition);
+    editorDocument().removeEventListener('scroll', selected.reposition, true);
+    selected.reposition = null;
   }
-  if (_activeImageResizeObserver) {
-    _activeImageResizeObserver.disconnect();
-    _activeImageResizeObserver = null;
-  }
+  selected.resizeObserver?.disconnect();
+  selected.resizeObserver = null;
   // Notes saved by earlier versions can still hold the class
-  document.querySelectorAll('.editor-img-selected').forEach(img => img.classList.remove('editor-img-selected'));
-  _activeEditorImage = null;
+  editorDocument().querySelectorAll('.editor-img-selected').forEach(img => img.classList.remove('editor-img-selected'));
+  selectedImages.get().image = null;
 }
 omWin().hideImageActiveOverlay = hideImageActiveOverlay;
 
@@ -331,7 +336,7 @@ function selectEditorImage(imgEl: HTMLImageElement | null, editorEl?: NoteEditor
   }
 
   hideImageActiveOverlay();
-  _activeEditorImage = imgEl;
+  selectedImages.get().image = imgEl;
   imgEl.classList.add('editor-img-selected');
 
   if (!imgEl.dataset.id) {
@@ -352,8 +357,8 @@ function selectEditorImage(imgEl: HTMLImageElement | null, editorEl?: NoteEditor
 
     const computeCoords = () => {
       const rect = imgEl.getBoundingClientRect();
-      const scrollX = window.scrollX || document.documentElement.scrollLeft || 0;
-      const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      const scrollX = editorWindow().scrollX || editorDocument().documentElement.scrollLeft || 0;
+      const scrollY = editorWindow().scrollY || editorDocument().documentElement.scrollTop || 0;
       const captionEl = imgEl.closest('.note-image-figure')?.querySelector('.note-image-caption')
         || (imgEl.nextElementSibling?.classList.contains('note-image-caption') ? imgEl.nextElementSibling : null);
       let bottomY = rect.bottom;
@@ -533,15 +538,15 @@ function selectEditorImage(imgEl: HTMLImageElement | null, editorEl?: NoteEditor
           updateReactOverlayPosition();
         };
         const onMouseUp = () => {
-          window.removeEventListener('mousemove', onMouseMove);
-          window.removeEventListener('mouseup', onMouseUp);
+          editorWindow().removeEventListener('mousemove', onMouseMove);
+          editorWindow().removeEventListener('mouseup', onMouseUp);
           if (targetEditor) {
             targetEditor.dispatchEvent(new Event('input', { bubbles: true }));
           }
           if (typeof syncImageStrip === 'function') syncImageStrip();
         };
-        window.addEventListener('mousemove', onMouseMove);
-        window.addEventListener('mouseup', onMouseUp);
+        editorWindow().addEventListener('mousemove', onMouseMove);
+        editorWindow().addEventListener('mouseup', onMouseUp);
       },
     });
 
@@ -550,15 +555,14 @@ function selectEditorImage(imgEl: HTMLImageElement | null, editorEl?: NoteEditor
       imgEl.addEventListener('error', () => hideImageActiveOverlay(), { once: true });
     }
     if (typeof ResizeObserver !== 'undefined') {
-      if (_activeImageResizeObserver) {
-        _activeImageResizeObserver.disconnect();
-      }
-      _activeImageResizeObserver = new ResizeObserver(() => {
+      selectedImages.get().resizeObserver?.disconnect();
+      const observer = new ResizeObserver(() => {
         updateReactOverlayPosition();
       });
-      _activeImageResizeObserver.observe(imgEl);
+      selectedImages.get().resizeObserver = observer;
+      observer.observe(imgEl);
       if (imgEl.parentElement) {
-        _activeImageResizeObserver.observe(imgEl.parentElement);
+        observer.observe(imgEl.parentElement);
       }
     }
     if (typeof requestAnimationFrame === 'function') {
@@ -566,9 +570,10 @@ function selectEditorImage(imgEl: HTMLImageElement | null, editorEl?: NoteEditor
     }
     setTimeout(() => updateReactOverlayPosition(), 50);
     setTimeout(() => updateReactOverlayPosition(), 200);
-    _imageOverlayRepositionFn = () => updateReactOverlayPosition();
-    window.addEventListener('resize', _imageOverlayRepositionFn);
-    document.addEventListener('scroll', _imageOverlayRepositionFn, true);
+    const reposition = (): void => updateReactOverlayPosition();
+    selectedImages.get().reposition = reposition;
+    editorWindow().addEventListener('resize', reposition);
+    editorDocument().addEventListener('scroll', reposition, true);
   }
 }
 omWin().selectEditorImage = selectEditorImage;
@@ -597,9 +602,9 @@ function _attachCaptionKeydownHandler(
           figure.parentNode.appendChild(p);
         }
       }
-      if (typeof window.getSelection === 'function' && document.createRange) {
-        const sel = window.getSelection();
-        const range = document.createRange();
+      if (typeof window.getSelection === 'function' && editorDocument().createRange) {
+        const sel = editorWindow().getSelection();
+        const range = editorDocument().createRange();
         range.setStart(p, 0);
         range.collapse(true);
         sel?.removeAllRanges();
@@ -657,9 +662,9 @@ function toggleOrFocusImageCaption(imgEl: HTMLImageElement | null, targetEditor?
   hideImageActiveOverlay();
   caption.focus();
 
-  if (typeof window.getSelection === 'function' && document.createRange) {
-    const sel = window.getSelection();
-    const range = document.createRange();
+  if (typeof window.getSelection === 'function' && editorDocument().createRange) {
+    const sel = editorWindow().getSelection();
+    const range = editorDocument().createRange();
     range.selectNodeContents(caption);
     range.collapse(false);
     sel?.removeAllRanges();
@@ -746,10 +751,10 @@ function handleImageClickForResize(e: Event): void {
 omWin().handleImageClickForResize = handleImageClickForResize;
 
 // Global dismiss listeners
-document.addEventListener('click', (e: MouseEvent) => {
-  if (!_activeEditorImage) return;
+listenInNoteDocuments('click', (e: MouseEvent) => {
+  if (!selectedImages.get().image) return;
   const target = e.target as Element | null;
-  if (target?.closest('.editor-img-active-overlay, .img-resize-toolbar, .edit-img-thumb') || target === _activeEditorImage) {
+  if (target?.closest('.editor-img-active-overlay, .img-resize-toolbar, .edit-img-thumb') || target === selectedImages.get().image) {
     return;
   }
   hideImageActiveOverlay();
@@ -802,7 +807,7 @@ async function _copyEditorImageToClipboard(img: HTMLImageElement | null): Promis
   const cleanTag = `<img data-asset-path="${escA(assetPath)}" src="${escA(dataUrl)}" alt="${escA(alt)}" style="${escA(style)}">`;
 
   try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.write) {
+    if (getClipboard()?.write) {
       const items: Record<string, Blob> = {
         'text/html': new Blob([cleanTag], { type: 'text/html' }),
         'text/plain': new Blob([dataUrl], { type: 'text/plain' })
@@ -823,7 +828,7 @@ async function _copyEditorImageToClipboard(img: HTMLImageElement | null): Promis
           }
         } catch {}
       }
-      await navigator.clipboard.write([new ClipboardItem(items)]);
+      await getClipboard().write([new ClipboardItem(items)]);
       if (typeof toast === 'function') {
         toast((typeof t === 'function' ? t('share.copiedSuccess') : null) || 'Copied to clipboard!');
       }
@@ -837,24 +842,24 @@ async function _copyEditorImageToClipboard(img: HTMLImageElement | null): Promis
       evt.clipboardData?.setData('text/plain', dataUrl);
       evt.preventDefault();
     };
-    document.addEventListener('copy', listener, { once: true });
-    document.execCommand('copy');
+    editorDocument().addEventListener('copy', listener, { once: true });
+    editorDocument().execCommand('copy');
     if (typeof toast === 'function') {
       toast((typeof t === 'function' ? t('share.copiedSuccess') : null) || 'Copied to clipboard!');
     }
   } catch {}
 }
 
-document.addEventListener('copy', (e: ClipboardEvent) => {
-  if (_activeEditorImage) {
-    _handleCopyEditorImage(e, _activeEditorImage);
+listenInNoteDocuments('copy', (e: ClipboardEvent) => {
+  if (selectedImages.get().image) {
+    _handleCopyEditorImage(e, selectedImages.get().image);
   }
 });
 
-document.addEventListener('cut', (e: ClipboardEvent) => {
-  if (_activeEditorImage) {
-    _handleCopyEditorImage(e, _activeEditorImage);
-    const img = _activeEditorImage;
+listenInNoteDocuments('cut', (e: ClipboardEvent) => {
+  const img = selectedImages.get().image;
+  if (img) {
+    _handleCopyEditorImage(e, img);
     const parentEditor = img.closest('#edit-textarea, #edit-summary, [contenteditable="true"]');
     hideImageActiveOverlay();
     img.remove();
@@ -865,17 +870,17 @@ document.addEventListener('cut', (e: ClipboardEvent) => {
   }
 });
 
-document.addEventListener('keydown', (e: KeyboardEvent) => {
-  if (!_activeEditorImage) return;
+listenInNoteDocuments('keydown', (e: KeyboardEvent) => {
+  const img = selectedImages.get().image;
+  if (!img) return;
   const target = e.target as Element | null;
   if (target && target.closest && target.closest('.img-resize-toolbar, .editor-img-active-overlay')) return;
   if (e.key === 'Escape') {
     hideImageActiveOverlay();
     return;
   }
-  const activeEl = document.activeElement as HTMLElement | null;
+  const activeEl = editorDocument().activeElement as HTMLElement | null;
   if ((e.key === 'Delete' || e.key === 'Backspace') && !activeEl?.isContentEditable && activeEl?.tagName !== 'INPUT' && activeEl?.tagName !== 'TEXTAREA') {
-    const img = _activeEditorImage;
     const parentEditor = img.closest('#edit-textarea, #edit-summary, [contenteditable="true"]');
     hideImageActiveOverlay();
     img.remove();
@@ -886,12 +891,11 @@ document.addEventListener('keydown', (e: KeyboardEvent) => {
     return;
   }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'c' || e.key === 'C')) {
-    void _copyEditorImageToClipboard(_activeEditorImage);
+    void _copyEditorImageToClipboard(img);
     return;
   }
   if ((e.metaKey || e.ctrlKey) && (e.key === 'x' || e.key === 'X') && !activeEl?.isContentEditable && activeEl?.tagName !== 'INPUT' && activeEl?.tagName !== 'TEXTAREA') {
-    void _copyEditorImageToClipboard(_activeEditorImage);
-    const img = _activeEditorImage;
+    void _copyEditorImageToClipboard(img);
     const parentEditor = img.closest('#edit-textarea, #edit-summary, [contenteditable="true"]');
     hideImageActiveOverlay();
     img.remove();
@@ -907,8 +911,8 @@ document.addEventListener('keydown', (e: KeyboardEvent) => {
   }
 });
 
-document.addEventListener('beforeinput', (e: Event) => {
-  if (!_activeEditorImage) return;
+listenInNoteDocuments('beforeinput', (e: Event) => {
+  if (!selectedImages.get().image) return;
   const target = e.target as Element | null;
   if (target && target.closest && target.closest('.img-resize-toolbar, .editor-img-active-overlay')) return;
   hideImageActiveOverlay();
@@ -1003,7 +1007,7 @@ function _initNoteImageLightbox(dialog: (HTMLDialogElement & { _lightboxInit?: b
 }
 
 // Global double-click on any note image to open in fullscreen lightbox
-document.addEventListener('dblclick', (e: MouseEvent) => {
+listenInNoteDocuments('dblclick', (e: MouseEvent) => {
   const target = e.target as Element | null;
   const img = target?.closest('img');
   if (!img) return;
@@ -1021,11 +1025,11 @@ document.addEventListener('dblclick', (e: MouseEvent) => {
 
 
 export function installOverlayMediaModule(): void {
-  _activeEditorImage = null;
-  _imageOverlayRepositionFn = null;
-  _activeImageResizeObserver = null;
+  selectedImages.get().image = null;
+  selectedImages.get().reposition = null;
+  selectedImages.get().resizeObserver = null;
   bindLiveGlobals([
-    ['_activeEditorImage', () => _activeEditorImage, (v) => { _activeEditorImage = v as HTMLImageElement | null; }],
+    ['_activeEditorImage', () => selectedImages.get().image, (v) => { selectedImages.get().image = v as HTMLImageElement | null; }],
   ]);
   const g: Record<string, unknown> = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : (globalThis as unknown as Record<string, unknown>);
   const exportsObj: Record<string, unknown> = {

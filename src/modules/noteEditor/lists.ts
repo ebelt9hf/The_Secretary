@@ -1,4 +1,5 @@
 // Lists in the text: creating, indenting and typing in them.
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { selectedLines } from './selectedText';
 
 // A bullet or number that is written as text, such as "- ", "2) " or "iv. ". A word such as "Done. " is none.
@@ -82,7 +83,7 @@ function itemsInSelection(selection: Selection | null, editorEl: HTMLElement): H
   return Array.from(editorEl.querySelectorAll<HTMLLIElement>('li')).filter(li => {
     if (isIndentOnly(li)) return false;
     // Only the text of the item itself counts: a selected sub-item does not select the item above it
-    const own = document.createRange();
+    const own = editorDocument().createRange();
     own.selectNodeContents(li);
     const sublist = sublistsOf(li)[0];
     if (sublist) own.setEndBefore(sublist);
@@ -130,9 +131,9 @@ export function getLastDeepNode(node: Node | null): Node | null {
 
 export function restoreCaretInLi(li: HTMLElement | null, atStart = false): void {
   if (!li) return;
-  const sel = window.getSelection();
+  const sel = editorWindow().getSelection();
   if (!sel) return;
-  const range = document.createRange();
+  const range = editorDocument().createRange();
   
   if (atStart) {
     const firstTextNode = getFirstTextNode(li);
@@ -161,7 +162,7 @@ export function restoreCaretInLi(li: HTMLElement | null, atStart = false): void 
 }
 
 export function getCaretOffsetInLi(li: HTMLElement): number | null {
-  const sel = window.getSelection();
+  const sel = editorWindow().getSelection();
   if (!sel || !sel.rangeCount || !li.contains(sel.anchorNode)) return null;
   const range = sel.getRangeAt(0);
 
@@ -177,7 +178,7 @@ export function getCaretOffsetInLi(li: HTMLElement): number | null {
   }
   
   let offset = 0;
-  const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT, {
+  const walker = editorDocument().createTreeWalker(li, NodeFilter.SHOW_TEXT, {
     acceptNode: (node: Node) => {
       let p = node.parentElement;
       while (p && p !== li) {
@@ -205,13 +206,13 @@ export function setCaretOffsetInLi(li: HTMLElement, offset: number | null | unde
     restoreCaretInLi(li);
     return;
   }
-  const sel = window.getSelection();
+  const sel = editorWindow().getSelection();
   if (!sel) return;
-  const range = document.createRange();
+  const range = editorDocument().createRange();
   let current = 0;
   let set = false;
   
-  const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT, {
+  const walker = editorDocument().createTreeWalker(li, NodeFilter.SHOW_TEXT, {
     acceptNode: (node: Node) => {
       let p = node.parentElement;
       while (p && p !== li) {
@@ -403,7 +404,7 @@ export function checkAndConvertBlockPrefix(container: Node, offset: number, edit
   if (isChecklist || !heading) {
     restoreCaretInLi(target, true);
   } else if (selection) {
-    const range = document.createRange();
+    const range = editorDocument().createRange();
     const firstText = getFirstTextNode(target);
     if (firstText) range.setStart(firstText, 0);
     else range.selectNodeContents(target);
@@ -509,7 +510,7 @@ export function checkboxOf(li: Element): HTMLInputElement | null {
 
 /** Gives the selected lines checkboxes. Lines that all have one already become plain text. */
 export function toggleChecklist(editorEl: HTMLElement): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection || !selection.rangeCount) return;
   let items = itemsInSelection(selection, editorEl);
   if (items.length && items.every(checkboxOf)) {
@@ -542,7 +543,7 @@ export function toggleChecklist(editorEl: HTMLElement): void {
 }
 
 export function toggleList(editorEl: HTMLElement, tag: 'ul' | 'ol'): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection || !selection.rangeCount) return;
   const items = itemsInSelection(selection, editorEl);
   const checkboxes = items.map(checkboxOf).filter(checkbox => !!checkbox);
@@ -569,7 +570,7 @@ export function toggleList(editorEl: HTMLElement, tag: 'ul' | 'ol'): void {
 
   const caretOffset = selection.isCollapsed ? getCaretOffsetInLi(items[0]) : null;
   const spans = new Set<Element>(editorEl.querySelectorAll('span'));
-  document.execCommand(tag === 'ul' ? 'insertUnorderedList' : 'insertOrderedList', false);
+  editorDocument().execCommand(tag === 'ul' ? 'insertUnorderedList' : 'insertOrderedList', false);
   if (!selection.rangeCount) return;
   // The browser moves the caret to the start of the item and may write the colors of the item into the text
   editorEl.querySelectorAll('li span[style]').forEach(span => {
@@ -624,7 +625,7 @@ function rememberSelection(selection: Selection, editorEl: HTMLElement): () => v
   let end: [Node, number] = [range.endContainer, range.endOffset];
   if (holdsLists(start[0]) || holdsLists(end[0])) {
     const texts: Text[] = [];
-    const walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT);
+    const walker = editorDocument().createTreeWalker(editorEl, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) if (range.intersectsNode(walker.currentNode)) texts.push(walker.currentNode as Text);
     const li = resolveLiFromBoundary(range.startContainer, range.startOffset);
     if (holdsLists(start[0])) start = texts.length ? [texts[0], 0] : [li || start[0], 0];
@@ -664,9 +665,9 @@ function turnItemIntoParagraph(li: HTMLElement): HTMLElement | null {
   li.remove();
   if (!listEl.querySelector('li')) listEl.remove();
 
-  const sel = window.getSelection();
+  const sel = editorWindow().getSelection();
   if (sel) {
-    const range = document.createRange();
+    const range = editorDocument().createRange();
     if (p.firstChild) range.setStart(p.firstChild, 0);
     else range.selectNodeContents(p);
     range.collapse(true);

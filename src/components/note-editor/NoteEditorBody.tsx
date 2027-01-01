@@ -1,4 +1,5 @@
 import React, { useLayoutEffect } from 'react';
+import { useNoteBinder } from '../../services/noteSessions';
 import { useI18n } from '../../bridge/useI18n';
 import { notifyToast } from '../../hooks/useAppUI';
 import {
@@ -73,6 +74,7 @@ function AiSparklesSvg(): React.ReactElement {
  * so rich-text DOM editing and legacy HTML injection never conflict with React reconciliation.
  */
 export function NoteEditorBody(): React.ReactElement {
+  const bind = useNoteBinder();
   const { t } = useI18n();
   const aiControls = useNoteEditorAiControls();
   const summaryProposal = noteEditorRepository.useValue('summaryProposal');
@@ -80,13 +82,15 @@ export function NoteEditorBody(): React.ReactElement {
   const mainEditor = useRichTextEditor();
 
   useLayoutEffect(() => {
-    registerMainEditorElement(mainEditor.getElement());
-    registerSummaryEditorElement(summaryEditor.getElement());
+    const registerMain = bind(registerMainEditorElement);
+    const registerSummary = bind(registerSummaryEditorElement);
+    registerMain(mainEditor.getElement());
+    registerSummary(summaryEditor.getElement());
     return () => {
-      registerMainEditorElement(null);
-      registerSummaryEditorElement(null);
+      registerMain(null);
+      registerSummary(null);
     };
-  }, [mainEditor, summaryEditor]);
+  }, [bind, mainEditor, summaryEditor]);
 
   const bodyPlaceholderAttr = {
     placeholder: t(
@@ -177,14 +181,14 @@ export function NoteEditorBody(): React.ReactElement {
 
   return (
     <div className="edit-body" id="edit-body">
-      <div className="edit-editor-pane edit-body-left" id="edit-pane-left" ref={registerLeftPaneElement}>
-        <div className="editor-page" ref={registerEditorPageElement}>
+      <div className="edit-editor-pane edit-body-left" id="edit-pane-left" ref={bind(registerLeftPaneElement)}>
+        <div className="editor-page" ref={bind(registerEditorPageElement)}>
           <div className="note-summary-block" id="note-summary-block">
             <div className="note-summary-header" style={{ marginBottom: '8px' }}>
               <div className="note-summary-title-container" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span className="note-summary-title">{t('editor.summary', 'Summary')}</span>
                 <button
-                  ref={registerSummaryAiButtonElement}
+                  ref={bind(registerSummaryAiButtonElement)}
                   type="button"
                   id="btn-generate-summary-ai"
                   className="summary-ai-btn"

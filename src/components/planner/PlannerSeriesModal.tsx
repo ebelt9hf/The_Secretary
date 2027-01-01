@@ -24,6 +24,7 @@ import {
   UsersIcon,
 } from '../ui/Icons';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+import { DialogWindowButton } from '../ui/DialogHost';
 
 const STANDARD_DURATIONS = [15, 30, 45, 60, 90, 120, 180] as const;
 
@@ -113,6 +114,16 @@ const SCOPE_DIMENSIONS = [
   { key: 'collab', labelKey: 'planner.collaborators', fallback: 'Participants' },
   { key: 'template', labelKey: 'planner.meetingNoteLayout', fallback: 'Layout' },
 ] as const;
+
+const CLOSE_BUTTON_STYLE: React.CSSProperties = {
+  border: 'none',
+  background: 'transparent',
+  cursor: 'pointer',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: '4px',
+};
 
 /**
  * Full-featured Recurring Series editor modal hosted via `PlannerDialogsHost`.
@@ -431,21 +442,14 @@ export function PlannerSeriesModal({
               {ruleSummaryText}
             </span>
           </div>
+          <DialogWindowButton />
           <button
             type="button"
             className="btn-icon"
             onClick={requestClose}
             title={t('common.closeTooltip', 'Close dialog')}
             aria-label={t('common.closeTooltip', 'Close dialog')}
-            style={{
-              border: 'none',
-              background: 'transparent',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '4px',
-            }}
+            style={CLOSE_BUTTON_STYLE}
           >
             <CloseIcon size={14} />
           </button>

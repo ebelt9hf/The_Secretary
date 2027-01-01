@@ -1,4 +1,6 @@
 // Tables in the text: rows, columns, the bar with their actions and tables that are pasted.
+import { isElement } from '../../services/nodes';
+import { editorDocument, editorWindow, listenInNoteDocuments, perNote } from '../../services/noteSessions';
 import { noteEditorOverlaysStoreBridge } from '../../store/noteEditorOverlaysStore';
 import { hasContent } from './selectedText';
 import { insertBlockHtml } from './textBlocks';
@@ -46,7 +48,7 @@ function setSpan(cell: Cell, name: 'rowspan' | 'colspan', value: number): void {
 }
 
 export function putCaretInCell(cell: Cell | null | undefined): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!cell || !selection) return;
   let node: Node = cell;
   while (node.firstChild && node.firstChild.nodeName !== 'BR' && !(node.firstChild as Element).matches?.('img, input, [contenteditable="false"]')) node = node.firstChild;
@@ -156,7 +158,7 @@ function removeTable(table: HTMLTableElement): void {
   }
   table.remove();
   editorEl?.focus();
-  window.getSelection()?.collapse(next, 0);
+  editorWindow().getSelection()?.collapse(next, 0);
 }
 
 export function tableDeleteRow(cell: Cell): void {
@@ -230,14 +232,14 @@ export function moveToNextCell(cell: Cell, isBack: boolean): void {
 
 /** The cell that the caret is in. */
 export function cellAtCaret(editorEl: HTMLElement): Cell | null {
-  const node = window.getSelection()?.anchorNode;
+  const node = editorWindow().getSelection()?.anchorNode;
   const cell = (node?.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element | null | undefined))?.closest<Cell>('td, th') || null;
   return cell && editorEl.contains(cell) ? cell : null;
 }
 
 /** Keys at the edges of a table. Returns true if the key is done. */
 export function handleTableEdgeKey(e: KeyboardEvent, editorEl: HTMLElement): boolean {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection?.rangeCount || !selection.isCollapsed) return false;
   const range = selection.getRangeAt(0);
   const cell = cellAtCaret(editorEl);
@@ -249,7 +251,7 @@ export function handleTableEdgeKey(e: KeyboardEvent, editorEl: HTMLElement): boo
     if (!table || table.parentElement !== editorEl || !row?.contains(cell)) return false;
     // Without a line above or below, the text typed there would be in no paragraph
     const outside = isDown ? table.nextElementSibling : table.previousElementSibling;
-    const rest = document.createRange();
+    const rest = editorDocument().createRange();
     rest.selectNodeContents(cell);
     if (isDown) rest.setStart(range.endContainer, range.endOffset);
     else rest.setEnd(range.startContainer, range.startOffset);
@@ -269,9 +271,9 @@ export function handleTableEdgeKey(e: KeyboardEvent, editorEl: HTMLElement): boo
     // At the start of the line below a table: goes into the last cell, but does not move the text there
     let block: Node | null = range.startContainer;
     while (block && block.parentNode !== editorEl) block = block.parentNode;
-    const table = (block as Element | null)?.previousElementSibling;
-    if (!(block instanceof HTMLElement) || !(table instanceof HTMLTableElement) || block instanceof HTMLTableElement) return false;
-    const before = document.createRange();
+    const table = (block as Element | null)?.previousElementSibling as HTMLTableElement | null | undefined;
+    if (!isElement(block) || table?.nodeName !== 'TABLE' || block.nodeName === 'TABLE') return false;
+    const before = editorDocument().createRange();
     before.selectNodeContents(block);
     before.setEnd(range.startContainer, range.startOffset);
     if (hasContent(before.cloneContents()) || before.toString().replace(/\u200B/g, '')) return false;
@@ -285,7 +287,7 @@ export function handleTableEdgeKey(e: KeyboardEvent, editorEl: HTMLElement): boo
     const last = table.rows[table.rows.length - 1]?.cells;
     const target = last?.[last.length - 1];
     if (target) {
-      const end = document.createRange();
+      const end = editorDocument().createRange();
       end.selectNodeContents(target);
       end.collapse(!hasContent(target));
       selection.removeAllRanges();
@@ -298,10 +300,10 @@ export function handleTableEdgeKey(e: KeyboardEvent, editorEl: HTMLElement): boo
 
 // ── The bar with the actions ──
 
-let shownCell: Cell | null = null;
+const shown = perNote(() => ({ cell: null as Cell | null }));
 
 export function hideTableToolbar(): void {
-  shownCell = null;
+  shown.get().cell = null;
   noteEditorOverlaysStoreBridge?.hideTableToolbar?.();
 }
 
@@ -310,7 +312,7 @@ export function showTableContextToolbar(cell: Cell, table: HTMLTableElement): vo
   const editorEl = editorOf(table);
   const pane = editorEl?.closest('.edit-editor-pane')?.getBoundingClientRect();
   // In a narrow window the bar has several lines
-  const height = document.getElementById('editor-table-toolbar')?.offsetHeight || 38;
+  const height = editorDocument().getElementById('editor-table-toolbar')?.offsetHeight || 38;
   const cellRect = cell.getBoundingClientRect();
   let top = Math.max(8, Math.round(pane?.top || 0) + 4, Math.round(rect.top - height - 4));
   // It never covers the cell that is being edited
@@ -319,10 +321,10 @@ export function showTableContextToolbar(cell: Cell, table: HTMLTableElement): vo
     hideTableToolbar();
     return;
   }
-  shownCell = cell;
+  shown.get().cell = cell;
   noteEditorOverlaysStoreBridge?.showTableToolbar?.({
     top,
-    left: Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - BAR_WIDTH)),
+    left: Math.max(8, Math.min(Math.round(rect.left), editorWindow().innerWidth - BAR_WIDTH)),
     onAddRowAbove: () => tableAddRow(cell, 'above'),
     onAddRowBelow: () => tableAddRow(cell, 'below'),
     onDeleteRow: () => tableDeleteRow(cell),
@@ -344,12 +346,13 @@ export function handleTableContext(e: Event): void {
   const cell = e.type === 'keyup' && editorEl ? cellAtCaret(editorEl) : target.closest<Cell>('td, th');
   const table = cell?.closest('table');
   if (!cell || !table) hideTableToolbar();
-  else if (e.type !== 'keyup' || cell !== shownCell) showTableContextToolbar(cell, table);
+  else if (e.type !== 'keyup' || cell !== shown.get().cell) showTableContextToolbar(cell, table);
 }
 
-document.addEventListener('scroll', () => {
-  const table = shownCell?.isConnected ? shownCell.closest('table') : null;
-  if (shownCell && table) showTableContextToolbar(shownCell, table);
+listenInNoteDocuments('scroll', () => {
+  const { cell } = shown.get();
+  const table = cell?.isConnected ? cell.closest('table') : null;
+  if (cell && table) showTableContextToolbar(cell, table);
 }, { capture: true, passive: true });
 
 // ── Pasted tables ──
@@ -409,11 +412,11 @@ export function pasteTable(editorEl: HTMLElement, pasted: HTMLTableElement): voi
   const source = gridOf(pasted);
   const width = Math.max(0, ...source.map(row => row.length));
   if (!width) return;
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   saveUndoState(editorEl);
 
   if (source.length === 1 && width === 1) {
-    document.execCommand('insertHTML', false, source[0][0].innerHTML);
+    editorDocument().execCommand('insertHTML', false, source[0][0].innerHTML);
   } else {
     const cell = cellAtCaret(editorEl);
     const table = cell?.closest('table');
@@ -435,14 +438,14 @@ export function pasteTable(editorEl: HTMLElement, pasted: HTMLTableElement): voi
       });
       const last = target[top + source.length - 1]?.[left + width - 1];
       if (last) {
-        const end = document.createRange();
+        const end = editorDocument().createRange();
         end.selectNodeContents(last);
         end.collapse(!hasContent(last));
         selection?.removeAllRanges();
         selection?.addRange(end);
       }
     } else {
-      if (selection && !selection.isCollapsed) document.execCommand('delete', false);
+      if (selection && !selection.isCollapsed) editorDocument().execCommand('delete', false);
       pasted.style.cssText = TABLE_STYLE;
       Array.from(pasted.rows).forEach(row => Array.from(row.cells).forEach(item => {
         const align = item.style.textAlign;

@@ -1,4 +1,6 @@
 // Deletes the open note.
+import { closeNoteWindow } from '../../services/noteWindows';
+import { editorDocument, isInNoteWindow } from '../../services/noteSessions';
 import { setNotes } from '../../store/domain/notesStore';
 import { changePlannerEvent } from '../../store/domain/plannerDataStore';
 import { changeTodo } from '../../store/domain/todosStore';
@@ -7,6 +9,7 @@ import { setCurrentNote } from '../../store/selectionStore';
 import { autoSaveNote, clearAutoSave } from './autosave';
 import { _tryCloseCurrentWindow } from './close';
 import { _hideNoteEditOverlay, appBridge, overlayGlobal, setNoteEditorUI } from './shared';
+import { editorState } from './state';
 import type {
   OverlayNoteRecord, OverlayPlannerEvent, OverlayProgressController, OverlaySnapshotItem, OverlayTodoRecord,
 } from './types';
@@ -43,9 +46,6 @@ declare function savePlanner(): Promise<void>;
 declare function saveTodosManifest(): Promise<void>;
 declare function showConfirmDialog(msg: string, opts?: Record<string, unknown>): Promise<boolean>;
 
-export let _isDeleting = false;
-if (typeof window !== 'undefined') window._isDeleting = false;
-if (typeof globalThis !== 'undefined') overlayGlobal()._isDeleting = false;
 
 export function showNoteDeletionProgress(noteName?: string): OverlayProgressController {
   if (typeof document === 'undefined' || !document.createElement) {
@@ -125,9 +125,7 @@ export async function deleteCurrentNote(): Promise<void> {
   await autoSaveNote({ silent: true });
   if (!currentNote?.path) return;
 
-  _isDeleting = true;
-  if (typeof window !== 'undefined') window._isDeleting = true;
-  if (typeof globalThis !== 'undefined') overlayGlobal()._isDeleting = true;
+  editorState.isDeleting = true;
   clearAutoSave();
 
   const deletedId = currentNote.id || '';
@@ -135,9 +133,10 @@ export async function deleteCurrentNote(): Promise<void> {
   const deletedTitle = currentNote.title || name;
   const deletedContent = currentNote.originalHTML || currentNote.mainHTML || '';
 
-  const isDedicatedNoteWindow = (typeof isFocusedNoteWindow === 'function' ? isFocusedNoteWindow() : _isFocusedMode) ||
-    (typeof document !== 'undefined' && document.body?.classList?.contains('focused-note-mode')) ||
-    (typeof document !== 'undefined' && document.body?.classList?.contains('note-window-standalone'));
+  const isSharedWindow = isInNoteWindow();
+  const isDedicatedNoteWindow = !isSharedWindow && ((typeof isFocusedNoteWindow === 'function' ? isFocusedNoteWindow() : _isFocusedMode) ||
+    (typeof document !== 'undefined' && editorDocument().body?.classList?.contains('focused-note-mode')) ||
+    (typeof document !== 'undefined' && editorDocument().body?.classList?.contains('note-window-standalone')));
 
   let progressController: OverlayProgressController | null = null;
 
@@ -155,7 +154,8 @@ export async function deleteCurrentNote(): Promise<void> {
       setNoteEditorUI('isPanelFaded', true);
     }
   } else {
-    _hideNoteEditOverlay();
+    if (isSharedWindow) closeNoteWindow();
+    else _hideNoteEditOverlay();
     editMode = false;
     toast(t('trash.noteMovedToTrash') || t('common.noteDeleted'));
   }
@@ -247,9 +247,7 @@ export async function deleteCurrentNote(): Promise<void> {
       progressController.update(100);
       progressController();
     }
-    _isDeleting = false;
-    if (typeof window !== 'undefined') window._isDeleting = false;
-    if (typeof globalThis !== 'undefined') overlayGlobal()._isDeleting = false;
+    editorState.isDeleting = false;
     if (isDedicatedNoteWindow) {
       if (appBridge()?.setProgressBar) {
         try { appBridge()?.setProgressBar?.(-1); } catch (e) {}

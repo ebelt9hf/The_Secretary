@@ -20,7 +20,6 @@ import { CollabOverlaysHost } from './components/collab/CollabOverlaysHost';
 import { BoardOverlaysHost } from './components/board/BoardOverlaysHost';
 import { TodosOverlaysHost } from './components/board/TodosOverlaysHost';
 import { NoteRecoveryModalsHost } from './components/note-editor/NoteEditorModalsContent';
-import { NoteEditorOverlaysHost } from './components/note-editor/NoteEditorOverlaysHost';
 import { QuickStashModal } from './components/QuickStashModal';
 import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
 import { TrashBinModal } from './components/TrashBinModal';
@@ -45,7 +44,7 @@ import { PlannerPanel } from './components/PlannerPanel';
 import { TeamPanel } from './components/TeamPanel';
 import { DailyReviewOverlay } from './components/daily-review/DailyReviewOverlay';
 import { WorkspaceBoardHost } from './components/WorkspaceBoardHost';
-import { NoteEditorOverlay } from './components/note-editor/NoteEditorOverlay';
+import { NoteEditors } from './components/note-editor/NoteEditors';
 import { TodoEditOverlay } from './components/todo-editor/TodoEditOverlay';
 import { TodoMatrixPickerModal } from './components/todo-editor/TodoMatrixPickerModal';
 import { WorkspaceModals } from './components/modals/WorkspaceModals';
@@ -143,9 +142,7 @@ export function App({ appMode }: AppProps = {}): React.ReactElement {
           <FocusPipHud />
         </>
       )}
-      <ErrorBoundary name="NoteEditorOverlay">
-        <NoteEditorOverlay />
-      </ErrorBoundary>
+      <NoteEditors />
       <ErrorBoundary name="TodoEditOverlay">
         <TodoEditOverlay />
         <TodoMatrixPickerModal />
@@ -171,7 +168,6 @@ export function App({ appMode }: AppProps = {}): React.ReactElement {
       <BoardOverlaysHost />
       <TodosOverlaysHost />
       <NoteRecoveryModalsHost />
-      <NoteEditorOverlaysHost />
       <QuickStashModal />
       <KnowledgeGraphModal />
       <TrashBinModal />

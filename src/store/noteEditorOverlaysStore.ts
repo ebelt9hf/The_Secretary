@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom';
-import { createExternalStore } from './createExternalStore';
+import { createNoteStore } from './createExternalStore';
 import type {
   EditorImageOverlayState,
   EditorTableToolbarState,
@@ -19,147 +19,111 @@ export interface NoteEditorOverlaysStoreState {
   imageOverlay: EditorImageOverlayState | null;
 }
 
-const store = createExternalStore<NoteEditorOverlaysStoreState>({
+const store = createNoteStore<NoteEditorOverlaysStoreState>(() => ({
   progress: null,
   workstreamEditor: null,
   plannerBlocks: null,
   todoLinkPicker: null,
   tableToolbar: null,
   imageOverlay: null,
-});
-
-function notify(): void {
-  store.setState({ ...state });
-}
-let state = store.getState();
+}));
 
 export function showNoteEditorProgressStore(next: NoteEditorProgressState): void {
-  state = {
-    ...state,
+  store.patchState({
     progress: next,
-  };
-  notify();
+  });
 }
 
 export function updateNoteEditorProgressStore(
   message: string | undefined,
   percent: number | undefined,
 ): void {
-  if (!state.progress) return;
-  state = {
-    ...state,
+  const { progress } = store.getState();
+  if (!progress) return;
+  store.patchState({
     progress: {
-      ...state.progress,
-      message: message !== undefined ? message : state.progress.message,
-      percent: percent !== undefined ? Math.min(100, Math.max(0, percent)) : state.progress.percent,
+      ...progress,
+      message: message !== undefined ? message : progress.message,
+      percent: percent !== undefined ? Math.min(100, Math.max(0, percent)) : progress.percent,
     },
-  };
-  notify();
+  });
 }
 
 export function hideNoteEditorProgressStore(id?: string): void {
-  if (!state.progress) return;
-  if (id && state.progress.id && state.progress.id !== id) return;
-  state = {
-    ...state,
-    progress: null,
-  };
-  notify();
+  const { progress } = store.getState();
+  if (!progress || (id && progress.id && progress.id !== id)) return;
+  store.patchState({ progress: null });
 }
 
 export function syncNoteWorkstreamEditorStore(next: NoteWorkstreamEditorState | null): void {
-  state = {
-    ...state,
+  store.patchState({
     workstreamEditor: next,
-  };
-  notify();
+  });
 }
 
 export function syncNotePlannerBlocksStore(next: NotePlannerBlocksState | null): void {
-  state = {
-    ...state,
+  store.patchState({
     plannerBlocks: next,
-  };
-  notify();
+  });
 }
 
 export function openTodoLinkPickerStore(next: TodoLinkPickerState): void {
-  state = {
-    ...state,
+  store.patchState({
     todoLinkPicker: next,
-  };
-  notify();
+  });
 }
 
 export function closeTodoLinkPickerStore(): void {
-  if (!state.todoLinkPicker) return;
-  state = {
-    ...state,
+  if (!store.getState().todoLinkPicker) return;
+  store.patchState({
     todoLinkPicker: null,
-  };
-  notify();
+  });
 }
 
 export function isTodoLinkPickerOpenSnapshot(): boolean {
-  return state.todoLinkPicker !== null;
+  return store.getState().todoLinkPicker !== null;
 }
 
 export function showEditorTableToolbarStore(next: EditorTableToolbarState): void {
-  state = {
-    ...state,
+  store.patchState({
     tableToolbar: next,
-  };
-  notify();
+  });
 }
 
 export function hideEditorTableToolbarStore(): void {
-  if (!state.tableToolbar) return;
-  state = {
-    ...state,
+  if (!store.getState().tableToolbar) return;
+  store.patchState({
     tableToolbar: null,
-  };
-  notify();
+  });
 }
 
 export function showEditorImageOverlayStore(next: EditorImageOverlayState): void {
-  state = {
-    ...state,
+  store.patchState({
     imageOverlay: next,
-  };
-  notify();
+  });
 }
 
 export function updateEditorImageOverlayStore(patch: Partial<EditorImageOverlayState>): void {
-  if (!state.imageOverlay) return;
-  state = {
-    ...state,
-    imageOverlay: {
-      ...state.imageOverlay,
-      ...patch,
-    },
-  };
-  notify();
+  const { imageOverlay } = store.getState();
+  if (imageOverlay) store.patchState({ imageOverlay: { ...imageOverlay, ...patch } });
 }
 
 export function hideEditorImageOverlayStore(): void {
-  if (!state.imageOverlay) return;
-  state = {
-    ...state,
+  if (!store.getState().imageOverlay) return;
+  store.patchState({
     imageOverlay: null,
-  };
-  notify();
+  });
 }
 
 export function resetNoteEditorOverlaysStore(): void {
-  state = {
+  store.setState({
     progress: null,
     workstreamEditor: null,
     plannerBlocks: null,
     todoLinkPicker: null,
     tableToolbar: null,
     imageOverlay: null,
-  };
-  notify();
+  });
 }
 
 export const useNoteEditorOverlaysState = store.useStore;

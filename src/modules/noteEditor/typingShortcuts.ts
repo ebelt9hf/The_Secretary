@@ -1,4 +1,6 @@
 // What typing does by itself, such as lists after a dash.
+import { isImage, isTextNode } from '../../services/nodes';
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { removeChecklistItemRichText } from './checklist';
 import {
   _floatingFormatToolbar, hideFloatingFormatToolbar, showFloatingFormatToolbarForSelection,
@@ -25,7 +27,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
   if (/^(Backspace|ArrowUp|ArrowDown)$/.test(key) && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && handleTableEdgeKey(e, editorEl)) return true;
 
   if (key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    const selection = window.getSelection();
+    const selection = editorWindow().getSelection();
     if (selection && selection.isCollapsed && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       const li = resolveLiFromBoundary(range.startContainer, range.startOffset);
@@ -43,7 +45,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
   }
 
   if (key === 'ArrowRight' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
-    const selection = window.getSelection();
+    const selection = editorWindow().getSelection();
     if (selection && selection.isCollapsed && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       const node = range.startContainer;
@@ -51,7 +53,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
         ? (node.parentElement ? node.parentElement.closest('mark, code') : null)
         : ((node as Element).closest ? (node as Element).closest('mark, code') : null);
       if (mark && editorEl.contains(mark) && mark.parentNode) {
-        const markRange = document.createRange();
+        const markRange = editorDocument().createRange();
         markRange.selectNodeContents(mark);
         if (range.compareBoundaryPoints(Range.END_TO_END, markRange) >= 0) {
           e.preventDefault();
@@ -64,7 +66,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
   }
 
   if (key === 'ArrowLeft' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
-    const selection = window.getSelection();
+    const selection = editorWindow().getSelection();
     if (selection && selection.isCollapsed && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       const node = range.startContainer;
@@ -72,7 +74,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
         ? (node.parentElement ? node.parentElement.closest('mark, code') : null)
         : ((node as Element).closest ? (node as Element).closest('mark, code') : null);
       if (mark && editorEl.contains(mark) && mark.parentNode) {
-        const markRange = document.createRange();
+        const markRange = editorDocument().createRange();
         markRange.selectNodeContents(mark);
         if (range.compareBoundaryPoints(Range.START_TO_START, markRange) <= 0) {
           e.preventDefault();
@@ -82,7 +84,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
             mark.parentNode.insertBefore(prevSibling, mark);
           }
           const textSib = prevSibling as Text;
-          const newRange = document.createRange();
+          const newRange = editorDocument().createRange();
           const targetOffset = (textSib.nodeValue && textSib.nodeValue.endsWith('\u200B')) ? Math.max(0, textSib.length - 1) : textSib.length;
           newRange.setStart(textSib, targetOffset);
           newRange.collapse(true);
@@ -96,7 +98,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
   }
 
   if (key === 'Tab') {
-    const selection = window.getSelection();
+    const selection = editorWindow().getSelection();
     if (selection && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
 
@@ -122,7 +124,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
         || (focusParent && focusParent.closest ? focusParent.closest('.pill-mention, .pill-delegation') : null);
       if (mention && editorEl.contains(mention) && selection.isCollapsed && !mention.closest('li')) {
         e.preventDefault();
-        const newRange = document.createRange();
+        const newRange = editorDocument().createRange();
         newRange.setStartAfter(mention);
         newRange.collapse(true);
         selection.removeAllRanges();
@@ -143,15 +145,15 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
 
       // 5. Other text
       if (e.shiftKey || !range.collapsed) indentSelectedLines(range, editorEl, e.shiftKey);
-      else if (tableNode?.closest('pre')) document.execCommand('insertText', false, '    ');
-      else document.execCommand('insertHTML', false, '&nbsp;&nbsp;&nbsp;&nbsp;');
+      else if (tableNode?.closest('pre')) editorDocument().execCommand('insertText', false, '    ');
+      else editorDocument().execCommand('insertHTML', false, '&nbsp;&nbsp;&nbsp;&nbsp;');
       editorEl.dispatchEvent(new Event('input', { bubbles: true }));
       return true;
     }
   }
 
   if (key === ' ') {
-    const selection = window.getSelection();
+    const selection = editorWindow().getSelection();
     if (!selection || selection.rangeCount === 0) return false;
     const range = selection.getRangeAt(0);
     const container = range.startContainer;
@@ -204,7 +206,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
         const parent = container.parentNode;
         if (parent) parent.replaceChild(frag, container);
 
-        const newRange = document.createRange();
+        const newRange = editorDocument().createRange();
         newRange.setStartAfter(spaceNode);
         newRange.collapse(true);
         selection.removeAllRanges();
@@ -218,7 +220,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
   // Handle Enter key inside list items or at end of headings
   // In a task or decision, handleRichEditorKeydown breaks the line
   if (key === 'Enter' && !e.shiftKey && !(e.target as Element | null)?.closest?.('.note-todo-text, .note-decision-text')) {
-    const selection = window.getSelection();
+    const selection = editorWindow().getSelection();
     if (selection && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       const container = range.startContainer;
@@ -264,12 +266,12 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
             newLi.appendChild(chk);
           }
           const isEmpty = (part: DocumentFragment): boolean => !(part.textContent || '').replace(/[\s\u200B\u00A0]/g, '');
-          const before = document.createRange();
+          const before = editorDocument().createRange();
           before.selectNodeContents(li);
           before.setEnd(range.startContainer, range.startOffset);
           const textBefore = before.cloneContents();
           const sublist = Array.from(li.children).find(child => /^(UL|OL)$/.test(child.tagName));
-          const after = document.createRange();
+          const after = editorDocument().createRange();
           after.selectNodeContents(li);
           if (sublist) after.setEndBefore(sublist);
           after.setStart(range.startContainer, range.startOffset);
@@ -293,7 +295,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
             li.after(newLi);
             // The room for text between a picture and the sub-items is not needed any more
             const last = li.lastChild;
-            if (last instanceof Text && last.data === '\u00a0' && last.previousSibling instanceof HTMLImageElement) last.data = ' ';
+            if (isTextNode(last) && last.data === '\u00a0' && isImage(last.previousSibling)) last.data = ' ';
           }
           restoreCaretInLi(newLi, true);
           normalizeListStructure(editorEl);
@@ -350,7 +352,7 @@ export function handleRichTextInputShortcuts(e: KeyboardEvent, editorEl: HTMLEle
           p.innerHTML = '<br>';
           heading.parentNode.insertBefore(p, heading.nextSibling);
 
-          const newRange = document.createRange();
+          const newRange = editorDocument().createRange();
           newRange.setStart(p, 0);
           newRange.collapse(true);
           selection.removeAllRanges();
@@ -413,7 +415,7 @@ export function attachRichTextShortcutsAndToolbar(editorEl: HTMLElement | null, 
 
   editorEl.addEventListener('copy', (e: ClipboardEvent) => { copyWithMarkers(e, editorEl); });
   editorEl.addEventListener('cut', (e: ClipboardEvent) => {
-    if (copyWithMarkers(e, editorEl)) document.execCommand('delete', false);
+    if (copyWithMarkers(e, editorEl)) editorDocument().execCommand('delete', false);
   });
 
   const checkSelection = () => {
@@ -432,7 +434,7 @@ export function attachRichTextShortcutsAndToolbar(editorEl: HTMLElement | null, 
 
   editorEl.addEventListener('blur', () => {
     setTimeout(() => {
-      const activeEl = document.activeElement;
+      const activeEl = editorDocument().activeElement;
       if (!_floatingFormatToolbar || !_floatingFormatToolbar.contains(activeEl)) {
         hideFloatingFormatToolbar();
       }

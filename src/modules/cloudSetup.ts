@@ -1,3 +1,4 @@
+import { getClipboard } from '../services/dialogWindows';
 import { appChromeStoreBridge } from '../store/appChromeStore';
 import {
   type CloudSetupTab,
@@ -294,8 +295,8 @@ export function copySetupPassphrase(pass: string): void {
   const cleanPass = typeof CryptoEngine !== 'undefined' && typeof CryptoEngine.cleanPassphrase === 'function'
     ? CryptoEngine.cleanPassphrase(pass)
     : pass.replace(/^[\s\uFEFF\u200B-\u200D\u00A0]+|[\s\uFEFF\u200B-\u200D\u00A0]+$/g, '').normalize('NFC');
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(cleanPass).catch(() => _fallbackCopyText(cleanPass));
+  if (getClipboard()?.writeText) {
+    getClipboard().writeText(cleanPass).catch(() => _fallbackCopyText(cleanPass));
   } else {
     _fallbackCopyText(cleanPass);
   }
@@ -478,8 +479,8 @@ Please guide me step by step:
     }
   }
 }`;
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(promptText).catch(() => _fallbackCopyText(promptText));
+  if (getClipboard()?.writeText) {
+    getClipboard().writeText(promptText).catch(() => _fallbackCopyText(promptText));
   } else {
     _fallbackCopyText(promptText);
   }
@@ -500,8 +501,8 @@ export function copyFirebaseSecurityRules(): void {
       }
     }
   }, null, 2);
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(rulesText).catch(() => _fallbackCopyText(rulesText));
+  if (getClipboard()?.writeText) {
+    getClipboard().writeText(rulesText).catch(() => _fallbackCopyText(rulesText));
   } else {
     _fallbackCopyText(rulesText);
   }
@@ -536,8 +537,8 @@ export function copySetupSyncCode(): void {
   const { tab, backend, inviteCode, syncCode } = getCloudDialog('setup');
   const code = (tab === 'guest' && backend.invite ? inviteCode : syncCode).trim();
   if (!code) return;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(code).catch(() => _fallbackCopyText(code));
+  if (getClipboard()?.writeText) {
+    getClipboard().writeText(code).catch(() => _fallbackCopyText(code));
   } else {
     _fallbackCopyText(code);
   }
@@ -556,8 +557,8 @@ export function copySyncCodeUI(): void {
     return;
   }
   const clean = String(syncCode).trim();
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(clean).catch(() => _fallbackCopyText(clean));
+  if (getClipboard()?.writeText) {
+    getClipboard().writeText(clean).catch(() => _fallbackCopyText(clean));
   } else {
     _fallbackCopyText(clean);
   }
@@ -576,8 +577,8 @@ export async function copyPassphraseUI(): Promise<void> {
     return;
   }
   const clean = typeof CryptoEngine?.cleanPassphrase === 'function' ? CryptoEngine.cleanPassphrase(pass) : String(pass).trim();
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(clean).catch(() => _fallbackCopyText(clean));
+  if (getClipboard()?.writeText) {
+    getClipboard().writeText(clean).catch(() => _fallbackCopyText(clean));
   } else {
     _fallbackCopyText(clean);
   }

@@ -1,4 +1,5 @@
 // Planning time to continue the work of an event.
+import { closeDialogWindow, hasDialogWindow } from '../../services/dialogWindows';
 import { parseTimeToMinutes as timeToMinutes } from '../../services/dateTime';
 import { addPlannerEvents, changePlannerEvent } from '../../store/domain/plannerDataStore';
 import { overlaysRepository } from '../../store/ui/overlaysRepository';
@@ -57,6 +58,10 @@ export async function _saveContinueWorkFollowUp(
 }
 
 export function openContinueWorkModal(sourceEventId: string): void {
+  if (hasDialogWindow('planner-continue')) {
+    void closeDialogWindow('planner-continue').then((isClosed) => { if (isClosed) openContinueWorkModal(sourceEventId); });
+    return;
+  }
   const sourceEvent = plannerEvents.find(e => e.id === sourceEventId);
   if (!sourceEvent) return;
 

@@ -1,4 +1,5 @@
 // The size of the text in the editor.
+import { editorDocument } from '../../services/noteSessions';
 import { getEditorPageElement, getLeftPaneElement, getMainEditorElement } from '../../store/noteEditorHostStore';
 import { setNoteEditorUI } from './shared';
 
@@ -24,7 +25,7 @@ export function applyEditorZoom(): void {
   // Set inline on documentElement, pane, textarea, and page wrapper to ensure inheritance
   const zoomStr = String(zoom);
   [
-    document.documentElement,
+    editorDocument().documentElement,
     getLeftPaneElement(),
     getMainEditorElement(),
     getEditorPageElement()

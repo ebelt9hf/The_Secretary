@@ -1,18 +1,19 @@
 // A right click beside a line of the text.
+import { editorDocument, editorWindow, listenInNoteDocuments } from '../../services/noteSessions';
 import { getContainerElement, getMainEditorElement, getSummaryEditorElement } from '../../store/noteEditorHostStore';
 import { isNoteEditorViewMode } from './shared';
 import { editorState } from './state';
 import { enterOverlayEditMode } from './viewMode';
 
 export function getCaretRangeFromPoint(x: number, y: number): Range | null {
-  if (document.caretRangeFromPoint) {
-    return document.caretRangeFromPoint(x, y);
+  if (editorDocument().caretRangeFromPoint) {
+    return editorDocument().caretRangeFromPoint(x, y);
   }
-  const docAny = document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null };
+  const docAny = editorDocument() as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null };
   if (docAny.caretPositionFromPoint) {
     const pos = docAny.caretPositionFromPoint(x, y);
     if (pos && pos.offsetNode) {
-      const range = document.createRange();
+      const range = editorDocument().createRange();
       range.setStart(pos.offsetNode, pos.offset);
       range.collapse(true);
       return range;
@@ -72,9 +73,9 @@ export function handleEditorRowRightClick(e: MouseEvent): void {
     e.preventDefault();
     targetEditor.focus();
     if (typeof editorState._lastFocusedEditor !== 'undefined') editorState._lastFocusedEditor = targetEditor;
-    const sel = window.getSelection();
+    const sel = editorWindow().getSelection();
     if (sel) {
-      const range = document.createRange();
+      const range = editorDocument().createRange();
       range.selectNodeContents(targetEditor);
       range.collapse(false);
       sel.removeAllRanges();
@@ -98,7 +99,7 @@ export function handleEditorRowRightClick(e: MouseEvent): void {
     e.preventDefault();
     targetEditor.focus();
     if (typeof editorState._lastFocusedEditor !== 'undefined') editorState._lastFocusedEditor = targetEditor;
-    const sel = window.getSelection();
+    const sel = editorWindow().getSelection();
     if (sel) {
       sel.removeAllRanges();
       sel.addRange(range);
@@ -106,4 +107,4 @@ export function handleEditorRowRightClick(e: MouseEvent): void {
   }
 }
 
-document.addEventListener('mousedown', handleEditorRowRightClick);
+listenInNoteDocuments('mousedown', handleEditorRowRightClick);

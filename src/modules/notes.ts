@@ -1,3 +1,4 @@
+import { withOpenNote } from '../services/noteWindows';
 import { chatText, mailHtml } from './noteEditor/shareText';
 import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import { bindLiveGlobals } from './liveGlobals';
@@ -1844,9 +1845,7 @@ async function ensureNoteStoragePaths(): Promise<boolean | undefined> {
 
     try {
       if (noteId && oldPath === getCanonicalNotePath(noteId)) {
-        if (currentNote?.path === oldPath) {
-          changeNote(currentNote, { id: noteId });
-        }
+        void withOpenNote({ path: oldPath }, () => changeNote(currentNote!, { id: noteId }));
         continue;
       }
 
@@ -1875,9 +1874,7 @@ async function ensureNoteStoragePaths(): Promise<boolean | undefined> {
       // note-id file if it already exists on disk.
       if (oldPath !== targetPath && targetExists) {
         changeNote(entry, { path: targetPath });
-        if (currentNote?.path === oldPath) {
-          changeNote(currentNote, { path: targetPath, id: noteId });
-        }
+        void withOpenNote({ path: oldPath }, () => changeNote(currentNote!, { path: targetPath, id: noteId }));
         changed = true;
         if (oldExists) {
           console.warn('Legacy note path still exists alongside canonical path', oldPath, '→', targetPath);
@@ -1892,12 +1889,10 @@ async function ensureNoteStoragePaths(): Promise<boolean | undefined> {
         await StorageAPI.writeNoteContent(targetPath, html);
         try { await StorageAPI.deleteNoteContent(oldPath); } catch (e) { console.warn('Could not delete old note path', oldPath, e); }
         changeNote(entry, { path: targetPath });
-        if (currentNote?.path === oldPath) {
-          changeNote(currentNote, { path: targetPath, id: noteId, originalHTML: html });
-        }
+        void withOpenNote({ path: oldPath }, () => changeNote(currentNote!, { path: targetPath, id: noteId, originalHTML: html! }));
         changed = true;
-      } else if (currentNote?.path === oldPath) {
-        changeNote(currentNote, { id: noteId });
+      } else {
+        void withOpenNote({ path: oldPath }, () => changeNote(currentNote!, { id: noteId }));
       }
     } catch (e) {
       console.warn('Could not normalize note storage path', oldPath, e);
@@ -1947,7 +1942,8 @@ async function updateNoteAtPath(
     summary: normalized.summary,
   });
 
-  if (currentNote?.path === path) {
+  await withOpenNote({ path }, () => {
+    if (!currentNote) return;
     setCurrentNote({
       ...currentNote,
       id: base.id || entry?.id || currentNote.id || '',
@@ -1966,7 +1962,7 @@ async function updateNoteAtPath(
       getOverlayPanelElement()?.classList.contains('overlay-view-mode')) {
       setOverlayViewMode(true);
     }
-  }
+  });
   broadcastSync({ type: 'NOTE_SAVED', noteId: base.id || entry?.id || '', path, modified: new Date().toISOString() });
   return true;
 }
@@ -3505,12 +3501,13 @@ async function migrateToManifest(): Promise<void> {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       doc.querySelectorAll('[data-todo-file]').forEach(el => el.removeAttribute('data-todo-file'));
       await StorageAPI.writeNoteContent(entry.path, '<!DOCTYPE html>\n' + doc.documentElement.outerHTML);
-      if (currentNote && currentNote.path === entry.path) {
+      await withOpenNote({ path: entry.path }, () => {
+        if (!currentNote) return;
         changeNote(currentNote, {
           originalHTML: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML,
           mainHTML: doc.querySelector('main')?.innerHTML || currentNote.mainHTML,
         });
-      }
+      });
     } catch (e) { console.warn('Migration: could not strip data-todo-file from', entry.path, e); }
   }
 

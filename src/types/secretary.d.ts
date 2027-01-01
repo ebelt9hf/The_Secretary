@@ -3863,6 +3863,7 @@ declare global {
     confirmExecuteTodoMerge?: () => void;
     requestCloseTodoOverlay?: () => void;
     closeTodoOverlay?: () => void;
+    askAndCloseTodoOverlay?: () => Promise<void>;
     saveTodoFromOverlay?: () => void;
     enableTodoModalTitleEdit?: () => void;
     finishTodoModalTitleEdit?: () => void;
@@ -3967,7 +3968,7 @@ declare global {
     __onSecretaryReactMounted?: (fn: () => void) => void;
     __secretaryEventBus?: typeof eventBus;
     /** The open React overlays that Escape closes, the topmost last. */
-    __secretaryEscapeStack?: Array<{ isOnTop: () => boolean }>;
+    __secretaryEscapeStack?: Array<{ isOnTop: () => boolean; getDocument?: () => Document; close?: () => void }>;
     selectAutocompleteItem?: (idx: number) => void;
     TutorialController?: {
       start?: () => void;

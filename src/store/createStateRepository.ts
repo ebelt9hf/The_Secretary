@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { perNote, useNoteSession, type NoteSession } from '../services/noteSessions';
 import type { StateRepository } from '../types/secretary';
 
 export interface ReactiveRepository<Values extends Record<string, any>>
@@ -11,11 +12,19 @@ export interface ReactiveRepository<Values extends Record<string, any>>
  * Creates a reactive key-value state repository backed by `useSyncExternalStore`.
  * When `withGlobals` is true, also defines configurable getters/setters on `globalThis`
  * so legacy bare/window global reads and writes stay synchronized with the store.
+ * Each open note has its own value for `perNoteKeys` (see noteSessions.ts).
  */
 export function createStateRepository<Values extends Record<string, any>>(
   values: Values,
-  { withGlobals = true }: { withGlobals?: boolean } = {},
+  { withGlobals = true, perNoteKeys = [] }: { withGlobals?: boolean; perNoteKeys?: ReadonlyArray<keyof Values> } = {},
 ): ReactiveRepository<Values> {
+  const ofNote = new Set<keyof Values>(perNoteKeys);
+  const initial = perNoteKeys.map((key) => [key, values[key]] as const);
+  const noteValues = perNote(
+    () => Object.fromEntries(initial.map(([key, value]) => [key, structuredClone(value)])) as Partial<Values>,
+  );
+  const valuesFor = (key: keyof Values, session?: NoteSession): Values =>
+    (ofNote.has(key) ? noteValues.get(session) : values) as Values;
   const listeners = new Set<() => void>();
   let version = 0;
 
@@ -31,11 +40,11 @@ export function createStateRepository<Values extends Record<string, any>>(
   }
 
   function get<K extends keyof Values>(key: K): Values[K] {
-    return values[key];
+    return valuesFor(key)[key];
   }
 
   function set<K extends keyof Values>(key: K, value: Values[K]): void {
-    values[key] = value;
+    valuesFor(key)[key] = value;
     touch();
   }
 
@@ -44,7 +53,7 @@ export function createStateRepository<Values extends Record<string, any>>(
 
   if (withGlobals) {
     for (const key of Object.keys(values)) {
-      getters[key] = () => values[key];
+      getters[key] = () => get(key as keyof Values);
       setters[key] = (value: unknown) => set(key as keyof Values, value as Values[keyof Values]);
     }
   }
@@ -57,7 +66,7 @@ export function createStateRepository<Values extends Record<string, any>>(
         continue;
       }
       if (desc && 'value' in desc && desc.value !== undefined) {
-        values[key as keyof Values] = desc.value;
+        valuesFor(key)[key as keyof Values] = desc.value;
       }
       Object.defineProperty(globalThis, key, {
         configurable: true,
@@ -80,11 +89,13 @@ export function createStateRepository<Values extends Record<string, any>>(
   const getVersion = (): number => version;
 
   const useValue = <K extends keyof Values>(key: K): Values[K] => {
+    const session = useNoteSession();
+    const read = (): Values[K] => valuesFor(key, session)[key];
     useSyncExternalStore<unknown>(subscribe, () => {
-      const value = get(key);
+      const value = read();
       return value !== null && typeof value === 'object' ? getVersion() : value;
     });
-    return get(key);
+    return read();
   };
 
   return {

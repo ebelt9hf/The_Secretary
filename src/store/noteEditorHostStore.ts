@@ -1,5 +1,6 @@
 import { flushSync } from 'react-dom';
-import { createExternalStore } from './createExternalStore';
+import { perNote } from '../services/noteSessions';
+import { createExternalStore, createNoteStore } from './createExternalStore';
 import { overlaysRepository } from './ui/overlaysRepository';
 import type {
   NestedNoteState,
@@ -36,21 +37,22 @@ const DEFAULT_IMAGE_STRIP: NoteImageStripState = {
 
 interface NoteEditorHostStoreState {
   host: NoteEditorHost;
-  hostContainers: Partial<Record<NoteEditorHost, HTMLElement | null>>;
   aiControls: NoteEditorAiControlsState;
   nestedNote: NestedNoteState;
   imageStrip: NoteImageStripState;
   selectedNoteCardPath: string | undefined;
 }
 
-const store = createExternalStore<NoteEditorHostStoreState>({
+const store = createNoteStore<NoteEditorHostStoreState>(() => ({
   host: 'overlay',
-  hostContainers: {},
   aiControls: { ...DEFAULT_AI_CONTROLS },
   nestedNote: { ...DEFAULT_NESTED_NOTE },
   imageStrip: { ...DEFAULT_IMAGE_STRIP },
   selectedNoteCardPath: undefined,
-});
+}));
+
+/** Where the daily review shows the editor of the main window. */
+const hostStore = createExternalStore<Partial<Record<NoteEditorHost, HTMLElement | null>>>({});
 
 export function getNoteEditorHost(): NoteEditorHost {
   return store.getState().host;
@@ -65,18 +67,12 @@ export function registerNoteEditorHostContainer(
   host: NoteEditorHost,
   element: HTMLElement | null,
 ): void {
-  const prev = store.getState().hostContainers;
-  if (prev[host] === element) return;
-  store.patchState({
-    hostContainers: {
-      ...prev,
-      [host]: element,
-    },
-  });
+  if (hostStore.getState()[host] === element) return;
+  hostStore.patchState({ [host]: element });
 }
 
 export function getNoteEditorHostContainer(host: NoteEditorHost): HTMLElement | null {
-  return store.getState().hostContainers[host] ?? null;
+  return hostStore.getState()[host] ?? null;
 }
 
 export function setNoteEditorAiControls(next: NoteEditorAiControlsState): void {
@@ -111,207 +107,216 @@ export function setNoteImageStripItems(items: NoteImageStripItem[]): void {
   });
 }
 
-let mainEditorElement: HTMLDivElement | null = null;
-let summaryEditorElement: HTMLDivElement | null = null;
-let titleInputElement: HTMLInputElement | null = null;
-let dateInputElement: HTMLInputElement | null = null;
-let leftPaneElement: HTMLDivElement | null = null;
-let editorPageElement: HTMLDivElement | null = null;
-let noteEditOverlayElement: HTMLElement | null = null;
-let nestedNoteOverlayElement: HTMLElement | null = null;
-let overlayPanelElement: HTMLElement | null = null;
-let overlayMainLayoutElement: HTMLDivElement | null = null;
-let noteEditContainerElement: HTMLDivElement | null = null;
-let inspectorPanelElement: HTMLDivElement | null = null;
-let inspectorResizeHandleElement: HTMLDivElement | null = null;
-let decisionPickerElement: HTMLDivElement | null = null;
-let workstreamChipSelectorElement: HTMLDivElement | null = null;
-let formatAaPopoverElement: HTMLDivElement | null = null;
-let formatAaButtonElement: HTMLButtonElement | null = null;
-let insertItemsPopoverElement: HTMLDivElement | null = null;
-let insertItemsButtonElement: HTMLButtonElement | null = null;
-let todoLinkButtonElement: HTMLButtonElement | null = null;
-let linkNoteButtonElement: HTMLButtonElement | null = null;
-let summaryAiButtonElement: HTMLButtonElement | null = null;
+
+interface EditorElements {
+  mainEditorElement: HTMLDivElement | null;
+  summaryEditorElement: HTMLDivElement | null;
+  titleInputElement: HTMLInputElement | null;
+  dateInputElement: HTMLInputElement | null;
+  leftPaneElement: HTMLDivElement | null;
+  editorPageElement: HTMLDivElement | null;
+  noteEditOverlayElement: HTMLElement | null;
+  nestedNoteOverlayElement: HTMLElement | null;
+  overlayPanelElement: HTMLElement | null;
+  overlayMainLayoutElement: HTMLDivElement | null;
+  noteEditContainerElement: HTMLDivElement | null;
+  inspectorPanelElement: HTMLDivElement | null;
+  inspectorResizeHandleElement: HTMLDivElement | null;
+  decisionPickerElement: HTMLDivElement | null;
+  workstreamChipSelectorElement: HTMLDivElement | null;
+  formatAaPopoverElement: HTMLDivElement | null;
+  formatAaButtonElement: HTMLButtonElement | null;
+  insertItemsPopoverElement: HTMLDivElement | null;
+  insertItemsButtonElement: HTMLButtonElement | null;
+  todoLinkButtonElement: HTMLButtonElement | null;
+  linkNoteButtonElement: HTMLButtonElement | null;
+  summaryAiButtonElement: HTMLButtonElement | null;
+}
+
+/** The elements of each open note's editor. */
+const noteElements = perNote<Partial<EditorElements>>(() => ({}));
 let recoveredNotesModalElement: HTMLElement | null = null;
 
-const containerElementRegistry = new Map<string, HTMLElement>();
+/** Elements by id: those of the page, such as of a dialog, and those of each editor. */
+const pageContainers = new Map<string, HTMLElement>();
+const noteContainers = perNote(() => new Map<string, HTMLElement>());
+
 const containerRefRegistrarCache = new Map<string, (el: HTMLElement | null) => void>();
 
 export function registerMainEditorElement(el: HTMLDivElement | null): void {
-  mainEditorElement = el;
+  noteElements.get().mainEditorElement = el;
 }
 
 export function getMainEditorElement(): HTMLDivElement | null {
-  return mainEditorElement;
+  return noteElements.get().mainEditorElement ?? null;
 }
 
 export function registerSummaryEditorElement(el: HTMLDivElement | null): void {
-  summaryEditorElement = el;
+  noteElements.get().summaryEditorElement = el;
 }
 
 export function getSummaryEditorElement(): HTMLDivElement | null {
-  return summaryEditorElement;
+  return noteElements.get().summaryEditorElement ?? null;
 }
 
 export function registerTitleInputElement(el: HTMLInputElement | null): void {
-  titleInputElement = el;
+  noteElements.get().titleInputElement = el;
 }
 
 export function getTitleInputElement(): HTMLInputElement | null {
-  return titleInputElement;
+  return noteElements.get().titleInputElement ?? null;
 }
 
 export function registerDateInputElement(el: HTMLInputElement | null): void {
-  dateInputElement = el;
+  noteElements.get().dateInputElement = el;
 }
 
 export function getDateInputElement(): HTMLInputElement | null {
-  return dateInputElement;
+  return noteElements.get().dateInputElement ?? null;
 }
 
 export function registerLeftPaneElement(el: HTMLDivElement | null): void {
-  leftPaneElement = el;
+  noteElements.get().leftPaneElement = el;
 }
 
 export function getLeftPaneElement(): HTMLDivElement | null {
-  return leftPaneElement;
+  return noteElements.get().leftPaneElement ?? null;
 }
 
 export function registerEditorPageElement(el: HTMLDivElement | null): void {
-  editorPageElement = el;
+  noteElements.get().editorPageElement = el;
 }
 
 export function getEditorPageElement(): HTMLDivElement | null {
-  return editorPageElement;
+  return noteElements.get().editorPageElement ?? null;
 }
 
 export function registerNoteEditOverlayElement(el: HTMLElement | null): void {
-  noteEditOverlayElement = el;
+  noteElements.get().noteEditOverlayElement = el;
 }
 
 export function getNoteEditOverlayElement(): HTMLElement | null {
-  return noteEditOverlayElement;
+  return noteElements.get().noteEditOverlayElement ?? null;
 }
 
 export function registerNestedNoteOverlayElement(el: HTMLElement | null): void {
-  nestedNoteOverlayElement = el;
+  noteElements.get().nestedNoteOverlayElement = el;
 }
 
 export function getNestedNoteOverlayElement(): HTMLElement | null {
-  return nestedNoteOverlayElement;
+  return noteElements.get().nestedNoteOverlayElement ?? null;
 }
 
 export function registerOverlayPanelElement(el: HTMLElement | null): void {
-  overlayPanelElement = el;
+  noteElements.get().overlayPanelElement = el;
 }
 
 export function getOverlayPanelElement(): HTMLElement | null {
-  return overlayPanelElement;
+  return noteElements.get().overlayPanelElement ?? null;
 }
 
 export function registerOverlayMainLayoutElement(el: HTMLDivElement | null): void {
-  overlayMainLayoutElement = el;
+  noteElements.get().overlayMainLayoutElement = el;
 }
 
 export function getOverlayMainLayoutElement(): HTMLDivElement | null {
-  return overlayMainLayoutElement;
+  return noteElements.get().overlayMainLayoutElement ?? null;
 }
 
 export function registerNoteEditContainerElement(el: HTMLDivElement | null): void {
-  noteEditContainerElement = el;
+  noteElements.get().noteEditContainerElement = el;
 }
 
 export function getNoteEditContainerElement(): HTMLDivElement | null {
-  return noteEditContainerElement;
+  return noteElements.get().noteEditContainerElement ?? null;
 }
 
 export function registerInspectorPanelElement(el: HTMLDivElement | null): void {
-  inspectorPanelElement = el;
+  noteElements.get().inspectorPanelElement = el;
 }
 
 export function getInspectorPanelElement(): HTMLDivElement | null {
-  return inspectorPanelElement;
+  return noteElements.get().inspectorPanelElement ?? null;
 }
 
 export function registerInspectorResizeHandleElement(el: HTMLDivElement | null): void {
-  inspectorResizeHandleElement = el;
+  noteElements.get().inspectorResizeHandleElement = el;
 }
 
 export function getInspectorResizeHandleElement(): HTMLDivElement | null {
-  return inspectorResizeHandleElement;
+  return noteElements.get().inspectorResizeHandleElement ?? null;
 }
 
 export function registerDecisionPickerElement(el: HTMLDivElement | null): void {
-  decisionPickerElement = el;
+  noteElements.get().decisionPickerElement = el;
 }
 
 export function getDecisionPickerElement(): HTMLDivElement | null {
-  return decisionPickerElement;
+  return noteElements.get().decisionPickerElement ?? null;
 }
 
 export function registerWorkstreamChipSelectorElement(el: HTMLDivElement | null): void {
-  workstreamChipSelectorElement = el;
+  noteElements.get().workstreamChipSelectorElement = el;
 }
 
 export function getWorkstreamChipSelectorElement(): HTMLDivElement | null {
-  return workstreamChipSelectorElement;
+  return noteElements.get().workstreamChipSelectorElement ?? null;
 }
 
 export function registerFormatAaPopoverElement(el: HTMLDivElement | null): void {
-  formatAaPopoverElement = el;
+  noteElements.get().formatAaPopoverElement = el;
 }
 
 export function getFormatAaPopoverElement(): HTMLDivElement | null {
-  return formatAaPopoverElement;
+  return noteElements.get().formatAaPopoverElement ?? null;
 }
 
 export function registerFormatAaButtonElement(el: HTMLButtonElement | null): void {
-  formatAaButtonElement = el;
+  noteElements.get().formatAaButtonElement = el;
 }
 
 export function getFormatAaButtonElement(): HTMLButtonElement | null {
-  return formatAaButtonElement;
+  return noteElements.get().formatAaButtonElement ?? null;
 }
 
 export function registerInsertItemsPopoverElement(el: HTMLDivElement | null): void {
-  insertItemsPopoverElement = el;
+  noteElements.get().insertItemsPopoverElement = el;
 }
 
 export function getInsertItemsPopoverElement(): HTMLDivElement | null {
-  return insertItemsPopoverElement;
+  return noteElements.get().insertItemsPopoverElement ?? null;
 }
 
 export function registerInsertItemsButtonElement(el: HTMLButtonElement | null): void {
-  insertItemsButtonElement = el;
+  noteElements.get().insertItemsButtonElement = el;
 }
 
 export function getInsertItemsButtonElement(): HTMLButtonElement | null {
-  return insertItemsButtonElement;
+  return noteElements.get().insertItemsButtonElement ?? null;
 }
 
 export function registerTodoLinkButtonElement(el: HTMLButtonElement | null): void {
-  todoLinkButtonElement = el;
+  noteElements.get().todoLinkButtonElement = el;
 }
 
 export function getTodoLinkButtonElement(): HTMLButtonElement | null {
-  return todoLinkButtonElement;
+  return noteElements.get().todoLinkButtonElement ?? null;
 }
 
 export function registerLinkNoteButtonElement(el: HTMLButtonElement | null): void {
-  linkNoteButtonElement = el;
+  noteElements.get().linkNoteButtonElement = el;
 }
 
 export function getLinkNoteButtonElement(): HTMLButtonElement | null {
-  return linkNoteButtonElement;
+  return noteElements.get().linkNoteButtonElement ?? null;
 }
 
 export function registerSummaryAiButtonElement(el: HTMLButtonElement | null): void {
-  summaryAiButtonElement = el;
+  noteElements.get().summaryAiButtonElement = el;
 }
 
 export function getSummaryAiButtonElement(): HTMLButtonElement | null {
-  return summaryAiButtonElement;
+  return noteElements.get().summaryAiButtonElement ?? null;
 }
 
 export function registerRecoveredNotesModalElement(el: HTMLElement | null): void {
@@ -324,16 +329,13 @@ export function getRecoveredNotesModalElement(): HTMLElement | null {
 
 export function registerContainerElement(id: string, el: HTMLElement | null): void {
   if (!id) return;
-  if (el) {
-    containerElementRegistry.set(id, el);
-  } else {
-    containerElementRegistry.delete(id);
-  }
+  if (el) pageContainers.set(id, el);
+  else pageContainers.delete(id);
 }
 
 export function getContainerElement(id: string): HTMLElement | null {
   if (!id) return null;
-  return containerElementRegistry.get(id) ?? null;
+  return noteContainers.get().get(id) ?? pageContainers.get(id) ?? null;
 }
 
 export function getContainerRefRegistrar(id: string): (el: HTMLElement | null) => void {
@@ -345,6 +347,21 @@ export function getContainerRefRegistrar(id: string): (el: HTMLElement | null) =
     containerRefRegistrarCache.set(id, fn);
   }
   return fn;
+}
+
+const noteContainerRefs = new Map<string, (el: HTMLElement | null) => void>();
+
+/** For an element of the editor itself. Use it with `useNoteBinder`. */
+export function getNoteContainerRefRegistrar(id: string): (el: HTMLElement | null) => void {
+  let register = noteContainerRefs.get(id);
+  if (!register) {
+    register = (el) => {
+      if (el) noteContainers.get().set(id, el);
+      else noteContainers.get().delete(id);
+    };
+    noteContainerRefs.set(id, register);
+  }
+  return register;
 }
 
 export function setSelectedNoteCardPath(path: string | undefined): void {
@@ -361,32 +378,12 @@ export function isNoteEditOverlayOpen(): boolean {
 }
 
 export function resetNoteEditorHostStore(): void {
-  mainEditorElement = null;
-  summaryEditorElement = null;
-  titleInputElement = null;
-  dateInputElement = null;
-  leftPaneElement = null;
-  editorPageElement = null;
-  noteEditOverlayElement = null;
-  nestedNoteOverlayElement = null;
-  overlayPanelElement = null;
-  overlayMainLayoutElement = null;
-  noteEditContainerElement = null;
-  inspectorPanelElement = null;
-  inspectorResizeHandleElement = null;
-  decisionPickerElement = null;
-  workstreamChipSelectorElement = null;
-  formatAaPopoverElement = null;
-  formatAaButtonElement = null;
-  insertItemsPopoverElement = null;
-  insertItemsButtonElement = null;
-  todoLinkButtonElement = null;
-  linkNoteButtonElement = null;
-  summaryAiButtonElement = null;
-  recoveredNotesModalElement = null;
+  noteElements.set({});
+  noteContainers.get().clear();
+  pageContainers.clear();
+  hostStore.setState({});
   store.setState({
     host: 'overlay',
-    hostContainers: {},
     aiControls: { ...DEFAULT_AI_CONTROLS },
     nestedNote: { ...DEFAULT_NESTED_NOTE },
     imageStrip: { ...DEFAULT_IMAGE_STRIP },
@@ -397,7 +394,7 @@ export function resetNoteEditorHostStore(): void {
 export const useNoteEditorHost = (): NoteEditorHost => store.useSelector((s) => s.host);
 
 export const useNoteEditorHostContainer = (host: NoteEditorHost): HTMLElement | null =>
-  store.useSelector((s) => s.hostContainers[host] ?? null);
+  hostStore.useSelector((s) => s[host] ?? null);
 
 export const useNoteEditorAiControls = (): NoteEditorAiControlsState =>
   store.useSelector((s) => s.aiControls);

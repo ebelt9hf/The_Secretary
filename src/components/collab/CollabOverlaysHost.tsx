@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
+import { DialogHost } from '../ui/DialogHost';
 import { useI18n } from '../../bridge/useI18n';
 import type {
   CollabContextMenuState,
@@ -505,30 +506,36 @@ export function CollabOverlaysHost(): React.ReactElement | null {
         />
       )}
       {associateNoteModal && (
-        <AssociateNoteModal
-          key={associateNoteModal.topicName}
-          modal={associateNoteModal}
-          onClose={() => withFlush(() => closeAssociateNoteModalStore())}
-        />
+        <DialogHost key={associateNoteModal.topicName} id="associate-note">
+          <AssociateNoteModal
+            modal={associateNoteModal}
+            onClose={() => withFlush(() => closeAssociateNoteModalStore())}
+          />
+        </DialogHost>
       )}
       {scratchpadModal && (
-        <WorkstreamScratchpadModal
-          key={scratchpadModal.topicName}
-          modal={scratchpadModal}
-          onClose={() => withFlush(() => closeWorkstreamScratchpadModalStore())}
-        />
+        <DialogHost key={scratchpadModal.topicName} id="workstream-scratchpad">
+          <WorkstreamScratchpadModal
+            modal={scratchpadModal}
+            onClose={() => withFlush(() => closeWorkstreamScratchpadModalStore())}
+          />
+        </DialogHost>
       )}
       {createWorkstreamModal && (
-        <CreateWorkstreamModal
-          modal={createWorkstreamModal}
-          onClose={() => withFlush(() => closeCreateWorkstreamModalStore())}
-        />
+        <DialogHost id="create-workstream">
+          <CreateWorkstreamModal
+            modal={createWorkstreamModal}
+            onClose={() => withFlush(() => closeCreateWorkstreamModalStore())}
+          />
+        </DialogHost>
       )}
       {assignTagGroupModal && (
-        <AssignTagGroupModal
-          modal={assignTagGroupModal}
-          onClose={() => withFlush(() => closeAssignTagGroupModalStore())}
-        />
+        <DialogHost id="assign-tag-group">
+          <AssignTagGroupModal
+            modal={assignTagGroupModal}
+            onClose={() => withFlush(() => closeAssignTagGroupModalStore())}
+          />
+        </DialogHost>
       )}
       {workstreamSynthesisModal && (
         <WorkstreamSynthesisModal

@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { getActiveWindow } from '../services/dialogWindows';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
 import { CheckIcon, CloseIcon, InfoCircleIcon } from './ui/Icons';
@@ -18,26 +19,27 @@ export function InlineCorrectionMenu(): React.ReactElement | null {
   const state = useInlineCorrectionMenuState();
   const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const doc = useMemo(() => (state.visible ? getActiveWindow().document : document), [state.visible]);
 
   useEffect(() => {
     if (!state.visible || typeof document === 'undefined') return undefined;
 
     const handleDocClick = (event: MouseEvent): void => {
-      if (menuRef.current && event.target instanceof Node && !menuRef.current.contains(event.target)) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node | null)) {
         closeInlineCorrectionMenu();
       }
     };
 
     const timer = window.setTimeout(() => {
-      document.addEventListener('click', handleDocClick);
+      doc.addEventListener('click', handleDocClick);
     }, 0);
 
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener('click', handleDocClick);
+      doc.removeEventListener('click', handleDocClick);
     };
-  }, [state.visible]);
-  useEscapeToClose(closeInlineCorrectionMenu, state.visible);
+  }, [state.visible, doc]);
+  useEscapeToClose(closeInlineCorrectionMenu, state.visible, () => doc);
 
   if (!state.visible || typeof document === 'undefined' || !document.body) {
     return null;
@@ -90,6 +92,6 @@ export function InlineCorrectionMenu(): React.ReactElement | null {
         </div>
       </div>
     </div>,
-    document.body,
+    doc.body,
   );
 }

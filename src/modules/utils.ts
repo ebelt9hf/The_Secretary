@@ -2,6 +2,8 @@
  * Core Application Utilities, Sanitization, Dates, Tags, Dialogs & Toast Helpers.
  * Replaces legacy `js/app-utils.js`.
  */
+import { isInNoteWindow } from '../services/noteSessions';
+import { withOpenNote } from '../services/noteWindows';
 import { eventsOfTodo } from '../store/domain/plannerLinkIndex';
 import { showToast, showToastAction } from "../store/toastStore";
 import { appLocale, formatDayLabel, toLocalDateStr } from "../services/dateTime";
@@ -215,7 +217,7 @@ declare const notePreviewCache: Record<string, unknown> | undefined;
 declare const notifyLoadingDependency: ((dep: string) => void) | undefined;
 declare function openLaneFocus(lane: string): void;
 declare function openNoteOverlay(path: string, ...args: unknown[]): Promise<void>;
-declare const openTodoOverlay: ((file: string) => void) | undefined;
+declare const openTodoOverlay: ((file: string, options?: { isRefresh?: boolean }) => void) | undefined;
 declare const perfTelemetry: Record<string, Record<string, number>> | undefined;
 declare const plannerEvents: UtilsPlannerEventRecord[];
 declare const populateTagEditor: ((id: string, tags: readonly string[], type: string) => void) | undefined;
@@ -561,7 +563,7 @@ export function refreshTodoViews(): void {
     Boolean(overlay && overlay.style.display !== 'none');
   if (isOverlayOpen && typeof _todoOverlayFile !== 'undefined' && _todoOverlayFile) {
     if (typeof openTodoOverlay === 'function') {
-      openTodoOverlay(_todoOverlayFile);
+      openTodoOverlay(_todoOverlayFile, { isRefresh: true });
     }
   }
 }
@@ -1637,17 +1639,21 @@ export function showAlertDialog(message: string, options: SystemDialogOptions = 
 
 export function _serializeDialogFieldValue(fieldEl: Element | null | undefined): string {
   if (!fieldEl) return '';
-  if (fieldEl instanceof HTMLSelectElement) {
-    if (fieldEl.multiple) return JSON.stringify(Array.from(fieldEl.selectedOptions).map((o) => o.value));
-    return String(fieldEl.value || '');
+  // Not `instanceof`: a field in a dialog's own window has other classes
+  const tag = fieldEl.tagName;
+  if (tag === 'SELECT') {
+    const select = fieldEl as HTMLSelectElement;
+    if (select.multiple) return JSON.stringify(Array.from(select.selectedOptions).map((o) => o.value));
+    return String(select.value || '');
   }
-  if (fieldEl instanceof HTMLTextAreaElement) return String(fieldEl.value || '');
-  if (fieldEl instanceof HTMLInputElement) {
-    const type = String(fieldEl.type || 'text').toLowerCase();
-    if (type === 'checkbox' || type === 'radio') return fieldEl.checked ? '1' : '0';
-    return String(fieldEl.value || '');
+  if (tag === 'TEXTAREA') return String((fieldEl as HTMLTextAreaElement).value || '');
+  if (tag === 'INPUT') {
+    const input = fieldEl as HTMLInputElement;
+    const type = String(input.type || 'text').toLowerCase();
+    if (type === 'checkbox' || type === 'radio') return input.checked ? '1' : '0';
+    return String(input.value || '');
   }
-  if (fieldEl instanceof HTMLElement && fieldEl.isContentEditable) return String(fieldEl.textContent || '');
+  if ((fieldEl as HTMLElement).isContentEditable) return String(fieldEl.textContent || '');
   const val = (fieldEl as { value?: unknown }).value;
   return String(val || fieldEl.textContent || '');
 }
@@ -1697,7 +1703,7 @@ export function showUnsavedChangesDialog(options: SystemDialogOptions = {}): Pro
 
 // ═══ Hash-based Routing (SPA State Sync) ═══
 export function updateUrlHash(): void {
-  if (_isApplyingHash) return;
+  if (_isApplyingHash || isInNoteWindow()) return;
   if (_isFocusedMode && currentNote && currentNote.id) {
     const newHash = `#note=${encodeURIComponent(currentNote.id)}`;
     if (location.hash !== newHash) {
@@ -2822,13 +2828,11 @@ export async function syncTagsBetweenBlocAndNote(
   }
 
   // If currentNote in overlay is this note, update currentNote directly
-  if (typeof currentNote !== 'undefined' && currentNote && (currentNote.id === note.id || (note.path && currentNote.path === note.path))) {
-    changeNote(currentNote, {
-      group_tags: [...mergedGroups],
-      major_topic_tags: [...mergedMajors],
-      topic_tags: [...mergedTopics],
-    });
-  }
+  void withOpenNote(note, () => changeNote(currentNote!, {
+    group_tags: [...mergedGroups],
+    major_topic_tags: [...mergedMajors],
+    topic_tags: [...mergedTopics],
+  }));
 
   if (noteChanged && note.path) {
     try {
@@ -2841,9 +2845,7 @@ export async function syncTagsBetweenBlocAndNote(
             topic_tags: mergedTopics
           });
           await StorageAPI.writeNoteContent(note.path, updatedHTML);
-          if (typeof currentNote !== 'undefined' && currentNote && currentNote.path === note.path) {
-            changeNote(currentNote, { originalHTML: updatedHTML });
-          }
+          await withOpenNote({ path: note.path }, () => changeNote(currentNote!, { originalHTML: updatedHTML }));
         }
       }
       if (typeof upsertManifest === 'function') upsertManifest(note);

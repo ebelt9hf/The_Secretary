@@ -1,4 +1,5 @@
 // The keyboard shortcuts of the editor.
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 import { breakLineAfterMarker } from './noteMarkers';
 import { hasContent } from './selectedText';
@@ -46,7 +47,7 @@ export function handleEditorKeydown(e: KeyboardEvent): void {
   // Enter -> continue lists
   if (key === 'Enter') {
     if (isRich) {
-      const selection = window.getSelection();
+      const selection = editorWindow().getSelection();
       if (selection && selection.rangeCount > 0) {
         const range = selection.getRangeAt(0);
         const node = range.commonAncestorContainer.nodeType === Node.TEXT_NODE
@@ -67,12 +68,12 @@ export function handleEditorKeydown(e: KeyboardEvent): void {
         if (mention) {
           e.preventDefault();
           const br = document.createElement('br');
-          const rangeAfter = document.createRange();
+          const rangeAfter = editorDocument().createRange();
           rangeAfter.setStartAfter(mention);
           rangeAfter.collapse(true);
           rangeAfter.insertNode(br);
           
-          const newRange = document.createRange();
+          const newRange = editorDocument().createRange();
           newRange.setStartAfter(br);
           newRange.collapse(true);
           selection.removeAllRanges();
@@ -120,7 +121,7 @@ export function handleEditorKeydown(e: KeyboardEvent): void {
           pBlock.parentNode?.insertBefore(nextBlock, pBlock.nextSibling);
           
           // Place caret at start of nextBlock
-          const newRange = document.createRange();
+          const newRange = editorDocument().createRange();
           newRange.selectNodeContents(nextBlock);
           newRange.collapse(true);
           selection.removeAllRanges();
@@ -141,7 +142,7 @@ export function handleEditorKeydown(e: KeyboardEvent): void {
             p.innerHTML = '<br>';
             blockquote.parentNode?.replaceChild(p, blockquote);
             
-            const newRange = document.createRange();
+            const newRange = editorDocument().createRange();
             newRange.selectNodeContents(p);
             newRange.collapse(true);
             selection.removeAllRanges();
@@ -182,7 +183,7 @@ export function handleEditorKeydown(e: KeyboardEvent): void {
           }
           
           // Place caret at start of nextBlock
-          const newRange = document.createRange();
+          const newRange = editorDocument().createRange();
           newRange.selectNodeContents(nextBlock);
           newRange.collapse(true);
           selection.removeAllRanges();
@@ -285,8 +286,8 @@ export function handleRichEditorKeydown(e: KeyboardEvent): void {
       e.stopPropagation();
       const wrapper = target.closest('.note-todo, .note-decision-wrapper');
       if (wrapper) {
-        const range = document.createRange();
-        const selection = window.getSelection();
+        const range = editorDocument().createRange();
+        const selection = editorWindow().getSelection();
         range.setStartBefore(wrapper);
         range.collapse(true);
         if (selection) {
