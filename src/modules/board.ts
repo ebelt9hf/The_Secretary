@@ -466,7 +466,8 @@ async function createNewNoteFromNote(path: string): Promise<void> {
     const parsed = parseNoteHTML(html);
     const grp = parsed.group_tags && parsed.group_tags[0] ? parsed.group_tags[0] : null;
     const maj = parsed.major_topic_tags && parsed.major_topic_tags[0] ? parsed.major_topic_tags[0] : null;
-    await openNoteOverlay(null, grp, maj);
+    // The tags and title below go into the editor of this window
+    await openNoteOverlay(null, grp, maj, false, null, { sameWindow: true });
     // populate topic + extra tags
     try { populateTagEditor('editor-topic', parsed.topic_tags || [], 'topic'); } catch(e) {}
     try { populateTagEditor('editor-extra', parsed.extra_tags || [], 'extra'); } catch(e) {}

@@ -1,4 +1,5 @@
 import { isAssociatedNote } from '../services/associatedNotes';
+import { withNoteWindow } from '../services/noteWindowReservation';
 import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import type React from 'react';
 import {
@@ -6608,7 +6609,9 @@ ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
     bridge.closeMeetingPrepBriefingModal();
   };
 
-  const onInjectPrepNote = async () => {
+  const onInjectPrepNote = () => withNoteWindow(createPrepNote);
+
+  const createPrepNote = async () => {
     const b = rawBriefing;
     if (!b) return;
     const prepNoteHtml = `<h1>Prep: ${escH(meetingEvent.title || t('team.meetingLabel'))}</h1>

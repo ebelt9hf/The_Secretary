@@ -1,5 +1,6 @@
 // Creates a new note.
 import { changePlannerEvent } from '../../store/domain/plannerDataStore';
+import { withNoteWindow } from '../../services/noteWindowReservation';
 import { closeAppModal } from '../../store/modalStore';
 import { getContainerElement } from '../../store/noteEditorHostStore';
 import type { UiValues } from '../../types/secretary';
@@ -48,8 +49,10 @@ export function showMdTab(_tab?: string): void {}
 
 export async function showNewNote(): Promise<void> {
   // Changing the tab closes the open note, so it comes first
-  if (activeTab !== 'notes') await switchTab('notes');
-  await openNoteOverlay(null);
+  await withNoteWindow(async () => {
+    if (activeTab !== 'notes') await switchTab('notes');
+    await openNoteOverlay(null);
+  });
 }
 
 export async function createNewNote(): Promise<void> {
@@ -71,6 +74,10 @@ export async function createNewNote(): Promise<void> {
 
   if (!title) { toast(t('common.titleRequired'), true); return; }
   if (!date)  { toast(t('common.dateRequired'),  true); return; }
+  await withNoteWindow(() => saveNewNote({ title, date, group, major, topic, md }));
+}
+
+async function saveNewNote({ title, date, group, major, topic, md }: Record<'title' | 'date' | 'group' | 'major' | 'topic' | 'md', string>): Promise<void> {
 
   // Convert markdown → HTML for storage
   let mainHTML = md ? mdToPreviewHTML(md) : '<p></p>';
