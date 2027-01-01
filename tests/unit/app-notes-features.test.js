@@ -362,9 +362,16 @@ describe('Notes Tab Enhancements (Infinite Scroll, Today Button, OOO Exclusion, 
       expect(isDailySummaryNote({ title: 'Regular Engineering Meeting' })).toBe(false);
     });
 
-    it('formats map day label as "Day - Mon Num" (e.g. Tue - Sep 1)', () => {
-      const label = formatMapDayLabel('2026-09-01');
-      expect(label).toBe('Tue - Sep 1');
+    it('formats map day label as "Day - Mon Num" (e.g. Tue - Sep 1), with the year if it is another one', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date(2026, 8, 15));
+        expect(formatMapDayLabel('2026-09-01')).toBe('Tue - Sep 1');
+        vi.setSystemTime(new Date(2027, 0, 1));
+        expect(formatMapDayLabel('2026-09-01')).toBe('Tue - Sep 1, 2026');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('renders daily summary badge right in the day indicator and excludes it from the card grid below', () => {
