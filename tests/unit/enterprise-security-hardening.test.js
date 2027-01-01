@@ -22,7 +22,6 @@ describe('Enterprise Security Hardening Audit', () => {
       expect(content).toContain('css/vendor/katex.min.css');
       expect(content).toContain('js/vendor/katex.min.js');
       expect(content).toContain('js/vendor/katex-auto-render.min.js');
-      expect(content).toContain('js/vendor/marked.min.js');
 
       // Validates presence of Content-Security-Policy meta tag
       expect(content).toMatch(/<meta\s+http-equiv=["']Content-Security-Policy["']/i);

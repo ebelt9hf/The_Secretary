@@ -1,3 +1,4 @@
+import { marked } from 'marked';
 import type { TurndownServiceInstance } from '../types/secretary';
 
 /**
@@ -6,6 +7,8 @@ import type { TurndownServiceInstance } from '../types/secretary';
  */
 export function initMarkdownService(): TurndownServiceInstance | null {
   if (typeof window === 'undefined') return null;
+  // Part of the app, not a file of its own: if that did not load, notes were created with raw `#` signs
+  window.marked ??= marked;
 
   try {
     if (typeof window.marked?.setOptions === 'function') {

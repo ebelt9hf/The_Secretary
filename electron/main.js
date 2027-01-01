@@ -1478,7 +1478,8 @@ app.whenReady().then(() => {
       (/^(about:blank)?$/.test(webContents.getURL()) && isAppUrl(webContents.mainFrame?.origin, isDev))
     );
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      callback(isAppPage(webContents) && allowed.includes(permission));
+      if (isAppPage(webContents) && allowed.includes(permission)) return callback(true);
+      callback(false);
     });
     session.defaultSession.setPermissionCheckHandler((webContents, permission) =>
       isAppPage(webContents) && allowed.includes(permission));
