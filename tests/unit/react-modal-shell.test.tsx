@@ -130,7 +130,7 @@ describe('Modal shell', () => {
     );
     const host = document.getElementById('shell-overlay') as HTMLElement;
     expect(host).not.toBeNull();
-    expect(host.parentElement).toBe(document.body);
+    expect(host.closest('body > .dialog-host')).not.toBeNull();
     expect(host.classList.contains('modal-overlay')).toBe(true);
     const panel = host.querySelector('.modal') as HTMLElement;
     expect(panel).not.toBeNull();

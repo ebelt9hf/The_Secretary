@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../bridge/useI18n';
 import { useCollabOverlaysState } from '../../store/collabOverlaysStore';
 import { DocIcon, UserIcon } from '../ui/Icons';
+import { DialogWindowButton } from '../ui/DialogHost';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 import { SecondManagerField, SecondManagerPeople } from './SecondManager';
 
@@ -38,9 +39,10 @@ export function CollabDetailsContent(): React.ReactElement | null {
         setMenuOpen(false);
       }
     };
-    document.addEventListener('click', onDocClick);
+    const doc = actionsMenuRef.current?.ownerDocument ?? document;
+    doc.addEventListener('click', onDocClick);
     return () => {
-      document.removeEventListener('click', onDocClick);
+      doc.removeEventListener('click', onDocClick);
     };
   }, [menuOpen]);
   useEscapeToClose(() => setMenuOpen(false), menuOpen);
@@ -253,6 +255,7 @@ export function CollabDetailsContent(): React.ReactElement | null {
               </div>
             )}
           </div>
+          <DialogWindowButton />
         </div>
       </div>
 

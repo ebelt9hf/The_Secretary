@@ -186,13 +186,13 @@ describe('TodoEditOverlay & TodoMatrixPickerModal React Modules', () => {
     const todoBackdrop = document.getElementById('todo-edit-overlay') as HTMLDivElement;
     const matrixBackdrop = document.getElementById('todo-matrix-picker-overlay') as HTMLDivElement;
 
-    expect(todoBackdrop.parentElement).toBe(document.body);
+    expect(todoBackdrop.closest('body > .dialog-host')).not.toBeNull();
     expect(todoBackdrop.getAttribute('role')).toBe('dialog');
     expect(todoBackdrop.getAttribute('aria-modal')).toBe('true');
     expect(todoBackdrop.getAttribute('aria-labelledby')).toBe('todo-edit-title');
     expect(todoBackdrop.style.display).toBe('none');
 
-    expect(matrixBackdrop.parentElement).toBe(document.body);
+    expect(matrixBackdrop.closest('body > .dialog-host')).not.toBeNull();
     expect(matrixBackdrop.getAttribute('role')).toBe('dialog');
     expect(matrixBackdrop.getAttribute('aria-modal')).toBe('true');
     expect(matrixBackdrop.getAttribute('aria-labelledby')).toBe('todo-matrix-picker-title');

@@ -231,8 +231,9 @@ function DecisionNoteLinks(): React.ReactElement {
     const onDocClick = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setListOpen(false);
     };
-    document.addEventListener('click', onDocClick);
-    return () => document.removeEventListener('click', onDocClick);
+    const doc = wrapRef.current?.ownerDocument ?? document;
+    doc.addEventListener('click', onDocClick);
+    return () => doc.removeEventListener('click', onDocClick);
   }, [isListOpen]);
 
   const candidates: DecisionNoteLink[] = isListOpen && modal ? modal.searchNotes(query) : [];
@@ -756,6 +757,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* New Note Modal */}
       <Modal
         slotId="modal-new-note"
+        windowButton="corner"
         overlayRef={newNoteModalRef}
         dataAttrs={{ 'data-react-modal': 'true' }}
       >
@@ -884,6 +886,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* Label Manager Modal */}
       <Modal
         slotId="modal-label-manager"
+        windowButton="corner"
         className="label-manager-modal"
         dataAttrs={{ 'data-react-modal': 'true' }}
       >
@@ -896,6 +899,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* New Todo Modal */}
       <Modal
         slotId="modal-new-todo"
+        windowButton="corner"
         overlayRef={newTodoModalRef}
         dataAttrs={{ 'data-react-modal': 'true' }}
       >
@@ -1071,6 +1075,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* Collaborator Details Modal */}
       <Modal
         slotId="modal-collab-details"
+        windowButton="header"
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{ width: 'min(980px, 98vw)', maxWidth: '98vw', maxHeight: '94vh' }}
       >
@@ -1097,6 +1102,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* Decision Edit Modal */}
       <Modal
         slotId="modal-edit-decision"
+        windowButton="corner"
         overlayRef={decisionModalRef}
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{ width: 'min(640px, 98vw)', maxWidth: '98vw', maxHeight: '94vh' }}
@@ -1274,6 +1280,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* Export Decisions Modal */}
       <Modal
         slotId="modal-export-decisions"
+        windowButton="corner"
         overlayRole="dialog"
         overlayAriaLabelledBy="export-dialog-title"
         dataAttrs={{ 'data-react-modal': 'true' }}
@@ -1489,6 +1496,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* Note Template Picker Modal */}
       <Modal
         slotId="modal-template-picker"
+        windowButton="header"
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{ maxWidth: '720px', width: '92%', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}
       >
@@ -1601,6 +1609,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* Note Share / Export Modal */}
       <Modal
         slotId="modal-note-share"
+        windowButton="header"
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{
             maxWidth: '650px',
@@ -1711,6 +1720,7 @@ export function WorkspaceModals(): React.ReactElement {
       {/* Note Version History Modal */}
       <Modal
         slotId="modal-note-history"
+        windowButton="header"
         dataAttrs={{ 'data-react-modal': 'true' }}
         style={{
             maxWidth: '700px',

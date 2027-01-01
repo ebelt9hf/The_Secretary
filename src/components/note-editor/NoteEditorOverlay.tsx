@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import { useNoteBinder } from '../../services/noteSessions';
 import { createPortal, flushSync } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
 import { CalendarIcon } from '../ui/Icons';
@@ -41,6 +42,7 @@ interface NoteEditorContentProps {
 }
 
 function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactElement {
+  const bind = useNoteBinder();
   const { t } = useI18n();
   const nestedNote = useNestedNoteState();
   const nestedBodyRef = useRef<HTMLDivElement | null>(null);
@@ -50,9 +52,11 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
   const isPanelFaded = noteEditorRepository.useValue('isPanelFaded');
 
   useLayoutEffect(() => {
-    window.bindNoteEditorDomEvents?.();
-    window._setupEditorToolbarFocusListeners?.();
-  }, []);
+    bind(() => {
+      window.bindNoteEditorDomEvents?.();
+      window._setupEditorToolbarFocusListeners?.();
+    })();
+  }, [bind]);
 
   useEffect(() => {
     if (!nestedNote.visible || nestedNote.loading || nestedNote.error || !nestedBodyRef.current) return;
@@ -94,15 +98,15 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
 
   return (
     <OverlayPanel
-      panelRef={registerOverlayPanelElement}
+      panelRef={bind(registerOverlayPanelElement)}
       className={panelClassName || undefined}
       dataAttrs={{ 'data-react-note-editor': 'true' }}
       style={embeddedPanelStyle || fadedStyle ? { ...embeddedPanelStyle, ...fadedStyle } : undefined}
     >
       <NoteEditorHeader />
-      <div ref={registerOverlayMainLayoutElement} className="overlay-main-layout" style={embeddedMainLayoutStyle}>
+      <div ref={bind(registerOverlayMainLayoutElement)} className="overlay-main-layout" style={embeddedMainLayoutStyle}>
         <div
-          ref={registerNoteEditContainerElement}
+          ref={bind(registerNoteEditContainerElement)}
           id="note-edit"
           className={isExternalLocked ? 'dr-note-locked-external' : undefined}
           style={{
@@ -121,7 +125,7 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
 
         {/* Nested note overlay that slides in over the editor */}
         <div
-          ref={registerNestedNoteOverlayElement}
+          ref={bind(registerNestedNoteOverlayElement)}
           id="nested-note-overlay"
           className={`nested-note-overlay${nestedNote.visible ? ' active' : ''}`}
           style={{ display: nestedNote.visible ? 'flex' : 'none' }}
@@ -233,7 +237,8 @@ function NoteEditorContent({ isEmbedded }: NoteEditorContentProps): React.ReactE
  * and Daily Review embedded containers (`#dr-note-review-editor-container`,
  * `#dr-step5-editor-container`) without breaking React event delegation.
  */
-export function NoteEditorOverlay(): React.ReactElement {
+export function NoteEditorOverlay({ hostElement }: { hostElement?: HTMLElement } = {}): React.ReactElement {
+  const bind = useNoteBinder();
   const host = useNoteEditorHost();
   const isOpen = overlaysRepository.useValue('noteEdit');
   const zIndex = noteEditorRepository.useValue('overlayZIndex');
@@ -246,7 +251,7 @@ export function NoteEditorOverlay(): React.ReactElement {
       {typeof document !== 'undefined' && document.body
         ? createPortal(
             <div
-              ref={registerNoteEditOverlayElement}
+              ref={bind(registerNoteEditOverlayElement)}
               id="note-edit-overlay"
               className={isOpen ? 'note-edit-overlay active' : 'note-edit-overlay'}
               style={{ ...NOTE_OVERLAY_BASE_STYLE, display: isOpen ? 'flex' : 'none', zIndex: zIndex || 1000 }}
@@ -257,7 +262,7 @@ export function NoteEditorOverlay(): React.ReactElement {
             >
               {host === 'overlay' ? content : null}
             </div>,
-            document.body,
+            hostElement ?? document.body,
           )
         : null}
       {host !== 'overlay' && embeddedTarget ? createPortal(content, embeddedTarget) : null}

@@ -102,7 +102,7 @@ export function QuickStashModal(): React.ReactElement {
   };
 
   return (
-    <Modal slotId="modal-quick-stash" isOpen={isOpen} onClose={handleClose} size="md">
+    <Modal slotId="modal-quick-stash" windowButton="header" isOpen={isOpen} onClose={handleClose} size="md">
       <ModalHeader
         plainIcon
         alignCenter

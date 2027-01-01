@@ -1,6 +1,7 @@
 // Undo and redo in the note. The browser only knows its own changes and loses text when lists, pictures or
 // other parts were changed by the app, so the editor remembers its states itself.
 
+import { editorDocument, editorWindow, listenInNoteDocuments } from '../../services/noteSessions';
 import { restoreLoadedImages, watchNoteImages, withoutLoadedImages } from './imagesWhileScrolling';
 
 interface SavedPoint {
@@ -42,7 +43,7 @@ function savePoint(editorEl: HTMLElement, node: Node | null, offset: number): Sa
 }
 
 function readState(editorEl: HTMLElement): SavedState {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   return {
     html: withoutLoadedImages(editorEl.innerHTML),
     from: savePoint(editorEl, selection?.anchorNode || null, selection?.anchorOffset || 0),
@@ -82,7 +83,7 @@ function writeState(editorEl: HTMLElement, state: SavedState): void {
   if (!state.from || !state.to) return;
   const from = findPoint(editorEl, state.from);
   const to = findPoint(editorEl, state.to);
-  window.getSelection()?.setBaseAndExtent(from[0], from[1], to[0], to[1]);
+  editorWindow().getSelection()?.setBaseAndExtent(from[0], from[1], to[0], to[1]);
   (from[0].nodeType === Node.TEXT_NODE ? from[0].parentElement : (from[0] as Element))?.scrollIntoView?.({ block: 'nearest' });
 }
 
@@ -184,6 +185,6 @@ export function attachUndo(editorEl: HTMLElement): void {
 }
 
 // A click on a button of the toolbar or elsewhere in the text ends what was typed before it
-document.addEventListener('mousedown', () => {
-  document.querySelectorAll<HTMLElement>('#edit-textarea, #edit-summary').forEach(saveUndoState);
+listenInNoteDocuments('mousedown', () => {
+  editorDocument().querySelectorAll<HTMLElement>('#edit-textarea, #edit-summary').forEach(saveUndoState);
 }, true);

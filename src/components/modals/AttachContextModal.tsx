@@ -149,6 +149,7 @@ export function AttachContextModal(): React.ReactElement {
   return (
     <Modal
       slotId="modal-attach-context"
+      windowButton="header"
       isOpen={state.isOpen}
       onClose={handleClose}
       dataAttrs={{ 'data-react-modal': 'true' }}

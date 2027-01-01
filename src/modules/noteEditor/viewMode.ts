@@ -1,4 +1,5 @@
 // Reading and editing: switching between the two.
+import { isInNoteWindow } from '../../services/noteSessions';
 import { getMainEditorElement, getSummaryEditorElement, getTitleInputElement } from '../../store/noteEditorHostStore';
 import { saveCurrentNote } from './autosave';
 import { toggleDecision } from './decisions';
@@ -30,7 +31,7 @@ export function setOverlayViewMode(isView: boolean): void {
   }
 
   setNoteEditorUI('isDeleteVisible', !!currentNote?.path);
-  setNoteEditorUI('isNewWindowVisible', !!(currentNote?.id && !_isFocusedMode));
+  setNoteEditorUI('isNewWindowVisible', !!(currentNote?.id && !_isFocusedMode && !isInNoteWindow()));
   if (typeof updateLLMToolbarVisibility === 'function') updateLLMToolbarVisibility();
 
   // Apply metadata collapse/view state

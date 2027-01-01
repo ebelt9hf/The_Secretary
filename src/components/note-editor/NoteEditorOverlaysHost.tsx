@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNoteSession } from '../../services/noteSessions';
 import { flushSync } from 'react-dom';
 import { useI18n } from '../../bridge/useI18n';
 import {
@@ -68,12 +69,13 @@ export function NoteWorkstreamSelectorContent(): React.ReactElement | null {
         setDropdownOpen(false);
       }
     };
+    const doc = wrapRef.current?.ownerDocument ?? document;
     const timer = window.setTimeout(() => {
-      document.addEventListener('click', onDocClick);
+      doc.addEventListener('click', onDocClick);
     }, 10);
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener('click', onDocClick);
+      doc.removeEventListener('click', onDocClick);
     };
   }, [dropdownOpen]);
   useEscapeToClose(() => setDropdownOpen(false), dropdownOpen);
@@ -432,13 +434,14 @@ function TodoLinkPickerPopup({
         picker.onClose();
       }
     };
+    const doc = pickerRef.current?.ownerDocument ?? document;
     const timer = window.setTimeout(() => {
-      document.addEventListener('click', onDocClick);
+      doc.addEventListener('click', onDocClick);
     }, 0);
     return () => {
       window.cancelAnimationFrame(raf);
       window.clearTimeout(timer);
-      document.removeEventListener('click', onDocClick);
+      doc.removeEventListener('click', onDocClick);
     };
   }, [picker]);
   useEscapeToClose(picker.onClose);
@@ -652,14 +655,15 @@ function ImageActiveOverlayPopup({
   imageOverlay: EditorImageOverlayState;
 }): React.ReactElement | null {
   const { t } = useI18n();
+  const session = useNoteSession();
   const [draggingCorner, setDraggingCorner] = useState<string | null>(null);
 
   useEffect(() => {
     if (!draggingCorner) return;
     const clearDrag = () => setDraggingCorner(null);
-    window.addEventListener('mouseup', clearDrag, { once: true });
-    return () => window.removeEventListener('mouseup', clearDrag);
-  }, [draggingCorner]);
+    session.win.addEventListener('mouseup', clearDrag, { once: true });
+    return () => session.win.removeEventListener('mouseup', clearDrag);
+  }, [draggingCorner, session]);
 
   if (!imageOverlay.visible) return null;
 

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 import fs from 'fs';
+import { keepNoteSession } from './development/keep-note-session.js';
 
 // The large test workspace builds the app into a folder of its own
 const OUT_DIR = process.env.SECRETARY_OUT_DIR || 'dist';
@@ -133,7 +134,7 @@ function allowViteDevScript() {
 export default defineConfig(({ command }) => ({
   root: '.',
   base: './',
-  plugins: [react(), cleanDistAssets(), ...preservePwaAssetsPlugin(), copyStaticAssets(), devAppHtmlRewrite(), allowViteDevScript()],
+  plugins: [react(), keepNoteSession(), cleanDistAssets(), ...preservePwaAssetsPlugin(), copyStaticAssets(), devAppHtmlRewrite(), allowViteDevScript()],
   html: command === 'serve' ? { cspNonce: DEV_SCRIPT_NONCE } : {},
   build: {
     outDir: OUT_DIR,

@@ -1,3 +1,4 @@
+import { getClipboard } from '../../services/dialogWindows';
 import { sanitizeAiHtml } from '../../services/htmlSanitizer';
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 import { dailyReviewStoreBridge, getDrElement } from '../../store/dailyReviewStore';
@@ -468,8 +469,8 @@ export const noteProposalPart = definePart({
     const htmlContainer = getDrElement('integratedProposalHtml');
     const html = htmlContainer ? htmlContainer.innerHTML : '';
     if (!html) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(html).then(() => {
+    if (getClipboard()?.writeText) {
+      getClipboard().writeText(html).then(() => {
         toast((typeof t === 'function' && t('common.copied')) || 'Proposal copied to clipboard!');
       });
     }

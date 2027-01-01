@@ -1,3 +1,4 @@
+import { getClipboard } from '../services/dialogWindows';
 import { isAssociatedNote } from '../services/associatedNotes';
 import { withNoteWindow } from '../services/noteWindowReservation';
 import { sanitizeUntrustedHtml } from '../services/htmlSanitizer';
@@ -3777,8 +3778,8 @@ function openDecisionNoteOverlay(notePath: string) {
 cbWin().openDecisionNoteOverlay = openDecisionNoteOverlay;
 
 function copyDecisionToClipboard(text: string) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => {
+  if (getClipboard()?.writeText) {
+    getClipboard().writeText(text).then(() => {
       if (typeof toast === 'function') toast(t('team.decisionCopied') || 'Décision copiée dans le presse-papier !');
     }).catch(() => {});
   }
@@ -3787,8 +3788,8 @@ cbWin().copyDecisionToClipboard = copyDecisionToClipboard;
 
 function copyDecisionHashLink(decId: string) {
   const url = `${window.location.origin}${window.location.pathname}#tab=decisions&dec=${encodeURIComponent(decId)}`;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(url).then(() => {
+  if (getClipboard()?.writeText) {
+    getClipboard().writeText(url).then(() => {
       if (typeof toast === 'function') toast(t('team.linkCopied') || 'Lien direct copié !');
     }).catch(() => {});
   }
@@ -6592,8 +6593,8 @@ ${(b.talkingPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n')}
 ${t('workstream.decisionsToMake')}:
 ${(b.decisionsToValidate || []).map(d => `- ${d}`).join('\n')}
 `;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(agendaText);
+    if (getClipboard()?.writeText) {
+      getClipboard().writeText(agendaText);
       toast(t('common.copied') || 'Ordre du jour copié !');
     }
   };

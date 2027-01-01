@@ -8,7 +8,7 @@ export const selectionRepository = createStateRepository({
   selectedPlannerEventId: null as string | null,
   notesReaderTarget: null as { type: string; value: string } | null,
   expandedLaneVal: null as string | null,
-});
+}, { perNoteKeys: ['currentNote'] });
 
 /** `changeNote` updates this object in place while the editor saves, so read it when needed instead of keeping it. */
 export const getCurrentNote = (): OpenNote | null => selectionRepository.get('currentNote');

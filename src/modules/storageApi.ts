@@ -1,3 +1,5 @@
+import { forEachNoteSession } from '../services/noteSessions';
+import { isAnyNoteOpen } from '../services/noteWindows';
 import { getElectronApi } from '../services/platformGateway';
 import { setPlannerEvents } from '../store/domain/plannerDataStore';
 import { setNotes } from '../store/domain/notesStore';
@@ -3340,7 +3342,7 @@ export const StorageAPI = {
   /** Finish saves that are waiting or running, while their data and workspace are still there. */
   async flushPendingSaves(): Promise<void> {
     const flush = async (): Promise<void> => {
-      if (typeof autoSaveNote === 'function' && currentNote) await autoSaveNote({ silent: true });
+      if (isAnyNoteOpen()) await forEachNoteSession(() => (typeof autoSaveNote === 'function' && currentNote ? autoSaveNote({ silent: true }) : null));
       if (typeof _saveManifestTimer !== 'undefined' && (_saveManifestTimer || _manifestSaveInFlight)) {
         await saveManifest({ force: true });
       }
@@ -3398,7 +3400,9 @@ export const StorageAPI = {
     await this.closeOtherWindows();
     await this.flushPendingSaves();
     this.blockListSavesUntilLoaded();
-    if (typeof currentNote !== 'undefined' && currentNote) await closeNoteOverlay({ forceCloseAll: true, skipSave: true });
+    if (isAnyNoteOpen()) {
+      await forEachNoteSession(() => (currentNote ? closeNoteOverlay({ forceCloseAll: true, skipSave: true }) : null));
+    }
     this.clearNoteCache();
     this._emptyLists();
   },

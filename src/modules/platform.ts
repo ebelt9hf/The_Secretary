@@ -3,6 +3,8 @@
  * Replaces legacy `js/app-platform.js`.
  */
 
+import { canShareNoteWindows, findNoteWindow, focusNoteWindow, openNoteWindow } from '../services/noteWindows';
+import { isInNoteWindow } from '../services/noteSessions';
 import {
   getScreenMainElement,
   getTopbarMainRowElement,
@@ -603,6 +605,7 @@ export function createAppBridge() {
       isNoteOpen(noteId: string, path: string) {
         const targetId = noteId && typeof noteId === 'string' ? noteId.trim() : '';
         const targetPath = this._norm(path);
+        if (findNoteWindow({ id: targetId, path: targetPath })) return true;
         if (targetId && this._cachedOpenNotes.has(targetId)) return true;
         if (targetPath && this._cachedOpenNotes.has(targetPath)) return true;
         return false;
@@ -615,6 +618,10 @@ export function createAppBridge() {
       },
 
       open(noteId: string, path: string) {
+        if (canShareNoteWindows()) {
+          if (focusNoteWindow({ id: noteId, path })) return true;
+          return openNoteWindow(() => host().openNoteOverlay(path || noteId, null, null, false, null, { sameWindow: true }));
+        }
         if (g.electronAPI?.openNoteWindow) {
           g.electronAPI.openNoteWindow(noteId, path);
           return true;
@@ -641,13 +648,23 @@ export function createAppBridge() {
         }
       },
 
+      /** A note window that shares this app was closed. */
+      notifyNoteClosed(noteId: string, path: string) {
+        try {
+          this._channel?.postMessage({ type: 'CLOSE_NOTE_ANNOUNCE', noteId, path });
+        } catch {}
+        this._notifyListeners();
+      },
+
       notifyActiveNote(noteId: string, path: string) {
         const w = host();
+        if (isInNoteWindow()) this._notifyListeners();
         const isStandalone =
+          isInNoteWindow() ||
           typeof document !== 'undefined' &&
           (document.body.classList.contains('note-window-standalone') || w._isFocusedMode || AppBridge.isFocusedNoteMode());
         if (isStandalone) {
-          if (g.electronAPI?.notifyActiveNoteChanged) {
+          if (g.electronAPI?.notifyActiveNoteChanged && !isInNoteWindow()) {
             g.electronAPI.notifyActiveNoteChanged(noteId, path);
           }
           if (this._channel) {

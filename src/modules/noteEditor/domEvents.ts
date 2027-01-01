@@ -1,4 +1,5 @@
 // Connects the elements of the editor with their actions.
+import { bindNote, editorDocument, isInNoteWindow, listenInNoteWindows } from '../../services/noteSessions';
 import { bindImageDragging } from './insertImages';
 import {
   getContainerElement, getDateInputElement, getMainEditorElement, getNoteEditOverlayElement, getSummaryEditorElement,
@@ -46,9 +47,9 @@ export function bindNoteEditorDomEvents(): void {
     titleInput.addEventListener('input', () => {
       scheduleAutoSave();
       updateTitleRenameHint();
-      if (_isFocusedMode) {
+      if (_isFocusedMode || isInNoteWindow()) {
         const val = getTitleInputElement()?.value?.trim();
-        document.title = (val || (typeof t === 'function' ? t('common.untitled') : 'Untitled')) + ' — ' + (typeof t === 'function' ? t('app.name') : 'Secretary');
+        editorDocument().title = (val || (typeof t === 'function' ? t('common.untitled') : 'Untitled')) + ' — ' + (typeof t === 'function' ? t('app.name') : 'Secretary');
       }
     });
   }
@@ -243,7 +244,7 @@ export function bindNoteEditorDomEvents(): void {
       }
     });
     // Delegate blur handler for draft element committing (capture phase required because blur does not bubble)
-    ta.addEventListener('blur', (e: FocusEvent) => {
+    ta.addEventListener('blur', bindNote((e: FocusEvent) => {
       const target = e.target as Element | null;
       if (!target) return;
       const isTodoText = target.classList.contains('note-todo-text');
@@ -258,7 +259,7 @@ export function bindNoteEditorDomEvents(): void {
           ta.dispatchEvent(new Event('input', { bubbles: true }));
         }
       }
-    }, true);
+    }), true);
   }
 
   if (typeof window !== 'undefined' && typeof overlayWin()._setupEditorToolbarFocusListeners === 'function') {
@@ -269,11 +270,11 @@ if (typeof window !== 'undefined') {
   overlayWin().bindNoteEditorDomEvents = bindNoteEditorDomEvents;
 }
 
-window.addEventListener('dragover', (e: DragEvent) => {
+listenInNoteWindows('dragover', (e: DragEvent) => {
   e.preventDefault();
 }, false);
 
-window.addEventListener('drop', (e: DragEvent) => {
+listenInNoteWindows('drop', (e: DragEvent) => {
   // If drop occurred outside an explicit text editor or file drop area, prevent BrowserWindow from navigating
   const targetEl = e.target as Element | null;
   if (!targetEl || !(targetEl.closest && targetEl.closest('#edit-textarea, .dropzone, input[type="file"], .attachment-drop-area'))) {
@@ -282,7 +283,7 @@ window.addEventListener('drop', (e: DragEvent) => {
 }, false);
 
 // Hide floating table toolbars on window resize
-window.addEventListener('resize', () => {
+listenInNoteWindows('resize', () => {
   if (typeof hideTableToolbar === 'function') hideTableToolbar();
   if (typeof hideResizeToolbar === 'function') hideResizeToolbar();
 });

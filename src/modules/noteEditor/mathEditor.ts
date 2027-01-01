@@ -1,4 +1,5 @@
 // The dialog for formulas.
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 import { editorState } from './state';
 import { insertBlockHtml, splitLineAround } from './textBlocks';
@@ -22,7 +23,7 @@ export function openMathFormulaEditor(targetNode: Element | null = null, editorE
   _editingMathNode = targetNode && (targetNode.classList.contains('note-math') || targetNode.classList.contains('note-math-block')) ? targetNode : null;
 
   if (!_editingMathNode) {
-    const sel = window.getSelection();
+    const sel = editorWindow().getSelection();
     if (sel && sel.rangeCount > 0) {
       _mathSavedRange = sel.getRangeAt(0).cloneRange();
     } else {
@@ -95,7 +96,7 @@ export function openMathFormulaEditor(targetNode: Element | null = null, editorE
     </div>
   `;
 
-  document.body.appendChild(popover);
+  editorDocument().body.appendChild(popover);
   _activeMathPopover = popover;
 
   const textarea = popover.querySelector<HTMLTextAreaElement>('.math-editor-textarea');
@@ -157,7 +158,7 @@ export function openMathFormulaEditor(targetNode: Element | null = null, editorE
     // Back to where the caret was
     if (_mathTargetEditor?.isConnected) {
       _mathTargetEditor.focus({ preventScroll: true });
-      const selection = window.getSelection();
+      const selection = editorWindow().getSelection();
       if (range && selection && _mathTargetEditor.contains(range.commonAncestorContainer)) {
         selection.removeAllRanges();
         selection.addRange(range);
@@ -190,8 +191,8 @@ export function openMathFormulaEditor(targetNode: Element | null = null, editorE
     node.innerHTML = rendered;
 
     saveUndoState(_mathTargetEditor);
-    const selection = window.getSelection();
-    const after = document.createRange();
+    const selection = editorWindow().getSelection();
+    const after = editorDocument().createRange();
     if (_editingMathNode) {
       _editingMathNode.replaceWith(node);
       if (isBlockMode) {
@@ -242,14 +243,14 @@ export function openMathFormulaEditor(targetNode: Element | null = null, editorE
     let left = targetRect.left;
     const popoverWidth = 380;
     const popoverHeight = 280;
-    if (left + popoverWidth > window.innerWidth - 16) {
-      left = Math.max(16, window.innerWidth - popoverWidth - 16);
+    if (left + popoverWidth > editorWindow().innerWidth - 16) {
+      left = Math.max(16, editorWindow().innerWidth - popoverWidth - 16);
     }
-    if (top + popoverHeight > window.innerHeight - 16) {
+    if (top + popoverHeight > editorWindow().innerHeight - 16) {
       top = Math.max(16, targetRect.top - popoverHeight - 10);
     }
-    top = Math.max(16, Math.min(top, window.innerHeight - popoverHeight - 16));
-    left = Math.max(16, Math.min(left, window.innerWidth - popoverWidth - 16));
+    top = Math.max(16, Math.min(top, editorWindow().innerHeight - popoverHeight - 16));
+    left = Math.max(16, Math.min(left, editorWindow().innerWidth - popoverWidth - 16));
     popover.style.top = top + 'px';
     popover.style.left = left + 'px';
   } else {

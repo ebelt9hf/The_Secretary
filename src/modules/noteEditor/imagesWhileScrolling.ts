@@ -1,5 +1,7 @@
 // In a note with many pictures, only those near the visible part are in memory. The others are a placeholder of
 // the same size, with their path in `data-pending-asset`: saving writes that path, never the placeholder.
+import { isElement } from '../../services/nodes';
+import { editorDocument, editorWindow, listenInNoteDocuments } from '../../services/noteSessions';
 import { getMainEditorElement } from '../../store/noteEditorHostStore';
 
 const MANY_IMAGES = 8;
@@ -65,7 +67,7 @@ function unload(img: HTMLImageElement): void {
 }
 
 function scrollBox(element: HTMLElement): HTMLElement | null {
-  for (let box: HTMLElement | null = element; box && box !== document.body; box = box.parentElement) {
+  for (let box: HTMLElement | null = element; box && box !== editorDocument().body; box = box.parentElement) {
     if (/auto|scroll/.test(getComputedStyle(box).overflowY)) return box;
   }
   return null;
@@ -89,7 +91,7 @@ export function watchNoteImages(editorEl: HTMLElement): void {
   }, { root: scrollBox(editorEl), rootMargin: LOAD_DISTANCE }));
 
   const watch = (node: Node): void => {
-    if (!(node instanceof Element)) return;
+    if (!(isElement(node))) return;
     const images = node.matches('img[data-pending-asset]') ? [node] : node.querySelectorAll('img[data-pending-asset]');
     for (const img of images as Iterable<HTMLImageElement>) {
       waiting.add(img);
@@ -99,7 +101,7 @@ export function watchNoteImages(editorEl: HTMLElement): void {
   const mutations = new MutationObserver((records) => {
     for (const { removedNodes, addedNodes } of records) {
       for (const node of removedNodes) {
-        if (!observer || node.isConnected || !(node instanceof Element)) continue;
+        if (!observer || node.isConnected || !(isElement(node))) continue;
         for (const img of node.matches('img') ? [node] : node.querySelectorAll('img')) observer.unobserve(img);
       }
       addedNodes.forEach(watch);
@@ -180,10 +182,10 @@ export function thumbnailOf(path: string): Promise<string | null> {
 if (typeof document !== 'undefined') {
   // What is selected can be copied to another program, which needs the pictures themselves
   let timer: ReturnType<typeof setTimeout> | undefined;
-  document.addEventListener('selectionchange', () => {
+  listenInNoteDocuments('selectionchange', () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const selection = window.getSelection();
+      const selection = editorWindow().getSelection();
       const editorEl = getMainEditorElement();
       if (!editorEl || !selection?.rangeCount || selection.isCollapsed) return;
       const range = selection.getRangeAt(0);
@@ -194,7 +196,7 @@ if (typeof document !== 'undefined') {
     }, 200);
   });
   // The print command of the browser cannot wait for pictures
-  document.addEventListener('keydown', (e) => {
+  listenInNoteDocuments('keydown', (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'p') return;
     if (!getMainEditorElement()?.querySelector('img[data-pending-asset]')) return;
     e.preventDefault();
@@ -205,7 +207,7 @@ if (typeof document !== 'undefined') {
 export async function printWithAllImages(): Promise<void> {
   const release = await loadAllNoteImages();
   try {
-    window.print();
+    editorWindow().print();
   } finally {
     release();
   }

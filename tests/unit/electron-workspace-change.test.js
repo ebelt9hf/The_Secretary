@@ -18,11 +18,8 @@ function createMainProcess() {
     mainWindow,
     path,
     currentWorkspacePath: '',
-    isChangingWorkspace: false,
     workspaceAccess: createWorkspaceAccess(),
     windowsClosing: async () => {},
-    discardNoteWindowPool: () => {},
-    prewarmNoteWindow: () => {},
     setTimeout: () => {},
     bringToFront: () => {},
   };

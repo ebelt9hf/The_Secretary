@@ -1,4 +1,5 @@
 // The decisions in the text of a note, and changing them in its file.
+import { editorWindow } from '../../services/noteSessions';
 import { changeNote } from '../../store/domain/notesStore';
 import { getContainerElement, getMainEditorElement, getSummaryEditorElement } from '../../store/noteEditorHostStore';
 import { scheduleAutoSave } from './autosave';
@@ -48,7 +49,7 @@ export async function toggleDecision(): Promise<void> {
   else if (ta) ta.focus();
   try {
     const isRich = ta && ta.contentEditable === 'true';
-    const sel = window.getSelection();
+    const sel = editorWindow().getSelection();
     const taInput = ta as unknown as HTMLTextAreaElement | null;
     const hasSelection = isRich
       ? !!(sel && sel.rangeCount && sel.toString().trim() !== '')

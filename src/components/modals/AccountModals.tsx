@@ -1,4 +1,6 @@
 import React from 'react';
+import { openNotesWarning } from '../../modules/appExit';
+import { useNoteSessions } from '../../services/noteSessions';
 import { useI18n } from '../../bridge/useI18n';
 import { closeAppModal } from '../../store/modalStore';
 import {
@@ -26,6 +28,8 @@ import { ConfirmModal, DialogButton } from '../ui/ConfirmModal';
  */
 export function AccountModals(): React.ReactElement {
   const { t } = useI18n();
+  useNoteSessions(); // the warning counts the note windows
+  const notesWarning = openNotesWarning();
   const logOff = useCloudSyncDialog('logOff');
   const deleteUser = useCloudSyncDialog('deleteUser');
 
@@ -104,6 +108,7 @@ export function AccountModals(): React.ReactElement {
         }
       >
         <div className="sc-modal-stack">
+          {notesWarning ? <div className="sc-modal-card-desc">{notesWarning}</div> : null}
           <div className="sc-modal-card">
             <div className="sc-modal-card-title" data-i18n="confirm.cloudExitKeepOptionTitle">
               {t('confirm.cloudExitKeepOptionTitle', 'Keep Local Working Copies (Fast Startup)')}

@@ -1,3 +1,4 @@
+import { getClipboard } from '../../services/dialogWindows';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getSupportedLanguages, useI18n } from '../../bridge/useI18n';
 import { notifyToast } from '../../hooks/useAppUI';
@@ -131,7 +132,7 @@ export function PrefsAISection(): React.ReactElement {
   const handleCopyTestError = (): void => {
     const details = aiTestState.errorDetails || '';
     if (!details) return;
-    navigator.clipboard
+    getClipboard()
       ?.writeText(details)
       .then(() => {
         notifyToast(t('llm.errorCopied', 'Error copied to clipboard!'));

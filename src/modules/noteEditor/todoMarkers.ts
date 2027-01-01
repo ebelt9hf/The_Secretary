@@ -1,4 +1,5 @@
 // The tasks in the text of a note.
+import { editorWindow } from '../../services/noteSessions';
 import { changeNote } from '../../store/domain/notesStore';
 import { addTodos, changeTodo } from '../../store/domain/todosStore';
 import { getContainerElement, getMainEditorElement } from '../../store/noteEditorHostStore';
@@ -79,7 +80,7 @@ export async function toggleTodoPriority(level: string): Promise<void> {
   else if (ta) ta.focus();
   try {
     const isRich = ta && ta.contentEditable === 'true';
-    const sel = window.getSelection();
+    const sel = editorWindow().getSelection();
     const taInput = ta as unknown as HTMLTextAreaElement | null;
     // In the text, a task can also start empty at the caret
     const hasSelection = isRich

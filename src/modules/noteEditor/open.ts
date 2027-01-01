@@ -1,4 +1,6 @@
 // Opens a note in the editor.
+import { canShareNoteWindows, focusNoteWindow, openNoteWindow } from '../../services/noteWindows';
+import { editorDocument, editorWindow, isInNoteWindow } from '../../services/noteSessions';
 import { resetUndo } from './undo';
 import { withNoteWindow } from '../../services/noteWindowReservation';
 import { notifyNoteWindowReady } from '../../services/platformGateway';
@@ -24,7 +26,7 @@ import { _renderPlannerBlocksForNote } from './plannerBlocks';
 import { updateReviewNoteButtonState } from './reviewed';
 import { setSaveIndicator } from './saveStatus';
 import {
-  _uiRepo, appBridge, dailyReviewCtrl, isNoteEditOverlayOpen, overlayGlobal, pwaManager, setNoteEditorUI,
+  _uiRepo, appBridge, dailyReviewCtrl, isNoteEditOverlayOpen, pwaManager, setNoteEditorUI,
   setOverlaysUI,
 } from './shared';
 import { editorState } from './state';
@@ -82,9 +84,6 @@ declare function updateLLMToolbarVisibility(): void;
 declare function renderLeftPaneSuggestions(note?: OverlayNoteRecord | null): void;
 declare function _setupEditorToolbarFocusListeners(): void;
 
-if (typeof window !== 'undefined') window._lastNoteOpenedAt = editorState._lastNoteOpenedAt;
-if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteOpenedAt = editorState._lastNoteOpenedAt;
-
 const _workstreamTagChangeListeners = new WeakMap<HTMLElement, EventListener>();
 const _boundLiveTitleSyncInputs = new WeakSet<HTMLElement>();
 
@@ -123,7 +122,8 @@ export async function _doOpenNoteOverlay(
   options: OverlayOpenOptions = {}
 ): Promise<void> {
   const isDedicatedNoteWindow = (typeof isFocusedNoteWindow === 'function' ? isFocusedNoteWindow() : (typeof _isFocusedMode !== 'undefined' && _isFocusedMode)) || (location.hash && !location.hash.includes('tab=') && (location.hash.includes('note=') || location.hash.includes('path=') || location.hash.includes('preloaded=true')));
-  const isInDailyReview = (typeof activeTab !== 'undefined' && activeTab === 'daily-review') || !!options?.embeddedInDailyReview;
+  const isSharedWindow = isInNoteWindow();
+  const isInDailyReview = !isSharedWindow && (typeof activeTab !== 'undefined' && activeTab === 'daily-review') || !!options?.embeddedInDailyReview;
   const isViewOnly = (!!options?.viewMode || !!options?.previewOnly) && !options?.openInNewWindow;
   const bridge = appBridge();
   const isStandaloneApp = !!(
@@ -135,9 +135,18 @@ export async function _doOpenNoteOverlay(
     )) ||
     (typeof navigator !== 'undefined' && (navigator as Navigator & { standalone?: boolean }).standalone === true)
   );
+  if (canShareNoteWindows() && !isInDailyReview && !isViewOnly && !options?.sameWindow) {
+    if (path && focusNoteWindow({ id: getMetaByPath(path)?.id, path })) return;
+    if (isStandaloneApp || options?.openInNewWindow || isSharedWindow) {
+      const load = (): Promise<void> =>
+        openNoteOverlay(path, prefillGroup, prefillMajor, false, prefillTopic, { ...options, sameWindow: true });
+      if (openNoteWindow(load)) return;
+      if (options?.openInNewWindow) toast(t('common.windowBlocked'), true);
+    }
+  }
   // The demo exists only in the memory of this window: another one would not find the note
   const isDemo = typeof rootHandle !== 'undefined' && !!rootHandle?.isDemo;
-  if (!isDemo && bridge?.noteWindow?.open && (isStandaloneApp || options?.openInNewWindow) && (!isDedicatedNoteWindow || options?.openInNewWindow) && !options?.sameWindow && !isInDailyReview && !isViewOnly) {
+  if (!canShareNoteWindows() && !isDemo && bridge?.noteWindow?.open && (isStandaloneApp || options?.openInNewWindow) && (!isDedicatedNoteWindow || options?.openInNewWindow) && !options?.sameWindow && !isInDailyReview && !isViewOnly) {
     let meta: OverlayNoteRecord | null | undefined = null;
     if (path) {
       meta = (typeof getMetaByPath === 'function' ? getMetaByPath(path) : null)
@@ -170,13 +179,13 @@ export async function _doOpenNoteOverlay(
   editorState.decisionPickerQuery = '';
   editorState._lastImageStripSignature = '';
   if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-    document.removeEventListener('click', _dismissDecisionPicker);
+    editorDocument().removeEventListener('click', _dismissDecisionPicker);
   }
   closeLinkNotePicker();
 
   // Always ensure editor elements are properly restored to #note-edit-overlay .overlay-panel
   const drCtrl = dailyReviewCtrl();
-  if (drCtrl && typeof drCtrl.restoreStep3NoteEditor === 'function') {
+  if (!isSharedWindow && drCtrl && typeof drCtrl.restoreStep3NoteEditor === 'function') {
     const isInsideDailyReviewStep = (typeof activeTab !== 'undefined' && activeTab === 'daily-review') &&
       (drCtrl.currentStep === 4 || drCtrl.currentStep === 5);
     if (!isInsideDailyReviewStep && !options?.embeddedInDailyReview) {
@@ -359,7 +368,7 @@ export async function _doOpenNoteOverlay(
   if (openedFromBlocWithTags || options?.collapseMetadata || options?.fromBloc) {
     metadataCollapsed = true;
   } else {
-    metadataCollapsed = window.innerHeight < 750;
+    metadataCollapsed = editorWindow().innerHeight < 750;
   }
   setNoteEditorUI('isMetaNoAnim', true);
   _applyMetadataCollapseState();
@@ -386,12 +395,10 @@ export async function _doOpenNoteOverlay(
 
   editorState._isNoteLoading = false;
   editorState._lastNoteOpenedAt = Date.now();
-  if (typeof window !== 'undefined') window._lastNoteOpenedAt = editorState._lastNoteOpenedAt;
-  if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteOpenedAt = editorState._lastNoteOpenedAt;
 
   setNoteEditorUI('isPanelFaded', false);
   setOverlaysUI('noteEdit', true);
-  updateUrlHash();
+  if (!isSharedWindow) updateUrlHash();
   updateNoteWindowTitle(currentNote);
   if (bridge?.noteWindow?.notifyActiveNote && currentNote) {
     bridge.noteWindow.notifyActiveNote(currentNote.id, currentNote.path);
@@ -401,12 +408,12 @@ export async function _doOpenNoteOverlay(
   if (titleInputEl && !_boundLiveTitleSyncInputs.has(titleInputEl)) {
     _boundLiveTitleSyncInputs.add(titleInputEl);
     titleInputEl.addEventListener('input', () => {
-      if (_isFocusedMode && currentNote) {
+      if ((_isFocusedMode || isInNoteWindow()) && currentNote) {
         updateNoteWindowTitle({ ...currentNote, title: titleInputEl.value });
       }
     });
   }
-  if (typeof lastActiveNoteForTab !== 'undefined') {
+  if (typeof lastActiveNoteForTab !== 'undefined' && !isSharedWindow) {
     lastActiveNoteForTab[activeTab] = currentNote?.path || null;
   }
   editMode = true;

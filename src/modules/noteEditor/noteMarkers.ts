@@ -1,4 +1,6 @@
 // Puts tasks and decisions around the selected text.
+import { isElement } from '../../services/nodes';
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { hasContent, rangeInLine, selectedLines } from './selectedText';
 
 const MARKERS = '.note-todo, .note-decision-wrapper';
@@ -30,7 +32,7 @@ export async function markSelection(
   placeholder: string,
   create: (text: string) => Promise<{ marker: HTMLElement; textEl: HTMLElement }> | { marker: HTMLElement; textEl: HTMLElement },
 ): Promise<HTMLElement[]> {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection?.rangeCount || !editorEl.contains(selection.getRangeAt(0).commonAncestorContainer)) return [];
   const range = selection.getRangeAt(0).cloneRange();
   const around = [closestMarker(range.startContainer), closestMarker(range.endContainer)];
@@ -71,7 +73,7 @@ export async function markSelection(
     part.insertNode(marker);
     marker.after(...pictures);
     for (const side of [marker.previousSibling, marker.nextSibling]) {
-      if (side instanceof HTMLElement && !hasContent(side) && side.matches('b, strong, i, em, u, s, strike, mark, code, a, span')) side.remove();
+      if (isElement(side) && !hasContent(side) && side.matches('b, strong, i, em, u, s, strike, mark, code, a, span')) side.remove();
     }
     texts.push(textEl);
   }
@@ -88,7 +90,7 @@ export function breakLineAfterMarker(marker: HTMLElement, editorEl: HTMLElement)
   } else {
     const isItem = block.tagName === 'LI';
     const sublists = Array.from(block.children).filter(child => /^(UL|OL)$/.test(child.tagName));
-    const rest = document.createRange();
+    const rest = editorDocument().createRange();
     rest.setStartAfter(marker);
     if (sublists[0]) rest.setEndBefore(sublists[0]);
     else rest.setEnd(block, block.childNodes.length);
@@ -108,13 +110,13 @@ export function breakLineAfterMarker(marker: HTMLElement, editorEl: HTMLElement)
   }
   if (!line.hasChildNodes() || (!(line.textContent || '').trim() && !line.querySelector('img, input, ul, ol'))) line.innerHTML = '<br>';
 
-  const range = document.createRange();
+  const range = editorDocument().createRange();
   range.selectNodeContents(line);
   const checkbox = line.querySelector(':scope > input[type="checkbox"]');
   if (checkbox) range.setStartAfter(checkbox);
   range.collapse(true);
   editorEl.focus();
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   selection?.removeAllRanges();
   selection?.addRange(range);
 }

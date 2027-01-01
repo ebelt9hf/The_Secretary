@@ -2,6 +2,7 @@
  * Image Compression & Quality Engine.
  * Replaces legacy `js/app-image-optimizer.js`.
  */
+import { isElement } from '../services/nodes';
 
 export type ImageQualityMode = 'standard' | 'high' | 'original';
 
@@ -103,7 +104,7 @@ export const ImageOptimizer = {
     if (qualityMode === 'original') {
       if (typeof imageSource === 'string') return imageSource;
       if (imageSource instanceof Blob) return await this.blobToDataUrl(imageSource);
-      if (typeof HTMLElement !== 'undefined' && imageSource instanceof HTMLElement && imageSource.tagName === 'IMG') {
+      if (isElement(imageSource) && imageSource.tagName === 'IMG') {
         return (imageSource as HTMLImageElement).src;
       }
     }
@@ -190,7 +191,7 @@ export const ImageOptimizer = {
 
       if (
         typeof HTMLElement !== 'undefined' &&
-        source instanceof HTMLElement &&
+        isElement(source) &&
         source.tagName === 'IMG' &&
         (source as HTMLImageElement).complete &&
         (source as HTMLImageElement).naturalWidth

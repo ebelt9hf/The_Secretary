@@ -1,4 +1,5 @@
-import React, { useLayoutEffect } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
+import { getActiveWindow } from '../services/dialogWindows';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../bridge/useI18n';
 import {
@@ -19,6 +20,8 @@ import { AlertTriangleIcon } from './ui/Icons';
 export function UncertaintyHoverPopover(): React.ReactElement | null {
   const state = useUncertaintyPopoverState();
   const { t } = useI18n();
+  const docRef = useRef<Document>(document);
+  if (state.visible) docRef.current = getActiveWindow().document;
 
   if (typeof document === 'undefined' || !document.body) {
     return null;
@@ -94,6 +97,6 @@ export function UncertaintyHoverPopover(): React.ReactElement | null {
         </>
       )}
     </div>,
-    document.body,
+    docRef.current.body,
   );
 }

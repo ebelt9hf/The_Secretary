@@ -9,5 +9,5 @@ export const overlaysRepository = createStateRepository<UiValues['overlays']>(
     todoMatrixPicker: false,
     dailyReview: false,
   },
-  { withGlobals: false },
+  { withGlobals: false, perNoteKeys: ['noteEdit', 'nestedNote'] },
 );

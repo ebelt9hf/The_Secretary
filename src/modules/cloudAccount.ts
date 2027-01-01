@@ -2,6 +2,8 @@
  * Cloud account auth, vault unlock, passphrase rotation, logoff, and account deletion.
  * Replaces legacy `js/app-cloud-account.js`.
  */
+import { forEachNoteSession } from '../services/noteSessions';
+import { isAnyNoteOpen } from '../services/noteWindows';
 import { openMigrationProgress } from "../store/migrationProgressStore";
 import {
   focusCloudDialogElement,
@@ -818,7 +820,7 @@ export async function _copyVaultToNewFolder(
   const engine = StorageAPI.getStorageEngine();
   if (previous) {
     // Nothing of the open workspace may get into the new folder
-    if (currentNote) await closeNoteOverlay({ forceCloseAll: true, skipSave: true });
+    if (isAnyNoteOpen()) await forEachNoteSession(() => (currentNote ? closeNoteOverlay({ forceCloseAll: true, skipSave: true }) : null));
     StorageAPI.clearNoteCache();
     StorageAPI.closeWorkspace();
   }

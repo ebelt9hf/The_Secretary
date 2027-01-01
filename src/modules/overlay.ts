@@ -164,6 +164,10 @@ export function installOverlayModule(): void {
   editorState._lastFocusedEditor = null;
   const stateBindings: Array<[string, () => unknown, (v: unknown) => void]> = [
     ["_activeSavePromise", () => editorState._activeSavePromise, (v) => { editorState._activeSavePromise = v as Promise<boolean> | null; }],
+    ["editMode", () => editorState.editMode, (v) => { editorState.editMode = v as boolean; }],
+    ["metadataCollapsed", () => editorState.metadataCollapsed, (v) => { editorState.metadataCollapsed = v as boolean; }],
+    ["_isDeleting", () => editorState.isDeleting, (v) => { editorState.isDeleting = v as boolean; }],
+    ["_lastNoteSelfSavedAt", () => editorState.lastSelfSavedAt, (v) => { editorState.lastSelfSavedAt = v as number; }],
     ["_noteCloseInProgress", () => editorState._noteCloseInProgress, (v) => { editorState._noteCloseInProgress = v as boolean; }],
     ["_lastFocusedEditor", () => editorState._lastFocusedEditor, (v) => { editorState._lastFocusedEditor = v as HTMLElement | null; }],
     ["overlayStack", () => editorState.overlayStack, (v) => { editorState.overlayStack = v as Array<string | null | undefined>; }],

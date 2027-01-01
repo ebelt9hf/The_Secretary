@@ -304,6 +304,8 @@ describe('Windows 11 Platform Integration & DWM Ergonomics (electron/window-util
     });
 
     it('allows opening multiple distinct notes in separate windows via AppBridge.noteWindow.open', () => {
+      // Where notes cannot share the running app (see canShareNoteWindows)
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false });
       const openSpy = vi.fn();
       window.electronAPI = {
         isElectron: true,

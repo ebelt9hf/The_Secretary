@@ -45,6 +45,7 @@ export function TodoMatrixPickerModal(): React.ReactElement | null {
       className={isOpen ? 'eisenhower-quadrant-overlay-backdrop visible' : 'eisenhower-quadrant-overlay-backdrop'}
       style={{ display: isOpen ? 'flex' : 'none', zIndex: isOpen ? '9999' : '2000' }}
       ariaLabelledBy="todo-matrix-picker-title"
+      isOpen={isOpen}
       onBackdropClick={() => window.closeSingleTodoMatrixPicker?.()}
     >
       <OverlayPanel

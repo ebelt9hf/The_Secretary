@@ -1,4 +1,6 @@
 // Closes the editor, after saving what was changed.
+import { closeNoteWindow } from '../../services/noteWindows';
+import { editorDocument, isInNoteWindow, listenInNoteDocuments } from '../../services/noteSessions';
 import { getScreenMainElement } from '../../store/appChromeStore';
 import { openAppModal } from '../../store/modalStore';
 import {
@@ -11,7 +13,6 @@ import { resetNoteInspectorStore } from '../../store/noteInspectorStore';
 import { setCurrentNote } from '../../store/selectionStore';
 import { autoSaveNote, clearAutoSave } from './autosave';
 import { _dismissDecisionPicker } from './decisionPicker';
-import { _isDeleting } from './deletion';
 import { dismissReloadBanner } from './history';
 import { closeLinkNotePicker } from './linkedNotes';
 import { closeNestedNoteOverlay } from './nestedNote';
@@ -155,7 +156,7 @@ export async function closeNoteOverlay(forceCloseAll: boolean | { skipSave?: boo
     editorState.showDecisionPicker = false;
     editorState.decisionPickerQuery = '';
     if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-      document.removeEventListener('click', _dismissDecisionPicker);
+      editorDocument().removeEventListener('click', _dismissDecisionPicker);
     }
     closeLinkNotePicker();
 
@@ -206,6 +207,12 @@ export async function closeNoteOverlay(forceCloseAll: boolean | { skipSave?: boo
       return;
     }
 
+    if (isInNoteWindow()) {
+      editMode = false;
+      closeNoteWindow();
+      setCurrentNote(null);
+      return;
+    }
     if (!_isFocusedMode) {
       _hideNoteEditOverlay();
       setSelectedNoteCardPath('');
@@ -250,12 +257,12 @@ export async function closeNoteOverlay(forceCloseAll: boolean | { skipSave?: boo
 
     updateUrlHash();
     if (_isFocusedMode) {
-      document.title = (typeof t === 'function' ? t('app.name') : 'Secretary');
+      editorDocument().title = (typeof t === 'function' ? t('app.name') : 'Secretary');
       const closed = _tryCloseCurrentWindow();
       if (!closed || !appBridge()?.isElectron) {
         _isFocusedMode = false;
-        document.body.classList.remove('focused-note-mode');
-        document.body.style.overflow = '';
+        editorDocument().body.classList.remove('focused-note-mode');
+        editorDocument().body.style.overflow = '';
         const screenMain = getScreenMainElement();
         if (screenMain) screenMain.style.overflow = '';
         _hideNoteEditOverlay();
@@ -302,7 +309,7 @@ export function _noteArraysEqual(a: unknown, b: unknown): boolean {
 }
 
 export function hasUnsavedNoteOverlayChanges(): boolean {
-  if (editorState._isNoteLoading || !currentNote || (typeof _isDeleting !== 'undefined' && _isDeleting)) return false;
+  if (editorState._isNoteLoading || !currentNote || editorState.isDeleting) return false;
   if (isNoteEditorViewMode()) return false;
 
   const titleEl = getTitleInputElement();
@@ -350,7 +357,7 @@ export async function requestCloseNoteOverlay(options: { forceCloseAll?: boolean
 // Track whether a mousedown started inside the overlay panel to prevent
 // text-selection drags from accidentally closing the overlay.
 let _overlayPanelMouseDown = false;
-document.addEventListener('mousedown', (e: MouseEvent) => {
+listenInNoteDocuments('mousedown', (e: MouseEvent) => {
   const target = e.target as Node | null;
   const panel = getOverlayPanelElement();
   _overlayPanelMouseDown = !!(panel && target && panel.contains(target));

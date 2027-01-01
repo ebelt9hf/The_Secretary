@@ -1,7 +1,7 @@
 // ── Secretary: Progressive Web App Service Worker ──
 // Provides installability criteria, background caching of shell assets, and transparent network bypass for E2EE cloud sync & AI APIs.
 
-const CACHE_NAME = 'secretary-pwa-v5.2.3';
+const CACHE_NAME = 'secretary-pwa-v5.2.4';
 
 const PRECACHE_ASSETS = [
   './',
@@ -27,6 +27,9 @@ const PRECACHE_ASSETS = [
   './js/prepaint-boot.js',
   './js/app-utils.js',
   './js/app-platform.js',
+  './css/vendor/katex.min.css',
+  './js/vendor/katex.min.js',
+  './js/vendor/katex-auto-render.min.js',
   './js/vendor/turndown.js',
   './js/vendor/turndown-plugin-gfm.js'
 ];
@@ -148,7 +151,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 5. CDN static assets (KaTeX, Marked): Cache-first fallback
+  // 5. Static assets of other sites: Cache-first fallback
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;

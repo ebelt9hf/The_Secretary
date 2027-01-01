@@ -8,6 +8,7 @@ import type {
 } from '../../types/secretary';
 import { CalendarIcon, CloseIcon, ScaleIcon } from '../ui/Icons';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+import { DialogWindowButton } from '../ui/DialogHost';
 
 interface PlannerAutoBalanceModalProps {
   payload: PlannerAutoBalanceOpenPayload & { requestId: number };
@@ -108,6 +109,7 @@ export function PlannerAutoBalanceModal({
               {t('planner.autoBalanceTitle', 'Auto-Balance Schedule')}
             </h3>
           </div>
+          <DialogWindowButton />
           <button
             type="button"
             className="planner-modal-close"

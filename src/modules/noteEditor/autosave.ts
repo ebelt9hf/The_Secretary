@@ -1,4 +1,5 @@
 // Saves the open note, by itself while typing and again after an error.
+import { editorDocument, isInNoteWindow } from '../../services/noteSessions';
 import { changeNote } from '../../store/domain/notesStore';
 import { changePlannerEvent } from '../../store/domain/plannerDataStore';
 import {
@@ -6,7 +7,6 @@ import {
 } from '../../store/noteEditorHostStore';
 import { setCurrentNote } from '../../store/selectionStore';
 import { hasUnsavedNoteOverlayChanges } from './close';
-import { _isDeleting } from './deletion';
 import { processAndExternalizeImages } from './images';
 import { renderInspectorPanel } from './inspector';
 import { updateNoteWindowTitle } from './noteWindow';
@@ -16,7 +16,7 @@ import { editorState } from './state';
 import { flushTagEditorInputs, readTagEditor } from './tagEditor';
 import { createMissingTodosForCurrentNote } from './todoMarkers';
 import type {
-  OverlayNoteRecord, OverlayPlannerEvent, OverlaySaveChanges, OverlaySaveErrorInfo, OverlaySnapshotItem,
+  OverlayNoteRecord, OverlayPlannerEvent, OverlaySaveChanges, OverlaySnapshotItem,
 } from './types';
 
 declare let _isFocusedMode: boolean;
@@ -97,12 +97,12 @@ export function scheduleAutoSave(): void {
 export function clearAutoSave(): void {
   if (editorState._autoSaveTimer) { clearTimeout(editorState._autoSaveTimer); editorState._autoSaveTimer = null; }
   if (editorState._autoSaveMaxWaitTimer) { clearTimeout(editorState._autoSaveMaxWaitTimer); editorState._autoSaveMaxWaitTimer = null; }
-  if (typeof _noteSaveRetryTimer !== 'undefined' && _noteSaveRetryTimer) {
-    clearTimeout(_noteSaveRetryTimer);
-    _noteSaveRetryTimer = null;
+  if (editorState.saveRetryTimer) {
+    clearTimeout(editorState.saveRetryTimer);
+    editorState.saveRetryTimer = null;
   }
-  _noteSaveRetryCount = 0;
-  _lastNoteSaveError = null;
+  editorState.saveRetryCount = 0;
+  editorState.lastSaveError = null;
 }
 
 if (typeof window !== 'undefined') {
@@ -114,15 +114,8 @@ if (typeof globalThis !== 'undefined') {
   overlayGlobal().clearAutoSave = clearAutoSave;
 }
 
-export let _noteSaveRetryCount = 0;
-let _noteSaveRetryTimer: ReturnType<typeof setTimeout> | null = null;
-export let _lastNoteSaveError: OverlaySaveErrorInfo | null = null;
-let _lastNoteSelfSavedAt = 0;
-if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-
 export async function autoSaveNote(options: { silent?: boolean; isFinal?: boolean; noteToSave?: OverlayNoteRecord | null } = {}): Promise<boolean> {
-  if (typeof _isDeleting !== 'undefined' && _isDeleting) return true;
+  if (editorState.isDeleting) return true;
   while (editorState._activeSavePromise) {
     let waitTimer: ReturnType<typeof setTimeout> | null = null;
     try {
@@ -153,7 +146,7 @@ export async function autoSaveNote(options: { silent?: boolean; isFinal?: boolea
       const errorInfo = typeof classifySaveError === 'function'
         ? classifySaveError(err)
         : { type: 'unknown', message: (err as { message?: string })?.message || 'Save timeout', isNetwork: false };
-      setSaveIndicator('error', { errorInfo, retryCount: _noteSaveRetryCount });
+      setSaveIndicator('error', { errorInfo, retryCount: editorState.saveRetryCount });
     }
     return false;
   } finally {
@@ -162,12 +155,12 @@ export async function autoSaveNote(options: { silent?: boolean; isFinal?: boolea
 }
 
 export async function _executeAutoSaveNote({ silent = false, isFinal = false, noteToSave = null }: { silent?: boolean; isFinal?: boolean; noteToSave?: OverlayNoteRecord | null } = {}): Promise<boolean> {
-  if (editorState._isNoteLoading || (typeof _isDeleting !== 'undefined' && _isDeleting)) return true;
+  if (editorState._isNoteLoading || editorState.isDeleting) return true;
   const activeNote = noteToSave || currentNote;
   if (!activeNote) return true;
 
   // Do not overwrite note if editing is locked in Daily Review due to being open in another window
-  if (dailyReviewCtrl()?.isCurrentNoteLocked?.(activeNote.path)) {
+  if (!isInNoteWindow() && dailyReviewCtrl()?.isCurrentNoteLocked?.(activeNote.path)) {
     return false;
   }
 
@@ -245,9 +238,7 @@ export async function _executeAutoSaveNote({ silent = false, isFinal = false, no
                               .some(tag => !knownGroups.has(tag) && !knownMajors.has(tag));
         const updatedHTML = (typeof applyNoteEdits === 'function') ? applyNoteEdits(activeNote.originalHTML, changes) : (activeNote.originalHTML || '');
         await StorageAPI.writeNoteContent(activeNote.path, updatedHTML);
-        _lastNoteSelfSavedAt = Date.now();
-        if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-        if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
+        editorState.lastSelfSavedAt = Date.now();
         changeNote(activeNote, { ...changes, originalHTML: updatedHTML });
         upsertManifest(activeNote);
         saveManifest();
@@ -256,11 +247,11 @@ export async function _executeAutoSaveNote({ silent = false, isFinal = false, no
     } else {
       await _doFullNoteSave(changes, activeNote);
     }
-    _noteSaveRetryCount = 0;
-    _lastNoteSaveError = null;
-    if (_noteSaveRetryTimer) {
-      clearTimeout(_noteSaveRetryTimer);
-      _noteSaveRetryTimer = null;
+    editorState.saveRetryCount = 0;
+    editorState.lastSaveError = null;
+    if (editorState.saveRetryTimer) {
+      clearTimeout(editorState.saveRetryTimer);
+      editorState.saveRetryTimer = null;
     }
     changeNote(activeNote, (draft) => {
       delete draft._lastSavedErrorSnapshotContent;
@@ -324,8 +315,7 @@ export async function _executeAutoSaveNote({ silent = false, isFinal = false, no
         dailyReviewCtrl()?.updateNoteSummaryBadge?.(resolvedPath, activeNote?.summary || '');
       }
     }
-    const isEditorActive = typeof document !== 'undefined' && document.activeElement &&
-      (document.activeElement.id === 'edit-textarea' || document.activeElement.id === 'edit-summary' || document.activeElement.closest?.('#edit-textarea, #edit-summary'));
+    const isEditorActive = Boolean(editorDocument().activeElement?.closest?.('#edit-textarea, #edit-summary'));
     if (!editorState._noteCloseInProgress && (isFinal || !isEditorActive)) {
       const fn = (typeof globalThis !== 'undefined' && (overlayGlobal().renderInspectorPanel as (() => Promise<void>) | undefined)) || (typeof renderInspectorPanel === 'function' ? renderInspectorPanel : null);
       if (fn) await fn();
@@ -333,9 +323,9 @@ export async function _executeAutoSaveNote({ silent = false, isFinal = false, no
     updateNoteWindowTitle(activeNote);
     return true;
   } catch(e: unknown) {
-    _noteSaveRetryCount++;
+    editorState.saveRetryCount++;
     const errorInfo = classifySaveError(e);
-    _lastNoteSaveError = errorInfo;
+    editorState.lastSaveError = errorInfo;
 
     try {
       const resolvedNoteId = activeNote.id || (typeof generateNoteId === 'function' ? generateNoteId() : ('note-' + Date.now()));
@@ -361,17 +351,17 @@ export async function _executeAutoSaveNote({ silent = false, isFinal = false, no
       console.warn('Failed to automatically save note snapshot to history:', historyErr);
     }
 
-    const delayMs = getNextRetryDelayMs(_noteSaveRetryCount);
+    const delayMs = getNextRetryDelayMs(editorState.saveRetryCount);
 
     setSaveIndicator('error', {
       errorInfo,
-      retryCount: _noteSaveRetryCount,
+      retryCount: editorState.saveRetryCount,
       delayMs
     });
 
-    if (_noteSaveRetryTimer) clearTimeout(_noteSaveRetryTimer);
-    _noteSaveRetryTimer = setTimeout(async () => {
-      _noteSaveRetryTimer = null;
+    if (editorState.saveRetryTimer) clearTimeout(editorState.saveRetryTimer);
+    editorState.saveRetryTimer = setTimeout(async () => {
+      editorState.saveRetryTimer = null;
       try {
         await autoSaveNote({ silent: false, isFinal: isFinal });
       } catch (retryErr) {
@@ -396,9 +386,9 @@ export async function retrySaveNote(e?: Event): Promise<boolean> {
     if (typeof e.preventDefault === 'function') e.preventDefault();
     if (typeof e.stopPropagation === 'function') e.stopPropagation();
   }
-  if (_noteSaveRetryTimer) {
-    clearTimeout(_noteSaveRetryTimer);
-    _noteSaveRetryTimer = null;
+  if (editorState.saveRetryTimer) {
+    clearTimeout(editorState.saveRetryTimer);
+    editorState.saveRetryTimer = null;
   }
   const ok = await autoSaveNote({ silent: false, isFinal: true });
   if (ok) {
@@ -407,12 +397,12 @@ export async function retrySaveNote(e?: Event): Promise<boolean> {
     }
   } else {
     if (typeof toast === 'function') {
-      const err = _lastNoteSaveError;
+      const err = editorState.lastSaveError;
       const isNet = err?.type === 'network';
       const detail = err?.message || '';
       const msg = isNet
         ? (typeof t === 'function' ? t('common.saveErrorNetwork') : 'Network issue')
-        : (_noteSaveRetryCount >= 3 && detail ? `${typeof t === 'function' ? t('common.saveErrorFile') : 'File issue'}: ${detail}` : (typeof t === 'function' ? t('common.saveErrorFile') : 'File storage issue'));
+        : (editorState.saveRetryCount >= 3 && detail ? `${typeof t === 'function' ? t('common.saveErrorFile') : 'File issue'}: ${detail}` : (typeof t === 'function' ? t('common.saveErrorFile') : 'File storage issue'));
       toast(msg, true);
     }
   }
@@ -422,10 +412,10 @@ overlayWin().retrySaveNote = retrySaveNote;
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('online', () => {
-    if (_noteSaveRetryTimer || _lastNoteSaveError?.type === 'network') {
-      if (_noteSaveRetryTimer) {
-        clearTimeout(_noteSaveRetryTimer);
-        _noteSaveRetryTimer = null;
+    if (editorState.saveRetryTimer || editorState.lastSaveError?.type === 'network') {
+      if (editorState.saveRetryTimer) {
+        clearTimeout(editorState.saveRetryTimer);
+        editorState.saveRetryTimer = null;
       }
       autoSaveNote({ silent: false, isFinal: false }).catch(() => {});
     }
@@ -446,9 +436,7 @@ export async function _doFullNoteSave(changes: OverlaySaveChanges, targetNote: O
     } else {
       await StorageAPI.writeNoteContent(path, updatedHTML);
     }
-    _lastNoteSelfSavedAt = Date.now();
-    if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-    if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
+    editorState.lastSelfSavedAt = Date.now();
     changeNote(noteObj, { ...changes, originalHTML: updatedHTML });
     upsertManifest(noteObj);
     broadcastSync({ type: 'NOTE_SAVED', noteId: noteObj.id, path: noteObj.path, modified: new Date().toISOString() });
@@ -469,15 +457,13 @@ export async function _doFullNoteSave(changes: OverlaySaveChanges, targetNote: O
     };
     const html = buildNewNoteHTML(note);
     await StorageAPI.writeNoteContent(path, html);
-    _lastNoteSelfSavedAt = Date.now();
-    if (typeof window !== 'undefined') window._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
-    if (typeof globalThis !== 'undefined') overlayGlobal()._lastNoteSelfSavedAt = _lastNoteSelfSavedAt;
+    editorState.lastSelfSavedAt = Date.now();
     changeNote(noteObj, { originalHTML: html, ...note });
     if (!currentNote || currentNote === noteObj) {
       setCurrentNote(noteObj);
       // The note has a file now, so it can be deleted and opened in a window
       setNoteEditorUI('isDeleteVisible', true);
-      setNoteEditorUI('isNewWindowVisible', !_isFocusedMode);
+      setNoteEditorUI('isNewWindowVisible', !_isFocusedMode && !isInNoteWindow());
     }
     upsertManifest(noteObj);
     broadcastSync({ type: 'NOTE_SAVED', noteId: noteObj.id, path: noteObj.path, modified: new Date().toISOString() });

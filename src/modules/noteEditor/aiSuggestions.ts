@@ -1,4 +1,5 @@
 // The suggestions of the AI, and accepting or rejecting its corrections.
+import { editorDocument, editorWindow, listenInNoteDocuments } from '../../services/noteSessions';
 import { sanitizeAiHtml } from '../../services/htmlSanitizer';
 import { getMainEditorElement, getSummaryEditorElement } from '../../store/noteEditorHostStore';
 import { scheduleAutoSave } from './autosave';
@@ -701,21 +702,21 @@ export const handleInlineProposalButtonClick = (e: Event): void => {
 };
 
 if (typeof document !== 'undefined') {
-  document.addEventListener('click', handleInlineProposalButtonClick, true);
-  document.addEventListener('mousedown', handleInlineProposalButtonClick, true);
+  listenInNoteDocuments('click', handleInlineProposalButtonClick, true);
+  listenInNoteDocuments('mousedown', handleInlineProposalButtonClick, true);
 
   // Cmd+Enter / Ctrl+Enter shortcut to accept inline line-level correction or proposal
-  document.addEventListener('keydown', (e: KeyboardEvent) => {
+  listenInNoteDocuments('keydown', (e: KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       let wrapper: Element | null = null;
-      const sel = window.getSelection();
+      const sel = editorWindow().getSelection();
       if (sel && sel.rangeCount > 0) {
         const container = sel.getRangeAt(0).commonAncestorContainer;
         const node = container && container.nodeType === 1 ? (container as Element) : (container ? container.parentElement : null);
         wrapper = node ? node.closest('.inline-correction-wrapper, .inline-proposal-wrapper') : null;
       }
-      if (!wrapper && document.activeElement) {
-        wrapper = document.activeElement.closest('.inline-correction-wrapper, .inline-proposal-wrapper');
+      if (!wrapper) {
+        wrapper = editorDocument().activeElement?.closest('.inline-correction-wrapper, .inline-proposal-wrapper') ?? null;
       }
       if (wrapper) {
         e.preventDefault();

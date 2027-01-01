@@ -1,4 +1,5 @@
 // The dialog that links an existing task in the text.
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 import { changeTodo } from '../../store/domain/todosStore';
 import { getContainerElement, getMainEditorElement, getTodoLinkButtonElement } from '../../store/noteEditorHostStore';
 import { noteEditorOverlaysStoreBridge } from '../../store/noteEditorOverlaysStore';
@@ -30,7 +31,7 @@ export function showLinkTodoPicker(event?: Event): void {
     return; // second click toggles closed
   }
 
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (selection && selection.rangeCount > 0) {
     _savedTodoRange = selection.getRangeAt(0).cloneRange();
   } else {
@@ -38,7 +39,7 @@ export function showLinkTodoPicker(event?: Event): void {
   }
 
   const evtTarget = event ? ((event.currentTarget as HTMLElement | null) || (event.target as HTMLElement | null)) : null;
-  const btn = evtTarget || getTodoLinkButtonElement() || document.body;
+  const btn = evtTarget || getTodoLinkButtonElement() || editorDocument().body;
   const rect = (btn && typeof btn.getBoundingClientRect === 'function')
     ? btn.getBoundingClientRect()
     : { bottom: 60, left: 100 };
@@ -84,8 +85,8 @@ export async function insertLinkedTodo(todo: OverlayTodoRecord): Promise<void> {
   const isRich = ta.contentEditable === 'true';
 
   if (isRich) {
-    const selection = window.getSelection();
-    const range = _savedTodoRange && ta.contains(_savedTodoRange.commonAncestorContainer) ? _savedTodoRange : document.createRange();
+    const selection = editorWindow().getSelection();
+    const range = _savedTodoRange && ta.contains(_savedTodoRange.commonAncestorContainer) ? _savedTodoRange : editorDocument().createRange();
     if (range !== _savedTodoRange) range.selectNodeContents(ta);
     // The task keeps its own title, so it follows the selected text
     range.collapse(false);

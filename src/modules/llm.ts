@@ -1,3 +1,5 @@
+import { getClipboard } from '../services/dialogWindows';
+import { isElement } from '../services/nodes';
 import { EVENT, SELF, STOP, onAction } from '../services/inlineActions';
 import { sanitizeAiHtml } from '../services/htmlSanitizer';
 import {
@@ -1148,8 +1150,8 @@ const _defaultLLMService = {
     const accordion = btn.closest('.chat-thinking-accordion');
     const contentEl = accordion?.querySelector('.chat-thinking-content-body') as HTMLElement | null;
     const content = contentEl?.innerText || '';
-    if (content && typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(content).then(() => {
+    if (content && getClipboard()) {
+      getClipboard().writeText(content).then(() => {
         const checkSvg = `<svg class="chat-thinking-check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
         const origHTML = btn.innerHTML;
         btn.innerHTML = checkSvg;
@@ -6328,10 +6330,10 @@ function refreshEditorAndPreviewWithCorrections(note: LLMNoteRecord | null | und
       const fragment = document.createDocumentFragment();
       for (const child of children) {
         // Skip hover-actions or metadata indicators
-        if (child instanceof Element && (child.classList.contains('inline-correction-hover-actions') || child.classList.contains('inline-correction-del-line'))) {
+        if (isElement(child) && (child.classList.contains('inline-correction-hover-actions') || child.classList.contains('inline-correction-del-line'))) {
           continue;
         }
-        if (child instanceof Element && child.classList.contains('inline-correction-ins-line')) {
+        if (isElement(child) && child.classList.contains('inline-correction-ins-line')) {
           continue;
         }
         fragment.appendChild(child);

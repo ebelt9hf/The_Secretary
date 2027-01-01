@@ -1,7 +1,8 @@
 // Checklists in the text.
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 
 export function isSelectionInChecklist(): boolean {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection || !selection.rangeCount) return false;
   const range = selection.getRangeAt(0);
   const ancestor = range.commonAncestorContainer;
@@ -11,7 +12,7 @@ export function isSelectionInChecklist(): boolean {
 }
 
 export function removeChecklistItemRichText(): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection || !selection.rangeCount) return;
   const range = selection.getRangeAt(0);
   const ancestor = range.commonAncestorContainer;
@@ -43,7 +44,7 @@ export function removeChecklistItemRichText(): void {
       li.parentNode.replaceChild(p, li);
     }
     
-    const newRange = document.createRange();
+    const newRange = editorDocument().createRange();
     newRange.selectNodeContents(p);
     newRange.collapse(false);
     selection.removeAllRanges();

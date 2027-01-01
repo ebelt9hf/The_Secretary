@@ -5,6 +5,7 @@ import type { PlannerContinueWorkPayload } from '../../types/secretary';
 import { DialogButton } from '../ui/ConfirmModal';
 import { CloseIcon } from '../ui/Icons';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+import { DialogWindowButton } from '../ui/DialogHost';
 import {
   calcDurationMinutes as calcDurationMins,
   minutesToTime,
@@ -155,6 +156,7 @@ export function PlannerContinueWorkModal({
         style={{ maxHeight: '90vh', overflowY: 'auto' }}
         onClick={(event) => event.stopPropagation()}
       >
+        <DialogWindowButton isInCorner />
         <button
           type="button"
           className="planner-modal-close-btn"

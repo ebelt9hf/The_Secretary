@@ -332,7 +332,7 @@ The overlay opens in **VIEW mode** when a note card is clicked.
 |---|---|
 | `✏️ Edit` button | Switches overlay to edit mode |
 | `🗑` delete button | Prompts confirmation, then deletes note file |
-| `↗` new window button | Opens note in a new browser tab (bookmarkable URL `#note=<id>`) |
+| `↗` new window button | Moves the note to a window of its own, with unsaved text, cursor and undo steps (see "Notes in their own window") |
 | `✕` close button | Closes overlay (runs final save if edit mode was active) |
 
 **View mode body:**
@@ -413,6 +413,16 @@ Each lane is collapsible (same behavior as note lanes).
 
 - **Show Done** button: toggles visibility of Done lane; button stays highlighted when active
 - **🗑 Clear Done** button: confirms and permanently deletes all Done todos
+
+### Dialogs in their own window
+
+On a computer, the task editor, the planner dialogs, the workstream dialogs and most other dialogs have an "Open in New Window" button next to their close button. Questions, sign-in and sync dialogs do not, and neither do phones and tablets.
+
+- The open dialog itself moves to the new window, with everything typed so far. Nothing is loaded again, so the main window has to stay open: closing it closes the dialog's window too.
+- The main window can be used meanwhile. Escape only affects the window it is pressed in.
+- Questions and messages appear in the window that was used last.
+- Closing the window works like Escape in the dialog. If something is not saved, the app asks; "keep editing" shows the dialog in the main window.
+- There is one task editor and one planner dialog. Opening another task or block closes the one in its own window first, which asks about unsaved changes.
 
 ### Todo Overlay
 
@@ -528,7 +538,12 @@ Tags can only be edited inside the **overlay editor** (edit mode), using the tag
 - Click-outside closes the overlay (only if mousedown also started outside — prevents accidental close during text selection).
 - `ESC` key closes the note overlay.
 - Note overlay URL hash: `#note=<id>` is set while open, cleared on close.
-- Notes can be opened in a dedicated browser window via `↗` button (focused-note-mode: full-width panel, no modal overlay background).
+- **Notes in their own window share the running app** (`src/services/noteWindows.ts`). On a computer, several notes can be open in several windows, and one more in the main window. Each window only costs the memory of its editor.
+  - Each note keeps its own text, undo steps, autosave and panels (`src/services/noteSessions.ts`). Work that waits, such as a save, always finishes with the note it started with: `development/keep-note-session.js` adds that during the build.
+  - Opening a note that already has a window brings that window to the front. A link to another note inside a note window opens one more window.
+  - Closing a note window saves the note. If that fails, a message appears and the app tries again until it works.
+  - Closing or reloading the main window saves and closes all note windows. The desktop app says how many notes are open and asks first. Browsers and installed web apps only allow their own general question; the app starts saving all notes as soon as it appears.
+  - The daily review, phones, tablets and a bookmark with `#note=<id>` open a note the old way: in the main window, or in a window that loads the whole app.
 - **In the installed app (desktop app or web app), a note opens in a window of its own.** Safari allows a new window only directly after a click, so code that saves or creates the note first is wrapped in `withNoteWindow` (`src/services/noteWindowReservation.ts`): the empty window opens at the click, the note is loaded into it, and it closes again if no note was opened. On an iPad or iPhone, a web app cannot open a separate window.
 - **The header is the title bar** in the desktop app and in web apps from Chrome and Edge. Safari always shows its own title bar above a web app; it only takes the color of the header.
 

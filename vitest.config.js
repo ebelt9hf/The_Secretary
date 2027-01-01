@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { keepNoteSession } from './development/keep-note-session.js';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), keepNoteSession()],
   test: {
     environment: 'happy-dom',
     globals: true,

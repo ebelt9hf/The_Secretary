@@ -1,4 +1,5 @@
 // The panel beside the note, with everything that belongs to it.
+import { editorDocument, editorWindow, listenInNoteDocuments, listenInNoteWindows, perNote } from '../../services/noteSessions';
 import { changePlannerEvent } from '../../store/domain/plannerDataStore';
 import { changeTodo } from '../../store/domain/todosStore';
 import {
@@ -106,62 +107,61 @@ export function _applyInspectorPaneWidth(): void {
   noteInspectorPaneWidth = Math.round(clamped);
 }
 
+/** Dragging the edge of the panel. */
+const paneResize = perNote(() => ({
+  dragging: false,
+  mainRect: null as DOMRect | null,
+  panel: null as HTMLElement | null,
+  handle: null as HTMLElement | null,
+}));
+
 export function _initInspectorPaneResizeHandle(): void {
   const panel = getInspectorPanelElement();
   const main = getOverlayMainLayoutElement();
   const handle = getInspectorResizeHandleElement();
   if (!panel || !main || !handle) return;
 
-  const st = window._inspectorPaneResizeState || {
-    dragging: false,
-    mainRect: null,
-    panel: null,
-    handle: null,
-    bound: false
-  };
-
+  const st = paneResize.get();
   st.panel = panel;
   st.handle = handle;
-  window._inspectorPaneResizeState = st;
 
   handle.onmousedown = (e: MouseEvent) => {
     if (!st.panel || st.panel.classList.contains('collapsed') || st.panel.style.display === 'none') return;
     st.dragging = true;
     st.mainRect = main.getBoundingClientRect();
     st.handle?.classList.add('dragging');
-    document.body.classList.add('note-inspector-resizing');
+    editorDocument().body.classList.add('note-inspector-resizing');
     e.preventDefault();
   };
 
-  if (st.bound) return;
-  st.bound = true;
-
-  document.addEventListener('mousemove', (e: MouseEvent) => {
-    if (!st.dragging || !st.mainRect || !st.panel) return;
-    const { minW, maxW } = _getInspectorPaneBounds(st.mainRect.width);
-    const next = st.mainRect.right - e.clientX;
-    const width = Math.max(minW, Math.min(maxW, next));
-    noteInspectorPaneWidth = Math.round(width);
-    st.panel.style.width = `${noteInspectorPaneWidth}px`;
-    st.panel.style.minWidth = `${Math.round(minW)}px`;
-    st.panel.style.maxWidth = `${Math.round(maxW)}px`;
-  });
-
-  document.addEventListener('mouseup', () => {
-    if (!st.dragging) return;
-    st.dragging = false;
-    if (st.handle) st.handle.classList.remove('dragging');
-    document.body.classList.remove('note-inspector-resizing');
-    if (typeof noteInspectorPaneWidth === 'number' && noteInspectorPaneWidth > 0) {
-      try { localStorage.setItem('secretaryNoteInspectorPaneWidth', String(noteInspectorPaneWidth)); } catch (e) {}
-    }
-  });
-
-  window.addEventListener('resize', () => {
-    if (st.dragging) return;
-    _applyInspectorPaneWidth();
-  });
 }
+
+listenInNoteDocuments('mousemove', (e: MouseEvent) => {
+  const st = paneResize.get();
+  if (!st.dragging || !st.mainRect || !st.panel) return;
+  const { minW, maxW } = _getInspectorPaneBounds(st.mainRect.width);
+  const next = st.mainRect.right - e.clientX;
+  const width = Math.max(minW, Math.min(maxW, next));
+  noteInspectorPaneWidth = Math.round(width);
+  st.panel.style.width = `${noteInspectorPaneWidth}px`;
+  st.panel.style.minWidth = `${Math.round(minW)}px`;
+  st.panel.style.maxWidth = `${Math.round(maxW)}px`;
+});
+
+listenInNoteDocuments('mouseup', () => {
+  const st = paneResize.get();
+  if (!st.dragging) return;
+  st.dragging = false;
+  if (st.handle) st.handle.classList.remove('dragging');
+  editorDocument().body.classList.remove('note-inspector-resizing');
+  if (typeof noteInspectorPaneWidth === 'number' && noteInspectorPaneWidth > 0) {
+    try { localStorage.setItem('secretaryNoteInspectorPaneWidth', String(noteInspectorPaneWidth)); } catch (e) {}
+  }
+});
+
+listenInNoteWindows('resize', () => {
+  if (getInspectorPanelElement() && !paneResize.get().dragging) _applyInspectorPaneWidth();
+});
 
 export function toggleNoteInspectorCollapsed(): void {
   relatedNotesOpen = !relatedNotesOpen;
@@ -183,8 +183,8 @@ export function expandNoteInspectorFromDrag(event: unknown): void {
     if (diff > 6) {
       didDrag = true;
       isMouseDown = false;
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
+      editorWindow().removeEventListener('mousemove', onMouseMove);
+      editorWindow().removeEventListener('mouseup', onMouseUp);
 
       relatedNotesOpen = true;
       try { localStorage.setItem('secretaryRelatedNotesOpen', '1'); } catch(err) {}
@@ -201,21 +201,19 @@ export function expandNoteInspectorFromDrag(event: unknown): void {
         panel.style.minWidth = `${Math.round(minW)}px`;
         panel.style.maxWidth = `${Math.round(maxW)}px`;
 
-        const st = window._inspectorPaneResizeState;
-        if (st) {
-          st.dragging = true;
-          st.mainRect = mainRect;
-          if (st.handle) st.handle.classList.add('dragging');
-          document.body.classList.add('note-inspector-resizing');
-        }
+        const st = paneResize.get();
+        st.dragging = true;
+        st.mainRect = mainRect;
+        st.handle?.classList.add('dragging');
+        editorDocument().body.classList.add('note-inspector-resizing');
       }
     }
   };
 
   const onMouseUp = () => {
     isMouseDown = false;
-    window.removeEventListener('mousemove', onMouseMove);
-    window.removeEventListener('mouseup', onMouseUp);
+    editorWindow().removeEventListener('mousemove', onMouseMove);
+    editorWindow().removeEventListener('mouseup', onMouseUp);
     if (!didDrag) {
       relatedNotesOpen = true;
       try { localStorage.setItem('secretaryRelatedNotesOpen', '1'); } catch(err) {}
@@ -223,8 +221,8 @@ export function expandNoteInspectorFromDrag(event: unknown): void {
     }
   };
 
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
+  editorWindow().addEventListener('mousemove', onMouseMove);
+  editorWindow().addEventListener('mouseup', onMouseUp);
 }
 
 export function openInspectorLinkNotePicker(anchorEl: HTMLElement | null): void {
@@ -666,7 +664,7 @@ window.switchInspectorTab = function(tab: NoteInspectorTabId | string): void {
   editorState.activeInspectorTab = tab as NoteInspectorTabId;
   editorState.showDecisionPicker = false;
   editorState.decisionPickerQuery = '';
-  document.removeEventListener('click', _dismissDecisionPicker);
+  editorDocument().removeEventListener('click', _dismissDecisionPicker);
   closeLinkNotePicker();
   renderInspectorPanel();
 };

@@ -1,7 +1,9 @@
-// What the note editor remembers while it is open. The window shows the same values under the same names.
+// What the note editor remembers while it is open, for each open note. The window shows the same values under the same names.
+import { perNote } from '../../services/noteSessions';
 import type { NoteInspectorTabId } from '../../types/secretary';
+import type { OverlaySaveErrorInfo } from './types';
 
-export const editorState = {
+const createEditorState = () => ({
   _autoSaveTimer: null as ReturnType<typeof setTimeout> | null,
   _autoSaveMaxWaitTimer: null as ReturnType<typeof setTimeout> | null,
   _editorInputRefreshTimer: null as ReturnType<typeof setTimeout> | null,
@@ -21,4 +23,21 @@ export const editorState = {
   paneEditorOn: true,
   panePreviewOn: false,
   currentNestedNotePath: null as string | null,
-};
+  saveRetryCount: 0,
+  saveRetryTimer: null as ReturnType<typeof setTimeout> | null,
+  lastSaveError: null as OverlaySaveErrorInfo | null,
+  lastSelfSavedAt: 0,
+  isDeleting: false,
+  editMode: false,
+  metadataCollapsed: false,
+});
+
+export type EditorState = ReturnType<typeof createEditorState>;
+const states = perNote<EditorState>(createEditorState);
+
+/** Always the state of the note that the code now works for. */
+export const editorState = new Proxy({} as EditorState, {
+  get: (_target, key) => Reflect.get(states.get(), key),
+  set: (_target, key, value) => Reflect.set(states.get(), key, value),
+  has: (_target, key) => Reflect.has(states.get(), key),
+});

@@ -1,4 +1,5 @@
 // The small toolbar beside selected text.
+import { editorDocument, editorWindow, listenInNoteDocuments } from '../../services/noteSessions';
 import { formatRichTextInEditor } from './richText';
 import { toggleTodoPriority } from './todoMarkers';
 
@@ -21,7 +22,7 @@ export function hideFloatingFormatToolbar(): void {
 
 export function updateFloatingFormatToolbarPosition(_targetEditor?: HTMLElement | null): void {
   if (!_floatingFormatToolbar) return;
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection || !selection.rangeCount || selection.isCollapsed) {
     hideFloatingFormatToolbar();
     return;
@@ -34,18 +35,18 @@ export function updateFloatingFormatToolbarPosition(_targetEditor?: HTMLElement 
   }
 
   const tbRect = _floatingFormatToolbar.getBoundingClientRect();
-  let top = rect.top + window.scrollY - tbRect.height - 8;
-  let left = rect.left + window.scrollX + (rect.width / 2) - (tbRect.width / 2);
+  let top = rect.top + editorWindow().scrollY - tbRect.height - 8;
+  let left = rect.left + editorWindow().scrollX + (rect.width / 2) - (tbRect.width / 2);
 
   // If top is offscreen above viewport, position below selection
-  if (top < window.scrollY + 8) {
-    top = rect.bottom + window.scrollY + 8;
+  if (top < editorWindow().scrollY + 8) {
+    top = rect.bottom + editorWindow().scrollY + 8;
   }
 
   // Horizontal screen boundary safety
   if (left < 8) left = 8;
-  if (left + tbRect.width > window.innerWidth - 8) {
-    left = window.innerWidth - tbRect.width - 8;
+  if (left + tbRect.width > editorWindow().innerWidth - 8) {
+    left = editorWindow().innerWidth - tbRect.width - 8;
   }
 
   _floatingFormatToolbar.style.top = `${top}px`;
@@ -55,7 +56,7 @@ export function updateFloatingFormatToolbarPosition(_targetEditor?: HTMLElement 
 }
 
 export function showFloatingFormatToolbarForSelection(targetEditor: HTMLElement | null): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection || !selection.rangeCount || selection.isCollapsed) {
     hideFloatingFormatToolbar();
     return;
@@ -83,8 +84,8 @@ export function showFloatingFormatToolbarForSelection(targetEditor: HTMLElement 
     _floatingFormatToolbar = document.createElement('div');
     _floatingFormatToolbar.className = 'floating-format-toolbar';
     _floatingFormatToolbar.setAttribute('contenteditable', 'false');
-    document.body.appendChild(_floatingFormatToolbar);
   }
+  if (_floatingFormatToolbar.parentNode !== editorDocument().body) editorDocument().body.appendChild(_floatingFormatToolbar);
 
   const makeBtn = (icon: string, labelKey: string, fallbackTitle: string, action: () => void): HTMLButtonElement => {
     const btn = document.createElement('button');
@@ -142,9 +143,9 @@ export function showFloatingFormatToolbarForSelection(targetEditor: HTMLElement 
   updateFloatingFormatToolbarPosition(targetEditor);
 }
 
-document.addEventListener('mousedown', (e: MouseEvent) => {
+listenInNoteDocuments('mousedown', (e: MouseEvent) => {
   if (_floatingFormatToolbar && !_floatingFormatToolbar.contains(e.target as Node | null)) {
-    const selection = window.getSelection();
+    const selection = editorWindow().getSelection();
     if (!selection || selection.isCollapsed) {
       hideFloatingFormatToolbar();
     }
@@ -152,6 +153,6 @@ document.addEventListener('mousedown', (e: MouseEvent) => {
 });
 
 // The toolbar stays beside the selected text while the page scrolls
-document.addEventListener('scroll', () => {
+listenInNoteDocuments('scroll', () => {
   if (_floatingFormatToolbar) updateFloatingFormatToolbarPosition();
 }, { capture: true, passive: true });

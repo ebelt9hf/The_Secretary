@@ -1,3 +1,4 @@
+import { getClipboard } from '../services/dialogWindows';
 import { bindLiveGlobals } from './liveGlobals';
 import { prefsAiStoreBridge } from '../store/prefsStore';
 import { navigateTab } from '../hooks/useAppUI';
@@ -616,7 +617,7 @@ function updateAiJsonSchemaDisplay(): void {
 
 async function copyAiJsonSchema(schema = getAiJsonSchema(settings.ai?.returnPreset || 'full')): Promise<void> {
   try {
-    await navigator.clipboard.writeText(schema);
+    await getClipboard().writeText(schema);
     toast(t('prefs.schemaCopied') || 'JSON Schema copied to clipboard!');
   } catch (err) {
     toast(t('common.copyFailed', { message: getErrMsg(err) }), true);
@@ -671,7 +672,7 @@ function updateExternalAgentPromptDisplay(): void {
 
 async function copyExternalAgentPrompt(prompt = buildExternalAgentPrompt()): Promise<void> {
   try {
-    await navigator.clipboard.writeText(prompt);
+    await getClipboard().writeText(prompt);
     toast(t('prefs.agentPromptCopied') || 'External agent guidelines copied to clipboard!');
   } catch (err) {
     toast(t('common.copyFailed', { message: getErrMsg(err) }), true);
@@ -778,7 +779,7 @@ async function copyWatchedFolderPath(): Promise<void> {
     return;
   }
   try {
-    await navigator.clipboard.writeText(folderPath);
+    await getClipboard().writeText(folderPath);
     const msg = (typeof t === 'function' ? t('prefs.folderPathCopied') : 'Observed folder path copied to clipboard!');
     if (typeof toast === 'function') toast(msg);
   } catch (err) {
@@ -795,7 +796,7 @@ async function copyLocalCalendarSyncCmd(command = ''): Promise<void> {
     return;
   }
   try {
-    await navigator.clipboard.writeText(cmd);
+    await getClipboard().writeText(cmd);
     if (typeof toast === 'function') toast(t('prefs.localScriptCopied') || 'Command copied to clipboard!');
   } catch (err) {
     if (typeof toast === 'function') toast(t('common.copyFailed', { message: getErrMsg(err) }), true);

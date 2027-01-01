@@ -1,7 +1,8 @@
 // Bold, italic and other formats within a line.
+import { editorDocument, editorWindow } from '../../services/noteSessions';
 
 export function getSelectionTagNode(tagName: string): Element | null {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection || !selection.rangeCount) return null;
   const range = selection.getRangeAt(0);
   const ancestor = range.commonAncestorContainer;
@@ -14,7 +15,7 @@ export function isSelectionInTag(tagName: string): boolean {
 }
 
 export function cleanHeaderFormatting(tagName: string): void {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection || !selection.rangeCount) return;
   const range = selection.getRangeAt(0);
   const ancestor = range.commonAncestorContainer;
@@ -56,7 +57,7 @@ export function _unwrapNodePreserveChildren(node: Node | null | undefined): void
 }
 
 export function _getEditorSelectionRange(editorEl: HTMLElement | null): Range | null {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!editorEl || !selection || !selection.rangeCount) return null;
   const range = selection.getRangeAt(0);
   const anchorNode = selection.anchorNode;
@@ -92,13 +93,13 @@ export function _getClosestTag(node: Node | null, root: HTMLElement | null, sele
 }
 
 export function _clearPendingInlineFormatting(cmd: string): void {
-  if (cmd === 'bold' && document.queryCommandState('bold')) {
-    document.execCommand('bold', false);
-  } else if (cmd === 'italic' && document.queryCommandState('italic')) {
-    document.execCommand('italic', false);
-  } else if (cmd === 'underline' && document.queryCommandState('underline')) {
-    document.execCommand('underline', false);
-  } else if (cmd === 'strike' && document.queryCommandState('strikeThrough')) {
-    document.execCommand('strikeThrough', false);
+  if (cmd === 'bold' && editorDocument().queryCommandState('bold')) {
+    editorDocument().execCommand('bold', false);
+  } else if (cmd === 'italic' && editorDocument().queryCommandState('italic')) {
+    editorDocument().execCommand('italic', false);
+  } else if (cmd === 'underline' && editorDocument().queryCommandState('underline')) {
+    editorDocument().execCommand('underline', false);
+  } else if (cmd === 'strike' && editorDocument().queryCommandState('strikeThrough')) {
+    editorDocument().execCommand('strikeThrough', false);
   }
 }

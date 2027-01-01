@@ -1,5 +1,6 @@
 // Extracted companion module from js/app-planner.js (lines 49-1793)
 // Replaces legacy `js/app-planner-autobalance.js`.
+import { forEachNoteSession } from '../services/noteSessions';
 import { plannerDialogsStoreBridge } from '../store/plannerDialogsStore';
 import { WINDOWS_TIMEZONES } from './utils';
 import {
@@ -1340,6 +1341,10 @@ function getPlannerWeeklyStats(): { totalHours: string; callHours: string; workH
 
 
 function refreshOverlayPlannerBlocksIfOpen(): void {
+  void forEachNoteSession(refreshPlannerBlocksOfNote);
+}
+
+function refreshPlannerBlocksOfNote(): void {
   if (typeof _renderPlannerBlocksForNote !== 'function') return;
   if (typeof currentNote === 'undefined' || !currentNote) return;
   if (!isNoteEditOverlayOpen()) return;
@@ -1686,11 +1691,10 @@ async function savePlanner(): Promise<void> {
       new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout writing planner data')), 10000))
     ]);
     broadcastSync({ type: 'PLANNER_UPDATED' });
-    if (typeof _renderPlannerBlocksForNote === 'function' && typeof currentNote !== 'undefined' && currentNote && currentNote.id) {
-      if (isNoteEditOverlayOpen()) {
-        _renderPlannerBlocksForNote(currentNote.id);
-      }
-    }
+    void forEachNoteSession(() => {
+      if (typeof _renderPlannerBlocksForNote !== 'function' || typeof currentNote === 'undefined' || !currentNote?.id) return;
+      if (isNoteEditOverlayOpen()) _renderPlannerBlocksForNote(currentNote.id);
+    });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e ?? '');
     toast(t('common.saveFailed', { message: msg }), true);

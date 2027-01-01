@@ -68,8 +68,6 @@ describe('The desktop app and the user’s files', () => {
       approvedWorkspacePaths: new Set(),
       workspaceAccess: { startNext() {}, join() {} },
       saveWorkspacePathConfig() {},
-      discardNoteWindowPool() {},
-      prewarmNoteWindow() {},
       setTimeout() {},
     };
     load('function isApprovedWorkspace(', context);
@@ -122,6 +120,10 @@ describe('The desktop app and other websites', () => {
     expect(open({ url: 'app://secretary/app.html' }).action).toBe('allow');
     // The picture preview is an empty window; it gets no access to the desktop functions.
     expect(open({ url: 'about:blank' }).overrideBrowserWindowOptions.webPreferences.preload).toBeUndefined();
+    // So does a dialog in its own window, which keeps a normal title bar.
+    const dialog = open({ url: 'about:blank', frameName: 'secretary-dialog-1' }).overrideBrowserWindowOptions;
+    expect(dialog.webPreferences).toEqual({ contextIsolation: true, nodeIntegration: false, sandbox: true });
+    expect(dialog.titleBarStyle).toBeUndefined();
   });
 
   it('checks the sender in every channel', () => {

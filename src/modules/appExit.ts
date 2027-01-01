@@ -1,4 +1,8 @@
 import { closeElectronWindow, getElectronApi } from '../services/platformGateway';
+import { returnToMainWindow } from '../services/dialogWindows';
+import { isNoteEditOverlayOpen } from '../store/noteEditorHostStore';
+import { getMainNoteSession, getOwnNoteSessions, runInNoteSession } from '../services/noteSessions';
+import { isAnyNote, saveAllNotes } from '../services/noteWindows';
 import { getTopbarMainRowElement } from '../store/appChromeStore';
 import {
   hasActiveDialog,
@@ -94,6 +98,17 @@ const gExit = globalThis as AppExitGlobal;
 const wExit = (): AppExitWindow => window as unknown as AppExitWindow;
 
 // Closing the app: saving, cloud exit dialog, and progress.
+
+const hasUnsavedNotes = (): boolean =>
+  typeof hasUnsavedNoteOverlayChanges === 'function' && isAnyNote(() => hasUnsavedNoteOverlayChanges());
+
+/** Tells how many notes close with the app, or is empty if none has a window of its own. */
+export function openNotesWarning(): string {
+  const own = getOwnNoteSessions().length;
+  if (own === 0) return '';
+  const isMainOpen = runInNoteSession(getMainNoteSession(), isNoteEditOverlayOpen);
+  return t('confirm.closeOpenNotes', { count: own + (isMainOpen ? 1 : 0) });
+}
 
 // ── App Close Confirmation & Saving Progress ──
 if (typeof gExit._isExiting === 'undefined') gExit._isExiting = false;
@@ -284,6 +299,7 @@ export async function handleMainWindowCloseRequest({ isConfirmed = false }: { is
                       (w.StorageAPI && typeof w.StorageAPI.getStorageEngine === 'function' && w.StorageAPI.getStorageEngine() === 'firebase');
 
   gExit._isClosePromptActive = true;
+  if (getOwnNoteSessions().length > 0) returnToMainWindow();
   let exitAction = 'close';
   try {
     if (isConfirmed) {
@@ -298,8 +314,9 @@ export async function handleMainWindowCloseRequest({ isConfirmed = false }: { is
       const cancelLabel = (typeof t === 'function' ? t('confirm.closeAppCancel') : null) || (typeof t === 'function' ? t('editor.cancel') : 'Cancel');
       const cancelTooltip = (typeof t === 'function' ? t('confirm.closeAppCancelTooltip') : null) || cancelLabel;
 
+      const notesWarning = openNotesWarning();
       const confirmFn = typeof w.showConfirmDialog === 'function' ? w.showConfirmDialog : showConfirmDialog;
-      const confirmed = await confirmFn(confirmMessage, {
+      const confirmed = await confirmFn(notesWarning ? `${confirmMessage}\n\n${notesWarning}` : confirmMessage, {
         confirmLabel,
         confirmTooltip,
         cancelLabel,
@@ -338,7 +355,7 @@ export async function handleMainWindowCloseRequest({ isConfirmed = false }: { is
     gExit._isExiting = false;
   }
 
-  const hasUnsavedOverlay = typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges();
+  const hasUnsavedOverlay = hasUnsavedNotes();
   const savingInProgress = typeof isSaveInProgress === 'function' && isSaveInProgress();
   const isSyncing = !!(
     w.FirebaseSyncService && (
@@ -388,11 +405,7 @@ export async function executeSaveAndExitWithProgressBar(options: ExitProgressOpt
   try {
     progress.update((typeof t === 'function' ? t('editor.closingSaveStep') : null) || 'Saving notes...', 35);
 
-    if (typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges()) {
-      if (typeof autoSaveNote === 'function') {
-        await _withStartupTimeout(autoSaveNote({ silent: true, isFinal: true }), 5000);
-      }
-    }
+    if (hasUnsavedNotes()) await _withStartupTimeout(saveAllNotes(), 5000);
     progress.update((typeof t === 'function' ? t('editor.closingSaveStep') : null) || 'Saving notes...', 60);
 
     if (!(await _withStartupTimeout(saveListsToQuit(), 9000, false)) && !options.isLossAccepted) {
@@ -489,18 +502,18 @@ window.addEventListener('beforeunload', (e: BeforeUnloadEvent) => {
     return;
   }
 
-  const hasUnsavedNote = typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges();
+  const hasUnsavedNote = hasUnsavedNotes();
+  // The note windows close with this one. The browser only lets us ask with its own words.
+  const hasNoteWindows = !getElectronApi() && getOwnNoteSessions().length > 0;
   const isSaving = typeof isSaveInProgress === 'function' && isSaveInProgress();
   const hasCloudPending = w.FirebaseSyncService && (
     (typeof w.FirebaseSyncService.hasPendingCloudWrites === 'function' && w.FirebaseSyncService.hasPendingCloudWrites()) ||
     w.FirebaseSyncService.state?.status === 'syncing' ||
     w.FirebaseSyncService.state?.syncTimer !== null
   );
-  if (isSaving || hasUnsavedNote || hasCloudPending) {
+  if (isSaving || hasUnsavedNote || hasNoteWindows || hasCloudPending) {
     if (gExit._isExiting) return;
-    if (hasUnsavedNote && typeof autoSaveNote === 'function') {
-      autoSaveNote({ silent: true, isFinal: true }).catch(() => {});
-    }
+    if (hasUnsavedNote) void saveAllNotes();
     e.preventDefault();
     e.returnValue = '';
 
@@ -513,7 +526,7 @@ window.addEventListener('beforeunload', (e: BeforeUnloadEvent) => {
         w.FirebaseSyncService.state?.syncTimer !== null
       );
       if ((typeof isSaveInProgress === 'function' && isSaveInProgress()) || 
-          (typeof hasUnsavedNoteOverlayChanges === 'function' && hasUnsavedNoteOverlayChanges()) ||
+          hasUnsavedNotes() ||
           stillPending) {
         executeSaveAndExitWithProgressBar({ isSyncing: !!stillPending });
       }
@@ -529,7 +542,7 @@ if (getElectronApi()?.onMainWindowCloseRequest) {
 
 /** Resolves to false if this window has changes that could not be saved. */
 export async function saveBeforeWindowCloses({ sendToCloud = false }: { sendToCloud?: boolean } = {}): Promise<boolean> {
-  if (hasUnsavedNoteOverlayChanges() && !(await autoSaveNote({ silent: true, isFinal: true }))) return false;
+  if (!(await saveAllNotes())) return false;
   await StorageAPI.flushPendingSaves();
   if (StorageAPI.getSyncQueue().length > 0) return false;
   const sync = wExit().FirebaseSyncService;

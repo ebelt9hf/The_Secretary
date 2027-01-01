@@ -1,3 +1,4 @@
+import { getClipboard } from '../services/dialogWindows';
 import { SELF, onAction, type ActionName } from '../services/inlineActions';
 import { sanitizeAiHtml, sanitizeUntrustedHtml } from '../services/htmlSanitizer';
 import {
@@ -1389,7 +1390,7 @@ const RefactorModalController = {
 
   copyScratchpadBuffer(): void {
     if (!this.scratchpad) return;
-    navigator.clipboard.writeText(this.scratchpad).then(() => {
+    getClipboard().writeText(this.scratchpad).then(() => {
       toast(t('common.copied'));
     }).catch(err => {
       console.error('Failed copying scratchpad', err);
@@ -1401,18 +1402,18 @@ const RefactorModalController = {
     const html = htmlContainer ? htmlContainer.innerHTML : (this.activeTab === 'A' ? this.proposalA : (this.activeTab === 'B' ? this.proposalB : this.proposalC));
     if (!html) return;
 
-    if (navigator.clipboard && navigator.clipboard.write) {
+    if (getClipboard()?.write) {
       const blob = new Blob([html], { type: 'text/html' });
       const textBlob = new Blob([stripCaptionHtml(html)], { type: 'text/plain' });
       const item = new ClipboardItem({ 'text/html': blob, 'text/plain': textBlob });
-      navigator.clipboard.write([item]).then(() => {
+      getClipboard().write([item]).then(() => {
         toast(t('common.copied') || 'Proposal copied to clipboard!');
       }).catch(() => {
-        void navigator.clipboard.writeText(html);
+        void getClipboard().writeText(html);
         toast(t('common.copied') || 'Proposal copied to clipboard!');
       });
-    } else if (navigator.clipboard && navigator.clipboard.writeText) {
-      void navigator.clipboard.writeText(html);
+    } else if (getClipboard()?.writeText) {
+      void getClipboard().writeText(html);
       toast(t('common.copied') || 'Proposal copied to clipboard!');
     }
   },

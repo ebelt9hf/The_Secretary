@@ -18,14 +18,13 @@ import { initMarkdownService, getTurndownService } from '../../src/services/mark
  *    - Sole unit suite covering `src/services/markdownService.ts` and the vendor markdown/turndown
  *      configuration migrated from `templates/vendor-scripts.html`.
  * 4. Production Code Footprint:
- *    - Zero test-only production flags; loads authentic vendor scripts (`marked.min.js`,
+ *    - Zero test-only production flags; loads authentic vendor scripts (
  *      `turndown.js`, `turndown-plugin-gfm.js`) and restores `window.turndownService` and spies
  *      in `beforeEach` / `afterEach`.
  */
 describe('markdownService', () => {
   beforeAll(() => {
     loadScriptsIntoGlobal([
-      'js/vendor/marked.min.js',
       'js/vendor/turndown.js',
       'js/vendor/turndown-plugin-gfm.js',
     ]);
@@ -41,6 +40,7 @@ describe('markdownService', () => {
   });
 
   it('configures marked.setOptions with secure GFM defaults and assigns window.turndownService', () => {
+    initMarkdownService();
     const setOptionsSpy = vi.fn(window.marked!.setOptions);
     window.marked = { ...window.marked!, setOptions: setOptionsSpy }; // the library's own object cannot be changed
 
@@ -52,6 +52,12 @@ describe('markdownService', () => {
     expect(service).not.toBeNull();
     expect(window.turndownService).toBe(service);
     expect(getTurndownService()).toBe(service);
+  });
+
+  it('brings its own Markdown library, so that a new note never shows raw # signs', () => {
+    delete window.marked;
+    initMarkdownService();
+    expect(window.marked!.parse('## Call Goal\n\n\n## Notes\n')).toBe('<h2>Call Goal</h2>\n<h2>Notes</h2>\n');
   });
 
   it('keeps the cells of a table apart, whatever signs they hold', () => {

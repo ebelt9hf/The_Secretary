@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { DialogWindowContext } from '../../hooks/useDialogWindow';
 import { createPortal } from 'react-dom';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
 import { CheckIcon } from './Icons';
@@ -105,6 +106,10 @@ export function ContextMenu({
   labelStyle,
   useVisualViewport = true,
 }: ContextMenuProps): React.ReactElement | null {
+  // The menu of a note or dialog in its own window opens there
+  const getOwnDocument = useContext(DialogWindowContext)?.getDocument;
+  const doc = getOwnDocument?.() ?? document;
+  const win = doc.defaultView ?? window;
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
@@ -113,15 +118,15 @@ export function ContextMenu({
 
     if (positioning === 'absolute') {
       const rect = el.getBoundingClientRect();
-      const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
-      const vh = window.innerHeight || document.documentElement.clientHeight || 768;
+      const vw = win.innerWidth || doc.documentElement.clientWidth || 1024;
+      const vh = win.innerHeight || doc.documentElement.clientHeight || 768;
       const clampedX = Math.max(
         margin,
-        Math.min(anchorX, vw + window.scrollX - rect.width - margin),
+        Math.min(anchorX, vw + win.scrollX - rect.width - margin),
       );
       const clampedY = Math.max(
         margin,
-        Math.min(anchorY, vh + window.scrollY - rect.height - margin),
+        Math.min(anchorY, vh + win.scrollY - rect.height - margin),
       );
       el.style.position = 'absolute';
       el.style.left = `${clampedX}px`;
@@ -130,16 +135,16 @@ export function ContextMenu({
       return;
     }
 
-    const viewport = useVisualViewport ? window.visualViewport : undefined;
+    const viewport = useVisualViewport ? win.visualViewport : undefined;
     const viewportLeft = viewport?.offsetLeft || 0;
     const viewportTop = viewport?.offsetTop || 0;
     const viewportWidth = Math.max(
       0,
-      viewport?.width || window.innerWidth || document.documentElement.clientWidth || 0,
+      viewport?.width || win.innerWidth || doc.documentElement.clientWidth || 0,
     );
     const viewportHeight = Math.max(
       0,
-      viewport?.height || window.innerHeight || document.documentElement.clientHeight || 0,
+      viewport?.height || win.innerHeight || doc.documentElement.clientHeight || 0,
     );
 
     el.style.position = 'fixed';
@@ -204,7 +209,7 @@ export function ContextMenu({
 
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        const focusedIdx = focusables.indexOf(document.activeElement as HTMLButtonElement);
+        const focusedIdx = focusables.indexOf(doc.activeElement as HTMLButtonElement);
         const delta = event.key === 'ArrowDown' ? 1 : -1;
         activeIndex =
           focusedIdx >= 0
@@ -222,20 +227,20 @@ export function ContextMenu({
     };
 
     const handleOutsideClick = (event: MouseEvent): void => {
-      if (menuRef.current && event.target instanceof Node && !menuRef.current.contains(event.target)) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node | null)) {
         onClose();
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
+    win.addEventListener('keydown', handleKeyDown);
     const clickTimer = window.setTimeout(() => {
-      document.addEventListener('click', handleOutsideClick);
+      doc.addEventListener('click', handleOutsideClick);
     }, 0);
 
     return () => {
       window.clearTimeout(clickTimer);
-      window.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('click', handleOutsideClick);
+      win.removeEventListener('keydown', handleKeyDown);
+      doc.removeEventListener('click', handleOutsideClick);
     };
   }, [isOpen, onClose, enableArrowNav, autoFocusFirst, focusableSelector, items.length, revision]);
   useEscapeToClose(onClose, isOpen);
@@ -340,8 +345,8 @@ export function ContextMenu({
     </div>
   );
 
-  if (portal && document.body) {
-    return createPortal(menuEl, document.body);
+  if (portal && doc.body) {
+    return createPortal(menuEl, doc.body);
   }
   return menuEl;
 }

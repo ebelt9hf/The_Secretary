@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { isInOwnWindow } from '../services/dialogWindows';
 import { useI18n } from '../bridge/useI18n';
 import { useNotes } from '../store/domain/notesStore';
 import {
@@ -44,17 +46,18 @@ export function LinkNotePicker(): React.ReactElement | null {
       }
     };
 
+    const doc = state.anchorEl?.ownerDocument ?? document;
     const clickTimer = window.setTimeout(() => {
-      document.addEventListener('click', onDocumentClick);
+      doc.addEventListener('click', onDocumentClick);
     }, 0);
 
     return () => {
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(clickTimer);
-      document.removeEventListener('click', onDocumentClick);
+      doc.removeEventListener('click', onDocumentClick);
     };
   }, [state.isOpen, state.openSeq, state.anchorEl]);
-  useEscapeToClose(closeLinkNotePickerStore, state.isOpen);
+  useEscapeToClose(closeLinkNotePickerStore, state.isOpen, () => state.anchorEl?.ownerDocument ?? document);
 
   if (!state.isOpen) return null;
 
@@ -81,7 +84,7 @@ export function LinkNotePicker(): React.ReactElement | null {
     closeLinkNotePickerStore();
   };
 
-  return (
+  const picker = (
     <div
       ref={pickerRef}
       className="todo-link-picker"
@@ -145,4 +148,5 @@ export function LinkNotePicker(): React.ReactElement | null {
       />
     </div>
   );
+  return state.anchorEl && isInOwnWindow(state.anchorEl) ? createPortal(picker, state.anchorEl.ownerDocument.body) : picker;
 }

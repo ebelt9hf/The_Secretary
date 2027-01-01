@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getActiveWindow } from '../../services/dialogWindows';
 import { useI18n } from '../../bridge/useI18n';
 import {
   registerLabelManagerHandlers,
@@ -135,8 +136,9 @@ export function LabelManagerContent(): React.ReactElement | null {
       if (target?.closest('.lm-picker-input, .lm-split-target')) return;
       setDropdown(null);
     };
-    document.addEventListener('mousedown', onMouseDownOutside);
-    return () => document.removeEventListener('mousedown', onMouseDownOutside);
+    const doc = getActiveWindow().document;
+    doc.addEventListener('mousedown', onMouseDownOutside);
+    return () => doc.removeEventListener('mousedown', onMouseDownOutside);
   }, [dropdown]);
 
   if (!labelManager) return null;
@@ -175,7 +177,7 @@ export function LabelManagerContent(): React.ReactElement | null {
       top: rect.bottom + 4,
       left: rect.left,
       minWidth: Math.max(260, Math.round(rect.width)),
-      maxWidth: Math.min(420, Math.max(260, window.innerWidth - rect.left - 16)),
+      maxWidth: Math.min(420, Math.max(260, getActiveWindow().innerWidth - rect.left - 16)),
       query,
       currentValue: inputEl.value.trim(),
       items,

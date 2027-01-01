@@ -1,4 +1,6 @@
 // Links in the text, and the menu that opens over them.
+import { getClipboard } from '../../services/dialogWindows';
+import { editorDocument, editorWindow, listenInNoteDocuments, listenInNoteWindows } from '../../services/noteSessions';
 import { openNestedNote } from './nestedNote';
 import { openNoteOverlay } from './open';
 import { appBridge, overlayGlobal } from './shared';
@@ -91,8 +93,8 @@ export async function editLinkElement(linkEl: Element | null, editorEl: HTMLElem
 export function copyLinkElementUrl(linkEl: Element | null): void {
   if (!linkEl) return;
   const url = linkEl.getAttribute('href') || linkEl.getAttribute('data-note-path') || linkEl.textContent || '';
-  if (url && navigator?.clipboard?.writeText) {
-    navigator.clipboard.writeText(url).then(() => {
+  if (url && getClipboard()?.writeText) {
+    getClipboard().writeText(url).then(() => {
       if (typeof toast === 'function') {
         toast(typeof t === 'function' ? t('editor.linkCopied') || 'Link copied to clipboard' : 'Link copied to clipboard');
       }
@@ -116,8 +118,6 @@ export function showEditorLinkHoverMenu(linkEl: HTMLElement | null, editorEl: HT
     _editorLinkHoverMenu = document.createElement('div');
     _editorLinkHoverMenu.className = 'editor-link-hover-menu';
     _editorLinkHoverMenu.setAttribute('contenteditable', 'false');
-    document.body.appendChild(_editorLinkHoverMenu);
-
     _editorLinkHoverMenu.addEventListener('mouseenter', () => {
       if (_linkHoverHideTimer) { clearTimeout(_linkHoverHideTimer); _linkHoverHideTimer = null; }
     });
@@ -125,6 +125,7 @@ export function showEditorLinkHoverMenu(linkEl: HTMLElement | null, editorEl: HT
       _linkHoverHideTimer = setTimeout(hideEditorLinkHoverMenu, 250);
     });
   }
+  if (_editorLinkHoverMenu.parentNode !== editorDocument().body) editorDocument().body.appendChild(_editorLinkHoverMenu);
 
   const isNoteLink = linkEl.classList.contains('note-link') || linkEl.classList.contains('wiki-link') || linkEl.hasAttribute('data-note-id') || linkEl.hasAttribute('data-note-path');
   const href = linkEl.getAttribute('href') || '';
@@ -240,11 +241,11 @@ export function showEditorLinkHoverMenu(linkEl: HTMLElement | null, editorEl: HT
   const rect = linkEl.getBoundingClientRect();
   const menuRect = _editorLinkHoverMenu.getBoundingClientRect();
 
-  let top = rect.bottom + window.scrollY + 6;
-  if (rect.bottom + menuRect.height + 12 > window.innerHeight && rect.top > menuRect.height + 12) {
-    top = rect.top + window.scrollY - menuRect.height - 6;
+  let top = rect.bottom + editorWindow().scrollY + 6;
+  if (rect.bottom + menuRect.height + 12 > editorWindow().innerHeight && rect.top > menuRect.height + 12) {
+    top = rect.top + editorWindow().scrollY - menuRect.height - 6;
   }
-  const left = Math.max(10, Math.min(window.innerWidth - menuRect.width - 10, rect.left + window.scrollX));
+  const left = Math.max(10, Math.min(editorWindow().innerWidth - menuRect.width - 10, rect.left + editorWindow().scrollX));
 
   _editorLinkHoverMenu.style.top = `${top}px`;
   _editorLinkHoverMenu.style.left = `${left}px`;
@@ -254,7 +255,7 @@ export function showEditorLinkHoverMenu(linkEl: HTMLElement | null, editorEl: HT
 }
 
 if (typeof document !== 'undefined') {
-  document.addEventListener('mouseover', (e: MouseEvent) => {
+  listenInNoteDocuments('mouseover', (e: MouseEvent) => {
     const target = e.target as Element | null;
     const linkEl = target?.closest?.<HTMLElement>('#edit-textarea a, #edit-summary a, #nn-content a, .wiki-link, .note-link');
     if (!linkEl) return;
@@ -269,7 +270,7 @@ if (typeof document !== 'undefined') {
     }, 120);
   });
 
-  document.addEventListener('mouseout', (e: MouseEvent) => {
+  listenInNoteDocuments('mouseout', (e: MouseEvent) => {
     const target = e.target as Element | null;
     const linkEl = target?.closest?.('#edit-textarea a, #edit-summary a, #nn-content a, .wiki-link, .note-link');
     if (!linkEl) return;
@@ -280,7 +281,7 @@ if (typeof document !== 'undefined') {
     }, 280);
   });
 
-  window.addEventListener('scroll', () => {
+  listenInNoteWindows('scroll', () => {
     if (_editorLinkHoverMenu?.classList.contains('active')) {
       hideEditorLinkHoverMenu();
     }

@@ -29,14 +29,14 @@ export function useFocusTrap(target: string | RefObject<HTMLElement | null>, isO
 
     const focusTimer = window.setTimeout(() => {
       const panel = getPanel();
-      if (!panel || panel.contains(document.activeElement)) return;
+      if (!panel || panel.contains(panel.ownerDocument.activeElement)) return;
       (panel.querySelector<HTMLElement>('[data-autofocus]') ?? getFocusable(panel)[0] ?? panel).focus();
     }, 0);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Tab') return;
       const panel = getPanel();
-      if (!panel) return;
+      if (!panel || panel.ownerDocument !== document) return; // nothing else is in a dialog's own window
       const items = getFocusable(panel);
       if (items.length === 0) {
         e.preventDefault();

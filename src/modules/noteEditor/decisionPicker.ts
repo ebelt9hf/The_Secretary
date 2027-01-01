@@ -1,4 +1,5 @@
 // Links a decision from the panel beside the note.
+import { editorDocument } from '../../services/noteSessions';
 import { getDecisionPickerElement, getMainEditorElement } from '../../store/noteEditorHostStore';
 import { scheduleAutoSave } from './autosave';
 import { updateDecisionStatusInFile } from './decisions';
@@ -12,7 +13,7 @@ declare function insertAtCursor(textOrEditor: HTMLElement | string | Node, text?
 export function _dismissDecisionPicker(e: MouseEvent): void {
   const pickerEl = getDecisionPickerElement();
   if (!pickerEl) {
-    document.removeEventListener('click', _dismissDecisionPicker);
+    editorDocument().removeEventListener('click', _dismissDecisionPicker);
     return;
   }
   const target = e.target as Element | null;
@@ -21,7 +22,7 @@ export function _dismissDecisionPicker(e: MouseEvent): void {
   if (target && !pickerEl.contains(target) && !isLinkBtn) {
     editorState.showDecisionPicker = false;
     editorState.decisionPickerQuery = '';
-    document.removeEventListener('click', _dismissDecisionPicker);
+    editorDocument().removeEventListener('click', _dismissDecisionPicker);
     renderInspectorPanel();
   }
 }
@@ -29,9 +30,9 @@ export function _dismissDecisionPicker(e: MouseEvent): void {
 window.toggleDecisionPicker = function(): void {
   editorState.showDecisionPicker = !editorState.showDecisionPicker;
   if (editorState.showDecisionPicker) {
-    setTimeout(() => document.addEventListener('click', _dismissDecisionPicker), 0);
+    setTimeout(() => editorDocument().addEventListener('click', _dismissDecisionPicker), 0);
   } else {
-    document.removeEventListener('click', _dismissDecisionPicker);
+    editorDocument().removeEventListener('click', _dismissDecisionPicker);
   }
   renderInspectorPanel();
 };

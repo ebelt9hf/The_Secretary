@@ -23,6 +23,8 @@ import {
 import { PickerList } from '../ui/SearchableCombobox';
 import { formatPlannerRecurrenceSummary, PlannerRecurrencePopover } from './PlannerRecurrencePopover';
 import { useEscapeToClose } from '../../hooks/useEscapeToClose';
+import { useDialogClose } from '../../hooks/useDialogWindow';
+import { DialogWindowButton } from '../ui/DialogHost';
 import { isTagSuggestDropdownOpen } from '../../store/boardOverlaysStore';
 import {
   calcDurationMinutes as calcDurationMins,
@@ -252,7 +254,7 @@ export function PlannerEventModal({
     values.allDay,
   ]);
 
-  useEscapeToClose(async () => {
+  useEscapeToClose(() => {
     if (recOpen) {
       if (recBaseline) {
         setRecDraft(recBaseline);
@@ -263,7 +265,10 @@ export function PlannerEventModal({
       return;
     }
     if (isTagSuggestDropdownOpen()) return;
+    void requestClose();
+  });
 
+  const requestClose = async (): Promise<void> => {
     if (typeof payload.onBackdropClick === 'function') {
       try {
         const handled = await payload.onBackdropClick(valuesRef.current);
@@ -273,11 +278,12 @@ export function PlannerEventModal({
         }
         if (handled === false) return;
       } catch (err) {
-        console.warn('Error during planner escape handling:', err);
+        console.warn('Error while closing the planner dialog:', err);
       }
     }
     cleanupAndClose();
-  });
+  };
+  useDialogClose(requestClose);
 
   const handleCancelClick = async (): Promise<void> => {
     if (typeof payload.onCancel === 'function') {
@@ -320,19 +326,7 @@ export function PlannerEventModal({
   const handleBackdropClick = async (event: React.MouseEvent<HTMLDivElement>): Promise<void> => {
     if (event.target !== overlayRef.current) return;
     event.stopPropagation(); // the global backdrop handler (app-overlay-modals.js) would close or ask as well
-    if (typeof payload.onBackdropClick === 'function') {
-      try {
-        const handled = await payload.onBackdropClick(valuesRef.current);
-        if (handled === 'save') {
-          await handleSaveClick();
-          return;
-        }
-        if (handled === false) return;
-      } catch (err) {
-        console.warn('Error during planner backdrop close:', err);
-      }
-    }
-    cleanupAndClose();
+    await requestClose();
   };
 
   const handleModalBodyClick = (event: React.MouseEvent<HTMLDivElement>): void => {
@@ -526,6 +520,7 @@ export function PlannerEventModal({
         style={{ maxHeight: '90vh', overflowY: 'auto' }}
         onClick={handleModalBodyClick}
       >
+        <DialogWindowButton isInCorner />
         <button
           type="button"
           className="planner-modal-close-btn"

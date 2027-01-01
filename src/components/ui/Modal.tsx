@@ -1,8 +1,9 @@
-import React, { useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useOverlayLifecycle } from '../../hooks/useOverlayLifecycle';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
-import { registerModalElement } from '../../store/modalStore';
+import { getRegisteredModalElement, registerModalElement, requestCloseModalOverlay } from '../../store/modalStore';
+import { canOpenDialogWindows } from '../../services/dialogWindows';
+import { DialogHost, DialogWindowButton } from './DialogHost';
 
 export type ModalSize = 'sm' | 'md' | 'lg';
 
@@ -31,10 +32,31 @@ export interface ModalProps {
   overlayRole?: string;
   overlayAriaModal?: boolean;
   overlayAriaLabelledBy?: string;
+  /**
+   * Offers "Open in new window": `header` in the `ModalHeader` (or where the dialog puts its
+   * `DialogWindowButton`), `corner` for a dialog without one.
+   * Leave it out for questions and for sign-in and sync dialogs, which belong to what is behind them.
+   */
+  windowButton?: 'header' | 'corner';
   children: React.ReactNode;
 }
 
 const NOOP = (): void => {};
+
+/** Dialogs without `isOpen` are opened by a class on their overlay (modalStore.ts). */
+function useIsShown(slotId: string, isOpen: boolean | undefined): boolean {
+  const [hasActiveClass, setHasActiveClass] = useState(false);
+  useEffect(() => {
+    const overlay = getRegisteredModalElement(slotId);
+    if (isOpen !== undefined || !overlay || !canOpenDialogWindows()) return;
+    const update = (): void => setHasActiveClass(overlay.classList.contains('active'));
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(overlay, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, [slotId, isOpen]);
+  return isOpen ?? hasActiveClass;
+}
 
 /**
  * Shared modal shell: portals a `.modal-overlay` + `.modal` panel into `document.body`
@@ -55,10 +77,12 @@ export function Modal({
   overlayRole,
   overlayAriaModal,
   overlayAriaLabelledBy,
+  windowButton,
   children,
-}: ModalProps): React.ReactPortal | null {
+}: ModalProps): React.ReactElement | null {
   useOverlayLifecycle(slotId, isOpen, onClose);
   useFocusTrap(slotId, isOpen);
+  const isShown = useIsShown(slotId, isOpen);
 
   const initOverlayHost = useCallback(
     (el: HTMLDivElement | null) => {
@@ -93,7 +117,13 @@ export function Modal({
     ? { maxWidth: SIZE_MAX_WIDTH[size], width: '90%' }
     : {};
 
-  return createPortal(
+  return (
+    <DialogHost
+      id={slotId}
+      isOpen={isShown}
+      canOpenWindow={Boolean(windowButton)}
+      onRequestClose={isOpen === undefined ? () => requestCloseModalOverlay(getRegisteredModalElement(slotId)) : onClose}
+    >
     <div
       id={slotId}
       ref={setOverlayRef}
@@ -109,10 +139,13 @@ export function Modal({
         aria-labelledby={ariaLabelledBy}
         {...dataAttrs}
       >
+        {windowButton === 'corner' && (
+          <DialogWindowButton isInCorner />
+        )}
         {children}
       </div>
-    </div>,
-    document.body,
+    </div>
+    </DialogHost>
   );
 }
 

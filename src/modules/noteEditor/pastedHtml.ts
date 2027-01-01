@@ -1,4 +1,5 @@
 // Cleans text that is pasted from elsewhere.
+import { isTextNode } from '../../services/nodes';
 import { removeTypedMarker } from './lists';
 
 declare const _assetDataUrlCache: Map<string, string>;
@@ -219,7 +220,7 @@ export function sanitizePastedHTML(htmlString: string): string {
     // Spaces at both ends of a cell come from the line breaks in the source
     if (/^(td|th)$/.test(tagName)) {
       cleanEl.querySelectorAll('br').forEach(br => {
-        if (br.nextSibling instanceof Text) br.nextSibling.data = br.nextSibling.data.replace(/^ +/, '');
+        if (isTextNode(br.nextSibling)) br.nextSibling.data = br.nextSibling.data.replace(/^ +/, '');
       });
       if (!(cleanEl.textContent || '').trim() && !cleanEl.querySelector('img, input')) cleanEl.innerHTML = '';
     }

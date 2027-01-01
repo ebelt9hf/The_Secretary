@@ -1,6 +1,8 @@
 /* ── Secretary: Eisenhower Matrix & Todos Board ── */
+import { withOpenNote } from '../services/noteWindows';
 import { ignoreCurrentTap } from '../services/touch';
 import { EVENT, STOP, onAction } from '../services/inlineActions';
+import { closeDialogWindow, focusDialogWindow, hasDialogWindow } from '../services/dialogWindows';
 import { shortMonthName } from '../services/dateNames';
 import type React from 'react';
 import {
@@ -315,6 +317,7 @@ declare const AIChatController: {
   pruneTask?: (todoId: string) => void;
 };
 
+declare function showUnsavedChangesDialog(): Promise<'cancel' | 'discard' | 'save'>;
 declare function t(key: string, params?: Record<string, unknown>): string;
 declare function escH(s: string): string;
 declare function escA(s: string): string;
@@ -1334,7 +1337,8 @@ async function updateTodoLinkedNote(
    let html = await StorageAPI.readNoteContent(linkedNote.path);
    html = updateNoteTodoMarkerInHTML(html, todo.noteTodoMarkerId || todo.id, newTitle, newPriority, originalPriority, newStatus);
    await StorageAPI.writeNoteContent(linkedNote.path, html);
-   if (currentNote && currentNote.path === linkedNote.path) {
+   await withOpenNote({ path: linkedNote.path }, () => {
+     if (!currentNote) return;
      changeNote(currentNote, {
        originalHTML: html,
        mainHTML: new DOMParser().parseFromString(html, 'text/html').querySelector('main')?.innerHTML || currentNote.mainHTML,
@@ -1370,7 +1374,7 @@ async function updateTodoLinkedNote(
       if (typeof renderInspectorPanel === 'function') {
         renderInspectorPanel().catch((err: unknown) => console.warn('Could not re-render inspector panel', err));
       }
-    }
+    });
     if (typeof notifyDailyReviewNoteChanged === 'function') {
       notifyDailyReviewNoteChanged(linkedNote.path, { todoId: todo.id });
     }
@@ -1435,7 +1439,8 @@ async function removeTodoFromAllNotes(
               const nextHtml = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
               await StorageAPI.writeNoteContent(entry.path, nextHtml);
 
-              if (currentNote && currentNote.path === entry.path) {
+              await withOpenNote({ path: entry.path }, () => {
+                if (!currentNote) return;
                 changeNote(currentNote, {
                   originalHTML: nextHtml,
                   mainHTML: doc.querySelector('main')?.innerHTML || currentNote.mainHTML,
@@ -1463,7 +1468,7 @@ async function removeTodoFromAllNotes(
                 if (typeof renderInspectorPanel === 'function') {
                   renderInspectorPanel().catch((err: unknown) => console.warn('Could not re-render inspector panel', err));
                 }
-              }
+              });
             }
           } catch (err) {
             console.warn(`Failed to remove todo ${todoId} from note ${entry.path}:`, err);
@@ -1646,6 +1651,7 @@ async function populateTodoWorkstreamDropdown(selectedWorkstream = ''): Promise<
 tbWin().populateTodoWorkstreamDropdown = populateTodoWorkstreamDropdown;
 
 async function openNewTodoDialog(options: NewTodoDialogOptions = {}): Promise<void> {
+  if (hasDialogWindow('todo-edit-overlay') && !(await closeDialogWindow('todo-edit-overlay'))) return;
   if (typeof removeEisenhowerDraftDot === 'function') removeEisenhowerDraftDot();
   const {
     priority = 'Medium',
@@ -1727,7 +1733,7 @@ function enableTodoModalTitleEdit(): void {
   const len = String(getTodoEditorUi().title || '').length;
   try { titleInp.setSelectionRange(len, len); } catch (e) {}
   setTimeout(() => {
-    if (typeof document !== 'undefined' && document.activeElement !== titleInp) {
+    if (titleInp.ownerDocument.activeElement !== titleInp) {
       titleInp.focus();
       const curLen = String(getTodoEditorUi().title || '').length;
       try { titleInp.setSelectionRange(curLen, curLen); } catch (e) {}
@@ -2192,6 +2198,11 @@ async function openTodoOverlay(todoId: string, _maybeOptions: Record<string, unk
   closeTodoContextMenu();
   const todo = getTodoById(todoId);
   if (!todo) { toast(t('common.todoNotFound'), true); return; }
+  if (hasDialogWindow('todo-edit-overlay')) {
+    if (_todoOverlayFile !== todoId) {
+      if (!(await closeDialogWindow('todo-edit-overlay'))) return;
+    } else if (!_maybeOptions.isRefresh) focusDialogWindow('todo-edit-overlay');
+  }
   // refreshTodoViews() reopens the open task: keep what is being typed and all unsaved edits.
   const current = getTodoEditorUi();
   const isRefresh = _todoOverlayFile === todoId && isTodoEditOverlayOpen();
@@ -4190,6 +4201,23 @@ function closeSingleTodoMatrixPicker(): void {
 function requestCloseTodoOverlay(): void {
   closeTodoOverlay();
 }
+
+/** Something was typed that is not saved yet. */
+function hasUnsavedTodoEdits(): boolean {
+  const ui = getTodoEditorUi();
+  if (ui.newChecklistText || ui.updateText) return true;
+  if (!_todoOverlayFile) return Boolean(String(ui.title || '').trim() || String(ui.context || '').trim());
+  return JSON.stringify(_readTodoModalFields()) !== JSON.stringify(_todoModalShownFields);
+}
+
+/** Closes the task editor in its own window, for example because that window is closed. */
+async function askAndCloseTodoOverlay(): Promise<void> {
+  if (!isTodoEditOverlayOpen()) return;
+  const choice = hasUnsavedTodoEdits() ? await showUnsavedChangesDialog() : 'discard';
+  if (choice === 'save') await saveTodoFromOverlay();
+  else if (choice === 'discard') closeTodoOverlay();
+}
+tbWin().askAndCloseTodoOverlay = askAndCloseTodoOverlay;
 
 function closeTodoOverlay(): void {
   closeTodoContextMenu();

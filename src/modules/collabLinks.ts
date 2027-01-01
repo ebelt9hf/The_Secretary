@@ -1,3 +1,5 @@
+import { isElement } from '../services/nodes';
+import { editorDocument, editorWindow } from '../services/noteSessions';
 import type { CollabSecondManagerState } from '../types/secretary';
 import { collabOverlaysStoreBridge, isEditorAutocompleteOpen } from '../store/collabOverlaysStore';
 import { closeAppModal, openAppModal } from '../store/modalStore';
@@ -218,7 +220,7 @@ let autocompleteSelectedIndex = 0;
 let autocompleteQuery = '';
 
 function getCaretPositionInContentEditable(element: HTMLElement): number {
-  const selection = window.getSelection();
+  const selection = editorWindow().getSelection();
   if (!selection || !selection.rangeCount) return 0;
   const range = selection.getRangeAt(0);
   const preCaretRange = range.cloneRange();
@@ -228,8 +230,8 @@ function getCaretPositionInContentEditable(element: HTMLElement): number {
 }
 
 function setCaretPositionInContentEditable(element: HTMLElement, offset: number): void {
-  const range = document.createRange();
-  const selection = window.getSelection();
+  const range = editorDocument().createRange();
+  const selection = editorWindow().getSelection();
   
   let currentOffset = 0;
   let found = false;
@@ -260,7 +262,7 @@ function setCaretPositionInContentEditable(element: HTMLElement, offset: number)
 }
 
 function handleEditorAutocomplete(event: { target: EventTarget | null }): void {
-  const target = event.target instanceof Element ? event.target : null;
+  const target = isElement(event.target) ? event.target : null;
   if (!target) return;
   const rootEditor = target.closest<HTMLElement>('#edit-textarea, #nn-content');
   if (!rootEditor) return;
@@ -270,7 +272,7 @@ function handleEditorAutocomplete(event: { target: EventTarget | null }): void {
   let pos = 0;
   
   if (isRich) {
-    const sel = window.getSelection();
+    const sel = editorWindow().getSelection();
     if (sel && sel.rangeCount > 0) {
       const range = sel.getRangeAt(0);
       
@@ -281,7 +283,7 @@ function handleEditorAutocomplete(event: { target: EventTarget | null }): void {
       
       const blockTags = ['p', 'li', 'h1', 'h2', 'h3', 'blockquote', 'div'];
       while (blockNode && blockNode !== rootEditor) {
-        if (blockNode instanceof Element && blockTags.includes(blockNode.tagName.toLowerCase())) {
+        if (isElement(blockNode) && blockTags.includes(blockNode.tagName.toLowerCase())) {
           break;
         }
         blockNode = blockNode.parentNode;
@@ -657,7 +659,7 @@ function selectAutocompleteItem(idx: number): void {
       htmlToInsert = `<span class="pill-mention" data-colleague-label="${escA(displayName)}"${colIdAttr} contenteditable="false">@${escH(displayName)}</span>&nbsp;`;
     }
 
-    const sel = window.getSelection();
+    const sel = editorWindow().getSelection();
     if (sel && sel.rangeCount > 0) {
       const range = sel.getRangeAt(0);
       const textNode = range.endContainer;
@@ -702,13 +704,13 @@ function selectAutocompleteItem(idx: number): void {
           }
 
           sel.removeAllRanges();
-          const newRange = document.createRange();
+          const newRange = editorDocument().createRange();
           newRange.setStartAfter(lastInserted);
           newRange.collapse(true);
           sel.addRange(newRange);
         }
         
-        const lastEl = lastInserted instanceof Element ? lastInserted : null;
+        const lastEl = isElement(lastInserted) ? lastInserted : null;
         nodeToFocus =
           lastEl?.closest<HTMLElement>('.note-todo-text, .note-decision-text') ||
           lastEl?.querySelector<HTMLElement>('.note-todo-text, .note-decision-text') ||
@@ -736,7 +738,7 @@ function selectAutocompleteItem(idx: number): void {
         range.insertNode(textNode);
         
         sel.removeAllRanges();
-        const newRange = document.createRange();
+        const newRange = editorDocument().createRange();
         newRange.setStartAfter(textNode);
         newRange.collapse(true);
         sel.addRange(newRange);
@@ -840,7 +842,7 @@ function handleAutocompleteKeydown(e: KeyboardEvent): boolean {
 // Caret position finder for absolute positioning of the autocomplete dropdown
 function getCaretCoordinates(element: HTMLElement, position: number): { left: number; top: number } {
   if (element.isContentEditable) {
-    const selection = window.getSelection();
+    const selection = editorWindow().getSelection();
     if (selection && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0).cloneRange();
       let rect = range.getBoundingClientRect();
@@ -899,13 +901,13 @@ function getCaretCoordinates(element: HTMLElement, position: number): { left: nu
   span.textContent = (ta.value || '').substring(position) || '.';
   div.appendChild(span);
   
-  document.body.appendChild(div);
+  editorDocument().body.appendChild(div);
   
   const rect = element.getBoundingClientRect();
   const spanLeft = span.offsetLeft;
   const spanTop = span.offsetTop;
   
-  document.body.removeChild(div);
+  editorDocument().body.removeChild(div);
   
   return {
     left: rect.left + spanLeft - element.scrollLeft,

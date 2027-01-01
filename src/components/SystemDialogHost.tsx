@@ -6,6 +6,7 @@ import {
   useActiveDialog,
 } from '../store/dialogStore';
 import { useEscapeToClose } from '../hooks/useEscapeToClose';
+import { DialogHost } from './ui/DialogHost';
 
 interface SystemDialogInnerProps {
   dialog: ActiveDialogRequest;
@@ -65,7 +66,7 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
-        if (e.target instanceof HTMLButtonElement) {
+        if ((e.target as Element | null)?.tagName === 'BUTTON') {
           return;
         }
         e.preventDefault();
@@ -73,9 +74,10 @@ function SystemDialogInner({ dialog }: SystemDialogInnerProps): React.ReactEleme
       }
     };
 
-    document.addEventListener('keydown', onKeyDown);
+    const doc = (inputRef.current ?? primaryBtnRef.current)?.ownerDocument ?? document;
+    doc.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      doc.removeEventListener('keydown', onKeyDown);
     };
     // Keyed by dialog.id in parent; runs once per dialog mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -233,5 +235,9 @@ export function SystemDialogHost(): React.ReactElement | null {
   const activeDialog = useActiveDialog();
 
   if (!activeDialog) return null;
-  return <SystemDialogInner key={activeDialog.id} dialog={activeDialog} />;
+  return (
+    <DialogHost key={activeDialog.id} id="system-dialog" canOpenWindow={false}>
+      <SystemDialogInner dialog={activeDialog} />
+    </DialogHost>
+  );
 }

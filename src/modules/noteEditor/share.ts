@@ -1,4 +1,5 @@
 // The dialog that copies a note to share it.
+import { getClipboard } from '../../services/dialogWindows';
 import { sanitizeUntrustedHtml } from '../../services/htmlSanitizer';
 import { openAppModal } from '../../store/modalStore';
 import { getMainEditorElement, getTitleInputElement } from '../../store/noteEditorHostStore';
@@ -59,17 +60,17 @@ export async function copyFormattedShareText(): Promise<void> {
   const data = overlayWin()._currentShareNoteData as { title: string; mainHTML: string } | undefined;
 
   try {
-    if (_activeShareTab === 'email' && navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+    if (_activeShareTab === 'email' && getClipboard() && typeof ClipboardItem !== 'undefined') {
       const blobHTML = new Blob([text], { type: 'text/html' });
       const blobText = new Blob([NoteShareFormatter.formatForMarkdown(data?.title || '', data?.mainHTML || '')], { type: 'text/plain' });
-      await navigator.clipboard.write([
+      await getClipboard().write([
         new ClipboardItem({
           'text/html': blobHTML,
           'text/plain': blobText
         })
       ]);
     } else {
-      await navigator.clipboard.writeText(text);
+      await getClipboard().writeText(text);
     }
 
     _setUI('shareExport', { isCopied: true });

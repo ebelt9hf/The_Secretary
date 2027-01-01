@@ -6,6 +6,7 @@ import { DialogButton } from './ui/ConfirmModal';
 import { ModalHeader } from './ui/ModalPrimitives';
 import { ModalBody, ModalFooter } from './ui/Modal';
 import { ProgressModal } from './ui/ProgressModal';
+import { DialogHost } from './ui/DialogHost';
 import {
   closePlannerAutoBalanceStore,
   closePlannerContinueWorkStore,
@@ -145,8 +146,9 @@ function DeleteConfirmDialog({ req }: { req: PlannerDeleteConfirmRequest }): Rea
         settle(true);
       }
     };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    const doc = confirmBtnRef.current?.ownerDocument ?? document;
+    doc.addEventListener('keydown', handleKeyDown);
+    return () => doc.removeEventListener('keydown', handleKeyDown);
   }, [req.id]);
   useEscapeToClose(() => settle(false));
 
@@ -335,20 +337,25 @@ export function PlannerDialogsHost(): React.ReactElement | null {
         />
       ) : null}
       {state.scopePrompt ? (
-        <ScopePromptDialog key={state.scopePrompt.id} req={state.scopePrompt} />
+        <DialogHost key={state.scopePrompt.id} id="planner-scope" canOpenWindow={false}>
+          <ScopePromptDialog req={state.scopePrompt} />
+        </DialogHost>
       ) : null}
       {state.deleteConfirm ? (
-        <DeleteConfirmDialog key={state.deleteConfirm.id} req={state.deleteConfirm} />
+        <DialogHost key={state.deleteConfirm.id} id="planner-delete" canOpenWindow={false}>
+          <DeleteConfirmDialog req={state.deleteConfirm} />
+        </DialogHost>
       ) : null}
       {state.shortcutsOpen ? (
         <PlannerShortcutsDialog onClose={closePlannerShortcutsModalStore} />
       ) : null}
       {state.autoBalance ? (
-        <PlannerAutoBalanceModal
-          key={state.autoBalance.requestId}
-          payload={state.autoBalance}
-          onClose={closePlannerAutoBalanceStore}
-        />
+        <DialogHost key={state.autoBalance.requestId} id="planner-autobalance">
+          <PlannerAutoBalanceModal
+            payload={state.autoBalance}
+            onClose={closePlannerAutoBalanceStore}
+          />
+        </DialogHost>
       ) : null}
       {state.moreDropdown ? (
         <PlannerMoreDropdown
@@ -357,26 +364,29 @@ export function PlannerDialogsHost(): React.ReactElement | null {
         />
       ) : null}
       {state.continueWork ? (
-        <PlannerContinueWorkModal
-          key={state.continueWork.requestId}
-          payload={state.continueWork}
-          onClose={closePlannerContinueWorkStore}
-        />
+        <DialogHost key={state.continueWork.requestId} id="planner-continue">
+          <PlannerContinueWorkModal
+            payload={state.continueWork}
+            onClose={closePlannerContinueWorkStore}
+          />
+        </DialogHost>
       ) : null}
       {state.seriesModal ? (
-        <PlannerSeriesModal
-          key={state.seriesModal.requestId}
-          payload={state.seriesModal}
-          onClose={closePlannerSeriesModalStore}
-        />
+        <DialogHost key={state.seriesModal.requestId} id="planner-series">
+          <PlannerSeriesModal
+            payload={state.seriesModal}
+            onClose={closePlannerSeriesModalStore}
+          />
+        </DialogHost>
       ) : null}
       {state.eventModal ? (
-        <PlannerEventModal
-          key={state.eventModal.requestId}
-          payload={state.eventModal}
-          recurrenceOpenTick={state.recurrencePopoverOpenTick}
-          onClose={closePlannerEventModalStore}
-        />
+        <DialogHost key={state.eventModal.requestId} id="planner-event">
+          <PlannerEventModal
+            payload={state.eventModal}
+            recurrenceOpenTick={state.recurrencePopoverOpenTick}
+            onClose={closePlannerEventModalStore}
+          />
+        </DialogHost>
       ) : null}
     </>,
     document.body,

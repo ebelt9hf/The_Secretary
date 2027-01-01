@@ -1,3 +1,4 @@
+import { useNoteBinder } from '../../services/noteSessions';
 import { isPhone } from '../../services/touch';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../bridge/useI18n';
@@ -9,7 +10,7 @@ import {
   LinkIcon,
 } from '../ui/Icons';
 import {
-  getContainerRefRegistrar,
+  getNoteContainerRefRegistrar,
   registerDecisionPickerElement,
   registerInspectorPanelElement,
   registerInspectorResizeHandleElement,
@@ -29,6 +30,7 @@ function DelegatePickerHost({
   currentOwner: string;
   onSelect: (nextOwnerId: string) => void;
 }): React.ReactElement {
+  const bind = useNoteBinder();
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
@@ -37,7 +39,7 @@ function DelegatePickerHost({
       return undefined;
     }
     let cancelled = false;
-    const raf = window.requestAnimationFrame(() => {
+    const raf = window.requestAnimationFrame(bind(() => {
       if (cancelled) return;
       let isHydrating = true;
       window.populateCollaboratorPicker?.(pickerId, currentOwner || 'me', {
@@ -50,17 +52,17 @@ function DelegatePickerHost({
         },
       });
       isHydrating = false;
-    });
+    }));
 
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(raf);
     };
-  }, [pickerId, currentOwner]);
+  }, [bind, pickerId, currentOwner]);
 
   return (
     <div
-      ref={getContainerRefRegistrar(pickerId)}
+      ref={bind(getNoteContainerRefRegistrar(pickerId))}
       id={pickerId}
       className="todo-owner-picker inspector-delegate-picker"
       style={{ width: '100%' }}
@@ -363,6 +365,7 @@ function InspectorTabA({ state }: { state: NoteInspectorState }): React.ReactEle
 }
 
 function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactElement {
+  const bind = useNoteBinder();
   const { t } = useI18n();
 
   return (
@@ -389,7 +392,7 @@ function InspectorTabB({ state }: { state: NoteInspectorState }): React.ReactEle
 
       {state.showDecisionPicker ? (
         <div
-          ref={registerDecisionPickerElement}
+          ref={bind(registerDecisionPickerElement)}
           className="decision-picker-dropdown"
           style={{
             border: '1px solid var(--card-border)',
@@ -823,16 +826,19 @@ function InspectorTabC({ state }: { state: NoteInspectorState }): React.ReactEle
  * Registers `window.__secretaryNoteInspectorBridge` for `js/app-overlay-modals.js`.
  */
 export function NoteInspectorPanel(): React.ReactElement {
+  const bind = useNoteBinder();
   const { t } = useI18n();
   const state = useNoteInspectorState();
   const showInspectorTabs = state.tabsVisible !== false;
 
   useEffect(() => {
     if (!state.synced || !state.visible || state.collapsed) return;
-    window._applyInspectorPaneWidth?.();
-    window._initInspectorPaneResizeHandle?.();
-    window.initCardPreviews?.();
-  }, [state]);
+    bind(() => {
+      window._applyInspectorPaneWidth?.();
+      window._initInspectorPaneResizeHandle?.();
+      window.initCardPreviews?.();
+    })();
+  }, [bind, state]);
 
   const panelClassNames = ['overlay-right-panel'];
   if (state.synced && state.visible) {
@@ -864,13 +870,13 @@ export function NoteInspectorPanel(): React.ReactElement {
   return (
     <>
       <div
-        ref={registerInspectorResizeHandleElement}
+        ref={bind(registerInspectorResizeHandleElement)}
         id="overlay-inspector-resize-handle"
         className={`edit-resize-handle inspector-resize-handle${isExpanded ? '' : ' hidden'}`}
         title={t('editor.resizeInspectorTooltip', 'Resize inspector pane')}
       />
       <div
-        ref={registerInspectorPanelElement}
+        ref={bind(registerInspectorPanelElement)}
         id="overlay-right-panel"
         className={panelClassNames.join(' ')}
         data-react-note-inspector="true"

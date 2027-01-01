@@ -1,7 +1,7 @@
 // Shows whether the note is saved, and says what went wrong if it is not.
 import type { UiValues } from '../../types/secretary';
-import { _lastNoteSaveError, _noteSaveRetryCount } from './autosave';
 import { getNoteEditorUI, setNoteEditorUI } from './shared';
+import { editorState } from './state';
 import type { OverlaySaveErrorInfo, OverlaySaveIndicatorOptions } from './types';
 
 declare function t(key: string, params?: Record<string, unknown> | string): string;
@@ -73,8 +73,8 @@ export function setSaveIndicator(state: UiValues['noteEditor']['saveIndicator'][
       }
     }, 2000);
   } else if (state === 'error') {
-    const errorInfo = options?.errorInfo || _lastNoteSaveError || { type: 'file', message: '', isNetwork: false };
-    const retryCount = options?.retryCount || _noteSaveRetryCount || 1;
+    const errorInfo = options?.errorInfo || editorState.lastSaveError || { type: 'file', message: '', isNetwork: false };
+    const retryCount = options?.retryCount || editorState.saveRetryCount || 1;
     const delayMs = options?.delayMs || getNextRetryDelayMs(retryCount);
     const seconds = Math.max(1, Math.round(delayMs / 1000));
     const isNetwork = errorInfo.type === 'network';

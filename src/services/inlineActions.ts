@@ -129,15 +129,26 @@ const bound = new WeakMap<Element, Set<string>>();
 function bindActionsOnPath(event: Event): void {
   const attribute = `data-on-${event.type}`;
   for (const target of event.composedPath()) {
-    if (!(target instanceof Element) || !target.hasAttribute(attribute)) continue;
-    const types = bound.get(target) || new Set<string>();
-    if (types.has(event.type)) continue;
-    types.add(event.type);
-    bound.set(target, types);
-    target.addEventListener(event.type, (e) => run(target, e));
+    // Not `instanceof`: an element of a dialog's own window has other classes
+    if ((target as Node).nodeType !== 1 || !(target as Element).hasAttribute(attribute)) continue;
+    bindAction(target as Element, event.type);
   }
 }
 
-if (typeof window !== 'undefined') {
-  for (const type of EVENT_TYPES) window.addEventListener(type, bindActionsOnPath, true);
+function bindAction(target: Element, type: string): void {
+  const types = bound.get(target) || new Set<string>();
+  if (types.has(type)) return;
+  types.add(type);
+  bound.set(target, types);
+  target.addEventListener(type, (e) => run(target, e));
 }
+
+/** Needed once for each window that shows such HTML. */
+export function listenForInlineActions(win: Window): () => void {
+  for (const type of EVENT_TYPES) win.addEventListener(type, bindActionsOnPath, true);
+  return () => {
+    for (const type of EVENT_TYPES) win.removeEventListener(type, bindActionsOnPath, true);
+  };
+}
+
+if (typeof window !== 'undefined') listenForInlineActions(window);

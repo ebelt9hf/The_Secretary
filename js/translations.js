@@ -6787,6 +6787,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "tr": "Genişlik:",
       "uk": "Ширина:"
     },
+    "common.windowBlocked": {
+      "cs": "Prohlížeč zablokoval nové okno. Povolte pro Secretary vyskakovací okna.",
+      "de": "Der Browser hat das neue Fenster blockiert. Erlaube Pop-ups für Secretary.",
+      "en": "The browser blocked the new window. Allow pop-ups for Secretary.",
+      "es": "El navegador ha bloqueado la ventana nueva. Permite las ventanas emergentes para Secretary.",
+      "fr": "Le navigateur a bloqué la nouvelle fenêtre. Autorisez les fenêtres pop-up pour Secretary.",
+      "hu": "A böngésző letiltotta az új ablakot. Engedélyezze a felugró ablakokat a Secretary számára.",
+      "it": "Il browser ha bloccato la nuova finestra. Consenti i pop-up per Secretary.",
+      "nl": "De browser heeft het nieuwe venster geblokkeerd. Sta pop-ups toe voor Secretary.",
+      "pl": "Przeglądarka zablokowała nowe okno. Zezwól na wyskakujące okna dla Secretary.",
+      "pt": "O navegador bloqueou a nova janela. Permita pop-ups para o Secretary.",
+      "ro": "Browserul a blocat fereastra nouă. Permiteți ferestrele pop-up pentru Secretary.",
+      "ru": "Браузер заблокировал новое окно. Разрешите всплывающие окна для Secretary.",
+      "sv": "Webbläsaren blockerade det nya fönstret. Tillåt popup-fönster för Secretary.",
+      "tr": "Tarayıcı yeni pencereyi engelledi. Secretary için açılır pencerelere izin verin.",
+      "uk": "Браузер заблокував нове вікно. Дозвольте спливні вікна для Secretary."
+    },
     "confirm.closeApp": {
       "cs": "Opravdu chcete zavřít aplikaci Secretary? Všechna otevřená okna budou zavřena.",
       "de": "Möchten Sie Secretary wirklich schließen? Alle geöffneten Fenster werden geschlossen.",
@@ -6871,6 +6888,23 @@ window.APP_TRANSLATIONS_BUNDLE = {
       "sv": "Bekräfta och stäng Secretary och alla öppna fönster",
       "tr": "Onayla ve Secretary ile tüm açık pencereleri kapat",
       "uk": "Підтвердити та закрити Secretary і всі відкриті вікна"
+    },
+    "confirm.closeOpenNotes": {
+      "cs": "Otevřené poznámky: {count}. Budou uloženy a zavřeny.",
+      "de": "Geöffnete Notizen: {count}. Sie werden gespeichert und geschlossen.",
+      "en": "Open notes: {count}. They will be saved and closed.",
+      "es": "Notas abiertas: {count}. Se guardarán y se cerrarán.",
+      "fr": "Notes ouvertes : {count}. Elles seront enregistrées et fermées.",
+      "hu": "Megnyitott jegyzetek: {count}. Mentésre kerülnek és bezárulnak.",
+      "it": "Note aperte: {count}. Verranno salvate e chiuse.",
+      "nl": "Geopende notities: {count}. Ze worden opgeslagen en gesloten.",
+      "pl": "Otwarte notatki: {count}. Zostaną zapisane i zamknięte.",
+      "pt": "Notas abertas: {count}. Serão guardadas e fechadas.",
+      "ro": "Notițe deschise: {count}. Vor fi salvate și închise.",
+      "ru": "Открытые заметки: {count}. Они будут сохранены и закрыты.",
+      "sv": "Öppna anteckningar: {count}. De sparas och stängs.",
+      "tr": "Açık notlar: {count}. Kaydedilip kapatılacaklar.",
+      "uk": "Відкриті нотатки: {count}. Їх буде збережено та закрито."
     },
     "confirm.closeUnsavedWindow": {
       "cs": "Změny v tomto okně se nepodařilo uložit. Pokud Secretary přesto zavřete, budou ztraceny.",

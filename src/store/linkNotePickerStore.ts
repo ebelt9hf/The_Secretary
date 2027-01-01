@@ -68,14 +68,15 @@ export function openLinkNotePickerStore(
   anchorBtn.setAttribute('data-link-note-anchor', '1');
 
   const rect = anchorBtn.getBoundingClientRect();
-  const spaceBelow = window.innerHeight - rect.bottom;
+  const win = anchorBtn.ownerDocument.defaultView ?? window;
+  const spaceBelow = win.innerHeight - rect.bottom;
   const pickerHeightEstimate = 280;
   let top = rect.bottom + 6;
   if (spaceBelow < pickerHeightEstimate && rect.top > pickerHeightEstimate) {
     top = rect.top - pickerHeightEstimate - 6;
   }
   const pickerWidth = 360;
-  const left = Math.max(10, Math.min(window.innerWidth - pickerWidth - 10, rect.left - 100));
+  const left = Math.max(10, Math.min(win.innerWidth - pickerWidth - 10, rect.left - 100));
 
   const activeNoteId = String(options.activeNoteId || getCurrentNote()?.id || '').trim();
   const excludeNoteIds = (Array.isArray(options.excludeNoteIds) ? options.excludeNoteIds : [])
