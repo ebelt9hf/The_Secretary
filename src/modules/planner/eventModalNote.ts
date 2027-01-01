@@ -1,5 +1,6 @@
 // Opens or creates the note from the event dialog.
 import { changePlannerEvent } from '../../store/domain/plannerDataStore';
+import { withNoteWindow } from '../../services/noteWindowReservation';
 import type { PlannerEventFormValues, PlannerEventNoteOption } from '../../types/secretary';
 import type { EventDialog } from './eventModalStart';
 import { renderPlannerInspector } from './inspector';
@@ -50,7 +51,7 @@ declare function rebuildIndexHTML(): Promise<void>;
 
 /** Opens the note of the event, or creates one from what the dialog shows. */
 export async function openOrCreateDialogNote(dialog: EventDialog, noteId: string, values: PlannerEventFormValues): Promise<PlannerEventNoteOption | undefined> {
-  const { event, isEdit } = dialog;
+  const { event } = dialog;
   if (values.type === 'ooo') { toast(t('planner.oooNoNotes')); return; }
   if (values.type === 'custom' || values.type === 'personal') { toast(t('planner.customNoNotes')); return; }
   if (noteId) {
@@ -63,6 +64,10 @@ export async function openOrCreateDialogNote(dialog: EventDialog, noteId: string
     }
     return;
   }
+  return withNoteWindow(() => createDialogNote(dialog, values));
+}
+
+async function createDialogNote({ event, isEdit }: EventDialog, values: PlannerEventFormValues): Promise<PlannerEventNoteOption | undefined> {
   try {
     const newNoteId = generateNoteId();
     const notePath = getCanonicalNotePath(newNoteId);

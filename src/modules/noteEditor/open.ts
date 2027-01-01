@@ -1,5 +1,6 @@
 // Opens a note in the editor.
 import { resetUndo } from './undo';
+import { withNoteWindow } from '../../services/noteWindowReservation';
 import { notifyNoteWindowReady } from '../../services/platformGateway';
 import { changeNote } from '../../store/domain/notesStore';
 import {
@@ -151,11 +152,13 @@ export async function _doOpenNoteOverlay(
     } else {
       setCurrentNote({ path: null, originalHTML: null, id: generateNoteId(), title: typeof t === 'function' ? t('common.untitledNote') : 'Untitled Note', date: formatLocalDateValue(new Date()),
       group_tags: prefillGroup ? [prefillGroup] : [], major_topic_tags: prefillMajor ? [prefillMajor] : [], topic_tags: prefillTopic ? [prefillTopic] : [], extra_tags: [], mainHTML: getDefaultNoteTemplateHTML(), summary: '' });
-      const savedOk = await autoSaveNote({ silent: true, isFinal: true });
-      if (savedOk && currentNote?.id && currentNote?.path) {
-        const opened = bridge.noteWindow.open(currentNote.id, currentNote.path.replace(/\\/g, '/'));
-        if (opened !== false) return;
-      }
+      const openWindow = bridge.noteWindow.open.bind(bridge.noteWindow);
+      const opened = await withNoteWindow(async () => {
+        const savedOk = await autoSaveNote({ silent: true, isFinal: true });
+        if (!savedOk || !currentNote?.id || !currentNote?.path) return false;
+        return openWindow(currentNote.id, currentNote.path.replace(/\\/g, '/'));
+      });
+      if (opened !== false) return;
     }
   }
 

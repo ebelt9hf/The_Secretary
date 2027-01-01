@@ -1,6 +1,7 @@
 // Opens the note of an event or task, or creates it.
 import { addPlannerEvents, changePlannerEvent } from '../../store/domain/plannerDataStore';
 import type { EventDraft } from '../../store/domain/plannerDataStore';
+import { withNoteWindow } from '../../services/noteWindowReservation';
 import { renderPlannerInspector } from './inspector';
 import { getPlannerEventEffectiveNoteId, normalizePlannerLinkedNoteIds } from './links';
 import { generateEventNoteMarkdown } from './noteContent';
@@ -358,7 +359,11 @@ export async function openNoteForEvent(event: PlannerEventItem | null | undefine
     return;
   }
 
-  // Create Call/Sync/Work/Custom note on demand in memory and persist in the background!
+  await withNoteWindow(() => createNoteForEvent(event));
+}
+
+/** Creates the Call/Sync/Work note in memory, opens it, and saves it in the background. */
+async function createNoteForEvent(event: PlannerEventItem): Promise<void> {
   const noteId = generateNoteId();
   const notePath = getCanonicalNotePath(noteId);
   const noteTitle = event.title || 'Untitled Session';
@@ -459,6 +464,10 @@ export async function openNoteForEvent(event: PlannerEventItem | null | undefine
 }
 
 export async function quickCreateCallAndOpenNote(customTitle = ''): Promise<void> {
+  await withNoteWindow(() => createCallAndOpenNote(customTitle));
+}
+
+async function createCallAndOpenNote(customTitle: string): Promise<void> {
   try {
     const now = new Date();
     const dateStr = formatLocalDateValue(now);

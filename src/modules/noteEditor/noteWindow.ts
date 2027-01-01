@@ -1,4 +1,5 @@
 // A note in a window of its own.
+import { withNoteWindow } from '../../services/noteWindowReservation';
 import { autoSaveNote } from './autosave';
 import { closeNoteOverlay } from './close';
 import { appBridge, isNoteEditorViewMode } from './shared';
@@ -22,6 +23,11 @@ export function updateNoteWindowTitle(note: OverlayNoteRecord | null = null): vo
 
 export async function openNoteInNewWindow(): Promise<void> {
   if (!currentNote) return;
+  await withNoteWindow(saveAndMoveNoteToWindow, { isRequested: true });
+}
+
+async function saveAndMoveNoteToWindow(): Promise<void> {
+  if (!currentNote) return;
 
   const wasEditing = !isNoteEditorViewMode();
   if (wasEditing || !currentNote.path) {
@@ -39,7 +45,7 @@ export async function openNoteInNewWindow(): Promise<void> {
 
   const bridge = appBridge();
   if (bridge?.noteWindow?.open && (noteIdToOpen || notePathToOpen)) {
-    bridge.noteWindow.open(noteIdToOpen, notePathToOpen || '');
+    if (bridge.noteWindow.open(noteIdToOpen, notePathToOpen || '') === false) return; // blocked: the note stays open here
   }
   editorState.overlayStack = []; // Clear overlay stack so popping out closes cleanly in main window without restoring older stack notes
   if (typeof closeNoteOverlay === 'function') {

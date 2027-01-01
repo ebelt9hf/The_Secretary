@@ -1,6 +1,7 @@
 // The notes and tasks that belong to an event.
 import { eventsOfNote } from '../../store/domain/plannerLinkIndex';
 import { changePlannerEvent } from '../../store/domain/plannerDataStore';
+import { withNoteWindow } from '../../services/noteWindowReservation';
 import { renderPlanner } from './render';
 import { plWin } from './shared';
 import type { PlannerEventItem, PlannerNoteItem, PlannerTodoItem } from './types';
@@ -23,10 +24,12 @@ export async function openPlannerLinkedNote(noteId: string) {
   const note = manifest.find(n => n.id === noteId);
   if (note && typeof openNoteOverlay === 'function') {
     const linkedEvent = (Array.isArray(plannerEvents) ? plannerEvents : []).find(e => e && (String(e.noteId || '').trim() === String(noteId).trim() || (Array.isArray(e.linkedNoteIds) && e.linkedNoteIds.includes(noteId))));
-    if (linkedEvent && typeof syncTagsBetweenBlocAndNote === 'function') {
-      await syncTagsBetweenBlocAndNote(linkedEvent, note);
-    }
-    openNoteOverlay(note.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: linkedEvent || null });
+    await withNoteWindow(async () => {
+      if (linkedEvent && typeof syncTagsBetweenBlocAndNote === 'function') {
+        await syncTagsBetweenBlocAndNote(linkedEvent, note);
+      }
+      openNoteOverlay(note.path, null, null, false, null, { collapseMetadata: true, fromBloc: true, sourceEvent: linkedEvent || null });
+    });
   }
 }
 plWin().openPlannerLinkedNote = openPlannerLinkedNote;

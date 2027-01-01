@@ -33,6 +33,7 @@ import type {
   OmnibarTypeItem,
 } from '../types/secretary';
 import { addPlannerEvents } from '../store/domain/plannerDataStore';
+import { withNoteWindow } from '../services/noteWindowReservation';
 import { addTodos } from '../store/domain/todosStore';
 import type { Draft } from '../types/draft';
 import { changeNote } from '../store/domain/notesStore';
@@ -2825,6 +2826,10 @@ const OmnibarController = {
   },
 
   async handleNoteCommand(cmdStr: string): Promise<void> {
+    await withNoteWindow(() => this.createNoteFromCommand(cmdStr));
+  },
+
+  async createNoteFromCommand(cmdStr: string): Promise<void> {
     const content = cmdStr.replace(/^\/\S+\s*/i, '').trim();
     
     // If no content passed, immediately open the note overlay in creation mode

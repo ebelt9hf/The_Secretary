@@ -8,6 +8,7 @@ import {
   getTopbarMainRowElement,
   getWindowControlsRefs,
 } from '../store/appChromeStore';
+import { isMacSafariWebApp, noteWindowFeatures, takeReservedNoteWindow } from '../services/noteWindowReservation';
 import { getNoteEditOverlayElement } from '../store/noteEditorHostStore';
 import { getTodoEditOverlayElement } from '../store/todosOverlaysStore';
 
@@ -625,7 +626,14 @@ export function createAppBridge() {
           } else if (path) {
             url.hash = `path=${encodeURIComponent(path)}`;
           }
-          const openedWin = g.open(url.toString(), '_blank');
+          const reserved = takeReservedNoteWindow();
+          if (reserved) {
+            reserved.location.replace(url.toString());
+            return true;
+          }
+          const openedWin = isMacSafariWebApp()
+            ? g.open(url.toString(), '_blank', noteWindowFeatures())
+            : g.open(url.toString(), '_blank');
           return openedWin !== null;
         } catch (e) {
           console.warn('AppBridge.noteWindow.open failed', e);

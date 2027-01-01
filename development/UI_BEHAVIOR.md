@@ -529,6 +529,8 @@ Tags can only be edited inside the **overlay editor** (edit mode), using the tag
 - `ESC` key closes the note overlay.
 - Note overlay URL hash: `#note=<id>` is set while open, cleared on close.
 - Notes can be opened in a dedicated browser window via `↗` button (focused-note-mode: full-width panel, no modal overlay background).
+- **In the installed app (desktop app or web app), a note opens in a window of its own.** Safari allows a new window only directly after a click, so code that saves or creates the note first is wrapped in `withNoteWindow` (`src/services/noteWindowReservation.ts`): the empty window opens at the click, the note is loaded into it, and it closes again if no note was opened. On an iPad or iPhone, a web app cannot open a separate window.
+- **The header is the title bar** in the desktop app and in web apps from Chrome and Edge. Safari always shows its own title bar above a web app; it only takes the color of the header.
 
 ### Scroll Behavior
 
