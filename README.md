@@ -12,8 +12,8 @@ Your data stays in a folder on your computer, in files you can read. To use seve
 
 | Platform | Download |
 |---|---|
-| **macOS** (Apple Silicon) | [**Secretary-5.2.0-arm64.dmg**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.2.0/Secretary-5.2.0-arm64.dmg) · [.zip](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.2.0/Secretary-5.2.0-arm64-mac.zip) |
-| **Windows** (x64) | [**Secretary-5.2.0-win.zip**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.2.0/Secretary-5.2.0-win.zip) |
+| **macOS** (Apple Silicon) | [**Secretary-5.2.4-arm64.dmg**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.2.4/Secretary-5.2.4-arm64.dmg) · [.zip](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.2.4/Secretary-5.2.4-arm64-mac.zip) |
+| **Windows** (x64) | [**Secretary-5.2.4-win.zip**](https://github.com/ebelt9hf/The_Secretary/releases/download/v5.2.4/Secretary-5.2.4-win.zip) |
 | **Browser** | [Open the web app](https://ebelt9hf.github.io/The_Secretary/app.html) |
 
 - **macOS**: Open the `.dmg` and drag **Secretary.app** to Applications. The app is not notarized by Apple, so macOS blocks the first launch. Allow it under **System Settings → Privacy & Security → Open Anyway**.
@@ -35,6 +35,7 @@ If you choose the cloud vault, save your passphrase in a password manager. Nobod
 ## Features
 
 - **Notes**: A rich text editor with Markdown shortcuts, checklists, images and LaTeX formulas.
+- **Several windows**: On a computer, notes and most dialogs can open in windows of their own. They all belong to the main window: closing it saves and closes the open notes.
 - **Tasks**: A Kanban board with delegation, and an Eisenhower matrix to sort tasks by urgency and importance.
 - **Planner**: A weekly calendar for time blocking, with recurring events and `.ics` import and export.
 - **Team and decisions**: Colleague profiles, an org chart, 1:1 notes and a history of decisions.
@@ -144,6 +145,7 @@ More documentation:
 
 - **"API access blocked" or "Browser Not Supported"**: Safari and Firefox cannot open local folders. Use Chrome, Edge, Brave or the desktop app, or choose the cloud vault.
 - **The folder is no longer open after a restart**: Browsers ask for permission again. Click **Resume last folder** on the start screen.
+- **macOS asks for your password ("Secretary Safe Storage")**: Secretary wants to read its saved keys from the Keychain. Enter your Mac password and choose **Always Allow**. macOS asks again after an update, because the app is not notarized.
 - **Forgotten cloud passphrase**: It cannot be recovered or reset, because nobody else has it.
 
 ## License
