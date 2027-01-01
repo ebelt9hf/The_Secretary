@@ -2360,23 +2360,38 @@ function parseNoteHTML(html: string): ParsedNoteData {
   };
 }
 
-const PLAIN_TAG = /<\/?[a-z][a-z0-9-]*(?:\s+[^\s"'<>/=]+(?:=(?:"[^"]*"|'[^']*'))?)*\s*\/?>/gi;
+const PLAIN_TAG = /<\/?[a-z][a-z0-9-]*(?:\s+[^\s"'<>/=]+(?:=(?:"[^"]*"|'[^']*'))?)*\s*\/?>/iy;
+const HEAD_PART = /<!doctype[^>]*>|<!--[\s\S]*?-->|<(style|script|title)\b[^>]*>[\s\S]*?<\/\1>/iy;
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: '\u00a0' };
+
+/** The text between the tags, or null as soon as a "<" does not start one of the given parts. */
+function readTextBetween(html: string, parts: RegExp[]): string | null {
+  let text = '';
+  let position = 0;
+  for (;;) {
+    const next = html.indexOf('<', position);
+    if (next < 0) return text + html.slice(position);
+    text += html.slice(position, next);
+    const part = parts.find((pattern) => {
+      pattern.lastIndex = next;
+      return pattern.test(html);
+    });
+    if (!part) return null;
+    position = part.lastIndex;
+  }
+}
 
 /** The text of <main> without building a document, or null for anything that is not certain to give the same text. */
 function readPlainNoteText(html: string): string | null {
   const start = html.indexOf('<main');
   const end = html.indexOf('</main>');
   if (start < 0 || end < start || html.includes('<main', start + 5)) return null;
-  const before = html.slice(0, start)
-    .replace(/<!doctype[^>]*>|<!--[\s\S]*?-->|<(style|script|title)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(PLAIN_TAG, '');
-  if (before.includes('<')) return null; // such as a <main> in a comment
+  if (readTextBetween(html.slice(0, start), [HEAD_PART, PLAIN_TAG]) === null) return null; // such as a <main> in a comment
   const main = html.slice(start, end);
   // Elements with text that is not shown, or that the parser changes or moves
   if (/<(?:[!?]|(?:script|style|template|textarea|title|svg|math|iframe|noscript|noembed|noframes|xmp|plaintext|listing|pre|table|select|frameset)\b)|[\r\0]/i.test(main)) return null;
-  const text = main.replace(PLAIN_TAG, '');
-  if (text.includes('<') || !text.trim() || /&(?!(?:amp|lt|gt|quot|#39|nbsp);)[#a-z0-9]/i.test(text)) return null;
+  const text = readTextBetween(main, [PLAIN_TAG]);
+  if (!text?.trim() || /&(?!(?:amp|lt|gt|quot|#39|nbsp);)[#a-z0-9]/i.test(text)) return null;
   return text.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => ENTITIES[name]);
 }
 

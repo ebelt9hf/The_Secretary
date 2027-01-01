@@ -62,8 +62,9 @@ describe('with many notes', () => {
       '<img src="data:image/png;base64,AA=="><br/>after', '1 < 2 and <3', '<!-- no --><p>yes</p>', '<pre>\nfirst</pre>', '<table>loose<tr><td>cell</td></tr></table>', '<textarea><b>raw</b></textarea>',
       '<select><option>o</option></select>', '<p>line\r\nbreak</p>', '  \n ', '', '<script>x</script>ok', '<svg><title>t</title></svg>v', "<p a'b>text 'x>y</p>", '<P CLASS="x">Big</P >end', '<main>inner</main>tail',
       '<template><p>t</p></template>z', '</p>stray', '<p>open <b>never closed', '<a href=x>bare</a>', '<unknown-tag a="1">u</unknown-tag>',
+      '<scr<b>ipt>x</scr</b>ipt>', '<<b>script>x</script>', '<p>a</p><!-<b></b>- x -->',
     ].map((main) => page(main));
-    texts.push(page('real', '<!-- <main>old</main> -->'), page('real', '<meta content="<main>old</main>">'), page('real', '<!-- <main>'), '<p>no main</p>', '<MAIN>big</MAIN>', '<main>open', page('two') + '<main>more</main>', '');
+    texts.push(page('real', '<!-- <main>old</main> -->'), page('real', '<meta content="<main>old</main>">'), page('real', '<!-- <main>'), page('real', '<scr<title>x</title>ipt>y</script>'), page('real', '<!-<title>x</title>- <b> -->'), '<p>no main</p>', '<MAIN>big</MAIN>', '<main>open', page('two') + '<main>more</main>', '');
     for (const html of texts) expect(readNoteText(html), html).toBe(parsed(html));
 
     const workspace = generateLargeWorkspace({ years: 0.1 });
